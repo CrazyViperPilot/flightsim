@@ -1,5 +1,7 @@
 # VIPER · F-16A
 
+**[Simulator starten](https://crazyviperpilot.github.io/flightsim/)** · [3D-Hangar öffnen](https://crazyviperpilot.github.io/flightsim/hangar.html)
+
 Spielbarer Singleplayer-Prototyp für den Desktop und WebXR auf der Meta Quest 3. WebGL2 und JavaScript müssen aktiv sein. Die Menübilder sind Konzeptgrafiken. Im Flug rendert Three.js eine prozedurale Welt und ein eigenes 3D-Modell.
 
 ![F-16A auf dem Vorfeld im Modellbetrachter](docs/images/apron.png)
@@ -10,7 +12,7 @@ Spielbarer Singleplayer-Prototyp für den Desktop und WebXR auf der Meta Quest 3
 
 Unter **Actions → VIPER CI and Pages** den letzten erfolgreichen Lauf öffnen. Unter **Artifacts** enthält `Viper-Hangar` den eigenständigen 3D-Betrachter. Das ZIP entpacken und `Viper-Hangar.html` in einem WebGL2-Browser öffnen. Der Web-Build `Viper-Web` ist für den Pfad `/flightsim/` auf einem HTTPS-Server vorbereitet.
 
-Der Workflow prüft Pull Requests und Pushes auf `main` mit Node.js 24, Vitest, GLB-Validator, JSBSim und Chromium. Für die Veröffentlichung unter **Settings → Pages → Source** einmalig **GitHub Actions** wählen. Dann auf `main` **Run workflow** ausführen. Nach erfolgreicher Bereitstellung führt die URL im Job `deploy` zum Simulator. Der Offline-Hangar funktioniert unabhängig von Pages.
+Der Workflow prüft Pull Requests und Pushes auf `main` mit Node.js 24, Vitest, GLB-Validator, JSBSim und Chromium. Nach erfolgreicher Prüfung von `main` veröffentlicht GitHub Actions den Build auf GitHub Pages und vergleicht die ausgelieferten Dateien mit dem getesteten Build. Für eigene Forks unter **Settings → Pages → Source** einmalig **GitHub Actions** wählen und auf `main` **Run workflow** ausführen. Der Offline-Hangar funktioniert unabhängig von Pages.
 
 ## Start
 

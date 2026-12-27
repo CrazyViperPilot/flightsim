@@ -22,6 +22,7 @@ jobs:
       VITE_BASE_PATH: /${{ github.event.repository.name }}/
     outputs:
       pages: ${{ steps.site.outputs.enabled }}
+      checksums: ${{ steps.site.outputs.checksums }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -68,8 +69,15 @@ jobs:
           echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
           if [ "$enabled" != "true" ]; then
             echo "Enable GitHub Actions in [Settings → Pages]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/settings/pages), then run this workflow again." >> "$GITHUB_STEP_SUMMARY"
+          else
+            cd dist
+            {
+              echo 'checksums<<EOF'
+              sha256sum index.html hangar.html f16.glb runtime/* assets/*.js jsbsim/*.xml jsbsim/Systems/*.xml
+              echo EOF
+            } >> "$GITHUB_OUTPUT"
           fi
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: steps.site.outputs.enabled == 'true'
         with:
           path: dist
@@ -88,4 +96,17 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
+      - name: Verify published simulator against the tested build
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          CHECKSUMS: ${{ needs.build.outputs.checksums }}
+        run: |
+          test -n "$CHECKSUMS"
+          while read -r hash file; do
+            echo "Checking $file"
+            path=${file#index.html}
+            curl -fsSL --retry 4 --retry-all-errors --max-time 30 \
+              "${PAGE_URL%/}/$path?rev=$GITHUB_SHA" -o published
+            echo "$hash  published" | sha256sum --check
+          done <<< "$CHECKSUMS"
