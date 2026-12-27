@@ -1,0 +1,473 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA4NCA1NCI+PHBhdGggZmlsbD0iI2ZmODAzNSIgZD0iTTQyIDBsNiAyMUw4MyA5bC03IDEwLTI2IDEzIDQgMTEtMTItNi0xMiA2IDQtMTFMOCAxOSAxIDlsMzUgMTJ6Ii8+PHBhdGggZmlsbD0iI2ZmZiIgZD0iTTEzIDI2bDE2IDgtMiA2LTgtNXptNTggMC0xNiA4IDIgNiA4LTV6TTQyIDQxbDggNC04IDktOC05eiIvPjwvc3ZnPgo="
+    />
+    <title>VIPER · F-16A im Hangar</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: #ebf3f9;
+        font:
+          15px Arial,
+          sans-serif;
+        background: radial-gradient(ellipse at 54% 37%, #526777, #253746 45%, #09131d 84%);
+        height: 100dvh;
+        overflow: hidden;
+      }
+      canvas {
+        display: block;
+        width: 100%;
+        height: 100%;
+        cursor: grab;
+        touch-action: none;
+      }
+      canvas:active {
+        cursor: grabbing;
+      }
+      header,
+      footer,
+      #camera {
+        position: absolute;
+        left: 4vw;
+        right: 4vw;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        pointer-events: none;
+      }
+      header {
+        top: 0;
+        height: 11vh;
+        border-bottom: 1px solid #ffffff36;
+      }
+      header b {
+        font: bold italic 25px Arial;
+        letter-spacing: 1px;
+      }
+      header b i {
+        color: #ff853f;
+      }
+      header small {
+        margin-left: 20px;
+        letter-spacing: 3px;
+        color: #c4d2de;
+      }
+      section {
+        position: absolute;
+        top: 15vh;
+        left: 4vw;
+        pointer-events: none;
+        text-shadow: 0 1px 5px #05131eab;
+      }
+      h1 {
+        font: bold italic clamp(36px, 4.7vw, 72px)/1 Arial;
+        letter-spacing: -0.05em;
+        margin: 8px 0;
+      }
+      label,
+      small {
+        font: bold 12px monospace;
+        letter-spacing: 1.75px;
+        text-transform: uppercase;
+      }
+      label {
+        color: #ff914d;
+      }
+      #camera {
+        top: 15vh;
+        justify-content: flex-end;
+      }
+      footer {
+        bottom: 5vh;
+        flex-wrap: wrap;
+      }
+      nav {
+        display: flex;
+        gap: 5px;
+        flex-wrap: wrap;
+      }
+      button,
+      a {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 40px;
+        padding: 8px 15px;
+        border-radius: 6px;
+        border: 1px solid #adbccd55;
+        background: #0a1926ad;
+        color: #e5edf1;
+        font: bold 14px Arial;
+        cursor: pointer;
+        text-decoration: none;
+        pointer-events: auto;
+      }
+      button[aria-pressed='true'],
+      button:hover,
+      a:hover {
+        color: #101820;
+        background: #ff893f;
+        border-color: #ff893f;
+      }
+      p {
+        margin: 0;
+        color: #c0cfda;
+        font-size: 13px;
+      }
+      .travel {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #dfecf2;
+        letter-spacing: 1px;
+      }
+      input {
+        width: clamp(95px, 16vw, 240px);
+        height: 28px;
+        accent-color: #ff893f;
+        cursor: ew-resize;
+        pointer-events: auto;
+      }
+      output {
+        width: 6ch;
+        white-space: nowrap;
+        text-align: right;
+        color: #ff914d;
+      }
+      footer p {
+        display: none;
+      }
+      @media (min-width: 1320px) {
+        footer p {
+          display: block;
+        }
+      }
+      #status {
+        position: absolute;
+        inset: 49% 0 auto;
+        text-align: center;
+      }
+      @media (max-width: 850px) {
+        footer {
+          justify-content: center;
+          bottom: 3vh;
+        }
+        .travel {
+          justify-content: center;
+          width: 100%;
+          text-align: center;
+        }
+        button,
+        a {
+          padding: 7px 10px;
+          font-size: 13px;
+          min-height: 38px;
+        }
+        #camera {
+          top: auto;
+          bottom: calc(3vh + 96px);
+          justify-content: center;
+        }
+        header small {
+          display: none;
+        }
+        header {
+          height: 9vh;
+        }
+        section {
+          top: 12vh;
+        }
+        section small {
+          font-size: 10px;
+        }
+        label {
+          font-size: 10px;
+        }
+      }
+      [hidden],
+      .inside section,
+      .inside #outsideViews {
+        display: none !important;
+      }
+      body:not(.inside) #insideViews {
+        display: none;
+      }
+      .inside header {
+        background: linear-gradient(#09131ddd, #09131d55);
+        border: 0;
+        left: 0;
+        right: 0;
+        padding: 0 4vw;
+      }
+      .inside #camera {
+        top: 2vh;
+        left: 26vw;
+        right: 26vw;
+        bottom: auto;
+        height: 7vh;
+        justify-content: center;
+      }
+      .inside header small,
+      .inside footer p {
+        display: none;
+      }
+      .inside footer {
+        bottom: 2vh;
+      }
+      .inside .travel {
+        background: #0b1522de;
+        padding: 2px 10px;
+        border-radius: 6px;
+      }
+      .inside button,
+      .inside a {
+        background-color: #0a1926ec;
+      }
+      .inside button:is(:hover, [aria-pressed='true']) {
+        background-color: #ff893f;
+      }
+      @media (max-width: 1100px) {
+        .inside #camera {
+          top: 10vh;
+          left: 2vw;
+          right: 2vw;
+        }
+        .inside .travel {
+          display: none;
+        }
+      }
+      @media (max-width: 490px) {
+        header b {
+          font-size: 18px;
+        }
+        header {
+          gap: 3px;
+        }
+        header nav {
+          flex-wrap: nowrap;
+        }
+        header a,
+        header button {
+          font-size: 12px;
+          padding: 5px 7px;
+        }
+      }
+      @media (max-width: 380px) {
+        button,
+        a {
+          font-size: 12px;
+          padding: 5px 6px;
+        }
+      }
+      @media (max-height: 520px) {
+        header {
+          height: 14vh;
+        }
+        section {
+          top: 17vh;
+        }
+        section small,
+        footer p {
+          display: none;
+        }
+        #camera {
+          top: 16vh;
+          bottom: auto;
+          justify-content: flex-end;
+        }
+        footer {
+          justify-content: flex-start;
+          bottom: 3vh;
+        }
+        .travel {
+          width: auto;
+        }
+        h1 {
+          font-size: 32px;
+        }
+        button,
+        a {
+          min-height: 31px;
+        }
+      }
+      body.night {
+        background: radial-gradient(ellipse at 54% 37%, #202e49, #10192c 51%, #030714 92%);
+      }
+      #readout {
+        background: #07141ced;
+        padding: 10px 15px;
+        border: 1px solid #879bab66;
+        border-left: 3px solid #ff893f;
+        border-radius: 4px;
+        position: absolute;
+        bottom: 11vh;
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+        font: bold 14px Arial;
+        pointer-events: none;
+        max-width: 90%;
+        width: max-content;
+      }
+      body:not(.inside) #readout,
+      #readout:empty {
+        display: none;
+      }
+      @media (max-width: 1190px) {
+        .inside #camera {
+          top: 11vh;
+          left: 2vw;
+          right: 2vw;
+        }
+      }
+      @media (max-width: 420px) {
+        header nav {
+          gap: 3px;
+        }
+        header b {
+          font-size: 15px;
+        }
+        header a,
+        header button {
+          font-size: 11px;
+          padding: 4px;
+        }
+      }
+      @media (max-width: 340px) {
+        header b {
+          display: none;
+        }
+        header {
+          justify-content: center;
+        }
+      }
+      @media (max-height: 520px) {
+        .inside #camera {
+          top: 16vh;
+        }
+        #readout {
+          bottom: 15vh;
+        }
+      }
+      body:not(.tour) #tourViews,
+      body:not(.tour) #dusk,
+      .tour #outsideViews,
+      .tour footer,
+      .tour section {
+        display: none;
+      }
+      .tour header {
+        left: 0;
+        right: 0;
+        padding: 0 4vw;
+        background: linear-gradient(#041425bf, transparent);
+        border: none;
+      }
+      .tour #camera {
+        top: auto;
+        bottom: 4vh;
+        justify-content: center;
+      }
+      #tourViews {
+        justify-content: center;
+        padding: 5px;
+        border: 1px solid #ffffff36;
+        background: #071624e0;
+        border-radius: 10px;
+        pointer-events: auto;
+      }
+      #tourViews button {
+        border-color: transparent;
+      }
+      #tourViews #studio {
+        border-left: 1px solid #ffffff55;
+      }
+      #airfield {
+        border-color: #ffab69;
+        color: #ffbe87;
+        background: #151e29e0;
+      }
+      #airfield:hover {
+        color: #111b26;
+        background: #ff893f;
+      }
+      @media (max-width: 600px) {
+        .tour header b {
+          display: none;
+        }
+        .tour header {
+          justify-content: center;
+        }
+        #tourViews {
+          gap: 2px;
+        }
+        #tourViews button {
+          padding: 5px 7px;
+          font-size: 12px;
+        }
+        #outsideViews {
+          justify-content: center;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas aria-label="F-16A – ziehen zum Drehen, scrollen zum Zoomen"></canvas>
+    <header>
+      <b><i>▼</i> VIPER</b><small>MODELLANSICHT</small>
+      <nav>
+        <button id="dusk" aria-pressed="false">Abendrot</button
+        ><button id="night" aria-pressed="false">Nacht</button
+        ><button id="inside" aria-pressed="false">Cockpit</button><a id="back" href="./">← Missionen</a>
+      </nav>
+    </header>
+    <section>
+      <label>Fighting Falcon &nbsp; / &nbsp; 016</label>
+      <h1>F-16A</h1>
+      <small>15,04 m Länge &nbsp;·&nbsp; 10,04 m Spannweite</small>
+    </section>
+    <div id="camera">
+      <nav id="insideViews" aria-label="Cockpitansicht">
+        <button id="pilot">Pilot</button><button id="panel">Panel</button><button id="left">Links</button
+        ><button id="right">Rechts</button><button id="seat">Sitz</button>
+      </nav>
+      <nav id="outsideViews" aria-label="Blickwinkel">
+        <button id="front">Bug</button><button id="side">Seite</button><button id="rear">Heck</button
+        ><button id="top">Oben</button><button id="belly">Unten</button
+        ><button id="airfield">Flugplatz</button>
+      </nav>
+      <nav id="tourViews" aria-label="Flugplatzansichten">
+        <button id="apron">Vorfeld</button><button id="tower">Tower</button
+        ><button id="runway">Bahn 36</button><button id="valley">Tal</button
+        ><button id="studio">Studio</button>
+      </nav>
+    </div>
+    <div id="status" role="status">Lade Flugzeug …</div>
+    <div id="readout" role="status"></div>
+    <footer>
+      <nav aria-label="Animationen">
+        <button id="gear" aria-pressed="true">Fahrwerk</button>
+        <button id="brakes" aria-pressed="false">Luftbremse</button>
+        <button id="test" aria-pressed="false">Funktionstest</button>
+      </nav>
+      <label class="travel" for="travel"
+        >Ausgefahren <input type="range" id="travel" min="0" max="100" value="100" /><output
+          id="percent"
+          for="travel"
+          >100 %</output
+        ></label
+      >
+      <p>Ziehen zum Drehen &nbsp;·&nbsp; Scrollen oder aufziehen zum Zoomen</p>
+    </footer>
+    <script type="module" src="/src/hangar.ts"></script>
+  </body>
+</html>

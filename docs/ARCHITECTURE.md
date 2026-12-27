@@ -1,0 +1,94 @@
+# Architektur der spielbaren Alpha
+
+## Ablauf
+
+```mermaid
+flowchart LR
+  A[Menü und Optionen] --> B[Spiel und Eingaben]
+  X[WebXR und Touch] --> B
+  B -->|ControlInput| W[Worker mit 120 Hz]
+  W --> F[JSBSim WASM]
+  F -->|FlightState| B
+  H[terrainHeight] --> W
+  H --> L[Geländekacheln]
+  B --> V[WebGL2 und Three.js]
+  L --> V
+  B --> C[HUD und Cockpit]
+  C --> V
+  B --> M[Mission und Bewertung]
+  B --> D[Web Audio]
+  B --> R[Replay und IndexedDB]
+```
+
+Der Hauptthread lädt die Spielmodule erst beim Flugstart. Das Menü bleibt so auf Geräten ohne laufenden WebGL-Kontext bedienbar. `src/contracts.ts` definiert den gemeinsamen Vertrag. Änderungen daran sollten vor paralleler Modulentwicklung abgestimmt werden.
+
+- `ControlInput` enthält normierte Steuerachsen, Schub, Schalter und Hilfen. Positive Werte bedeuten Nase hoch, rechte Tragfläche nach unten und Kursänderung nach rechts.
+- `createSimulation` kapselt den Worker mit `reset`, `pause`, `input` und `dispose`. Jeder Start initialisiert das Modell neu. Die grafische Ausgabe mischt zwei zeitgestempelte Zustände und behandelt den Winkelsprung bei 360 Grad.
+- `FlightState` enthält Meter, Sekunden, Radiant, Lastvielfaches, normierte Triebwerkswerte und Bodenkontakt. Für die Animation und Wiederholung liefert der Worker Fahrwerksposition und Luftbremsenstellung zwischen 0 und 1 sowie die Winkel von Höhen-, Seiten- und linkem Querruder. Die Gegenseite und die gemischte Leitwerksbewegung sind visuell angenähert. Für die Anzeige erfolgt die Umrechnung auf Fuß und Knoten. Die Geschwindigkeit ist die wahre Fluggeschwindigkeit des Simulationsmodells.
+- Der Worker integriert die lokalen JSBSim-Geschwindigkeiten in Nord- und Ostrichtung. Die Szene verwendet X nach Osten, Y nach oben und −Z nach Norden. Die Umgebung verschiebt sich um den negativen Flugzeugstandort. Dadurch bleiben Pilot und Cockpit nahe dem Ursprung.
+- Terrain und Simulation verwenden die gleiche Höhenfunktion. Der Renderer tastet sie mit unterschiedlichen Gitterabständen ab. Höhenabweichungen an steilen Hängen bleiben möglich. Der Flugplatz ist abgeflacht. Gebäude, Bäume und Brücke besitzen keine eigene Kollision.
+- WebXR liefert die Kopfpose im lokalen Sitzraum. Die Sitzkalibrierung kompensiert Translation und Gierwinkel. Das HUD berechnet die Blickrichtung pro Auge an einer räumlichen Scheibe. Instrumente, Schubhebel und Sidestick hängen am Flugzeug.
+- Der Startbildschirm und die Missionswahl nutzen HTML. Im Headset gibt es ein separates Pausenmenü mit Controller-Zeiger. Für einen Missionswechsel endet die immersive Sitzung.
+- Die Missionslogik bewertet die empfangenen Zustände. Die Flugspur zeichnet Zustände auf. Beim Replay werden die Werte interpoliert. Die Flugdynamik läuft dabei nicht erneut.
+
+## Modell und Koordinaten
+
+Der Ursprung des exportierten Jets dient als Bezugsort der Simulation. Der Augenpunkt liegt 0,94 m darüber und 3,65 m davor. Das Spiel dreht diesen Versatz mit dem Flugzeug. Cockpit und XR-Referenzraum hängen am Augenpunkt. Das Außenmodell trägt den entgegengesetzten Versatz, damit sich der Jet beim Rollen um den Bezugspunkt dreht. Die Abmessungen von 15,038 × 10,035 × 4,907 m einschließlich Messsonde, Positionslichtern und ausgefahrenem Fahrwerk sind Modellmaße.
+
+Der Blender-Master ist Z-oben und enthält die einzelnen Bauteile mit drei gepackten Texturen. Der Export bündelt feste Bauteile pro Material und Sichtbarkeit. Im GLB ist Y oben. Die Gelenke bleiben eigene Elternobjekte. Der Animator setzt sie im Spiel aus dem interpolierten Flugzustand und im Hangar aus Testwerten. Die Blender-Datei und das GLB enthalten die Geometrie und Drehpunkte. Die Animation läuft in Three.js. Das interaktive Innenmodell mit HUD und Multifunktionsanzeigen entsteht getrennt im Cockpitmodul.
+
+`tools/livery.mjs` erzeugt einen Farbatlas mit 2048 × 2048 Pixeln und zwei lineare Texturen mit jeweils 1024 × 1024 Pixeln. Die Normalenkarte zeigt Blechstöße und Nieten. Die ORM-Kanäle speichern lokale Verschattung in Rot, Rauheit in Grün und Metallanteil in Blau. Die Schrift bleibt flach. Der Export enthält Tangenten. Die Materialprüfung in `tools/optimize.mjs` kontrolliert beide GLB-Versionen.
+
+`src/aircraft/gear.ts` setzt die Stellung aus jedem einzelnen Flugzustand. Die fünf Schachtklappen bewegen sich im Bereich von 0 bis 24 Prozent, die drei Fahrwerksbeine zwischen 18 und 100 Prozent. JSBSim meldet den Federweg je Kontaktpunkt und den Lenkwinkel des Bugrads. Der Worker integriert die Radgeschwindigkeiten in Winkeln ohne Rücksprung bei 2π. Bei der Wiedergabe interpoliert `mix` diese Winkel linear. Die Kinematik ist für die Darstellung vereinfacht und prüft keine Bauteilkollisionen.
+
+Für die Düse steuert `src/aircraft/nozzle.ts` den Formschlüssel `Aperture` aus N2 und Schubhebelstellung. Die Basis der Lamellen bleibt dabei fixiert. Der verwendete Triebwerksdatensatz liefert keinen eigenen Düsenwinkel. Im Cockpit blendet das Spiel Fahrwerk und Düse aus und spart die Aktualisierung dieser Bauteile.
+
+Der Hangar nutzt dasselbe GLB mit eigener Studiobeleuchtung. Die Schattenberechnung bleibt auf die Modellansicht begrenzt. Die Beschichtung der Haube reflektiert einen rechnerischen Himmelsverlauf. Die fiktive Kennung VP 016 und die zweifarbige Lackierung entstehen im Skript `tools/livery.mjs`. Die Instrumentenbeschriftung im Cockpit ist teilweise dekorativ. Die Warnlampe berücksichtigt niedrigen Tankinhalt, hohen Anstellwinkel im Flug sowie Abstürze. Sie bildet eine vereinfachte Warnlogik ab.
+
+## Flugplatz und Landschaft
+
+`world/pavement.ts` erzeugt die Bahn 18/36 mit 60 × 3.000 Metern, die drei Verbindungen zum parallelen Rollweg und das Vorfeld. Die Textur ist 384 × 4.096 Pixel groß. Am südlichen Ende steht 36 lesbar für den Anflug aus +Z. Die Markierungen am anderen Ende sind um 180° gedreht. Die Betonplatten verwenden eine wiederholte Textur mit 512 × 512 Pixeln. Ein gemeinsames Mesh fasst die gelben Markierungen zusammen.
+
+`world/buildings.ts` bündelt die festen Gebäudeteile nach Material. Die Hallen teilen sich eine Textur für Nummern und eine für die Toroberfläche. Nur im Export zerlegt `tools/airport-export.ts` die Baugruppen wieder nach Standort. Die exportierten Gebäude haben lokale Drehpunkte auf dem Boden und behalten ihre Weltposition. Der Export prüft Namen, Bahnlänge, Texturen und glTF-Konformität.
+
+`world/landscape.ts` zeichnet Äcker, Ortsstraßen, Ufer und Wasser auf eine gemeinsame Karte mit 512 × 4.096 Pixeln. Die Geländeoberfläche liest diese anhand der Weltposition. Damit folgen die Straßen dem Gelände auch bei einem Wechsel der Detailstufe. Brücke und Häuser teilen sich einen Zeichenaufruf. Die Uferbäume halten Wasser, Brücke und Talstraße frei. Die bewaldeten Hänge und Wolken verwenden Instanzen. Für die Flugdynamik bleibt die analytische Höhenfunktion maßgeblich.
+
+`world/tour.ts` erstellt die Umgebung im Modellbetrachter erst beim ersten Aufruf des Flugplatzes. Der Bezugspunkt bleibt an der Parkposition der F-16A. Die Farbe der Schwellenlichter folgt der Kameraposition. Die Flugplatzansicht und der Simulator verwenden dieselbe Beleuchtungsfunktion in `world/lighting.ts`. Die Vorfeldkamera verwendet zusätzlich eine lokale Schattenkarte für das Flugzeug. Die freie Flugansicht benötigt diese Schattenkarte nicht.
+
+## Cockpit und Instrumente
+
+Die Geometrie in `src/cockpit/` verwendet Meter relativ zum Pilotensitz mit dem Ursprung auf Augenhöhe. `seat.ts` und `consoles.ts` übergeben statische Teile an denselben Geometriesammler. Das Spiel fasst diese Geometrie pro Material zusammen. Stick, Schubhebel und die vier unteren Schaltflächen bleiben beweglich oder einzeln beleuchtbar. Ein kleiner, deterministisch erzeugter Gewebetextur-Ausschnitt und eine gemeinsame Beschriftungstextur versorgen Sitz und Konsolen.
+
+`avionics.ts` verwaltet Kartenausrichtung, Reichweite und rechte Anzeigeseite unabhängig von der Flugphysik. Das HSD skaliert auf 1.852 Meter pro Seemeile. Der Ursprung der Welt ist die Bahnmitte. Der künstliche Horizont verwendet Roll- und Nickwinkel in Radiant. Sechs unsichtbare Trefferflächen decken die Displayfelder und die unteren Rahmentasten ab. Die Strahlen von Maus und XR-Controller treffen dieselben Objekte. Das Spiel aktualisiert das Instrumentenbild mit ungefähr 10 Hz. Ein Seitenwechsel fordert die Aktualisierung beim nächsten Cockpitbild an.
+
+`inspection.ts` erzeugt den Innenraum im Hangar erst beim Öffnen. Fünf Kamerapositionen und ein lokaler Testzustand nutzen dieselbe Darstellung wie der Flug. Die Testwerte beeinflussen keine Mission. `npm run cockpit` baut eine statische Kopie mit getrennten Baugruppen, prüft das GLB und importiert es mit eingebetteten Texturen nach Blender. Der Export verzichtet auf das blickabhängige HUD-Bild und die unsichtbaren Trefferflächen. Das ausgelieferte Cockpit-GLB umfasst 41.066 Dreiecke und sechs Texturen.
+
+## Seitenkonsolen und Nachtflug
+
+Das Modul `avionics.ts` hält die Schaltzustände und vier fünfstufige Regler pro Cockpit. Displaytasten und Kartenregler greifen auf denselben Reichweitenindex zu. Ausgeschaltete Displays deaktivieren ihre Trefferflächen. Die beiden roten Tasten starten den Lampentest oder setzen die Instrumente und Lichtquellen auf das aktuelle Tageszeitprofil zurück. Diese Einstellungen werden bei Missionsbeginn neu initialisiert und sind kein Bestandteil der physikalischen Wiederholung.
+
+Die 22 Bedienelemente der Seitenkonsolen nutzen 26 Trefferflächen, je zwei pro Drehregler. `consoles.ts` bündelt die beweglichen Teile in einem Mesh mit Vertexfarben. Bei einer Änderung berechnet es Positionen und Normalen aus der ursprünglichen Geometrie, damit sich Rundungsfehler bei vielen Schaltvorgängen nicht aufsummieren. Die Anzeige im Hangar, die Desktopmaus und beide XR-Zeiger verwenden dieselben Aktionsnamen.
+
+`world/index.ts` schaltet bei Nacht Sterne, Mond und Lichtpunkte für die Bahn zu. Die Richtung der Schwellenbeleuchtung folgt der Position zur Bahn. Das Flugzeug verwendet leuchtende Materialien und transparente Sprites. `aircraft/landingLight.ts` legt bei ausgefahrenem Fahrwerk einen weich auslaufenden Lichtfleck auf das ebene Flugplatzgelände. Höhe und Querneigung schwächen ihn ab. Diese Annäherung berechnet keine Schatten durch Gegenstände. Die Innenbeleuchtung verändert nur die Cockpitmaterialien. Damit entfallen zusätzliche Lichtberechnungen für Gelände und Wolken.
+
+## Flugmodell und Referenz
+
+Die F-16A-Konfiguration stammt aus JSBSim v1.2.4. Der verwendete WASM-Wrapper ist eine Betaversion. Bei unveränderten Hilfssystemen und einigen benannten Schalterwerten löste der Build eine numerische Ausnahme aus. `src/simulation/compat.mjs` lässt den Schlepper sowie die Fanghaken-Systemdatei weg und verwendet die Standardsignale für Nick- und Rollsteuerung sowie die Haubensteuerung. Die Quelldatei bleibt im Paket erhalten. Bei einem Fehler bricht die Anwendung den Start mit einer Meldung ab.
+
+Der Vergleich verwendet einen längs getrimmten Flug aus 10.000 ft bei 250 kt, 1.200 Schritten und laufendem Triebwerk. Der native Python-Lauf verwendet die ursprüngliche Konfiguration. Die WebAssembly-Gegenprobe nutzt dieselben Anfangswerte mit den beschriebenen Anpassungen.
+
+| Messwert nach 10 s | JSBSim Python 1.2.4 | WebAssembly |
+|---|---:|---:|
+| Höhe in ft | 10008,1821 | 10008,1821 |
+| Geschwindigkeit in ft/s | 423,2808 | 423,2808 |
+| Nickwinkel in Grad | 5,3748 | 5,3748 |
+
+Das Ergebnis belegt diesen einen Vergleichsfall. Für eine realitätsnahe Validierung über den gesamten Flugbereich fehlen Referenzflüge und Messdaten.
+
+## Quellen
+
+- [Three.js WebXRManager](https://github.com/mrdoob/three.js/blob/dev/src/renderers/webxr/WebXRManager.js) und [WebXR-Spezifikation](https://github.com/immersive-web/webxr) für Sitzungsverwaltung, Controller und optionale Bildwiederholraten.
+- [Three.js Skills](https://github.com/CloudAI-X/threejs-skills) und [WebXR Development Skill](https://github.com/danielcanton/webxr-dev-skill) als Community-Referenzen für Assets, Kamerahierarchie und mobile Grafikbudgets.
+- [Meta IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) für die automatisierte XR-Prüfung in Chromium.
+- [F-16A-Quelldaten](https://github.com/JSBSim-Team/jsbsim/tree/v1.2.4/aircraft/f16), [Triebwerk](https://github.com/JSBSim-Team/jsbsim/blob/v1.2.4/engine/F100-PW-229.xml) und [JSBSim WASM](https://github.com/0x62/jsbsim-wasm) für die Flugphysik.
+- [glTF Transform](https://github.com/donmccurdy/glTF-Transform) und [Khronos Validator](https://github.com/KhronosGroup/glTF-Validator) für die Modellpipeline.

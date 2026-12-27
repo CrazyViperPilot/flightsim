@@ -1,0 +1,22 @@
+Viper 0.6.0, a browser flight simulator prototype
+The application source is distributed under GPL-3.0-or-later. See GPL-3.txt.
+Original Blender model generator: tools/aircraft.py. Original menu artwork: AI-generated for this project.
+No manufacturer endorsement. This is entertainment software, not a flight training device.
+
+Flight model data: see /jsbsim/NOTICE.txt, /jsbsim/README and /jsbsim/f16.xml.
+The runtime keeps the default FBW signal paths but omits tug and arresting-hook system imports.
+The source configuration is distributed unchanged. See src/simulation/compat.mjs for the runtime substitutions.
+JSBSim engine: LGPL-2.1, see /jsbsim/COPYING.
+WASM/TypeScript wrapper: @0x62/jsbsim-wasm 1.2.4-beta.4, MIT. Runtime artifacts copied verbatim.
+Build sources and compatibility patches: https://github.com/0x62/jsbsim-wasm
+JSBSim upstream: https://github.com/JSBSim-Team/jsbsim
+The Actions web build provides corresponding source archives relative to this notice:
+../sources/flightsim.tar.gz (application, model, build tools and notices)
+../sources/jsbsim-wasm.tar.gz (wrapper and patches, 6c09d246ac31a6aa6643608c611a5cdb24231d44)
+../sources/jsbsim.tar.gz (engine, 1a2e114d79af2430db02a4f7a4a85328cdc5d403)
+Extract the engine into vendor/jsbsim inside the wrapper source and follow its README.
+For other distributions include these sources alongside the binary and license materials.
+
+Three.js and bundled meshopt decoder: MIT. Lucide: ISC and MIT.
+Inter, Barlow and Barlow Condensed: SIL Open Font License.
+See the respective notice files in this directory.

@@ -1,0 +1,2 @@
+F-16A model data (f16.xml, engine and Systems XML) from JSBSim v1.2.4, https://github.com/JSBSim-Team/jsbsim/tree/v1.2.4/aircraft/f16
+The F-16 configuration XML identifies itself as GPL (General Public License); JSBSim source is LGPL 2.1, copied in COPYING. Model provenance and source references are in README. The npm WASM wrapper has its own MIT license, distributed with the dependency.

@@ -1,0 +1,145 @@
+import { JSBSimSdk, TrimMode } from '@0x62/jsbsim-wasm'
+import type { Spawn, FlightState, ControlInput } from '../contracts'
+import { flightXML } from './compat.mjs'
+import { terrainHeight } from '../world/height'
+
+export const stepTime = 1 / 120
+const ft = 0.3048
+const clip = (v: number, limit = 1) => Math.max(-limit, Math.min(limit, v))
+export const files = ['f16.xml', 'F100-PW-229.xml', 'direct.xml']
+export const spawns = {
+  air: [1100, 5400, 160, 0.28],
+  valley: [400, 0, 150, 0.28],
+  runway: [21.68, 1350, 0, 0],
+  approach: [330, 7000, 85, 0.18],
+} as const
+export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn) {
+  sdk.setDebugLevel(0)
+  ;['aircraft/f16/f16.xml', 'engine/F100-PW-229.xml', 'engine/direct.xml'].forEach((path, i) =>
+    sdk.writeDataFile(path, i ? data[i] : flightXML(data[i])),
+  )
+  sdk.configurePaths({
+    rootDir: '/runtime',
+    aircraftPath: 'aircraft',
+    enginePath: 'engine',
+    systemsPath: 'systems',
+  })
+  if (!sdk.loadModel('f16')) throw Error('F-16A XML')
+  sdk.setDt(stepTime)
+  const [alt, z, speed, throttle] = spawns[where]
+  const runway = where === 'runway',
+    approach = where === 'approach'
+  const gear = runway || approach ? 1 : 0
+  const get = (key: string) => sdk.getPropertyValue(key)
+  const set = (key: string, v: number) => sdk.setPropertyValue(key, v)
+  set('ic/lat-gc-deg', 0)
+  set('ic/long-gc-deg', 0)
+  set('ic/terrain-elevation-ft', terrainHeight(0, z) / ft)
+  set('ic/h-sl-ft', alt / ft)
+  set('ic/vt-fps', speed / ft)
+  set('ic/psi-true-deg', 0)
+  set('gear/gear-cmd-norm', gear)
+  set('gear/gear-pos-norm', gear)
+  set('fcs/throttle-cmd-norm', throttle)
+  if (!sdk.runIc()) throw Error('Initialisierung fehlgeschlagen')
+  if (!runway) sdk.doTrim(TrimMode.tLongitudinal)
+  set('propulsion/set-running', -1)
+  let time = 0,
+    x = 0,
+    north = -z,
+    crashed = false,
+    wasGrounded = runway
+  // The XML contact order is nose, left, right. Preserve unwrapped angles
+  // so interpolation remains correct even across several wheel revolutions.
+  let noseSpin = 0,
+    leftSpin = 0,
+    rightSpin = 0
+  const trim = get('fcs/pitch-trim-cmd-norm')
+  const read = (): FlightState => ({
+    time,
+    x,
+    y: get('position/h-sl-ft') * ft,
+    z: -north,
+    heading: get('attitude/psi-rad'),
+    pitch: get('attitude/theta-rad'),
+    roll: get('attitude/phi-rad'),
+    speed: get('velocities/vt-fps') * ft,
+    verticalSpeed: -get('velocities/v-down-fps') * ft,
+    aoa: get('aero/alpha-rad'),
+    g: get('accelerations/Nz'),
+    fuel: get('propulsion/total-fuel-lbs') / 3000,
+    rpm: get('propulsion/engine/n2') / 100,
+    gearPosition: get('gear/gear-pos-norm'),
+    noseCompression: get('gear/unit/compression-ft') * ft,
+    leftCompression: get('gear/unit[1]/compression-ft') * ft,
+    rightCompression: get('gear/unit[2]/compression-ft') * ft,
+    noseSteer: (get('fcs/steer-pos-deg') * Math.PI) / 180,
+    noseSpin,
+    leftSpin,
+    rightSpin,
+    aileron: get('fcs/left-aileron-pos-rad'),
+    elevator: get('fcs/elevator-pos-rad'),
+    rudder: get('fcs/rudder-pos-rad'),
+    brakePosition: get('fcs/speedbrake-pos-norm'),
+    gear: get('gear/gear-pos-norm') > 0.95,
+    grounded: wasGrounded,
+    crashed,
+    throttle: get('fcs/throttle-cmd-norm'),
+    airbrake: get('fcs/speedbrake-cmd-norm') > 0,
+  })
+  let integral = 0
+  function step(c: ControlInput) {
+    if (crashed) return
+    const ground = Math.max(0, terrainHeight(x, -north))
+    set('position/terrain-elevation-asl-ft', ground / ft)
+    const v = get('velocities/vt-fps') * ft
+    const up = -get('velocities/v-down-fps') * ft
+    const roll = get('attitude/phi-rad')
+    const brake = c.brakes ? 1 : 0
+    set('fcs/left-brake-cmd-norm', brake)
+    set('fcs/right-brake-cmd-norm', brake)
+    set('gear/gear-cmd-norm', wasGrounded || c.gear ? 1 : 0)
+    set('fcs/speedbrake-cmd-norm', Number(c.airbrake))
+    set('fcs/throttle-cmd-norm', c.throttle)
+    set('fcs/steer-cmd-norm', c.yaw)
+    set('fcs/rudder-cmd-norm', -c.yaw * 0.45)
+    set('fcs/aileron-cmd-norm', clip(c.roll * 0.62 - (c.assist ? clip(roll * 0.45, 0.45) : 0)))
+    const agl = get('position/h-sl-ft') * ft - ground - 1.68
+    const glide = clip(((-north - 1200) * 0.052 - agl) * 0.13, 3) - Math.min(5.3, v * 0.052)
+    const target = approach && c.assist && !wasGrounded ? Math.max(glide, -Math.max(1.7, agl * 0.3)) : 0
+    const error = (target - up) / Math.max(50, v)
+    if (c.assist && !wasGrounded && Math.abs(c.pitch) < 0.05)
+      integral = clip(integral + error * stepTime * 0.35, 0.27)
+    const pitchAssist =
+      c.assist && !wasGrounded
+        ? clip(error * 2.7 + integral - get('velocities/q-rad_sec') * 1.35, 0.45)
+        : 0
+    set('fcs/pitch-trim-cmd-norm', trim)
+    set('fcs/elevator-cmd-norm', v < 55 && wasGrounded ? 0 : clip(-c.pitch * 0.68 - pitchAssist))
+    if (!sdk.run()) throw Error('JSBSim angehalten')
+    time += stepTime
+    if (get('gear/gear-pos-norm') > 0) {
+      noseSpin += (get('gear/unit/wheel-speed-fps') * ft * stepTime) / 0.251
+      leftSpin += (get('gear/unit[1]/wheel-speed-fps') * ft * stepTime) / 0.337
+      rightSpin += (get('gear/unit[2]/wheel-speed-fps') * ft * stepTime) / 0.337
+    }
+    x += get('velocities/v-east-fps') * ft * stepTime
+    north += get('velocities/v-north-fps') * ft * stepTime
+    const height = get('position/h-sl-ft') * ft - ground
+    const contact = get('gear/wow') > 0 || height < 1.6
+    const tooLow = height < 1.05
+    if (!Number.isFinite(height + x + north)) throw Error('Ungültiger Flugzustand')
+    if (
+      (contact &&
+        !wasGrounded &&
+        (up < -6 || Math.abs(roll) > 0.27 || get('gear/gear-pos-norm') < 0.95)) ||
+      tooLow ||
+      (contact && ground === 0) ||
+      Math.abs(x) > 32000 ||
+      Math.abs(north) > 32000
+    )
+      crashed = true
+    wasGrounded = contact || (wasGrounded && height < 1.95)
+  }
+  return { read, step }
+}

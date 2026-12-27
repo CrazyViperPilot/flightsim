@@ -1,0 +1,562 @@
+import { outdoorLighting } from './world/lighting'
+import * as T from 'three'
+import { landingLight } from './aircraft/landingLight'
+import { Recorder } from './recording'
+import { surface } from './cockpit/displays'
+import { createSimulation } from './simulation'
+import { spawns } from './simulation/model'
+import { neutral, type FlightState, type ControlInput } from './contracts'
+import { createWorld, terrainHeight } from './world'
+import { createCockpit } from './cockpit'
+import { createAircraft, pilotEye } from './aircraft'
+import { makeXR } from './xr'
+import { Mission, missions } from './missions'
+import type { Options } from './main'
+import type { FlightAudio } from './audio'
+export type Game = Awaited<ReturnType<typeof createGame>>
+type UI = {
+  finish: (title: string, text: string, score: number) => void
+  error: (message: string) => void
+  menu: () => void
+  togglePause: () => void
+  endReplay: () => void
+}
+const el = (s: string) => document.getElementById(s)!
+const clamp = T.MathUtils.clamp
+export function mix(a: FlightState, b: FlightState, f: number) {
+  const s = { ...b }
+  for (const k of [
+    'x',
+    'y',
+    'z',
+    'speed',
+    'verticalSpeed',
+    'time',
+    'pitch',
+    'throttle',
+    'rpm',
+    'gearPosition',
+    'noseCompression',
+    'leftCompression',
+    'rightCompression',
+    'noseSteer',
+    'noseSpin',
+    'leftSpin',
+    'rightSpin',
+    'aileron',
+    'elevator',
+    'rudder',
+    'brakePosition',
+  ] as const)
+    s[k] = T.MathUtils.lerp(a[k], b[k], f)
+  for (const k of ['heading', 'roll'] as const)
+    s[k] = a[k] + Math.atan2(Math.sin(b[k] - a[k]), Math.cos(b[k] - a[k])) * f
+  return s
+}
+export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
+  const canvas = el('flight') as HTMLCanvasElement
+  const renderer = new T.WebGLRenderer({
+    canvas,
+    antialias: true,
+    logarithmicDepthBuffer: true,
+    powerPreference: 'high-performance',
+  })
+  const scene = new T.Scene(),
+    rig = new T.Group(),
+    camera = new T.PerspectiveCamera(64, 1, 0.05, 60000)
+  const sun = new T.DirectionalLight(0xffefd7, 2.4),
+    ambient = new T.HemisphereLight(0xe4f3ff, 0xaab3ad, 1.5)
+  sun.position.set(-0.6, 0.65, -0.5)
+  scene.add(rig, sun, ambient)
+  const cockpit = createCockpit(),
+    plane = await createAircraft()
+  rig.add(cockpit.root, plane.root)
+  const world = createWorld(scene)
+  const illuminate = landingLight(scene)
+  const input = neutral()
+  const xr = makeXR(renderer, rig, cockpit, prefs, act)
+  xr.space.add(camera)
+  const isXR = () => renderer.xr.isPresenting
+  const strip = surface(800, 92)
+  const hint = new T.Mesh(
+    new T.PlaneGeometry(0.275, 0.0316),
+    new T.MeshBasicMaterial({ map: strip.tex }),
+  )
+  hint.position.set(0, -0.188, -0.634)
+  rig.add(hint)
+  let previousHint = ''
+  function guidance(text: string) {
+    if (previousHint === text) return
+    previousHint = text
+    const g = strip.g
+    g.fillStyle = '#061413'
+    g.fillRect(0, 0, 800, 92)
+    g.font = 'bold 46px monospace'
+    g.fillStyle = '#99ffb2'
+    g.textAlign = 'center'
+    g.fillText(text, 400, 62, 754)
+    strip.tex.needsUpdate = true
+  }
+  const ring = new T.Mesh(
+    new T.TorusGeometry(1, 0.033, 6, 64),
+    new T.MeshBasicMaterial({ color: 0xff942e, toneMapped: false }),
+  )
+  scene.add(ring)
+  let mission = new Mission(0),
+    ext = false,
+    paused = true,
+    playing = false,
+    latest: FlightState | undefined,
+    before: FlightState | undefined,
+    received = 0,
+    status = '',
+    ready: (() => void) | undefined
+  let recorder = new Recorder(),
+    wasXR = false,
+    records = recorder.frames,
+    replayStart = -1,
+    replayIndex = 0,
+    priorView = false
+  const power = el('power') as HTMLInputElement
+  const pressed = new Set<string>()
+  let orbitDistance = 12.8
+  let lookX = 0,
+    lookY = 0,
+    touchX = 0,
+    touchY = 0,
+    mDown = false,
+    stickDown = false,
+    buttonBrake = false
+  const sim = createSimulation(
+    (s) => {
+      if (!playing) return
+      if (ready && s.time !== 0) return
+      before = latest
+      latest = s
+      received = performance.now()
+      if (ready) {
+        ready()
+        ready = undefined
+      }
+      if (paused) return
+      recorder.record(s)
+      const result = mission.step(s, terrainHeight(s.x, s.z))
+      if (result) {
+        saveFlight()
+        if (isXR()) {
+          pause(true)
+          xr.show(result.title + ' · ' + result.score + ' / 100')
+        } else ui.finish(result.title, result.text, result.score)
+      }
+    },
+    (msg) => {
+      status = msg
+      if (msg.startsWith('Fehler')) {
+        ready?.()
+        ready = undefined
+        ui.error(msg)
+      }
+    },
+  )
+  function saveFlight() {
+    recorder.save(missions[mission.id].name, status, prefs.quality, wasXR)
+  }
+  function resize() {
+    if (isXR()) return
+    renderer.setPixelRatio(
+      Math.min(
+        window.devicePixelRatio,
+        prefs.quality === 'Ultra' ? 2 : prefs.quality === 'Balanced' ? 1.4 : 1,
+      ),
+    )
+    renderer.setSize(innerWidth, innerHeight, false)
+    camera.aspect = innerWidth / innerHeight
+    camera.updateProjectionMatrix()
+  }
+  let quality = ''
+  function configure() {
+    if (quality !== prefs.quality) {
+      world.quality(prefs.quality)
+      quality = prefs.quality
+      resize()
+    }
+    const mode = mission.id === 5 ? 'sunset' : prefs.day
+    world.setDay(mode)
+    const night = mode === 'night'
+    canvas.dataset.light = mode
+    cockpit.setNight(night)
+    outdoorLighting(sun, ambient, mode)
+    el('stats').hidden = !prefs.stats
+    input.assist = prefs.assist
+  }
+  function view(outside: boolean) {
+    ext = outside && !isXR()
+    hint.visible = isXR()
+    plane.external(ext)
+    cockpit.root.visible = !ext
+    orbitDistance = 12.8
+    lookX = ext ? -0.58 : 0
+    lookY = ext ? 0.31 : 0
+  }
+  function pause(value: boolean) {
+    paused = value
+    recorder.resetInterval()
+    sim.pause(value)
+    pressed.clear()
+    audio.pause(value)
+    touchX = touchY = 0
+    buttonBrake = false
+    if (!value) {
+      last = performance.now()
+      xr.hide()
+    }
+    canvas.dataset.paused = String(value)
+  }
+  function act(action: string) {
+    if (action === 'pause' || action === 'resume') {
+      if (mission.done) {
+        if (action === 'resume') void start(mission.id).catch((e) => ui.error(String(e)))
+        return
+      }
+      pause(!paused)
+      if (paused) xr.show('Pausiert')
+    }
+    if (cockpit.select(action)) {
+      canvas.dataset.control = action
+      lastHud = -1
+      audio.click()
+      return
+    }
+    if (action === 'restart') void start(mission.id).catch((e) => ui.error(String(e)))
+    if (action === 'exit') ui.menu()
+    if (action === 'gear' && !latest?.grounded) input.gear = !input.gear
+    if (action === 'airbrake') input.airbrake = !input.airbrake
+    if (action === 'brakes') buttonBrake = !buttonBrake
+    if (action === 'assist') input.assist = prefs.assist = !prefs.assist
+    if (action === 'grip') prefs.grip = !prefs.grip
+    if (action === 'assist' || action === 'grip') {
+      try {
+        localStorage.setItem('viper.options', JSON.stringify(prefs))
+      } catch {}
+    }
+    audio.click()
+  }
+  function stop() {
+    if (playing) saveFlight()
+    ready?.()
+    ready = undefined
+    playing = false
+    pause(true)
+    renderer.setAnimationLoop(null)
+    replayStart = -1
+    void renderer.xr
+      .getSession()
+      ?.end()
+      .catch(() => {})
+    xr.reset()
+  }
+  async function start(id: number, session?: XRSession) {
+    if (playing) saveFlight()
+    if (session) {
+      await xr.enter(session)
+      session.addEventListener(
+        'end',
+        () => {
+          xr.reset()
+          resize()
+          if (playing) ui.menu()
+        },
+        { once: true },
+      )
+      session.addEventListener('visibilitychange', () => {
+        if (session.visibilityState !== 'visible' && playing) {
+          pause(true)
+          xr.show('Pausiert')
+        }
+      })
+    }
+    mission = new Mission(id)
+    cockpit.reset()
+    paused = true
+    playing = true
+    view(false)
+    xr.hide()
+    replayStart = -1
+    recorder = new Recorder()
+    records = recorder.frames
+    wasXR = isXR()
+    before = latest = undefined
+    pressed.clear()
+    buttonBrake = false
+    const { spawn } = missions[id]
+    mDown = stickDown = false
+    touchX = touchY = 0
+    Object.assign(input, neutral(), {
+      assist: prefs.assist,
+      gear: spawn === 'runway' || spawn === 'approach',
+      throttle: spawns[spawn][3],
+    })
+    power.value = String(input.throttle)
+    configure()
+    resize()
+    el('goal').textContent = missions[id].goal
+    const initialized = new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        ready = undefined
+        reject(Error('Zeitüberschreitung beim Laden von JSBSim'))
+      }, 20000)
+      ready = () => {
+        clearTimeout(timer)
+        resolve()
+      }
+    })
+    sim.reset(spawn)
+    sim.input(input)
+    await initialized
+    if (!playing || status.startsWith('Fehler'))
+      throw Error(status.startsWith('Fehler') ? status : 'Sitzung beendet')
+    last = performance.now()
+    lastHud = -1
+    frames = lateSeconds = 0
+    pause(false)
+    renderer.setAnimationLoop(render)
+  }
+  const key = (name: string) => Number(pressed.has(name))
+  window.addEventListener('keydown', (e) => {
+    if (!playing || paused || isXR() || e.repeat) return
+    pressed.add(e.code)
+    if (e.code === 'KeyG') act('gear')
+    if (e.code === 'KeyF') act('airbrake')
+    if (e.code === 'KeyL') act('landing')
+    if (e.code === 'KeyJ') act('position')
+    if (e.code === 'KeyV') act('restore')
+  })
+  window.addEventListener('keyup', (e) => pressed.delete(e.code))
+  window.addEventListener('blur', () => pressed.clear())
+  window.addEventListener('resize', resize)
+  const pointerRay = new T.Raycaster()
+  let pressedControl: T.Object3D | undefined
+  let pressX = 0,
+    pressY = 0
+  function aim(e: PointerEvent) {
+    if (ext || isXR() || !playing || paused) return
+    pointerRay.setFromCamera(
+      new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
+      camera,
+    )
+    return pointerRay.intersectObjects(cockpit.buttons, false)[0]?.object
+  }
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId)
+    pressX = e.clientX
+    pressY = e.clientY
+    pressedControl = aim(e)
+    mDown = true
+  }
+  canvas.onpointermove = (e) => {
+    if (!mDown) {
+      const target = aim(e)
+      canvas.style.cursor = target ? 'pointer' : ''
+      canvas.title = target?.userData.label ?? ''
+      return
+    }
+    if (pressedControl && Math.hypot(e.clientX - pressX, e.clientY - pressY) < 6) return
+    pressedControl = undefined
+    lookX -= e.movementX * 0.005
+    lookY = clamp(lookY + e.movementY * 0.005, -1.35, 1.35)
+  }
+  canvas.onpointerup = (e) => {
+    if (mDown && pressedControl && pressedControl === aim(e)) act(pressedControl.userData.action)
+    mDown = false
+    pressedControl = undefined
+  }
+  canvas.onpointercancel = () => {
+    mDown = false
+    pressedControl = undefined
+  }
+  canvas.onwheel = (event) => {
+    if (!ext || !playing || isXR()) return
+    event.preventDefault()
+    orbitDistance = clamp(orbitDistance * Math.exp(event.deltaY * 0.001), 9.6, 32)
+  }
+  canvas.ondblclick = () => view(ext)
+  const joy = el('joy')
+  joy.onpointerdown = (e) => {
+    stickDown = true
+    joy.setPointerCapture(e.pointerId)
+  }
+  joy.onpointermove = (e) => {
+    if (!stickDown) return
+    const rect = joy.getBoundingClientRect()
+    touchX = clamp((e.clientX - rect.x - 60) / 47, -1, 1)
+    touchY = clamp((e.clientY - rect.y - 60) / 47, -1, 1)
+    joy.firstElementChild!.setAttribute(
+      'style',
+      'transform:translate(' + touchX * 42 + 'px,' + touchY * 42 + 'px)',
+    )
+  }
+  joy.onpointerup = joy.onpointercancel = () => {
+    touchX = touchY = 0
+    stickDown = false
+    joy.firstElementChild!.removeAttribute('style')
+  }
+  el('gear').onclick = () => act('gear')
+  el('brake').onpointerdown = () => (buttonBrake = true)
+  el('brake').onpointerup = el('brake').onpointercancel = () => (buttonBrake = false)
+  power.oninput = () => (input.throttle = power.valueAsNumber)
+  function controls(dt: number, frame?: XRFrame) {
+    input.pitch = key('ArrowDown') - key('ArrowUp') + touchY
+    input.roll = key('ArrowRight') - key('ArrowLeft') + key('KeyD') - key('KeyA') + touchX
+    input.yaw = key('KeyE') - key('KeyQ')
+    input.throttle += dt * (key('KeyW') - key('KeyS')) * 0.55
+    input.brakes = pressed.has('KeyB') || buttonBrake
+    if (frame) xr.update(frame, input, dt)
+    canvas.dataset.power = String(Math.round(input.throttle * 100))
+    if (paused) return
+    input.throttle = clamp(input.throttle, 0, 1)
+    for (const k of ['pitch', 'roll', 'yaw'] as const)
+      input[k] = clamp(input[k] * prefs.sensitivity, -1, 1)
+    power.value = String(input.throttle)
+    sim.input(input)
+  }
+  function replay() {
+    if (records.length < 2) return false
+    priorView = ext
+    view(true)
+    replayIndex = 0
+    replayStart = performance.now()
+    return true
+  }
+  function endReplay() {
+    view(priorView)
+    replayStart = -1
+    ui.endReplay()
+  }
+  let last = 0,
+    lastHud = -1,
+    frames = 0,
+    lateSeconds = 0
+  function render(time: number, frame?: XRFrame) {
+    if (!playing || !latest || (paused && replayStart < 0 && !isXR())) return
+    const now = performance.now(),
+      interval = (now - last) / 1000,
+      dt = clamp(interval, 0, 0.1)
+    last = now
+    controls(dt, frame)
+    let s = latest
+    if (replayStart >= 0) {
+      const t = records[0].time + (now - replayStart) / 1000
+      while (replayIndex + 1 < records.length && records[replayIndex + 1].time < t) replayIndex++
+      if (replayIndex === records.length - 1) {
+        endReplay()
+        return
+      }
+      const a = records[replayIndex],
+        b = records[replayIndex + 1]
+      s = mix(a, b, (t - a.time) / (b.time - a.time))
+    } else if (before && !paused)
+      s = mix(
+        before,
+        latest,
+        clamp((now - received) / Math.max(1, (latest.time - before.time) * 1000), 0, 1),
+      )
+    world.update(s.x, s.y, s.z, s.time)
+    rig.rotation.set(s.pitch, -s.heading, -s.roll, 'YXZ')
+    rig.position.copy(pilotEye).applyQuaternion(rig.quaternion)
+    if (!isXR()) {
+      camera.position.set(0, 0, 0)
+      if (ext) {
+        camera.rotation.set(-lookY, lookX, 0, 'YXZ')
+        camera.translateZ(orbitDistance / Math.min(1, camera.aspect / 1.22))
+        camera.position.sub(pilotEye)
+        camera.position.z -= 0.87
+        camera.position.y += 0.44
+      } else camera.rotation.set(-0.16 - lookY, lookX, 0, 'YXZ')
+    }
+    const { switches, night } = cockpit.controls
+    plane.lighting(night, switches.position, switches.landing && s.gearPosition >= 0.95)
+    illuminate(s, switches.landing, night)
+    plane.update(s)
+    if (!ext && (Math.abs(s.time - lastHud) >= 0.033 || lastHud < 0)) {
+      cockpit.update(s, input)
+      lastHud = s.time
+    }
+    const target = mission.target
+    ring.visible = !!target
+    if (target) {
+      ring.position.set(target[0] - s.x, target[1] - s.y, target[2] - s.z)
+      ring.scale.setScalar(mission.id === 3 ? 160 : 290)
+      ring.lookAt(0, 0, 0)
+    }
+    if (!paused) audio.update(s, isXR() ? camera.rotation.y + xr.space.rotation.y : lookX)
+    if (isXR() && frames % 10 === 0) {
+      const course =
+        (Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) % 360
+      guidance(
+        target
+          ? 'RING ' +
+              (mission.index + 1) +
+              ' · ' +
+              course +
+              '° · ' +
+              (ring.position.length() / 1000).toFixed(1) +
+              ' KM'
+          : mission.touchdown !== null
+            ? 'X · BREMSEN'
+            : missions[mission.id].name.toUpperCase() + ' · ' + Math.round(input.throttle * 100) + '%',
+      )
+    }
+    if (!isXR() && (frames % 5 === 0 || replayStart >= 0)) {
+      const deg = (Math.round((s.heading * 180) / Math.PI) + 360) % 360
+      el('telemetry').textContent = [
+        Math.round(s.speed * 1.94384) + ' kt',
+        Math.round(s.y * 3.28084) + ' ft',
+        'HDG ' + String(deg).padStart(3, '0') + '°',
+        'Schub ' + Math.round(input.throttle * 100) + '%',
+        s.gear ? 'Gear ↓' : 'Gear ↑',
+        input.airbrake ? 'Luftbremse' : '',
+        input.brakes ? 'Bremse' : '',
+      ]
+        .filter(Boolean)
+        .join('   ·   ')
+      el('goal').textContent =
+        replayStart >= 0
+          ? 'Wiederholung · Esc zum Beenden'
+          : target
+            ? 'Ring ' +
+              (mission.index + 1) +
+              ' / ' +
+              mission.points.length +
+              ' · ' +
+              (ring.position.length() / 1000).toFixed(1) +
+              ' km · Kurs ' +
+              ((Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) %
+                360) +
+              '°'
+            : mission.touchdown !== null
+              ? 'Bremse mit B bis zum Stillstand'
+              : missions[mission.id].goal
+    }
+    renderer.render(scene, camera)
+    frames++
+    if (paused) return
+    const info = renderer.info.render
+    const mark = recorder.sample(now, interval, s.time, info.calls, info.triangles)
+    if (mark) {
+      el('stats').textContent =
+        status +
+        '\n' +
+        mark.fps +
+        ' FPS · ' +
+        mark.drawCalls +
+        ' Draw Calls\n' +
+        mark.triangles +
+        ' Dreiecke · ' +
+        mark.overBudget +
+        ' Frames > 13,89 ms'
+      lateSeconds = mark.fps < 67 ? lateSeconds + 1 : 0
+      if (isXR() && lateSeconds === 3) world.thin()
+    }
+  }
+  return { start, pause, stop, configure, xr: isXR, camera: () => view(!ext), replay, endReplay }
+}

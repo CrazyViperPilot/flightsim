@@ -1,0 +1,570 @@
+"""Generate the VIPER single-seat jet. Blender axes are intentionally glTF axes.
+All distances in metres from the aircraft datum. +X right, +Y up, -Z forward.
+The pilot eye is (0, 0.94, -3.65). Texture coordinates match livery.mjs.
+"""
+import bpy
+import math
+import os
+from math import sin, cos, pi, tau
+from mathutils import Vector
+
+bpy.ops.object.select_all(action="SELECT")
+bpy.ops.object.delete(use_global=False)
+collection = bpy.context.collection
+
+
+def material(name, color, metallic=0.1, roughness=0.47):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    p = m.node_tree.nodes.get('Principled BSDF')
+    p.inputs['Base Color'].default_value = (*color, 1)
+    p.inputs['Metallic'].default_value = metallic
+    p.inputs['Roughness'].default_value = roughness
+    return m
+
+
+skin = material('Airframe', (1, 1, 1), .19, .49)
+tex = skin.node_tree.nodes.new('ShaderNodeTexImage')
+tex.image = bpy.data.images.load(os.path.abspath('.cache/livery.png'))
+skin.node_tree.links.new(tex.outputs['Color'], skin.node_tree.nodes.get('Principled BSDF').inputs['Base Color'])
+# Blender's glTF exporter recognises separate RGB and normal nodes, and uses
+# the glTF Material Output group for occlusion. Pack both maps in the master.
+tree=skin.node_tree
+bsdf=tree.nodes.get('Principled BSDF')
+def data_image(file, y):
+    img=tree.nodes.new('ShaderNodeTexImage')
+    img.image=bpy.data.images.load(os.path.abspath('.cache/'+file+'.png'))
+    img.image.colorspace_settings.name='Non-Color'
+    img.image.pack()
+    img.location=(-945,y)
+    return img
+tex.location=(-945,620)
+normals=data_image('panels-normal',-140)
+orm=data_image('panels-orm',245)
+mapping=tree.nodes.new('ShaderNodeNormalMap')
+mapping.inputs['Strength'].default_value=.49
+mapping.location=(-455,-230)
+tree.links.new(normals.outputs['Color'],mapping.inputs['Color'])
+tree.links.new(mapping.outputs['Normal'],bsdf.inputs['Normal'])
+split=tree.nodes.new('ShaderNodeSeparateColor')
+split.location=(-604,245)
+tree.links.new(orm.outputs['Color'],split.inputs['Color'])
+tree.links.new(split.outputs[1],bsdf.inputs['Roughness'])
+tree.links.new(split.outputs[2],bsdf.inputs['Metallic'])
+ao=bpy.data.node_groups.new('glTF Material Output','ShaderNodeTree')
+ao.interface.new_socket(name='Occlusion',in_out='INPUT',socket_type='NodeSocketFloat')
+group=tree.nodes.new('ShaderNodeGroup')
+group.location=(-386,457)
+group.node_tree=ao
+tree.links.new(split.outputs[0],group.inputs['Occlusion'])
+
+light = material('Air superiority grey', (.335, .395, .435))
+nose = material('Radome', (.155, .183, .203), .12, .57)
+trim = material('Dark trim', (.044, .058, .073), .32, .42)
+seal = material('Gaskets', (.011, .017, .024), 0, .74)
+shadow = material('Cavity', (.002, .003, .005), 0, 1)
+glass = material('Canopy glass', (.128, .18, .19), .36, .12)
+glass.node_tree.nodes.get('Principled BSDF').inputs['Alpha'].default_value = .54
+glass.surface_render_method = 'BLENDED'
+steel = material('Actuators', (.57, .61, .65), .58, .24)
+titanium = material('Hot titanium', (.24, .219, .2), .64, .37)
+petal = material('Petal edges', (.097, .099, .111), .52, .33)
+white = material('Pale ceramic', (.66, .7, .69), .12, .48)
+amber = material('Orange trim', (.86, .136, .02))
+green = material('Starboard beacon', (.01, .86, .23))
+red = material('Port beacon', (.98, .02, .014))
+rubber = material('Tyres', (.012, .015, .018), 0, .86)
+
+
+def uv(point, mapping):
+    x, y, z = point
+    if mapping == 'fin':
+        a = (z - 2) * 145
+        u, v = (890 + a if x < 0 else 2026 - a), 506 - y * 145
+    elif mapping == 'body':
+        u = 956 + abs(math.atan2(x, y)) * 300
+        v = 540 + (z + 9.1) * 97.5
+    else:
+        u, v = 12 + abs(x) * 160, 680 + z * 160
+    return u / 2048, 1 - max(1, v) / 2048
+
+
+def mesh(name, verts, faces, mat, smooth=False, mapping='wing'):
+    data = bpy.data.meshes.new(name)
+    data.from_pydata(verts, [], faces)
+    data.materials.append(mat)
+    if mat == skin:
+        layer = data.uv_layers.new(name='Atlas')
+        for loop in data.loops:
+            layer.data[loop.index].uv = uv(verts[loop.vertex_index], mapping)
+        if mapping=='fin':
+            for face in list(data.polygons)[2:]:
+                for i in face.loop_indices:
+                    layer.data[i].uv = (1215/2048,1-109/2048)
+    for p in data.polygons:
+        p.use_smooth = smooth and len(p.vertices) <= 4
+    obj = bpy.data.objects.new(name, data)
+    collection.objects.link(obj)
+    return obj
+
+
+def node(name, pivot):
+    obj = bpy.data.objects.new(name, None)
+    collection.objects.link(obj)
+    obj.location = pivot
+    return obj
+
+
+def attach(parent, child):
+    # All parts are authored in datum coordinates before moving to a hinge.
+    child.parent = parent
+    child.location -= parent.location
+    return child
+
+
+def rings(name, rows, mat, caps=True, inward=False, mapping='body'):
+    n = len(rows[0])
+    faces = []
+    for j in range(len(rows)-1):
+        for i in range(n):
+            a, b = j*n+i, j*n+(i+1)%n
+            faces.append((a, b, b+n, a+n))
+    if caps:
+        faces.extend([tuple(reversed(range(n))), tuple(range((len(rows)-1)*n, len(rows)*n))])
+    if inward:
+        faces = [f[::-1] for f in faces]
+    return mesh(name, sum(rows, []), faces, mat, True, mapping)
+
+
+def loft(name, sections, mat, n=32, offset=0, caps=True, inward=False, mapping='body'):
+    rows = []
+    for z, rx, ry, cy in sections:
+        rows.append([(offset+rx*cos(i*tau/n), cy+ry*sin(i*tau/n), z) for i in range(n)])
+    return rings(name, rows, mat, caps, inward, mapping)
+
+
+def rod(name, a, b, r, mat, count=10, r2=None):
+    v, w = Vector(a), Vector(b)
+    d = (w-v).normalized()
+    u = d.orthogonal().normalized()
+    q = d.cross(u)
+    rows = [[tuple(c + radius*(cos(i*tau/count)*u + sin(i*tau/count)*q)) for i in range(count)]
+            for c, radius in [(v, r), (w, r if r2 is None else r2)]]
+    return rings(name, rows, mat)
+
+
+def egg(name, loc, scale, mat, n=24):
+    x, y, z = loc
+    a, b, c = scale
+    return loft(name, [(z+c*sin(t*pi/16), a*cos(t*pi/16), b*cos(t*pi/16), y)
+                        for t in [-7.98, *range(-7, 8), 7.98]], mat, n, x)
+
+
+def slab(name, pts, delta, mat=skin, mapping='wing'):
+    # pts define an outside polygon. Build the rear and the connecting edges.
+    d = Vector(delta)
+    n = len(pts)
+    if (Vector(pts[1])-Vector(pts[0])).cross(Vector(pts[2])-Vector(pts[0])).dot(d) > 0:
+        pts = pts[::-1]
+    verts = pts + [tuple(Vector(p)+d) for p in pts]
+    faces = [tuple(range(n)), tuple(reversed(range(n, 2*n)))]
+    for i in range(n):
+        j = (i+1)%n
+        faces.append((i, i+n, j+n, j))
+    return mesh(name, verts, faces, mat, False, mapping)
+
+
+def block(name, x, y, z, w, h, depth, mat):
+    return slab(name, [(x+i*w/2, y+h/2, z+j*depth/2) for i,j in [(-1,-1),(1,-1),(1,1),(-1,1)]], (0,-h,0), mat)
+
+
+# Continuous main pressure shell with a drooped nose cone, faired upper spine
+# and a circular aft engine bay. The intake duct and wing gloves overlap below.
+loft('Fuselage', [
+    (-6.22,.479,.457,-.086),(-5.86,.519,.487,-.062),(-5.41,.577,.517,-.022),
+    (-4.65,.636,.568,.018),(-3.9,.68,.576,.043),(-3.22,.735,.598,.045),
+    (-2.5,.776,.632,.058),(-1.85,.814,.71,.043),(-1.1,.867,.778,.014),
+    (-.15,.881,.798,0),(.72,.862,.796,0),(1.6,.824,.793,0),
+    (2.34,.788,.746,0),(3.36,.706,.694,-.012),(3.99,.659,.653,-.018),
+    (4.72,.617,.619,-.028),(4.92,.596,.597,-.032)],skin,48)
+loft('Radome',[(-8.58,.039,.037,-.226),(-8.33,.115,.112,-.21),(-7.91,.222,.218,-.19),
+               (-7.27,.351,.344,-.152),(-6.75,.428,.415,-.12),(-6.21,.48,.458,-.086)],nose)
+loft('Radome gasket',[(-6.246,.48,.46,-.086),(-6.2,.485,.463,-.084)],trim)
+rod('Radome probe',(0,-.226,-9.04),(0,-.226,-8.535),.009,steel,10,.037)
+for s in [-1,1]:
+    rod('Fuselage pitot',(s*.525,-.09,-5.80),(s*.602,-.07,-6.14),.033,steel,8,.01)
+    rod('Fuselage strip',(s*.568,.13,-5.16),(s*.676,.163,-3.66),.016,light)
+loft('Fuselage spine',[(-2.78,.41,.26,.56),(-2.12,.496,.248,.592),(-1.31,.418,.189,.662),
+                       (-.2,.357,.14,.705),(1.02,.29,.118,.709),(2.65,.235,.09,.665)],skin,24,mapping='wing')
+# Single bubble with a cut lower rim, recessed tub, a seat, helmet and visor.
+canopy_sections = [(-5.31,.06,.03,.478),(-5.07,.277,.167,.49),(-4.65,.425,.443,.51),
+                   (-4.19,.505,.654,.51),(-3.74,.531,.768,.504),(-3.28,.523,.79,.505),
+                   (-2.9,.499,.754,.525),(-2.46,.47,.647,.551),(-2.08,.424,.477,.591),
+                   (-1.71,.346,.30,.638),(-1.4,.225,.124,.691),(-1.19,.062,.025,.75)]
+rows=[]
+for z,rx,h,y in canopy_sections:
+    rows.append([(rx*cos(i*pi/24),y+h*sin(i*pi/24),z) for i in range(25)])
+bubble=mesh('Canopy',sum(rows,[]),[(25*j+i,25*j+i+1,25*(j+1)+i+1,25*(j+1)+i)
+              for j in range(len(rows)-1) for i in range(24)],glass,True)
+for j in range(len(rows)-1):
+    for i in [0,-1]:
+        rod('Canopy sill',rows[j][i],rows[j+1][i],.048,trim)
+for j in [7,10]:
+    for i in range(24):
+        rod('Canopy frame',rows[j][i],rows[j][i+1],.031 if j==7 else .015,trim,6)
+egg('Canopy tub',(0,.571,-3.39),(.49,.12,1.65),seal)
+block('Canopy seat',0,.809,-3.35,.446,.66,.23,trim)
+block('Canopy headrest',0,1.012,-3.383,.31,.327,.218,seal)
+egg('Canopy shoulder',(0,.742,-3.65),(.274,.17,.19),trim)
+egg('Canopy helmet',(0,.977,-3.691),(.146,.17,.17),white)
+egg('Canopy visor',(0,.998,-3.765),(.149,.091,.131),seal)
+egg('Canopy mask',(0,.909,-3.814),(.079,.081,.097),trim)
+for s in [-1,1]:
+    rod('Canopy harness',(s*.181,.884,-3.56),(s*.125,.637,-3.817),.033,light)
+    rod('Canopy hoop',(s*.172,1.13,-3.385),(s*.172,.865,-3.42),.016,amber)
+block('Canopy glare shield',0,.641,-4.58,.574,.182,.479,seal)
+
+# D-shaped ventral intake. A continuous rolled rim returns inside a tapered duct.
+def mouth(z,w,h,y):
+    return [(w*cos(i*tau/40), y + h*sin(i*tau/40)*(1 if i>=20 else .41),z) for i in range(40)]
+rings('Intake body',[mouth(*dims) for dims in [
+    (-3.27,.641,.563,-.485),(-3.20,.673,.602,-.482),(-2.92,.686,.623,-.462),
+    (-2.16,.71,.624,-.439),(-1.24,.76,.586,-.405),(.1,.781,.532,-.36),
+    (1.13,.711,.458,-.323),(2.0,.62,.361,-.287)]],light,True)
+rings('Intake lip',[mouth(*dims) for dims in [(-3.27,.641,.563,-.485),(-3.292,.62,.542,-.485),
+    (-3.27,.593,.519,-.485),(-3.18,.582,.51,-.482)]],nose,False)
+rings('Intake tunnel',[mouth(*dims) for dims in [(-3.183,.584,.512,-.482),(-2.8,.558,.486,-.468),
+    (-2.52,.507,.456,-.45)]],seal,False,True)
+rings('Intake darkness',[mouth(-2.559,.54,.49,-.45),mouth(-2.51,.54,.49,-.45)],shadow)
+rod('Intake splitter',(0,-.264,-3.213),(0,-.992,-3.186),.018,light,8)
+
+# Airfoil strips run chordwise through each span station. The rounded leading
+# edge, camber and taper are geometric, so they also read at low viewing angles.
+def foil(name, stations, side, mat=skin):
+    profile=[(0,0),(.018,.28),(.075,.43),(.235,.52),(.47,.44),(.78,.28),(1,.12),
+             (1,-.12),(.78,-.20),(.47,-.35),(.235,-.48),(.075,-.415),(.018,-.255)]
+    rows = [[(side*x,cy+y*t,a+u*(b-a)) for u,y in profile] for x,a,b,cy,t in stations]
+    return rings(name, rows, mat, True, side<0, 'wing')
+
+
+for side,tag in [(-1,'L'),(1,'R')]:
+    s=side
+    # Long chines under the canopy blend into the wing root and aft shoulders.
+    foil('Extension',[(.47,-4.62,3.54,.128,.44),(.76,-3.47,3.95,.144,.33),
+        (1.016,-2.45,4.27,.122,.27),(1.24,-1.80,4.18,.093,.214),
+        (1.48,-1.345,2.52,.083,.162),(1.96,-.836,2.5,.075,.119)],s)
+    loft('Fairing',[(-2.51,.03,.021,.081),(-1.28,.302,.328,.017),(.79,.354,.416,-.056),
+        (2.43,.322,.357,-.064),(3.43,.267,.265,-.023),(4.42,.209,.179,.01),
+        (4.72,.197,.128,.021)],skin,20,s*.916,mapping='wing')
+    foil('Wing',[(.742,-1.948,2.519,.088,.297),(1.33,-1.511,2.519,.073,.214),
+        (2.55,-.481,2.519,.033,.146),(3.75,.532,2.519,.008,.102),
+        (4.922,1.52,2.519,-.012,.067)],s)
+    # A thin, separate leading edge and the wingtip guide rails.
+    rod('Slat lip',(s*1.35,.072,-1.494),(s*4.92,-.012,1.52),.029,light,8,.014)
+    rod('Rail',(s*4.943,-.013,1.05),(s*4.943,-.013,3.073),.047,trim,10,.038)
+    block('Rail pad',s*4.929,-.014,2.09,.102,.104,1.56,light)
+    rod('Lamp',(s*4.981,.008,1.29),(s*4.981,.008,1.57),.037,green if s>0 else red)
+    rod('Rail nose',(s*4.943,-.013,.928),(s*4.943,-.013,1.051),.015,nose,8,.047)
+    flap=foil('Flaperon blade',[(1.266,2.53,3.302,.069,.112),(3.7,2.53,2.977,.008,.085),
+                                (4.91,2.53,2.814,-.013,.052)],s)
+    attach(node('Flaperon_'+tag,(s*1.266,.069,2.53)),flap)
+    for x in [1.73,3.16,4.35]:
+        rod('Actuator',(s*x,.013-.021*x,2.285),(s*x,.013-.021*x,2.77),.041,trim,10,.012)
+    tail=foil('Stabilizer blade',[(1.117,3.123,5.448,.014,.158),(1.469,3.42,5.589,-.028,.137),
+        (2.784,4.491,5.998,-.21,.074),(2.912,4.601,5.121,-.226,.054)],s)
+    attach(node('Stabilizer_'+tag,(s*1.138,0,4.349)),tail)
+    # Split speed brakes open like clamshells on each side of the nozzle.
+    for sign,part in [(1,'Speedbrake_'),(-1,'LowerBrake_')]:
+        hinge=node(part+tag,(s*.903,.018,4.683))
+        attach(hinge,slab('Brake leaf',[(s*.69,.019+.113*sign,4.665),(s*1.12,.019+.107*sign,4.665),
+            (s*1.049,.019+.042*sign,5.731),(s*.738,.019+.055*sign,5.634)],(0,-sign*.04,0)))
+    # Ventrals outboard of the engine and small static discharge wicks.
+    slab('Ventral',[(s*.741,-.284,2.305),(s*.87,-.261,3.385),(s*1.096,-1.061,4.062),
+                     (s*1.021,-1.094,3.68)],(s*.044,0,0),nose)
+    for x in [3.74,4.31,4.69]:
+        z=3.302-(x-1.266)*.134
+        rod('Static wick',(s*x,0,z-.023),(s*x,0,z+.171),.007,seal,5,.004)
+
+# Dorsal fairing, single swept fin and inset rudder.
+loft('Fin fillet',[(1.02,.04,.031,.789),(1.56,.156,.121,.81),(2.35,.251,.251,.823),
+                    (3.15,.252,.272,.809),(4.59,.208,.266,.673),(5.47,.138,.187,.546)],
+                    skin,24,mapping='wing')
+def upright(name, half):
+    # One closed tapered solid. Each side samples its own readable tail code.
+    vertices=[(s*x,y,z) for s in (-1,1) for x,y,z in half]
+    faces=[(0,1,2,3),(7,6,5,4)] + [(i,i+4,(i+1)%4+4,(i+1)%4) for i in range(4)]
+    return mesh(name,vertices,[f[::-1] for f in faces],skin,False,'fin')
+
+upright('Fin',[(.112,.69,2.073),(.042,3.15,4.033),(.042,3.15,4.981),(.112,.69,4.981)])
+rudder=node('Rudder',(0,.82,4.996))
+attach(rudder,upright('Rudder skin',[(.082,.752,4.998),(.036,3.09,4.998),
+    (.017,3.09,5.293),(.023,.752,5.553)]))
+rod('Fin cap',(0,3.15,3.957),(0,3.15,5.315),.052,trim,14,.044)
+rod('Tail marker',(0,3.15,5.314),(0,3.15,5.396),.041,white)
+for s in [-1,1]:
+    rod('Fin sensor',(s*.115,.963,2.468),(s*.19,.963,3.523),.048,light,10,.056)
+    for z in [2.67,3.38,4.08,4.82]:
+        rod('Fin fastener',(s*.211,.827,z),(s*.223,.827,z),.023,trim)
+# Concentric nozzle, overlapping individual petals and a recessed turbine face.
+loft('Exhaust collar',[(4.80,.626,.626,-.032),(4.925,.621,.621,-.032),
+    (5.127,.635,.635,-.032),(5.296,.602,.602,-.032)],titanium,48,caps=False)
+for z,r in [(4.827,.628),(4.911,.63),(5.16,.644)]:
+    loft('Nozzle band',[(z,r,r,-.032),(z+.047,r,r,-.032)],petal,48,caps=False)
+loft('Exhaust recess',[(4.99,.53,.53,-.032),(5.46,.501,.501,-.032),(5.921,.443,.443,-.032)],
+     seal,48,caps=False,inward=True)
+loft('Nozzle core',[(4.98,.54,.54,-.032),(5.04,.54,.54,-.032)],shadow,40)
+for i in range(24):
+    a=tau*i/24
+    def polar(theta,r,z):
+        return (r*cos(theta),r*sin(theta)-.032,z)
+    q=tau/24
+    for j in [0,1]:
+        t=a+j*q*.50
+        pts=[polar(t,.638,5.17),polar(t+q*.5,.638,5.17),
+             polar(t+q*.43,.48,5.899),polar(t-.07*q,.48,5.899)]
+        slab('Ceramic petals',pts,(-.035*cos(t),-.035*sin(t),0),titanium if j else petal)
+    rod('Nozzle link',polar(a,.641,5.185),polar(a,.584,5.523),.014,steel,6,.007)
+    rod('Burner vane',polar(a,.111,5.059),polar(a+.17,.481,5.05),.012,petal,5)
+for z in [5.188,5.32,5.481,5.645,5.785]:
+    r=.536-(z-5)*.117
+    loft('Ceramic rib',[(z,r,r,-.032),(z+.029,r,r,-.032)],petal,40,caps=False,inward=True)
+
+# Keep the hinge ring fixed while the exit diameter changes. A shared
+# shape key preserves the seams between overlapping leaves and the liner.
+nozzle=node('Nozzle',(0,0,0))
+for ob in list(collection.objects):
+    if not ob.name.startswith(('Ceramic petals','Ceramic rib','Nozzle link','Exhaust recess')):
+        continue
+    attach(nozzle,ob)
+    ob.shape_key_add(name='Basis')
+    key=ob.shape_key_add(name='Aperture')
+    for point in key.data:
+        x,y,z=point.co
+        blend=max(0,min(1,(z-5.17)/.729))
+        factor=1+.206*blend
+        point.co=(x*factor,(y+.032)*factor-.032,z-.011*blend)
+
+# Cut actual recesses into the duct and airframe. The temporary caps at the
+# mouth keep the cutter watertight and are removed after the Boolean pass.
+import bmesh
+def recess(target, cutter):
+    bpy.context.view_layer.objects.active=target
+    mod=target.modifiers.new('Wheel well','BOOLEAN')
+    mod.operation='DIFFERENCE'
+    mod.object=cutter
+    mod.solver='EXACT'
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+
+duct=bpy.data.objects['Intake body']
+for side in [-1,0,1]:
+    box=block('Temporary volume',side*.586,-1.06 if side else -1.26,
+              -.018 if side else -2.146, .79 if side else .423,
+              1.75 if side else 1.45, 1.86 if side else 1.335,seal)
+    recess(duct,box)
+    if side:
+        recess(bpy.data.objects['Fuselage'],box)
+        for obj in list(collection.objects):
+            if obj.name.startswith('Fairing'):
+                recess(obj,box)
+    bpy.data.objects.remove(box,do_unlink=True)
+bm=bmesh.new()
+bm.from_mesh(duct.data)
+bmesh.ops.delete(bm,geom=[f for f in bm.faces if all(abs(v.co.z+3.27)<.0001 for v in f.verts)],context='FACES')
+bm.to_mesh(duct.data)
+bm.free()
+
+# Each door has its own bearing. The panel exterior follows the local curvature
+# of the belly. Hinges are stored deployed to make the static GLB inspectable.
+def panel_patch(parent, name, rows, material, thickness):
+    count=len(rows[0])
+    faces=[]
+    for j in range(len(rows)-1):
+        for i in range(count-1):
+            a=j*count+i
+            faces.append((a,a+count,a+count+1,a+1))
+    ob=mesh(name,sum(rows,[]),faces,material,True)
+    bpy.context.view_layer.objects.active=ob
+    mod=ob.modifiers.new('Panel gauge','SOLIDIFY')
+    mod.thickness=thickness
+    mod.offset=0
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    attach(parent,ob)
+
+def inner(point, depth=.026):
+    x,y,z=point
+    return (x,y+depth,z)
+
+def link(parent, a, b, radius, finish, count=10):
+    return attach(parent,rod('Gear hardware',a,b,radius,finish,count))
+
+for name,s,z in [('NoseGear',0,-2.61),('LeftMainGear',-1,.802),('RightMainGear',1,.802)]:
+    x=s*1.219
+    axle=-1.356 if s else -1.454
+    pivot=(s*.629,-.315 if s else -.677,z)
+    gear=node(name,pivot)
+    ident='L' if s<0 else 'R' if s else 'N'
+    a='_'+ident
+    # Telescoping oleo, steering yoke and spinning hub are independent.
+    piston=node('Piston'+a,(x,axle,z))
+    wheel=node('Wheel'+a,(x,axle,z))
+    r=.337 if s else .251
+    width=.106 if s else .082
+    legTop= (x,axle+.517 if s else axle+.435,z)
+    link(gear,pivot,legTop,.080,white,14)
+    link(gear,legTop,(x,axle+.321,z),.075,light,14)
+    link(gear,(x,axle+.356,z),(x,axle+.323,z),.081,trim,14)
+    link(piston,(x,axle+.160,z),(x,axle+.41,z),.045,steel,14)
+    for k in [-1,1]:
+        # Parallel cheeks run either side of the tyre instead of through it.
+        dx=x+k*(width+.035)
+        link(piston,(x,axle+.385,z),(dx,axle+.305,z-.022),.032,white)
+        link(piston,(dx,axle+.305,z-.022),(dx,axle,z),.032,white)
+        link(piston,(dx,axle,z),(x,axle,z),.048,steel)
+    if s:
+        link(gear,(s*.481,-.31,z-.56),(s*.973,-.648,z-.138),.046,white)
+        link(gear,(s*.973,-.648,z-.138),legTop,.034,steel)
+        link(gear,(s*.89,-.30,z-.086),legTop,.027,trim)
+        for joint in [legTop,(s*.973,-.648,z-.138)]:
+            jx,jy,jz=joint
+            link(gear,(jx-.058,jy,jz),(jx+.058,jy,jz),.06,steel)
+        # Hydraulic return line and the wheel brake disc.
+        link(gear,(s*.752,-.463,z+.064),(x,axle+.345,z+.085),.014,seal,8)
+        link(piston,(x-s*.112,axle,z),(x-s*.131,axle,z),.171,titanium,24)
+        attach(piston,block('Caliper',x-s*.138,axle+.085,z+.097,.043,.115,.063,trim))
+    else:
+        link(gear,(0,-.619,z+.48),(0,-.878,z+.184),.043,white)
+        link(gear,(0,-.878,z+.184),(0,-1.047,z),.026,steel)
+        attach(gear,block('Nose lamp housing',0,-1.091,z-.075,.193,.114,.068,trim))
+        for l in [-1,1]:
+            link(gear,(l*.046,-1.091,z-.109),(l*.046,-1.091,z-.118),.038,white,16)
+    # Torus section with circumferential tread channels and bead shoulders.
+    rows=[]
+    for fraction,rad in [(-1,.50),(-1,.75),(-.88,.925),(-.68,.993),(-.36,1),(-.32,.972),
+                         (-.26,1),(-.038,1),(0,.973),(.038,1),(.26,1),(.32,.972),
+                         (.36,1),(.68,.993),(.88,.925),(1,.75),(1,.50)]:
+        rows.append([(x+fraction*width,axle+r*rad*cos(tau*i/32),z+r*rad*sin(tau*i/32)) for i in range(32)])
+    attach(wheel,rings('Wheel tyre',rows,rubber))
+    for radius,depth,finish in [(.57,1.012,white),(.471,1.03,trim),(.265,1.044,steel),(.108,1.06,white)]:
+        link(wheel,(x-width*depth,axle,z),(x+width*depth,axle,z),radius*r,finish,24)
+    for i in range(8):
+        dy,dz=cos(tau*i/8),sin(tau*i/8)
+        for k in [-1,1]:
+            dx=x+k*width*1.034
+            link(wheel,(dx,axle+.229*r*dy,z+.229*r*dz),(dx,axle+.484*r*dy,z+.484*r*dz),.017,white,6)
+            link(wheel,(dx,axle+.19*r*dy,z+.19*r*dz),(dx+.01*k,axle+.19*r*dy,z+.19*r*dz),.009,trim,6)
+    for k in [-1,1]:
+        attach(wheel,block('Balance mark',x+width*k,axle+.702*r,z,.006,.062,.025,amber))
+    attach(piston,wheel)
+    attach(gear,piston)
+    # Recessed bay liners, conduit runs, hydraulic lines and structural ribs.
+    bx=s*.586
+    bz=-.018 if s else -2.146
+    h=-.247 if s else -.60
+    w=.789 if s else .421
+    length=1.862 if s else 1.337
+    block('Well liner',bx,h,bz,w,.037,length,seal)
+    for k in [-1,1]:
+        block('Bay sill',bx+k*(w/2-.022),h-.058,bz,.038,.136,length,light)
+        rod('Conduit',(bx+k*.245*w,h-.049,bz-length*.45),(bx+k*.245*w,h-.049,bz+length*.45),.02,steel)
+        # Inset side walls hide the overlapping cut surfaces of the duct,
+        # wing fairings and fuselage. Leave clearance for the folded tyres.
+        wall_height=.395 if not s else .495 if k==-s else .146
+        block('Bay wall',bx+k*(w/2-.006),h-wall_height/2,bz,.01,wall_height,length-.01,trim)
+    for i in range(6):
+        block('Well rib',bx,h-.048,bz+length*(i/6-.427),w-.05,.084,.026,light)
+    for i in [-1,0,1]:
+        rod('Service line',(bx+i*.042,h-.106,bz-length*.47),(bx+i*.042,h-.106,bz+length*.47),.011,amber if i==0 else trim,8)
+    if s:
+        # Inboard hinges, with narrow hinged edge strips on the outer fairing.
+        door=node('Door'+a,(s*.186,-.882,bz))
+        def outer(u,t):
+            return (s*(.184+.809*u),-.995+.19*t+(.12*u+.454*u*u)*(1-.31*t),bz+length*(t-.5))
+        # End bulkheads close the wedge between the curved door and the
+        # straight Boolean cut. Keep them just inside the bay to avoid flicker.
+        for end in [0,1]:
+            pts=[]
+            for j in range(13):
+                ex,ey,ez=outer(.02+.96*j/12,end)
+                ez+=.009 if end==0 else -.009
+                pts.extend([(ex,h,ez),(ex,ey+.016,ez)])
+            mesh('Well bulkhead',pts,[(j,j+1,j+3,j+2) for j in range(0,24,2)],trim)
+        def curve(u,t):
+            return outer(u*.645,t)
+        cover=node('OuterDoor'+a,outer(1,.5))
+        panel_patch(cover,'Outer panel',[[outer(.65+i*.35/5,j/5) for i in range(6)] for j in range(6)],light,.025)
+        for t in [.06,.4,.94]:
+            link(cover,inner(outer(.66,t),.038),inner(outer(.99,t),.038),.015,white,8)
+        cover.rotation_euler.z=s*.74
+        panel_patch(door,'Main door',[[curve(i/8,j/5) for i in range(9)] for j in range(6)],light,.025)
+        for j in [.05,.31,.68,.95]:
+            for i in range(5):
+                link(door,inner(curve(i/5,j),.036),inner(curve((i+1)/5,j),.036),.018,white,8)
+        for i in [.06,.46,.96]:
+            link(door,inner(curve(i,.035),.036),inner(curve(i,.965),.036),.019,trim,8)
+        for j in [.15,.78]:
+            link(door,inner(curve(.03,j)),inner(curve(.03,j+.1)),.029,steel)
+        door.rotation_euler.z=-s*1.993
+    else:
+        door=node('Door_N',(-.215,-1.036,bz))
+        def chin(u,t):
+            return (-.221+.442*u,-1.091+.092*t+.035*(2*u-1)**2,bz+length*(t-.5))
+        panel_patch(door,'Nose door',[[chin(i/6,j/4) for i in range(7)] for j in range(5)],light,.023)
+        for j in [.06,.35,.63,.94]:
+            link(door,inner(chin(.04,j)),inner(chin(.96,j)),.014,white,8)
+        for i in [.07,.93]:
+            link(door,inner(chin(i,.01)),inner(chin(i,.99)),.018,trim,8)
+        door.rotation_euler.z=-1.79
+
+# Save a native, editable Z-up master before batching for the browser.
+# Keep the hinge-local child transforms untouched when changing conventions.
+tex.image.pack()
+bpy.context.scene.unit_settings.system='METRIC'
+airframe=node('VIPER F-16A | 016',(0,0,0))
+for obj in list(collection.objects):
+    if not obj.parent and obj!=airframe:
+        obj.parent=airframe
+airframe.rotation_euler.x=pi/2
+bpy.ops.object.select_all(action='DESELECT')
+bpy.context.view_layer.objects.active=airframe
+for screen in bpy.data.screens:
+    for area in screen.areas:
+        if area.type=='VIEW_3D':
+            space=area.spaces.active
+            space.overlay.show_overlays=False
+            space.shading.color_type='TEXTURE'
+            space.region_3d.view_distance=21
+            space.region_3d.view_location=(0,1.3,0)
+            space.region_3d.view_rotation=Vector((-1,1,.54)).to_track_quat('Z','Y')
+bpy.context.preferences.filepaths.save_version=0
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('.cache/Viper-F16A.blend'),compress=True,copy=True)
+for obj in list(airframe.children):
+    obj.parent=None
+bpy.data.objects.remove(airframe,do_unlink=True)
+
+# Bake static geometry into one mesh per finish and visibility group. Keep each
+# pivot separate. Cockpit view hides the local body, pilot and glass only.
+bpy.context.view_layer.update()
+groups={}
+for obj in list(bpy.context.scene.objects):
+    if obj.type!='MESH': continue
+    local = obj.name.startswith(('Fuselage','Intake','Radome','Canopy','Well ','Bay ','Service line','Conduit'))
+    groups.setdefault((obj.parent,local,obj.data.materials[0].name),[]).append(obj)
+for (parent,local,finish),objects in groups.items():
+    bpy.ops.object.select_all(action='DESELECT')
+    for ob in objects: ob.select_set(True)
+    base=next((ob for ob in objects if ob.name=='Fuselage'),objects[0])
+    bpy.context.view_layer.objects.active=base
+    if len(objects)>1: bpy.ops.object.join()
+    if local and base.name!='Fuselage': base.name='Fuselage '+finish
+    if base.data.uv_layers:
+        # Keep the editable master intact. Tangent export needs triangles or quads.
+        bm=bmesh.new()
+        bm.from_mesh(base.data)
+        bmesh.ops.triangulate(bm,faces=[f for f in bm.faces if len(f.verts)>4])
+        bm.to_mesh(base.data)
+        bm.free()
+
+bpy.ops.object.select_all(action='SELECT')
+bpy.context.scene.unit_settings.system='METRIC'
+bpy.ops.export_scene.gltf(filepath=os.path.abspath('.cache/f16-raw.glb'),export_format='GLB',
+    export_image_format='AUTO',export_tangents=True,use_selection=True,export_apply=True,export_yup=False)

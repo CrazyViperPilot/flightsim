@@ -1,0 +1,135 @@
+# VIPER · F-16A
+
+Spielbarer Singleplayer-Prototyp für den Desktop und WebXR auf der Meta Quest 3. WebGL2 und JavaScript müssen aktiv sein. Die Menübilder sind Konzeptgrafiken. Im Flug rendert Three.js eine prozedurale Welt und ein eigenes 3D-Modell.
+
+![F-16A auf dem Vorfeld im Modellbetrachter](docs/images/apron.png)
+
+[Anflug auf Bahn 36 ansehen](docs/images/runway.png) · [GitHub Actions](https://github.com/CrazyViperPilot/flightsim/actions/workflows/viper.yml) · [Projektstatus](PROJECT_STATUS.md)
+
+## Aktuellen Build ansehen
+
+Unter **Actions → VIPER CI and Pages** den letzten erfolgreichen Lauf öffnen. Unter **Artifacts** enthält `Viper-Hangar` den eigenständigen 3D-Betrachter. Das ZIP entpacken und `Viper-Hangar.html` in einem WebGL2-Browser öffnen. Der Web-Build `Viper-Web` ist für den Pfad `/flightsim/` auf einem HTTPS-Server vorbereitet.
+
+Der Workflow prüft Pull Requests und Pushes auf `main` mit Node.js 24, Vitest, GLB-Validator, JSBSim und Chromium. Für die Veröffentlichung unter **Settings → Pages → Source** einmalig **GitHub Actions** wählen. Dann auf `main` **Run workflow** ausführen. Nach erfolgreicher Bereitstellung führt die URL im Job `deploy` zum Simulator. Der Offline-Hangar funktioniert unabhängig von Pages.
+
+## Start
+
+Mit Node.js 24 und npm im Projektordner ausführen.
+
+```sh
+npm ci
+npm run dev
+```
+
+Die lokale Adresse ist standardmäßig http://localhost:3000. Unter **Steuerung** findest du die Belegung. Wähle eine Mission und **Flug starten**. Für eine erste Runde eignet sich der Freiflug mit eingeschalteten Flughilfen.
+
+Der fertige Build liegt nach `npm run build` im Ordner `dist`. Mit `npm run preview` läuft er lokal. Der lokale Build verwendet den Stamm einer HTTPS-Domain. Für einen Unterpfad beim Bauen und bei der Vorschau dieselbe Variable setzen, z. B. `VITE_BASE_PATH=/flightsim/ npm run build` und `VITE_BASE_PATH=/flightsim/ npm run preview`. Die Dateien unter `runtime/` benötigen die richtigen MIME-Typen für JavaScript und WebAssembly. Ein Doppelklick auf die HTML-Datei oder eine unverschlüsselte LAN-Adresse reicht für WebXR nicht aus.
+
+**Quest 3** – Im Sitzen im Quest Browser über HTTPS öffnen. Mission und Grafikprofil auswählen, dann **VR-Modus** antippen, die Sitzung zulassen und geradeaus blicken. Mit Y den Sitz neu zentrieren. Die VR-Pause erlaubt den Neustart, den Wechsel der Steuerung und die Rückkehr zur Missionsauswahl im Browser. Bei Unwohlsein die Sitzung beenden.
+
+## Hangar und 3D-Dateien
+
+Im Hauptmenü **Hangar** öffnen. Ziehen dreht das Modell, Mausrad oder zwei Finger ändern den Abstand. Die fünf Ansichten zeigen Bug, Seite, Heck, Ober- und Unterseite. **Fahrwerk** fährt das Fahrwerk ein oder aus. Unter **Unten** lässt sich der Ablauf mit dem Regler **Ausgefahren** bei jeder ganzen Prozentstufe anhalten. **Funktionstest** bewegt die Ruder und die Schubdüse. Bei ausgefahrenem Fahrwerk demonstriert er zusätzlich Federung, Lenkung und Raddrehung. Die Luftbremse ist separat schaltbar. Der Hangar läuft als normale Browseransicht. Im Desktopflug wechselt **C** zur Außenansicht. Das Mausrad zoomt, ein Doppelklick stellt den Standardabstand wieder her.
+
+Das ZIP enthält unter `Modelle/` die eigenständige HTML-Modellansicht, die editierbare Blender-Datei, ein GLB ohne Meshopt und drei PNGs für Lackierung, Oberflächennormalen und Materialeigenschaften. Zum Betrachten ohne Server die Datei `Viper-Hangar.html` in einem WebGL2-Browser öffnen. Die ursprüngliche F-16A diente als Formvorlage. Die Kennung VP 016 ist frei gestaltet. Die Klappen haben Drehpunkte, die Düse einen Formschlüssel namens `Aperture`. Die Gelenkwege sind visuell angenähert. Für Bewegung und das interaktive Cockpit ist die Anwendung zuständig.
+
+Für die Entwicklung genügt das fertige `public/f16.glb`. Mit Blender 4.3.2 im Suchpfad und der Schrift DejaVu Sans erzeugt `npm run assets` die Lackierung, den Blender-Master, das GLB sowie das optimierte Spielmodell. `npm run hangar` erzeugt anschließend eine eigenständige `.cache/Viper-Hangar.html` mit eingebetteten Daten. Die Dateien `.cache/Viper-F16A.blend`, `.cache/f16-raw.glb`, `.cache/livery.png`, `.cache/panels-normal.png` und `.cache/panels-orm.png` dienen dem Austausch. Die Skripte ersetzen die generierten Dateien. Eigene Blender-Änderungen unter einem separaten Namen speichern.
+
+## Flugplatz und Tal erkunden
+
+Im **Hangar** auf **Flugplatz** klicken. Die F-16A steht mit ausgefahrenem Fahrwerk vor Halle 04. **Vorfeld**, **Tower**, **Bahn 36** und **Tal** wählen die Kameraposition. Ziehen dreht den Blick um das gewählte Motiv, das Mausrad oder zwei Finger ändern die Entfernung. **Abendrot** und **Nacht** schalten die Beleuchtung um. Die aktive Tageszeit erneut anklicken, um zum Tageslicht zurückzukehren.
+
+**Cockpit** öffnet die Instrumentenansicht mit Beispieldaten. Über **Flugplatz** gelangst du danach wieder zur letzten Außenansicht. **Studio** bringt das Modell zurück auf die Drehscheibe. Dort sind Fahrwerk, Luftbremse und Funktionstest wieder verfügbar. Die Flugplatzansicht läuft auch im eigenständigen Offline-Hangar.
+
+### Flugplatzmodell bearbeiten
+
+Im ZIP liegen `Modelle/Viper-Airport.blend` und `Modelle/Viper-Airport.glb`. Die acht nummerierten Hangars, der Tower und die befestigten Flächen sind getrennt bearbeitbar. Der Ursprung liegt unter der Bahnmitte bei Höhe null. Die Piste verläuft entlang der Z-Achse des GLB, die 36 liegt am südlichen Ende. Die Gebäude stehen auf 20 m Höhe. Blender verwendet Z als Hochachse und zeigt nach Norden entlang +Y. Die geparkte F-16A hat in Three.js den Bezugspunkt (191, 21.75, 765) und ist um 90° um die Hochachse nach Westen gedreht.
+
+`npm run airport` baut die beiden Dateien aus den Quellen unter `src/world/` neu. Sie enthalten die statischen Flugplatzmodelle. Flugzeug, dynamische Lichter, Berge, Fluss und Ortsbebauung sind im Export ausgespart. Der Hangar und die Simulation kombinieren die Modelle zur vollständigen Szene. Die Gebäude haben bislang keine Kollisionskörper.
+
+## Cockpit erkunden
+
+Im Hangar oben **Cockpit** wählen. **Pilot** zeigt den Blick aus Augenhöhe, **Panel** richtet die Kamera auf die Instrumente. **Links**, **Rechts** und **Sitz** öffnen Detailansichten. Ziehen schwenkt die Kamera, das Mausrad zoomt. Ein erneuter Klick auf die Ansicht stellt die Kamera zurück. Der Funktionstest bewegt die Instrumente und Steuergriffe mit Beispieldaten.
+
+Die unteren drei beschrifteten Felder pro Display sind im Hangar und im Flug bedienbar. Im Flug mit der Maus oder dem Zeiger des Quest-Controllers auswählen.
+
+| Anzeige | Bedienung |
+|---|---|
+| Links · HSD | **RNG −** und **RNG +** wählen 2, 5, 10, 20 oder 40 Seemeilen. **HDG UP** und **N UP** wechseln zwischen Flugrichtung und Norden oben. Gelb markiert die Bahnmitte. Ein Kreis am Rand und **OUT** kennzeichnen eine Position außerhalb des Maßstabs. |
+| Rechts · ENG | Drehzahl, Treibstoffanteil bezogen auf die Startmenge, Schubhebelstellung und Flugwerte |
+| Rechts · ADI | Künstlicher Horizont mit Kurs, wahrer Fluggeschwindigkeit und Höhe |
+| Rechts · SYS | Fahrwerk, Luftbremse, Radbremsen, Flughilfe, Bugradlenkung und Lastvielfaches |
+
+Unter den Displays sitzen vier weitere Schalter für Fahrwerk, Luftbremse, Flughilfe und Radbremse. Die übrigen Tasten am Rahmen, das zentrale Tastenfeld und der Sitzgriff sind dekorativ.
+
+### Nachtflug und Seitenkonsolen
+
+Für einen Nachtstart unter **Einstellungen → Atmosphäre → Nacht** wählen und das **Starttraining** starten. Bei der Präzisionslandung bleibt Abendrot vorgegeben. Im Hangar schaltet **Nacht** zwischen den beiden Beleuchtungen um. Unter **Cockpit → Links** oder **Rechts** zeigt der Mauszeiger zu jedem Bedienelement eine deutsche Erklärung.
+
+Auf beiden Konsolen zusammen lassen sich 16 Kippschalter, vier Drehregler und zwei rote Tasten bedienen. Auf die linke oder rechte Hälfte eines Reglers klicken oder mit dem Quest-Trigger zeigen und auslösen. Jeder Regler hat fünf Stufen. Die Belegung ist für das Spiel vereinfacht.
+
+| Bedienfeld | Funktion |
+|---|---|
+| Links · RESET | Setzt Anzeigen und Lichter passend zur Tageszeit zurück. Der Flug läuft weiter. |
+| Links · HUD BRT und HSD RNG | Helligkeit des Visiers und Reichweite der Karte |
+| Links · LIGHTS und HSD | Positionslichter, Landescheinwerfer, Nordausrichtung und Bahnsymbol |
+| Links · HUD und DATA | Geschwindigkeits- und Höhenskalen, Nickleiter, Kurs und Lastvielfaches |
+| Rechts · LAMP TEST | Schaltet den Test der Warn- und Statuslampen sowie der vier unteren Schalter ein oder aus. |
+| Rechts · MFD BRT und FLOOD | Displayhelligkeit und Innenlicht |
+| Rechts · POWER und DISPLAYS | Visier, Konsolenbeleuchtung und beide Bildschirme einzeln schalten |
+| Rechts · BACKLIGHT und VIDEO | Instrumenten- und Tastenlicht, Raster und Grünfilter |
+
+Bei Nacht sind die Anzeigen anfangs gedimmt und der Landescheinwerfer eingeschaltet. Sein Lichtfleck erscheint mit ausgefahrenem Fahrwerk in Bodennähe am Flugplatz. Weiße Lichter markieren die Pistenränder, blaue die Rollwege. Beim Anflug erscheint die nahe Schwelle grün und das Bahnende rot.
+
+### Cockpitmodell bearbeiten
+
+Das ZIP enthält unter `Modelle/` zusätzlich **Viper-Cockpit.glb** und **Viper-Cockpit.blend**. Beide zeigen einen statischen Beispielzustand mit künstlichem Horizont. Visierglas, Instrumente, Sitz, Seitenkonsolen und Griffe sind enthalten. Das blickabhängige HUD und die Bedienlogik laufen in Three.js. Der Ursprung liegt am Augenpunkt. Für die Kombination mit dem Außenmodell die Cockpitgruppe in GLB-Achsen um (0, 0.94, −3.65) m verschieben, in Blender um (0, 3.65, 0.94) m. Das Außenmodell enthält einen eigenen Piloten und einen vereinfachten Innenraum.
+
+`npm run cockpit` erzeugt die statischen Dateien unter `.cache/` mit Chromium und Blender 4.3.2. Chromium wird über `CHROMIUM_PATH`, unter Linux auch unter `/usr/bin/chromium`, oder über Playwright gefunden. Der Export validiert Abmessungen, Baugruppen und Texturen. Das Spiel erzeugt das Cockpit direkt aus `src/cockpit/`. Änderungen an der Blender-Datei übernimmt es daher nicht automatisch.
+
+## Steuerung
+
+| Funktion | Desktop | Quest Touch |
+|---|---|---|
+| Nase hoch / runter | ↓ / ↑ | Rechter Stick zurück / vor |
+| Rollen | A / D oder ← / → | Rechter Stick seitwärts |
+| Seitenruder | Q / E | Linker Stick seitwärts |
+| Schub | W / S | Linker Stick vor / zurück |
+| Fahrwerk / Luftbremse | G / F | A / B |
+| Landelicht / Positionslichter | L / J | LAND / POS links |
+| Anzeigen und Licht zurücksetzen | V | RESET links |
+| Radbremse | B halten | X halten |
+| Umschauen / Zentrieren | Ziehen / Doppelklick | Kopfbewegung / Y |
+| Pause | Esc oder P | Linken Stick drücken |
+| Schalter | Anklicken | Trigger mit Zeiger |
+| Außenansicht / Neustart | C / R | Neustart im VR-Pausenmenü |
+| Hilfe / Leistungsdaten | H / T | Optionen vor dem Einstieg |
+
+Bei **Greifsteuerung** die rechte Grifftaste halten und die Hand seitlich oder vor und zurück bewegen. Links den Schub mit der Grifftaste verschieben. Die Handposition beim Greifen ist der jeweilige Bezugspunkt. Loslassen zentriert den Stick und behält die Schubstellung bei.
+
+## Missionen
+
+- **Freiflug** beginnt in der Luft südlich des Flugplatzes. Die Region reicht 32 km in jede Richtung vom Platz. Beim Verlassen des Gebiets endet der Flug.
+- **Starttraining** beginnt mit laufendem Triebwerk. Schub erhöhen, ab 150 kt sanft ziehen, nach dem Abheben das Fahrwerk einfahren und über 1.500 ft steigen.
+- **Landetraining und Präzisionslandung** beginnen im Endanflug auf Bahn 36. Mit aktiver Hilfe hält die Simulation bei unverändertem Startschub den Gleitpfad und leitet das Abfangen ein. Nach dem Aufsetzen Schub reduzieren und mit der Radbremse auf der Bahn anhalten. Die Wertung berücksichtigt Sinkrate, Aufsetzpunkt, seitliche Abweichung und Richtung.
+- **Tiefflug und Navigation** verwenden jeweils fünf geordnete Kontrollpunkte. Beim Tiefflug unter 500 m über Grund durch die Ringe fliegen. Bei der Navigation früh über die Berge steigen.
+
+Einstellungen und Bestwerte bleiben im Browser. Die Wiederholung im Desktop-Pausenmenü zeigt die letzten rund drei Minuten. Beim Beenden oder Neustarten wird eine begrenzte Flugspur mit Leistungsmesswerten lokal in IndexedDB abgelegt. Unter **Einstellungen** lässt sich der letzte gespeicherte Flug als JSON exportieren. Keine Übertragung an einen Telemetriedienst.
+
+## Qualitätssicherung
+
+```sh
+npm test
+npm run verify
+npm run validate
+npm run build
+npm run e2e
+```
+
+Playwright verwendet Chromium unter `/usr/bin/chromium`, alternativ `CHROMIUM_PATH` oder das mit `npx playwright install chromium` installierte Chromium. Der Produktionstest startet einen eigenen lokalen Server auf Port 4189. Die Emulation wird nur im Test injiziert.
+
+Für die optionale native Gegenprobe in einer Python-Umgebung mit `jsbsim==1.2.4` den Befehl `python3 tools/reference.py` ausführen. Für einen erneuten Modellexport mit Blender 4.3.2 und Meshopt dient `npm run assets`. Das fertige GLB liegt im Repository.
+
+[Architektur und Referenzen](docs/ARCHITECTURE.md) · [Paketstatus und Abnahme](PROJECT_STATUS.md) · [Agentenprompts](docs/PROMPTS.md)
+
+Die Anwendung ist ein Unterhaltungsprodukt. Das frei verfügbare Flugmodell und das vereinfachte Cockpit sind keine zertifizierte Ausbildungssimulation. Für die App ist GPL-3.0-or-later vorgesehen. Fremdkomponenten behalten ihre eigenen Lizenzen. Vor externer Verteilung des WASM-Builds die entsprechenden Quellen und Weitergabepflichten anhand der [Lizenzhinweise](public/licenses/NOTICE.txt) prüfen.
