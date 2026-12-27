@@ -1,0 +1,91 @@
+name: VIPER CI and Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: viper-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      VITE_BASE_PATH: /${{ github.event.repository.name }}/
+    outputs:
+      pages: ${{ steps.site.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run validate
+      - run: npm run verify
+      - run: npm run build
+      - run: npm run hangar
+      - name: Save standalone model viewer
+        uses: actions/upload-artifact@v6
+        with:
+          name: Viper-Hangar
+          path: .cache/Viper-Hangar.html
+          if-no-files-found: error
+      - run: npx playwright install --with-deps chromium
+      - name: Test production build on the Pages path
+        run: npm run e2e
+      - name: Include matching application and simulator sources
+        run: |
+          mkdir -p dist/sources
+          git archive --format=tar.gz --prefix=flightsim/ -o dist/sources/flightsim.tar.gz HEAD
+          curl -fsSL --retry 3 https://codeload.github.com/0x62/jsbsim-wasm/tar.gz/6c09d246ac31a6aa6643608c611a5cdb24231d44 -o dist/sources/jsbsim-wasm.tar.gz
+          curl -fsSL --retry 3 https://codeload.github.com/JSBSim-Team/jsbsim/tar.gz/1a2e114d79af2430db02a4f7a4a85328cdc5d403 -o dist/sources/jsbsim.tar.gz
+          for archive in dist/sources/*.tar.gz; do gzip -t "$archive"; done
+      - name: Save web build
+        uses: actions/upload-artifact@v6
+        with:
+          name: Viper-Web
+          path: dist/
+          if-no-files-found: error
+      - name: Check Pages availability
+        id: site
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          enabled=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)
+          echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+          if [ "$enabled" != "true" ]; then
+            echo "Enable GitHub Actions in [Settings → Pages]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/settings/pages), then run this workflow again." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.site.outputs.enabled == 'true'
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.pages == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
