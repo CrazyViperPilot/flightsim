@@ -1,12 +1,12 @@
 # VIPER · F-16A
 
-**[Simulator starten](https://crazyviperpilot.github.io/flightsim/)** · [3D-Hangar öffnen](https://crazyviperpilot.github.io/flightsim/hangar.html)
+**[Simulator starten](https://crazyviperpilot.github.io/flightsim/)** · [Rolltraining auswählen](https://crazyviperpilot.github.io/flightsim/?mission=taxi) · [3D-Hangar öffnen](https://crazyviperpilot.github.io/flightsim/hangar.html)
 
 Spielbarer Singleplayer-Prototyp für den Desktop und WebXR auf der Meta Quest 3. WebGL2 und JavaScript müssen aktiv sein. Die Menübilder sind Konzeptgrafiken. Im Flug rendert Three.js eine prozedurale Welt und ein eigenes 3D-Modell.
 
 ![F-16A auf dem Vorfeld im Modellbetrachter](docs/images/apron.png)
 
-[Anflug auf Bahn 36 ansehen](docs/images/runway.png) · [GitHub Actions](https://github.com/CrazyViperPilot/flightsim/actions/workflows/viper.yml) · [Projektstatus](PROJECT_STATUS.md)
+[Rolltraining ansehen](docs/images/taxi.png) · [Anflug auf Bahn 36 ansehen](docs/images/runway.png) · [GitHub Actions](https://github.com/CrazyViperPilot/flightsim/actions/workflows/viper.yml) · [Projektstatus](PROJECT_STATUS.md)
 
 ## Aktuellen Build ansehen
 
@@ -111,10 +111,14 @@ Bei **Greifsteuerung** die rechte Grifftaste halten und die Hand seitlich oder v
 
 ## Missionen
 
+- **Rolltraining** beginnt an Halle 08. Am Desktop startet die Außenansicht, mit **C** wechselst du ins Cockpit. Gib mit **W** kurz Schub und nimm ihn mit **S** wieder zurück. Die Parkbremse löst beim ersten Schub. Lenke mit **Q / E** oder den Pfeiltasten seitlich. Auf der Quest steuert der linke Stick Schub und Lenkung. Folge den türkisen Pfeilen nach links auf Kurs 180° und dann nach rechts auf 270°. Ziele auf 10 kt und bleibe unter 20 kt. Halte mit **B** oder **X** auf dem linken Controller im gelben Feld. Für die Wertung zählen Position und Ausrichtung. Die Flugzeugnase muss vor der Haltelinie bleiben.
+
 - **Freiflug** beginnt in der Luft südlich des Flugplatzes. Die Region reicht 32 km in jede Richtung vom Platz. Beim Verlassen des Gebiets endet der Flug.
 - **Starttraining** beginnt mit laufendem Triebwerk. Schub erhöhen, ab 150 kt sanft ziehen, nach dem Abheben das Fahrwerk einfahren und über 1.500 ft steigen.
 - **Landetraining und Präzisionslandung** beginnen im Endanflug auf Bahn 36. Mit aktiver Hilfe hält die Simulation bei unverändertem Startschub den Gleitpfad und leitet das Abfangen ein. Nach dem Aufsetzen Schub reduzieren und mit der Radbremse auf der Bahn anhalten. Die Wertung berücksichtigt Sinkrate, Aufsetzpunkt, seitliche Abweichung und Richtung.
 - **Tiefflug und Navigation** verwenden jeweils fünf geordnete Kontrollpunkte. Beim Tiefflug unter 500 m über Grund durch die Ringe fliegen. Bei der Navigation früh über die Berge steigen.
+
+In allen Missionen beendet eine Kollision mit einer Halle, dem Tower oder einem der beiden Servicefahrzeuge den Flug. Die Kollisionserkennung verwendet vereinfachte Körper für Rumpf, Flügel und Leitwerk.
 
 Einstellungen und Bestwerte bleiben im Browser. Die Wiederholung im Desktop-Pausenmenü zeigt die letzten rund drei Minuten. Beim Beenden oder Neustarten wird eine begrenzte Flugspur mit Leistungsmesswerten lokal in IndexedDB abgelegt. Unter **Einstellungen** lässt sich der letzte gespeicherte Flug als JSON exportieren. Keine Übertragung an einen Telemetriedienst.
 

@@ -102,23 +102,52 @@ export function airportBuildings(root: T.Group): { setNight(night: boolean): voi
   box(0.84, 0.9, 0.84, -114, 67.72, 690, 0xe5443f)
   for (const d of [-7, 6]) box(0.13, 5.2, 0.13, -114 + d, 53.7, 685, 0x43545a)
   box(58, 0.052, 86, -110, 20.025, 690, 0x626963)
+  // Shallow, dark contact pads ground the tower footprint without extra materials.
+  box(22.8, 0.035, 27.8, -114, 20.067, 690, 0x343b3a)
   for (let j = 0; j < 7; j++) box(9, 0.02, 0.15, -91, 20.064, 660 + j * 5, 0xe1d8b1)
   // Ground floor entry, canopy, windows, HVAC units and two simple service vans.
   box(3, 4.2, 0.35, -114, 22.2, 677.8, 0x35515b)
   box(7, 0.45, 4, -114, 25, 676, 0xb6b2a1)
+  box(8.4, 0.12, 4.8, -114, 20.17, 676, 0x343b3d)
   for (let j = 0; j < 4; j++) box(2.5, 2.4, 0.25, -121 + j * 4.6, 23.4, 677.8, 0x9dc1c1)
   for (let j = 0; j < 3; j++) box(3.0, 1.3, 2.5, -120 + j * 6, 28.0, 694 + (j % 2) * 4, 0x606966)
   for (const [x, z, color] of [
     [-98, 662, 0xe9e5d7],
     [-91, 715, 0xd9a735],
   ] as const) {
+    // Soft underbody shadow and contrasting lower sill.
+    box(2.95, 0.035, 6.65, x, 20.071, z, 0x303737)
     box(2.6, 1.25, 6.3, x, 21.22, z, color)
     box(2.6, 1.26, 3.1, x, 22.43, z + 0.98, color)
-    box(2.58, 0.85, 2.1, x, 22.24, z - 1.6, 0x364b55)
-    box(2.62, 0.18, 2.1, x, 22.7, z - 1.6, color)
-    for (const side of [-1, 1])
-      for (const dz of [-2, 2]) box(0.42, 0.93, 0.9, x + side * 1.21, 20.52, z + dz, 0x232528)
-    for (const dx of [-0.9, 0.9]) box(0.55, 0.21, 0.08, x + dx, 21.37, z - 3.18, 0xffe6a1)
+    box(2.55, 0.85, 2.11, x, 22.24, z - 1.6, 0x364b55)
+    box(2.62, 0.17, 2.17, x, 22.7, z - 1.6, color)
+    // Broad windshield, side glazing, mirrors and a readable front fascia.
+    box(2.28, 0.82, 0.09, x, 22.28, z - 2.68, 0x8db7bd)
+    box(2.38, 0.12, 0.12, x, 22.77, z - 2.63, color)
+    for (const side of [-1, 1]) {
+      box(0.09, 0.68, 2.25, x + side * 1.31, 22.36, z + 0.9, 0x86afb6)
+      box(0.14, 0.12, 0.52, x + side * 1.43, 22.18, z - 2.08, 0x303c40)
+      box(0.12, 0.48, 0.12, x + side * 1.36, 22.02, z - 2.08, 0x303c40)
+      // Four low-poly rubber wheels with metallic hubs.
+      for (const dz of [-2.05, 2.05]) {
+        const tire = new T.CylinderGeometry(0.43, 0.43, 0.24, 10)
+        tire.rotateZ(Math.PI / 2)
+        tire.translate(x + side * 1.32, 20.49, z + dz)
+        const tc = new T.Color(0x202527)
+        const cols = new Float32Array(tire.attributes.position.count * 3)
+        for (let q = 0; q < cols.length; q += 3) tc.toArray(cols, q)
+        tire.setAttribute('color', new T.BufferAttribute(cols, 3))
+        parts.push(tire)
+        box(0.045, 0.24, 0.24, x + side * 1.45, 20.49, z + dz, 0x9ca5a1)
+      }
+    }
+    box(2.44, 0.34, 0.11, x, 20.84, z - 3.17, 0x3e4849)
+    box(0.78, 0.44, 0.12, x, 21.18, z - 3.18, 0x242e31)
+    // High visibility service stripe and compact roof beacon.
+    box(2.62, 0.16, 0.08, x, 21.47, z - 3.16, 0xe9b638)
+    box(2.62, 0.12, 5.85, x, 21.78, z, color === 0xe9e5d7 ? 0xf0bd36 : 0xe7e2cf)
+    box(0.42, 0.18, 0.34, x, 23.12, z + 0.82, 0xf3a62d)
+    for (const dx of [-0.9, 0.9]) box(0.48, 0.21, 0.08, x + dx, 21.37, z - 3.18, 0xffedb5)
   }
   const mat = new T.MeshLambertMaterial({ vertexColors: true })
   const merged = mergeGeometries(parts, false)

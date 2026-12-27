@@ -188,13 +188,16 @@ function airport(root: T.Group) {
     0x22db83,
     0.48,
   )
-  for (let z = -1370; z <= 1370; z += 36) taxi.push([111, 21, z], [137, 21, z])
+  for (let z = -1370; z <= 1370; z += 36) {
+    if (Math.abs(z) > 15 && Math.abs(Math.abs(z) - 1320) > 15) taxi.push([111, 20.25, z])
+    if (z < 330) taxi.push([137, 20.25, z])
+  }
   // Blue edge lights trace the three runway connectors and the apron boundary.
   for (const z of [-1320, 0, 1320])
-    for (let x = 25; x <= 127; x += 17) taxi.push([x, 21, z - 14], [x, 21, z + 14])
-  for (let z = 360; z <= 1340; z += 35) taxi.push([128, 21, z], [284, 21, z])
-  for (let x = 128; x <= 284; x += 20) taxi.push([x, 21, 350], [x, 21, 1350])
-  addLamps(taxi, 0x4c8cff, 0.4)
+    for (let x = 25; x < 111; x += 17) taxi.push([x, 20.25, z - 14], [x, 20.25, z + 14])
+  for (let z = 360; z <= 1340; z += 35) taxi.push([284, 20.25, z])
+  for (let x = 128; x <= 284; x += 20) taxi.push([x, 20.25, 350], [x, 20.25, 1350])
+  addLamps(taxi, 0x4c8cff, 0.18)
   // Soft points retain a minimum apparent size on a distant night approach.
   const lampMap = surface(32, 32)
   const glow = lampMap.g.createRadialGradient(16, 16, 0, 16, 16, 16)

@@ -1,4 +1,6 @@
 import type { FlightState, Spawn } from '../contracts'
+import { taxi, taxiStep } from './taxi'
+import type { ObstacleId } from '../world/obstacles'
 export type Day = 'night' | 'day' | 'sunset' | 'overcast'
 export const missions: { name: string; spawn: Spawn; description: string; goal: string }[] = [
   {
@@ -37,6 +39,12 @@ export const missions: { name: string; spawn: Spawn; description: string; goal: 
     description: 'Triff die Aufsetzzone bei Sonnenuntergang und erreiche deine Bestwertung.',
     goal: 'Setze weich auf der Mittellinie in der markierten Zone auf.',
   },
+  {
+    name: 'Rolltraining',
+    spawn: 'apron',
+    description: 'Folge den türkisen Pfeilen ab Halle 08. Halte vor Bahn 36 im gelben Feld.',
+    goal: 'Unter 20 kt · Q / E lenken · B bremsen',
+  },
 ]
 export type Point = [number, number, number]
 export const valley: Point[] = [
@@ -74,9 +82,29 @@ export class Mission {
   get target() {
     return this.points[this.index]
   }
-  step(s: FlightState, ground: number) {
+  step(s: FlightState, ground: number, obstacle?: ObstacleId) {
     if (this.done) return
+    if (obstacle) {
+      const object =
+        obstacle === 'tower'
+          ? 'Tower'
+          : obstacle.startsWith('hangar-')
+            ? 'Halle 0' + obstacle.slice(-1)
+            : 'Servicefahrzeug'
+      return this.finish(
+        'Kollision · ' + object,
+        'Die Maschine hat ein Hindernis am Flugplatz berührt.',
+        0,
+      )
+    }
     if (s.crashed) return this.finish('Flug beendet', 'Die Maschine wurde beschädigt.', 0)
+    if (missions[this.id].spawn === 'apron') {
+      if (Math.abs(s.x - taxi.lane) <= 12 && Math.abs(s.z - (taxi.start + taxi.turn) / 2) <= 9)
+        this.index = 1
+      const result = taxiStep(s, this.index === 1)
+      if (result) return this.finish(result.title, result.text, result.score)
+      return
+    }
     if (this.id === 1 && s.y > 457.2 && !s.gear)
       return this.finish('Start geschafft', '1.500 ft erreicht und Fahrwerk eingefahren.', 100)
     if (this.id === 2 || this.id === 5) {

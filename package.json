@@ -1,6 +1,6 @@
 {
   "name": "flightsim",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "Viper · F-16A WebXR flight simulator",
   "directories": {
     "doc": "docs",

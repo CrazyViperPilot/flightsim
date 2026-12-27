@@ -72,7 +72,7 @@ function save() {
 save()
 const tiles = missions.map((m, i) => {
   const b = document.createElement('button')
-  b.className = 'mission'
+  b.className = m.spawn === 'apron' ? 'mission apron' : 'mission'
   b.style.setProperty('--pos', (i % 3) * 50 + '% ' + (i < 3 ? 0 : 100) + '%')
   b.innerHTML = '<small>0' + (i + 1) + '</small><b>' + m.name + '</b>'
   b.append(createElement(Check))
@@ -86,9 +86,10 @@ function select(i: number) {
   el('mission').textContent = missions[id].name
   el('mission').classList.toggle('long', missions[id].name.length > 10)
   el('description').textContent = missions[id].description
-  el('count').innerHTML = '<b>0' + (id + 1) + '</b> / 06'
+  el('count').innerHTML = '<b>0' + (id + 1) + '</b> / ' + String(missions.length).padStart(2, '0')
 }
-select(0)
+const requested = new URLSearchParams(location.search).get('mission')
+select(requested === 'taxi' ? missions.findIndex((m) => m.spawn === 'apron') : 0)
 el('hangar').onclick = () => location.assign(import.meta.env.BASE_URL + 'hangar.html')
 el('prev').onclick = () => select(id - 1)
 el('next').onclick = () => select(id + 1)
@@ -122,6 +123,7 @@ function help() {
   const controls = [
     ['Nase hoch / runter', '↓ / ↑'],
     ['Rollen · Seitenruder', '← → oder A D · Q E'],
+    ['Rolltraining · Bugrad lenken', 'Q E oder ← →'],
     ['Schub erhöhen / senken', 'W / S'],
     ['Fahrwerk · Luftbremse · Radbremse', 'G · F · B halten'],
     ['Landelicht · Positionslichter', 'L · J'],

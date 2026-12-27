@@ -281,7 +281,7 @@ small b {
 }
 #missions {
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
+  grid-template-columns: repeat(7, 1fr);
   gap: clamp(9px, 1.1vw, 24px);
 }
 .mission {
@@ -312,6 +312,9 @@ small b {
   background-position: var(--pos);
   transition: transform 0.35s ease;
 }
+.mission.apron:before {
+  background: url('../../docs/images/apron.png') center 53% / 158% auto no-repeat;
+}
 .mission:after {
   background: linear-gradient(180deg, #0003, transparent 30%, #06101cac 73%, #030c16fa);
 }
@@ -325,7 +328,7 @@ small b {
 .mission b {
   margin: 0 0 7% 7%;
   font:
-    700 clamp(14px, 1.37vw, 27px) 'Barlow Condensed',
+    700 clamp(11px, 1.19vw, 25px) 'Barlow Condensed',
     sans-serif;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -535,6 +538,27 @@ select {
   #missions {
     grid-template-columns: repeat(3, 1fr);
   }
+  .mission.apron {
+    grid-column: 1 / -1;
+    aspect-ratio: auto;
+    height: 50px;
+    align-items: center;
+  }
+  .mission.apron b {
+    margin: 0 0 0 52px;
+  }
+  .mission.apron small {
+    left: 16px;
+    top: 36%;
+  }
+  .mission.apron svg {
+    top: 30%;
+    right: 14px;
+  }
+  .mission.apron:before {
+    background-size: cover;
+    background-position: center 55%;
+  }
   .mission {
     aspect-ratio: 2.4;
   }
@@ -696,6 +720,15 @@ select {
   }
   #description {
     max-width: min(23em, 30vw);
+  }
+}
+@media (min-aspect-ratio: 1.42) and (max-width: 1060px) {
+  .mission {
+    aspect-ratio: 1.28;
+  }
+  .mission b {
+    font-size: clamp(9px, 1.22vw, 13px);
+    letter-spacing: 0;
   }
 }
 @media (min-aspect-ratio: 1.95) {

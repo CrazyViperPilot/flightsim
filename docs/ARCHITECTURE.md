@@ -85,6 +85,14 @@ Der Vergleich verwendet einen längs getrimmten Flug aus 10.000 ft bei 250 kt, 1
 
 Das Ergebnis belegt diesen einen Vergleichsfall. Für eine realitätsnahe Validierung über den gesamten Flugbereich fehlen Referenzflüge und Messdaten.
 
+## Rolltraining und Hindernisse
+
+Die Startposition auf dem Vorfeld und der Streckenverlauf liegen in `src/missions/taxi.ts`. Die Simulation startet mit Kurs 270° und angelegten Radbremsen. Die Physik bleibt im JSBSim-Worker. Das Rolltraining begrenzt das Lenksignal auf ein Viertel des normalen Werts. `src/world/taxiRoute.ts` zeichnet die Richtungspfeile und das Zielfeld in einer Geometrie. Die Mission prüft den südlichen Rollweg, Geschwindigkeit, Position und die Ausrichtung beim Halt.
+
+`src/world/obstacles.ts` prüft die Strecke zwischen aufeinanderfolgenden Zuständen vor der Missionswertung. Fünf orientierte Quader bilden die F-16 angenähert ab. Gebäude und Servicefahrzeuge verwenden achsenparallele Quader. Für die Prüfung werden Zwischenlagen entlang des Flugwegs abgetastet. Der erste erkannte Treffer beendet die Mission und geht in die Aufzeichnung ein. Abseits des Platzes entfällt die Detailprüfung.
+
+`src/aircraft/groundShadow.ts` projiziert den Grundriss entlang der Lichtrichtung auf die ebene Fläche des Flugplatzes. Höhe und Fluglage beeinflussen die Projektion. Bei Nacht und ab 42 Metern über dem Platz entfällt der Schatten.
+
 ## Quellen
 
 - [Three.js WebXRManager](https://github.com/mrdoob/three.js/blob/dev/src/renderers/webxr/WebXRManager.js) und [WebXR-Spezifikation](https://github.com/immersive-web/webxr) für Sitzungsverwaltung, Controller und optionale Bildwiederholraten.

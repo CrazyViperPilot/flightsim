@@ -40,7 +40,7 @@ export class Recorder {
   private count = 0
   private slow = 0
   record(s: FlightState) {
-    if (!this.frames.length || s.time - this.frames.at(-1)!.time >= 0.05) {
+    if (s.crashed || !this.frames.length || s.time - this.frames.at(-1)!.time >= 0.05) {
       this.frames.push(s)
       if (this.frames.length > 3600) this.frames.splice(0, 300)
     }

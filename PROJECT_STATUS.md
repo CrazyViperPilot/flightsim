@@ -1,4 +1,4 @@
-# VIPER 0.6.0 · Projektstatus
+# VIPER 0.7.0 · Projektstatus
 
 Spielbare Alpha für Desktop und WebXR. „Fertig“ bedeutet im beschriebenen Alpha-Umfang implementiert und geprüft. „In Umsetzung“ bezeichnet offene Detailarbeit oder eine ausstehende Geräteabnahme. „Geplant“ kennzeichnet noch ausstehende Arbeit. Die vollständige AAA- und Quest-Abnahme ist offen.
 
@@ -16,20 +16,20 @@ Spielbare Alpha für Desktop und WebXR. „Fertig“ bedeutet im beschriebenen A
 | P09 | Außenmodell | P04 | Fertig | 28.314 Dreiecke, 1,29 MB im Spiel. Wartungshinweise, Lackvariationen und Gebrauchsspuren. GLB und Blender-Master neu erzeugt |
 | P10 | Erster Flug | P02, P05–P08 | Fertig | Integrierter Browserflug mit Kameras und Pause |
 | P11 | Cockpit | P04, P10 | In Umsetzung | Sitz mit Gurten, Pedalen, neu positioniertem Schubhebel und beweglichen Konsolenhebeln. Fünf Innenansichten im Hangar. Statischer GLB- und Blender-Export geprüft. Ergonomie auf Quest offen |
-| P12 | Flugplatz | P08 | In Umsetzung | Bahn 18/36 mit Aufsetzspuren, Rollwege, acht Hallen, Tower und Fahrzeuge. Objektkollisionen offen |
+| P12 | Flugplatz | P08 | In Umsetzung | Bahn 18/36 mit Aufsetzspuren, Rollwege, acht Hallen, Tower und Fahrzeuge. Kollisionen an Hallen, Tower und Servicefahrzeugen geprüft. Brücke und weitere Hindernisse offen |
 | P13 | Atmosphäre | P02, P08 | In Umsetzung | Vier Lichtstimmungen, Sternenhimmel, Mond, Sonnenscheibe, prozedurale Wolkenkarten und Flugplatzbefeuerung. Wolkenvolumen und Wetterdynamik offen |
 | P14 | Audio | P01 | In Umsetzung | Synthetische Triebwerks-, Fahrt- und Warngeräusche. Hörtest im Headset offen |
 | P15 | HUD und Instrumente | P07, P11 | In Umsetzung | HUD, HSD mit fünf Maßstäben und zwei Ausrichtungen, Triebwerksseite, künstlicher Horizont und Systemseite. Anzeigen einzeln schaltbar und dimmbar. Stereolesbarkeit offen |
 | P16 | Cockpitinteraktion | P06, P11 | In Umsetzung | Sechs Displayfunktionen, vier Frontschalter, 22 Bedienelemente auf den Konsolen, Zielpunkt am XR-Strahl und relative Greifgesten. Reichweite und Haptik auf Quest offen |
 | P17 | Animationen | P07, P09 | Fertig | Fahrwerk mit fünf Klappen, Federung, Lenkung und Raddrehung. Flaperons, Leitwerk, Luftbremsen und angenäherte Düsenöffnung. Tests für Zwischenstellungen und Richtungswechsel |
-| P18 | Licht und Materialien | P11–P13 | In Umsetzung | 2K-Farbatlas, 1K-Normalen und 1K-ORM für Blechstöße und Nieten. Haubenreflexion, Studio- und Vorfeldschatten, Innenlicht, Positionslichter und vereinfachter Landescheinwerfer. Verschattung des gesamten Flugzeugs und Umgebungsreflexionen offen |
-| P19 | Menü und Optionen | P02 | Fertig | Sechs Missionskarten, Hilfen, Profile, VR-Pause und vier Flugplatzperspektiven mit Lichtwechsel |
-| P20 | Missionen und Bewertung | P10, P12 | Fertig | Sechs Modi, geordnete Kontrollpunkte, Start- und Landekriterien |
+| P18 | Licht und Materialien | P11–P13 | In Umsetzung | 2K-Farbatlas, 1K-Normalen und 1K-ORM für Blechstöße und Nieten. Haubenreflexion, Studio- und Vorfeldschatten, Innenlicht, Positionslichter und vereinfachter Landescheinwerfer. Projizierter Flugzeugumriss auf dem Flugplatz. Umgebungsreflexionen und Schatten außerhalb des Platzes offen |
+| P19 | Menü und Optionen | P02 | Fertig | Sieben Missionskarten, Hilfen, Profile, VR-Pause und vier Flugplatzperspektiven mit Lichtwechsel |
+| P20 | Missionen und Bewertung | P10, P12 | Fertig | Sieben Modi mit Kontrollpunkten, Start, Landung und bewertetem Rollhalt ab Halle 08 |
 | P21 | Replay und Telemetrie | P07 | Fertig | Begrenzter Zustandsverlauf, Desktop-Replay, IndexedDB und JSON-Export |
 | P22 | Quest-Performance | P15–P21 | In Umsetzung | Profile, LOD, Dichteanpassung und gemeinsame Geometrie für bewegliche Konsolenteile. Messung am Gerät offen |
 | P23 | Visuelle Prüfung | P22 | In Umsetzung | Desktopflug, Nachtstart, Hangar, vier Flugplatzansichten und fünf Cockpitperspektiven geprüft, zusätzlich Hochformat. Stereo- und Lichtabnahme offen |
 | P24 | Integration und Regression | P23 | In Umsetzung | Automatisierte Flug-, Schalter-, Gelände- und Browserprüfungen, 30-Minuten-Lauf auf Quest offen |
-| P25 | Release | P24 | In Umsetzung | Lokales Alpha-Paket gebaut. Öffentliche Bereitstellung, Lizenzprüfung und Gerätefreigabe offen |
+| P25 | Release | P24 | In Umsetzung | GitHub Actions prüft und veröffentlicht erfolgreiche Builds von main auf GitHub Pages. Lizenzprüfung und Gerätefreigabe offen |
 
 ## Parallel weiterarbeiten
 
@@ -40,6 +40,7 @@ Spielbare Alpha für Desktop und WebXR. „Fertig“ bedeutet im beschriebenen A
 ## Geräteabnahme
 
 - In der Quest 3 über HTTPS starten. Für beide Augen Sitzposition, HUD, Instrumente, Kopfbewegung und Neuzentrierung prüfen. Beide Hände gleichzeitig verwenden. Einmal Controller ablegen und wieder aufnehmen.
+- Rolltraining auf der Quest ab Halle 08 durchführen. Steuerung mit dem linken Stick und Radbremse mit X, Abbiegehinweise und Sicht auf den Rollhalt prüfen.
 - Freiflug, Tiefflug und Anflug in allen drei Profilen prüfen. Für den Langzeittest 30 Minuten innerhalb der Region bleiben und dabei Kurven, Starts, Landungen, Pausen und Neustarts abdecken.
 - Mit dem Browserprofiling Bildzeiten, CPU-, GPU- und Speicherverlauf ermitteln. Ziel sind 72 Hz und mindestens 95 % der Frames innerhalb 13,89 ms, ohne thermisch bedingte längere Einbrüche. Das JSON-Protokoll erfasst Intervalle der App. Die tatsächliche Präsentation im Headset separat messen.
 - Bei Nacht die Schalter beider Konsolen mit beiden Controllern testen. HUD und Displays einzeln ausschalten, über RESET wiederherstellen und die Lesbarkeit im Anflug mit verschiedenen Helligkeiten prüfen.

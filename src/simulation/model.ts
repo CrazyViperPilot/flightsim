@@ -1,6 +1,7 @@
 import { JSBSimSdk, TrimMode } from '@0x62/jsbsim-wasm'
 import type { Spawn, FlightState, ControlInput } from '../contracts'
 import { flightXML } from './compat.mjs'
+import { taxi } from '../missions/taxi'
 import { terrainHeight } from '../world/height'
 
 export const stepTime = 1 / 120
@@ -10,6 +11,7 @@ export const files = ['f16.xml', 'F100-PW-229.xml', 'direct.xml']
 export const spawns = {
   air: [1100, 5400, 160, 0.28],
   valley: [400, 0, 150, 0.28],
+  apron: [21.68, taxi.start, 0, 0],
   runway: [21.68, 1350, 0, 0],
   approach: [330, 7000, 85, 0.18],
 } as const
@@ -27,17 +29,18 @@ export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn) {
   if (!sdk.loadModel('f16')) throw Error('F-16A XML')
   sdk.setDt(stepTime)
   const [alt, z, speed, throttle] = spawns[where]
-  const runway = where === 'runway',
+  const apron = where === 'apron',
+    runway = where === 'runway' || apron,
     approach = where === 'approach'
   const gear = runway || approach ? 1 : 0
   const get = (key: string) => sdk.getPropertyValue(key)
   const set = (key: string, v: number) => sdk.setPropertyValue(key, v)
   set('ic/lat-gc-deg', 0)
   set('ic/long-gc-deg', 0)
-  set('ic/terrain-elevation-ft', terrainHeight(0, z) / ft)
+  set('ic/terrain-elevation-ft', terrainHeight(apron ? taxi.stand : 0, z) / ft)
   set('ic/h-sl-ft', alt / ft)
   set('ic/vt-fps', speed / ft)
-  set('ic/psi-true-deg', 0)
+  set('ic/psi-true-deg', apron ? 270 : 0)
   set('gear/gear-cmd-norm', gear)
   set('gear/gear-pos-norm', gear)
   set('fcs/throttle-cmd-norm', throttle)
@@ -45,7 +48,7 @@ export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn) {
   if (!runway) sdk.doTrim(TrimMode.tLongitudinal)
   set('propulsion/set-running', -1)
   let time = 0,
-    x = 0,
+    x = apron ? taxi.stand : 0,
     north = -z,
     crashed = false,
     wasGrounded = runway
@@ -87,6 +90,7 @@ export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn) {
     throttle: get('fcs/throttle-cmd-norm'),
     airbrake: get('fcs/speedbrake-cmd-norm') > 0,
   })
+  let parked = apron
   let integral = 0
   function step(c: ControlInput) {
     if (crashed) return
@@ -95,13 +99,16 @@ export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn) {
     const v = get('velocities/vt-fps') * ft
     const up = -get('velocities/v-down-fps') * ft
     const roll = get('attitude/phi-rad')
-    const brake = c.brakes ? 1 : 0
+    if (c.throttle > 0.01) parked = false
+    const brake = c.brakes || parked ? 1 : 0
     set('fcs/left-brake-cmd-norm', brake)
     set('fcs/right-brake-cmd-norm', brake)
     set('gear/gear-cmd-norm', wasGrounded || c.gear ? 1 : 0)
     set('fcs/speedbrake-cmd-norm', Number(c.airbrake))
     set('fcs/throttle-cmd-norm', c.throttle)
-    set('fcs/steer-cmd-norm', c.yaw)
+    // Full keyboard deflection in the default XML permits 80° at walking speed.
+    // Limit apron turns to about 17° for the marked 15 m radius.
+    set('fcs/steer-cmd-norm', apron ? c.yaw * 0.25 : c.yaw)
     set('fcs/rudder-cmd-norm', -c.yaw * 0.45)
     set('fcs/aileron-cmd-norm', clip(c.roll * 0.62 - (c.assist ? clip(roll * 0.45, 0.45) : 0)))
     const agl = get('position/h-sl-ft') * ft - ground - 1.68

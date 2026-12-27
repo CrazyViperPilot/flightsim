@@ -1,5 +1,6 @@
 import { outdoorLighting } from './world/lighting'
 import * as T from 'three'
+import { groundShadow } from './aircraft/groundShadow'
 import { landingLight } from './aircraft/landingLight'
 import { Recorder } from './recording'
 import { surface } from './cockpit/displays'
@@ -10,6 +11,9 @@ import { createWorld, terrainHeight } from './world'
 import { createCockpit } from './cockpit'
 import { createAircraft, pilotEye } from './aircraft'
 import { makeXR } from './xr'
+import { taxiHint } from './missions/taxi'
+import { taxiRoute } from './world/taxiRoute'
+import { detectObstacleCollision } from './world/obstacles'
 import { Mission, missions } from './missions'
 import type { Options } from './main'
 import type { FlightAudio } from './audio'
@@ -72,7 +76,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     plane = await createAircraft()
   rig.add(cockpit.root, plane.root)
   const world = createWorld(scene)
+  const route = taxiRoute()
+  scene.add(route)
   const illuminate = landingLight(scene)
+  const shadow = groundShadow(scene)
   const input = neutral()
   const xr = makeXR(renderer, rig, cockpit, prefs, act)
   xr.space.add(camera)
@@ -129,9 +136,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     buttonBrake = false
   const sim = createSimulation(
     (s) => {
-      if (!playing) return
+      if (!playing || mission.done) return
       if (ready && s.time !== 0) return
       before = latest
+      const hit = before && detectObstacleCollision(before, s)
+      if (hit && before) s = { ...mix(before, s, hit.time), crashed: true }
       latest = s
       received = performance.now()
       if (ready) {
@@ -140,7 +149,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       }
       if (paused) return
       recorder.record(s)
-      const result = mission.step(s, terrainHeight(s.x, s.z))
+      const result = mission.step(s, terrainHeight(s.x, s.z), hit?.id)
       if (result) {
         saveFlight()
         if (isXR()) {
@@ -182,6 +191,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     const mode = mission.id === 5 ? 'sunset' : prefs.day
     world.setDay(mode)
+    shadow.configure(mode)
     const night = mode === 'night'
     canvas.dataset.light = mode
     cockpit.setNight(night)
@@ -197,6 +207,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     orbitDistance = 12.8
     lookX = ext ? -0.58 : 0
     lookY = ext ? 0.31 : 0
+    if (ext && route.visible) {
+      lookX = 0
+      lookY = 0.54
+      orbitDistance = 17
+    }
   }
   function pause(value: boolean) {
     paused = value
@@ -279,7 +294,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     cockpit.reset()
     paused = true
     playing = true
-    view(false)
+    route.visible = missions[id].spawn === 'apron'
+    view(route.visible)
     xr.hide()
     replayStart = -1
     recorder = new Recorder()
@@ -293,7 +309,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     touchX = touchY = 0
     Object.assign(input, neutral(), {
       assist: prefs.assist,
-      gear: spawn === 'runway' || spawn === 'approach',
+      gear: spawn === 'runway' || spawn === 'approach' || spawn === 'apron',
       throttle: spawns[spawn][3],
     })
     power.value = String(input.throttle)
@@ -408,6 +424,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     input.pitch = key('ArrowDown') - key('ArrowUp') + touchY
     input.roll = key('ArrowRight') - key('ArrowLeft') + key('KeyD') - key('KeyA') + touchX
     input.yaw = key('KeyE') - key('KeyQ')
+    if (route.visible) {
+      input.yaw += input.roll
+      input.roll = 0
+    }
     input.throttle += dt * (key('KeyW') - key('KeyS')) * 0.55
     input.brakes = pressed.has('KeyB') || buttonBrake
     if (frame) xr.update(frame, input, dt)
@@ -460,6 +480,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         latest,
         clamp((now - received) / Math.max(1, (latest.time - before.time) * 1000), 0, 1),
       )
+    if (route.visible) route.position.set(-s.x, -s.y, -s.z)
     world.update(s.x, s.y, s.z, s.time)
     rig.rotation.set(s.pitch, -s.heading, -s.roll, 'YXZ')
     rig.position.copy(pilotEye).applyQuaternion(rig.quaternion)
@@ -476,6 +497,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     const { switches, night } = cockpit.controls
     plane.lighting(night, switches.position, switches.landing && s.gearPosition >= 0.95)
     illuminate(s, switches.landing, night)
+    shadow.update(s)
     plane.update(s)
     if (!ext && (Math.abs(s.time - lastHud) >= 0.033 || lastHud < 0)) {
       cockpit.update(s, input)
@@ -493,17 +515,19 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       const course =
         (Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) % 360
       guidance(
-        target
-          ? 'RING ' +
+        route.visible
+          ? taxiHint(s, mission.index === 1, true)
+          : target
+            ? 'RING ' +
               (mission.index + 1) +
               ' · ' +
               course +
               '° · ' +
               (ring.position.length() / 1000).toFixed(1) +
               ' KM'
-          : mission.touchdown !== null
-            ? 'X · BREMSEN'
-            : missions[mission.id].name.toUpperCase() + ' · ' + Math.round(input.throttle * 100) + '%',
+            : mission.touchdown !== null
+              ? 'X · BREMSEN'
+              : missions[mission.id].name.toUpperCase() + ' · ' + Math.round(input.throttle * 100) + '%',
       )
     }
     if (!isXR() && (frames % 5 === 0 || replayStart >= 0)) {
@@ -522,20 +546,22 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       el('goal').textContent =
         replayStart >= 0
           ? 'Wiederholung · Esc zum Beenden'
-          : target
-            ? 'Ring ' +
-              (mission.index + 1) +
-              ' / ' +
-              mission.points.length +
-              ' · ' +
-              (ring.position.length() / 1000).toFixed(1) +
-              ' km · Kurs ' +
-              ((Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) %
-                360) +
-              '°'
-            : mission.touchdown !== null
-              ? 'Bremse mit B bis zum Stillstand'
-              : missions[mission.id].goal
+          : route.visible
+            ? taxiHint(s, mission.index === 1, false)
+            : target
+              ? 'Ring ' +
+                (mission.index + 1) +
+                ' / ' +
+                mission.points.length +
+                ' · ' +
+                (ring.position.length() / 1000).toFixed(1) +
+                ' km · Kurs ' +
+                ((Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) %
+                  360) +
+                '°'
+              : mission.touchdown !== null
+                ? 'Bremse mit B bis zum Stillstand'
+                : missions[mission.id].goal
     }
     renderer.render(scene, camera)
     frames++

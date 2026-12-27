@@ -42,7 +42,7 @@ export interface ControlInput {
   airbrake: boolean
   assist: boolean
 }
-export type Spawn = 'runway' | 'air' | 'approach' | 'valley'
+export type Spawn = 'runway' | 'air' | 'approach' | 'valley' | 'apron'
 export type Quality = 'Performance' | 'Balanced' | 'Ultra'
 export const neutral = (): ControlInput => ({
   pitch: 0,
