@@ -73,8 +73,10 @@ async function hangar() {
     pending = 0
   let cabin: ReturnType<typeof inspectCockpit> | undefined
   let tour: ReturnType<typeof airportTour> | undefined
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   let exterior = 'front'
-  let active = 'front'
+  const view = new URLSearchParams(location.search).get('view') ?? ''
+  let active = isTourView(view) ? view : 'front'
   function pose(id: string) {
     active = id
     item('readout').textContent = ''
@@ -229,7 +231,12 @@ async function hangar() {
       if (tour && isTourView(active)) {
         model.update({ ...values, gearPosition: 1, brakePosition: 0 })
         model.lighting(night, lights?.position ?? true, false)
-        tour.configure(night ? 'night' : on('dusk') ? 'sunset' : 'day', active, camera.position.z)
+        tour.configure(
+          night ? 'night' : on('dusk') ? 'sunset' : 'day',
+          active,
+          camera.position.z,
+          values.time,
+        )
         renderer.render(tour.scene, camera)
       } else {
         model.lighting(
@@ -241,6 +248,7 @@ async function hangar() {
         renderer.render(scene, camera)
       }
     }
+    if (active === 'bridge' && !night && !reducedMotion.matches) invalidate()
     if (test || gear !== values.gearPosition || brakes !== values.brakePosition) invalidate()
   }
   for (const id of ['gear', 'brakes', 'test', 'night', 'dusk'])

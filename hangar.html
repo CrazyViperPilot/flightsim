@@ -388,6 +388,15 @@
       #tourViews button {
         border-color: transparent;
       }
+      @media (max-width: 520px) {
+        #tourViews {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+        }
+        #tourViews button {
+          padding: 5px 10px;
+        }
+      }
       #tourViews #studio {
         border-left: 1px solid #ffffff55;
       }
@@ -448,7 +457,7 @@
       <nav id="tourViews" aria-label="Flugplatzansichten">
         <button id="apron">Vorfeld</button><button id="tower">Tower</button
         ><button id="runway">Bahn 36</button><button id="valley">Tal</button
-        ><button id="studio">Studio</button>
+        ><button id="bridge">Brücke</button><button id="studio">Studio</button>
       </nav>
     </div>
     <div id="status" role="status">Lade Flugzeug …</div>

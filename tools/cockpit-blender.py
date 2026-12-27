@@ -5,7 +5,8 @@ import bpy
 from mathutils import Vector
 
 airport = '--airport' in sys.argv
-base = '.cache/Viper-Airport' if airport else '.cache/Viper-Cockpit'
+bridge = '--bridge' in sys.argv
+base = '.cache/Viper-Bridge' if bridge else '.cache/Viper-Airport' if airport else '.cache/Viper-Cockpit'
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=os.path.abspath(base+'.glb'))
 bpy.context.scene.unit_settings.system='METRIC'
@@ -17,6 +18,13 @@ for screen in bpy.data.screens:
             space=area.spaces.active
             space.overlay.show_overlays=False
             space.shading.color_type='TEXTURE'
+            if bridge:
+                space.shading.color_type='VERTEX'
+                space.clip_end=3500
+                space.region_3d.view_distance=215
+                space.region_3d.view_location=(0,0,12)
+                space.region_3d.view_rotation=Vector((.45,-.85,.36)).to_track_quat('Z','Y')
+                continue
             if airport:
                 space.clip_end=12000
                 space.region_3d.view_distance=350

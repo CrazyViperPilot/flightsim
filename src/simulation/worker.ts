@@ -3,7 +3,7 @@ import { initialize, files, stepTime } from './model'
 import { neutral, type ControlInput, type Spawn } from '../contracts'
 type Msg =
   | { type: 'input'; value: ControlInput }
-  | { type: 'reset'; spawn: Spawn }
+  | { type: 'reset'; spawn: Spawn; demo?: boolean }
   | { type: 'pause'; value: boolean }
   | { type: 'dispose' }
 // The bundled worker lives in assets/. Resolve public files from the app base.
@@ -18,7 +18,7 @@ let model: ReturnType<typeof initialize> | undefined,
 const status = (message: string) => scope.postMessage({ type: 'status', message })
 const send = () => scope.postMessage({ type: 'state', state: model!.read() })
 let sdk: JSBSimSdk | undefined
-async function start(spawn: Spawn) {
+async function start(spawn: Spawn, demo = false) {
   const cycle = ++generation
   paused = true
   model = undefined
@@ -41,7 +41,7 @@ async function start(spawn: Spawn) {
     return
   }
   sdk = engine
-  model = initialize(sdk, data, spawn)
+  model = initialize(sdk, data, spawn, demo)
   prev = performance.now()
   acc = 0
   status('JSBSim · F-16A · 120 Hz')
@@ -57,7 +57,7 @@ scope.onmessage = ({ data }: MessageEvent<Msg>) => {
       c = data.value
       break
     case 'reset':
-      void start(data.spawn).catch(fail)
+      void start(data.spawn, data.demo).catch(fail)
       break
     case 'pause':
       paused = data.value

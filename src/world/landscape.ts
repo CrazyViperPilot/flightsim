@@ -73,7 +73,7 @@ export function valleyMap() {
   g.fillStyle = '#8c8568bb'
   g.fillRect(-36, -1508, 72, 3016)
   g.fillStyle = '#45423a'
-  g.fillRect(-637, -5507, 461, 14)
+  g.fillRect(riverAxis(-5500) - 230.5, -5507, 461, 14)
   g.resetTransform()
   for (let row = 0; row < 4096; row++) {
     const z = 7680 - (row + 0.5) / sz
@@ -129,23 +129,6 @@ export function villages(root: T.Group) {
         roof.scale((w + 1.6) / Math.sqrt(3), 3.7, 1)
         add(roof, [0x734939, 0x635655, 0x834934, 0x424e56, 0x965840][i % 5], x, y + 1.8, z)
       }
-  }
-  // Low steel truss bridge across the valley, with concrete piers and ramps.
-  const center = riverAxis(-5500)
-  add(new T.BoxGeometry(288, 3, 16), 0x6a6b68, center, 26, -5500)
-  for (const side of [-1, 1]) {
-    const z = -5500 + side * 7.7
-    for (const h of [28, 42]) add(new T.BoxGeometry(148, 1.3, 1.3), 0x87432a, center, h, z)
-    for (let i = 0; i < 12; i++) {
-      const strut = new T.BoxGeometry(1.3, 19, 1.3)
-      strut.rotateZ(i % 2 ? 0.71 : -0.71)
-      add(strut, 0xb4643d, center - 66 + i * 12, 35, z)
-    }
-    for (let i = 1; i <= 3; i++)
-      add(new T.BoxGeometry(4, 8, 13), 0x807d72, center + side * i * 55, 23, -5500)
-    const ramp = new T.BoxGeometry(34, 2, 16)
-    ramp.rotateZ(-0.22 * side)
-    add(ramp, 0x727471, center + side * 160, 22.9, -5500)
   }
   const merged = mergeGeometries(parts)
   root.add(new T.Mesh(merged, new T.MeshLambertMaterial({ vertexColors: true })))

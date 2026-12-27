@@ -1,7 +1,9 @@
 import type { FlightState } from '../contracts'
+import { bridge, roadHeight, roadEnd } from './bridgeLayout'
 
-/** Airport collision geometry in world metres (+X east, +Y up, -Z north). */
-export type ObstacleId = `hangar-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}` | 'tower' | 'service-1' | 'service-2'
+/** Obstacle geometry in world metres (+X east, +Y up, -Z north). */
+export type ObstacleId =
+  `hangar-${1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}` | 'tower' | 'service-1' | 'service-2' | 'bridge'
 export interface ObstacleCollision {
   id: ObstacleId
   /** First contact, interpolated from previous (0) to current (1). */
@@ -23,6 +25,26 @@ const obstacles: Box[] = [
   { id: 'service-1', center: [-98, 21.85, 662], half: [1.5, 1.5, 3.5] },
   { id: 'service-2', center: [-91, 21.85, 715], half: [1.5, 1.5, 3.5] },
 ]
+
+// The truss walls and overhead bracing are solid envelopes. The roadway
+// between them is clear. Short sections follow the gradient of each ramp.
+const bridgeObstacles: Box[] = []
+function bridgeBox(x: number, y: number, z: number, half: Vec) {
+  bridgeObstacles.push({ id: 'bridge', center: [bridge.x + x, y, bridge.z + z], half })
+}
+const { deckY, halfLength, halfWidth, deckThickness, trussHalf, top } = bridge
+bridgeBox(0, deckY - deckThickness / 2, 0, [halfLength, deckThickness / 2 + 0.15, halfWidth])
+bridgeBox(0, top, 0, [trussHalf, 0.5, halfWidth])
+for (const side of [-1, 1]) {
+  bridgeBox(0, (top + deckY) / 2, side * 7.25, [trussHalf + 0.5, (top - deckY) / 2 + 0.8, 0.8])
+  bridgeBox(0, deckY + 0.6, side * 7.4, [halfLength, 0.6, 0.28])
+  for (const i of [1, 2]) bridgeBox(side * i * bridge.pierSpacing, deckY - 4.5, 0, [2, 4.5, 6.6])
+  for (let x = halfLength + 1; x < roadEnd; x += 2) {
+    const y = roadHeight(x)
+    bridgeBox(x * side, y - 1, 0, [1, 1.35, halfWidth])
+    for (const edge of [-1, 1]) bridgeBox(x * side, y + 0.6, edge * 7.4, [1, 0.82, 0.28])
+  }
+}
 
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 const cross = (a: Vec, b: Vec): Vec => [
@@ -110,13 +132,14 @@ function pose(a: FlightState, b: FlightState, t: number): FlightState {
   }
 }
 
-/** Swept, oriented F-16 envelope against airport buildings and parked vehicles. */
+/** Swept, oriented F-16 envelope against airfield structures, parked vehicles and the bridge. */
 export function detectObstacleCollision(
   previous: FlightState,
   current: FlightState,
 ): ObstacleCollision | null {
-  // Skip work in the common case of flying well away from this airport.
-  if (
+  // Keep the airport and remote bridge broad-phase checks separate. Most
+  // flights and all ordinary taxi samples never enter either candidate set.
+  const airportNearby = !(
     Math.max(previous.x, current.x) < -150 ||
     Math.min(previous.x, current.x) > 330 ||
     Math.max(previous.y, current.y) < 0 ||
@@ -124,7 +147,15 @@ export function detectObstacleCollision(
     Math.max(previous.z, current.z) < 340 ||
     Math.min(previous.z, current.z) > 1330
   )
-    return null
+  const bridgeNearby = !(
+    Math.max(previous.x, current.x) < bridge.x - roadEnd - 12 ||
+    Math.min(previous.x, current.x) > bridge.x + roadEnd + 12 ||
+    Math.max(previous.y, current.y) < 14 ||
+    Math.min(previous.y, current.y) > bridge.top + 12 ||
+    Math.max(previous.z, current.z) < bridge.z - bridge.halfWidth - 12 ||
+    Math.min(previous.z, current.z) > bridge.z + bridge.halfWidth + 12
+  )
+  if (!airportNearby && !bridgeNearby) return null
   const distance = Math.hypot(current.x - previous.x, current.y - previous.y, current.z - previous.z)
   const turn =
     Math.abs(angleLerp(previous.heading, current.heading, 1) - previous.heading) +
@@ -135,7 +166,9 @@ export function detectObstacleCollision(
   for (let i = 0; i <= steps; i++) {
     const t = i / steps
     const at = i === 0 ? previous : i === steps ? current : pose(previous, current, t)
-    for (const box of obstacles) if (overlaps(at, box)) return { id: box.id, time: t }
+    if (airportNearby) for (const box of obstacles) if (overlaps(at, box)) return { id: box.id, time: t }
+    if (bridgeNearby)
+      for (const box of bridgeObstacles) if (overlaps(at, box)) return { id: box.id, time: t }
   }
   return null
 }

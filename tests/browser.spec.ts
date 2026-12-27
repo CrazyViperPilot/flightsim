@@ -210,3 +210,34 @@ test('Rolltraining ab Halle 08 mit Parkbremse und Außenansicht', async ({ page 
   await page.locator('#exit').click()
   await expect(page.locator('#menu')).toBeVisible()
 })
+
+test('Talbrücke direkt öffnen, Nacht wählen und ins Studio zurückkehren', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('./hangar.html?view=bridge')
+  await expect(page.locator('#status')).toBeHidden()
+  await expect(page.locator('#bridge')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#night').click()
+  await expect(page.locator('#night')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#studio').click()
+  await expect(page.locator('#front')).toHaveAttribute('aria-pressed', 'true')
+  expect(errors).toEqual([])
+})
+
+test('Talflug per Direktlink als Demo starten und zur Missionsauswahl zurückkehren', async ({
+  page,
+}) => {
+  await page.goto('./?mission=valley')
+  await expect(page.locator('#mission')).toHaveText('Tiefflug')
+  await page.locator('#demo').click()
+  await expect(page.locator('#flight')).toHaveAttribute('data-demo', 'true')
+  await expect(page.locator('#goal')).toContainText('Demo')
+  await page.keyboard.press('Escape')
+  await page.locator('#exit').click()
+  await expect(page.locator('#menu')).toBeVisible()
+  await page.locator('#next').click()
+  await expect(page.locator('#demo')).toBeHidden()
+})

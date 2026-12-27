@@ -1,3 +1,4 @@
+import { demoControls } from './simulation/demo'
 import { outdoorLighting } from './world/lighting'
 import * as T from 'three'
 import { groundShadow } from './aircraft/groundShadow'
@@ -11,6 +12,7 @@ import { createWorld, terrainHeight } from './world'
 import { createCockpit } from './cockpit'
 import { createAircraft, pilotEye } from './aircraft'
 import { makeXR } from './xr'
+import { valley, valleyHint, valleyIndex, gateRadius } from './missions/valley'
 import { taxiHint } from './missions/taxi'
 import { taxiRoute } from './world/taxiRoute'
 import { detectObstacleCollision } from './world/obstacles'
@@ -108,8 +110,13 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     new T.TorusGeometry(1, 0.033, 6, 64),
     new T.MeshBasicMaterial({ color: 0xff942e, toneMapped: false }),
   )
-  scene.add(ring)
-  let mission = new Mission(0),
+  const nextRing = new T.Mesh(
+    new T.TorusGeometry(1, 0.023, 5, 64),
+    new T.MeshBasicMaterial({ color: 0x74e9ee, transparent: true, opacity: 0.66, depthWrite: false }),
+  )
+  scene.add(ring, nextRing)
+  let demo = false,
+    mission = new Mission(0),
     ext = false,
     paused = true,
     playing = false,
@@ -168,6 +175,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     },
   )
   function saveFlight() {
+    if (demo) return
     recorder.save(missions[mission.id].name, status, prefs.quality, wasXR)
   }
   function resize() {
@@ -207,6 +215,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     orbitDistance = 12.8
     lookX = ext ? -0.58 : 0
     lookY = ext ? 0.31 : 0
+    if (ext && demo) {
+      lookX = 0
+      lookY = 0.16
+      orbitDistance = 17.5
+    }
     if (ext && route.visible) {
       lookX = 0
       lookY = 0.54
@@ -257,7 +270,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     audio.click()
   }
   function stop() {
-    if (playing) saveFlight()
+    if (playing && !demo) saveFlight()
     ready?.()
     ready = undefined
     playing = false
@@ -270,8 +283,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       .catch(() => {})
     xr.reset()
   }
-  async function start(id: number, session?: XRSession) {
-    if (playing) saveFlight()
+  async function start(id: number, session?: XRSession, preview = false) {
+    if (playing && !demo) saveFlight()
     if (session) {
       await xr.enter(session)
       session.addEventListener(
@@ -290,12 +303,15 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         }
       })
     }
+    demo = preview && !isXR() && missions[id].spawn === 'valley'
+    canvas.dataset.demo = String(demo)
+    el('mobile').hidden = demo
     mission = new Mission(id)
     cockpit.reset()
     paused = true
     playing = true
     route.visible = missions[id].spawn === 'apron'
-    view(route.visible)
+    view(route.visible || demo)
     xr.hide()
     replayStart = -1
     recorder = new Recorder()
@@ -326,7 +342,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         resolve()
       }
     })
-    sim.reset(spawn)
+    sim.reset(spawn, demo)
     sim.input(input)
     await initialized
     if (!playing || status.startsWith('Fehler'))
@@ -421,6 +437,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   el('brake').onpointerup = el('brake').onpointercancel = () => (buttonBrake = false)
   power.oninput = () => (input.throttle = power.valueAsNumber)
   function controls(dt: number, frame?: XRFrame) {
+    if (demo && latest) {
+      Object.assign(input, demoControls(latest))
+      return
+    }
     input.pitch = key('ArrowDown') - key('ArrowUp') + touchY
     input.roll = key('ArrowRight') - key('ArrowLeft') + key('KeyD') - key('KeyA') + touchX
     input.yaw = key('KeyE') - key('KeyQ')
@@ -499,38 +519,63 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     illuminate(s, switches.landing, night)
     shadow.update(s)
     plane.update(s)
+    const low = mission.id === 3
+    const index = low && replayStart >= 0 ? valleyIndex(s.z) : mission.index
+    const target = low ? valley[index] : mission.target
     if (!ext && (Math.abs(s.time - lastHud) >= 0.033 || lastHud < 0)) {
-      cockpit.update(s, input)
+      cockpit.update(s, input, false, low ? target : undefined)
       lastHud = s.time
     }
-    const target = mission.target
+    const next = low && valley[index + 1]
+    nextRing.visible = !!next
+    if (next) {
+      nextRing.scale.setScalar(gateRadius)
+      nextRing.position.set(next[0] - s.x, next[1] - s.y, next[2] - s.z)
+    }
+    const lastPass = low ? mission.passes.at(-1) : undefined
+    const feedback =
+      lastPass && s.time >= lastPass.time && s.time - lastPass.time < 1.6
+        ? 'Ring ' +
+          index +
+          ' · ' +
+          lastPass.points +
+          '/100 · ' +
+          Math.round(lastPass.error) +
+          ' m Abweichung'
+        : ''
     ring.visible = !!target
     if (target) {
       ring.position.set(target[0] - s.x, target[1] - s.y, target[2] - s.z)
-      ring.scale.setScalar(mission.id === 3 ? 160 : 290)
-      ring.lookAt(0, 0, 0)
+      ring.scale.setScalar(low ? gateRadius : 290)
+      if (low) ring.quaternion.identity()
+      else ring.lookAt(0, 0, 0)
     }
     if (!paused) audio.update(s, isXR() ? camera.rotation.y + xr.space.rotation.y : lookX)
     if (isXR() && frames % 10 === 0) {
       const course =
         (Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) % 360
       guidance(
-        route.visible
-          ? taxiHint(s, mission.index === 1, true)
-          : target
-            ? 'RING ' +
-              (mission.index + 1) +
-              ' · ' +
-              course +
-              '° · ' +
-              (ring.position.length() / 1000).toFixed(1) +
-              ' KM'
-            : mission.touchdown !== null
-              ? 'X · BREMSEN'
-              : missions[mission.id].name.toUpperCase() + ' · ' + Math.round(input.throttle * 100) + '%',
+        low
+          ? feedback || valleyHint(s, index, terrainHeight(s.x, s.z), true)
+          : route.visible
+            ? taxiHint(s, mission.index === 1, true)
+            : target
+              ? 'RING ' +
+                (mission.index + 1) +
+                ' · ' +
+                course +
+                '° · ' +
+                (ring.position.length() / 1000).toFixed(1) +
+                ' KM'
+              : mission.touchdown !== null
+                ? 'X · BREMSEN'
+                : missions[mission.id].name.toUpperCase() +
+                  ' · ' +
+                  Math.round(input.throttle * 100) +
+                  '%',
       )
     }
-    if (!isXR() && (frames % 5 === 0 || replayStart >= 0)) {
+    if (!isXR() && (low || frames % 5 === 0 || replayStart >= 0)) {
       const deg = (Math.round((s.heading * 180) / Math.PI) + 360) % 360
       el('telemetry').textContent = [
         Math.round(s.speed * 1.94384) + ' kt',
@@ -546,22 +591,25 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       el('goal').textContent =
         replayStart >= 0
           ? 'Wiederholung · Esc zum Beenden'
-          : route.visible
-            ? taxiHint(s, mission.index === 1, false)
-            : target
-              ? 'Ring ' +
-                (mission.index + 1) +
-                ' / ' +
-                mission.points.length +
-                ' · ' +
-                (ring.position.length() / 1000).toFixed(1) +
-                ' km · Kurs ' +
-                ((Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) %
-                  360) +
-                '°'
-              : mission.touchdown !== null
-                ? 'Bremse mit B bis zum Stillstand'
-                : missions[mission.id].goal
+          : low
+            ? (demo ? 'Demo · ' : '') +
+              (feedback || valleyHint(s, index, terrainHeight(s.x, s.z), false))
+            : route.visible
+              ? taxiHint(s, mission.index === 1, false)
+              : target
+                ? 'Ring ' +
+                  (mission.index + 1) +
+                  ' / ' +
+                  mission.points.length +
+                  ' · ' +
+                  (ring.position.length() / 1000).toFixed(1) +
+                  ' km · Kurs ' +
+                  ((Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) %
+                    360) +
+                  '°'
+                : mission.touchdown !== null
+                  ? 'Bremse mit B bis zum Stillstand'
+                  : missions[mission.id].goal
     }
     renderer.render(scene, camera)
     frames++

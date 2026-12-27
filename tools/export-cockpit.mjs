@@ -8,14 +8,19 @@ import { weld, dedup } from '@gltf-transform/functions'
 import { validateBytes } from 'gltf-validator'
 
 const airport = process.argv.includes('--airport')
-const name = airport ? 'Viper-Airport.glb' : 'Viper-Cockpit.glb'
+const bridge = process.argv.includes('--bridge')
+const name = bridge ? 'Viper-Bridge.glb' : airport ? 'Viper-Airport.glb' : 'Viper-Cockpit.glb'
 const bundle = await build({
   configFile: false,
   publicDir: false,
   build: {
     write: false,
     lib: {
-      entry: airport ? 'tools/airport-export.ts' : 'tools/cockpit-export.ts',
+      entry: bridge
+        ? 'tools/bridge-export.ts'
+        : airport
+          ? 'tools/airport-export.ts'
+          : 'tools/cockpit-export.ts',
       name: 'InspectionGLB',
       formats: ['iife'],
     },
@@ -36,27 +41,36 @@ try {
   const bytes = await io.writeBinary(doc)
   const root = doc.getRoot()
   const names = root.listNodes().map((n) => n.getName())
-  const required = airport
-    ? [
-        'Runway 18-36',
-        'Taxiway',
-        'Control tower',
-        'Apron',
-        ...Array.from({ length: 8 }, (_, i) => 'Hangar 0' + (i + 1)),
-      ]
-    : [
-        'Seat and pedals',
-        'Side consoles',
-        'Switches and selectors',
-        'Throttle',
-        'Side stick',
-        'Airframe and instrument panel',
-      ]
+  const required = bridge
+    ? ['red-steel-truss-bridge']
+    : airport
+      ? [
+          'Runway 18-36',
+          'Taxiway',
+          'Control tower',
+          'Apron',
+          ...Array.from({ length: 8 }, (_, i) => 'Hangar 0' + (i + 1)),
+        ]
+      : [
+          'Seat and pedals',
+          'Side consoles',
+          'Switches and selectors',
+          'Throttle',
+          'Side stick',
+          'Airframe and instrument panel',
+        ]
   for (const name of required) {
     if (!names.includes(name)) throw Error('Missing assembly ' + name)
   }
   const { min, max } = getBounds(root.listScenes()[0])
-  if (airport) {
+  if (bridge) {
+    if (
+      Math.abs(max[0] - min[0] - 356) > 0.6 ||
+      Math.abs(max[2] - min[2] - 16) > 0.5 ||
+      Math.abs(max[1] - 23.78) > 0.1
+    )
+      throw Error('Bridge dimensions')
+  } else if (airport) {
     if (
       Math.abs(min[2] + 1500) > 0.01 ||
       Math.abs(max[2] - 1500) > 0.01 ||

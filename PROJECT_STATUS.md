@@ -1,4 +1,4 @@
-# VIPER 0.7.0 · Projektstatus
+# VIPER 0.8.0 · Projektstatus
 
 Spielbare Alpha für Desktop und WebXR. „Fertig“ bedeutet im beschriebenen Alpha-Umfang implementiert und geprüft. „In Umsetzung“ bezeichnet offene Detailarbeit oder eine ausstehende Geräteabnahme. „Geplant“ kennzeichnet noch ausstehende Arbeit. Die vollständige AAA- und Quest-Abnahme ist offen.
 
@@ -12,23 +12,23 @@ Spielbare Alpha für Desktop und WebXR. „Fertig“ bedeutet im beschriebenen A
 | P05 | Tests und Leistungsmonitor | P01 | Fertig | Vitest, Playwright, IWER, Frame- und Draw-Call-Zähler |
 | P06 | Steuerung | P02 | In Umsetzung | Tastatur, Maus, Touch und emulierte Controller, Komforttest offen |
 | P07 | Flugphysik und Bodenkontakt | P03 | Fertig | Abheben und Landung mit Bremsweg laufen im automatisierten Flugtest |
-| P08 | Landschaft | P01 | In Umsetzung | 64 km × 64 km, 16 Kacheln mit LOD. Felder, Straßen, Siedlung, Uferwald und Fachwerkbrücke. Übergänge an Steilhängen weiter prüfen |
+| P08 | Landschaft | P01 | In Umsetzung | 64 km × 64 km, 16 Kacheln mit LOD. Felder, Straßen, Siedlung, Uferwald, Wasseroberfläche und Fachwerkbrücke mit animiertem Verkehr. Übergänge an Steilhängen weiter prüfen |
 | P09 | Außenmodell | P04 | Fertig | 28.314 Dreiecke, 1,29 MB im Spiel. Wartungshinweise, Lackvariationen und Gebrauchsspuren. GLB und Blender-Master neu erzeugt |
 | P10 | Erster Flug | P02, P05–P08 | Fertig | Integrierter Browserflug mit Kameras und Pause |
 | P11 | Cockpit | P04, P10 | In Umsetzung | Sitz mit Gurten, Pedalen, neu positioniertem Schubhebel und beweglichen Konsolenhebeln. Fünf Innenansichten im Hangar. Statischer GLB- und Blender-Export geprüft. Ergonomie auf Quest offen |
-| P12 | Flugplatz | P08 | In Umsetzung | Bahn 18/36 mit Aufsetzspuren, Rollwege, acht Hallen, Tower und Fahrzeuge. Kollisionen an Hallen, Tower und Servicefahrzeugen geprüft. Brücke und weitere Hindernisse offen |
+| P12 | Flugplatz | P08 | In Umsetzung | Bahn 18/36 mit Aufsetzspuren, Rollwege, acht Hallen, Tower und Fahrzeuge. Kollisionen an Hallen, Tower sowie an Servicefahrzeugen und Talbrücke geprüft. Bewegte Autos ohne Kollision |
 | P13 | Atmosphäre | P02, P08 | In Umsetzung | Vier Lichtstimmungen, Sternenhimmel, Mond, Sonnenscheibe, prozedurale Wolkenkarten und Flugplatzbefeuerung. Wolkenvolumen und Wetterdynamik offen |
 | P14 | Audio | P01 | In Umsetzung | Synthetische Triebwerks-, Fahrt- und Warngeräusche. Hörtest im Headset offen |
-| P15 | HUD und Instrumente | P07, P11 | In Umsetzung | HUD, HSD mit fünf Maßstäben und zwei Ausrichtungen, Triebwerksseite, künstlicher Horizont und Systemseite. Anzeigen einzeln schaltbar und dimmbar. Stereolesbarkeit offen |
+| P15 | HUD und Instrumente | P07, P11 | In Umsetzung | HUD mit Ringmarkierung und Höhe über Grund, HSD mit fünf Maßstäben und zwei Ausrichtungen, Triebwerksseite, künstlicher Horizont und Systemseite. Anzeigen einzeln schaltbar und dimmbar. Stereolesbarkeit offen |
 | P16 | Cockpitinteraktion | P06, P11 | In Umsetzung | Sechs Displayfunktionen, vier Frontschalter, 22 Bedienelemente auf den Konsolen, Zielpunkt am XR-Strahl und relative Greifgesten. Reichweite und Haptik auf Quest offen |
 | P17 | Animationen | P07, P09 | Fertig | Fahrwerk mit fünf Klappen, Federung, Lenkung und Raddrehung. Flaperons, Leitwerk, Luftbremsen und angenäherte Düsenöffnung. Tests für Zwischenstellungen und Richtungswechsel |
 | P18 | Licht und Materialien | P11–P13 | In Umsetzung | 2K-Farbatlas, 1K-Normalen und 1K-ORM für Blechstöße und Nieten. Haubenreflexion, Studio- und Vorfeldschatten, Innenlicht, Positionslichter und vereinfachter Landescheinwerfer. Projizierter Flugzeugumriss auf dem Flugplatz. Umgebungsreflexionen und Schatten außerhalb des Platzes offen |
-| P19 | Menü und Optionen | P02 | Fertig | Sieben Missionskarten, Hilfen, Profile, VR-Pause und vier Flugplatzperspektiven mit Lichtwechsel |
-| P20 | Missionen und Bewertung | P10, P12 | Fertig | Sieben Modi mit Kontrollpunkten, Start, Landung und bewertetem Rollhalt ab Halle 08 |
+| P19 | Menü und Optionen | P02 | Fertig | Sieben Missionskarten, Hilfen, Profile, VR-Pause und fünf Außenperspektiven mit Lichtwechsel |
+| P20 | Missionen und Bewertung | P10, P12 | Fertig | Sieben Modi, darunter Rolltraining ab Halle 08 und Tiefflug mit sechs Präzisionsringen, Höhenlimit und Demo |
 | P21 | Replay und Telemetrie | P07 | Fertig | Begrenzter Zustandsverlauf, Desktop-Replay, IndexedDB und JSON-Export |
 | P22 | Quest-Performance | P15–P21 | In Umsetzung | Profile, LOD, Dichteanpassung und gemeinsame Geometrie für bewegliche Konsolenteile. Messung am Gerät offen |
-| P23 | Visuelle Prüfung | P22 | In Umsetzung | Desktopflug, Nachtstart, Hangar, vier Flugplatzansichten und fünf Cockpitperspektiven geprüft, zusätzlich Hochformat. Stereo- und Lichtabnahme offen |
-| P24 | Integration und Regression | P23 | In Umsetzung | Automatisierte Flug-, Schalter-, Gelände- und Browserprüfungen, 30-Minuten-Lauf auf Quest offen |
+| P23 | Visuelle Prüfung | P22 | In Umsetzung | Desktopflug, Nachtstart, Hangar, fünf Außenperspektiven und fünf Cockpitperspektiven geprüft, zusätzlich Hochformat. Stereo- und Lichtabnahme offen |
+| P24 | Integration und Regression | P23 | In Umsetzung | JSBSim-Demoflug durch alle Ringe, Schalter-, Gelände- und Browserprüfungen, 30-Minuten-Lauf auf Quest offen |
 | P25 | Release | P24 | In Umsetzung | GitHub Actions prüft und veröffentlicht erfolgreiche Builds von main auf GitHub Pages. Lizenzprüfung und Gerätefreigabe offen |
 
 ## Parallel weiterarbeiten

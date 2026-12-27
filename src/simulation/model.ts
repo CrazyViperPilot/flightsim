@@ -1,3 +1,4 @@
+import { demoControls } from './demo'
 import { JSBSimSdk, TrimMode } from '@0x62/jsbsim-wasm'
 import type { Spawn, FlightState, ControlInput } from '../contracts'
 import { flightXML } from './compat.mjs'
@@ -15,7 +16,7 @@ export const spawns = {
   runway: [21.68, 1350, 0, 0],
   approach: [330, 7000, 85, 0.18],
 } as const
-export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn) {
+export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn, demo = false) {
   sdk.setDebugLevel(0)
   ;['aircraft/f16/f16.xml', 'engine/F100-PW-229.xml', 'engine/direct.xml'].forEach((path, i) =>
     sdk.writeDataFile(path, i ? data[i] : flightXML(data[i])),
@@ -94,6 +95,7 @@ export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn) {
   let integral = 0
   function step(c: ControlInput) {
     if (crashed) return
+    if (demo && where === 'valley') c = demoControls(read())
     const ground = Math.max(0, terrainHeight(x, -north))
     set('position/terrain-elevation-asl-ft', ground / ft)
     const v = get('velocities/vt-fps') * ft

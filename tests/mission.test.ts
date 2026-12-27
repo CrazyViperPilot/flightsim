@@ -12,6 +12,7 @@ for (const [id, points] of [
     const m = new Mission(id)
     expect(m.step(state(...points[1]), 20)).toBeUndefined()
     expect(m.index).toBe(0)
+    m.step(state(0, 400, 0), 20)
     for (const point of points.slice(0, -1)) {
       m.step(state(...point), 20)
     }

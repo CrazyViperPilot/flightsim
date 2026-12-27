@@ -41,7 +41,8 @@ document
   .forEach((n) => n.replaceWith(createElement(icons[n.dataset.icon!])))
 const audio = new FlightAudio()
 const modal = el('modal') as HTMLDialogElement
-let id = 0,
+let demo = false,
+  id = 0,
   game: Game | undefined,
   mode: 'menu' | 'flying' | 'paused' | 'end' | 'loading' | 'replay' = 'menu'
 const defaults = {
@@ -83,13 +84,15 @@ const tiles = missions.map((m, i) => {
 function select(i: number) {
   id = (i + missions.length) % missions.length
   tiles.forEach((b, j) => b.setAttribute('aria-pressed', String(j === id)))
+  el('demo').hidden = missions[id].spawn !== 'valley'
   el('mission').textContent = missions[id].name
   el('mission').classList.toggle('long', missions[id].name.length > 10)
   el('description').textContent = missions[id].description
   el('count').innerHTML = '<b>0' + (id + 1) + '</b> / ' + String(missions.length).padStart(2, '0')
 }
 const requested = new URLSearchParams(location.search).get('mission')
-select(requested === 'taxi' ? missions.findIndex((m) => m.spawn === 'apron') : 0)
+const spawn = requested === 'taxi' ? 'apron' : requested === 'valley' ? 'valley' : 'air'
+select(missions.findIndex((m) => m.spawn === spawn))
 el('hangar').onclick = () => location.assign(import.meta.env.BASE_URL + 'hangar.html')
 el('prev').onclick = () => select(id - 1)
 el('next').onclick = () => select(id + 1)
@@ -243,7 +246,7 @@ function resume() {
 }
 function bindings() {
   el('exit').onclick = menu
-  el('restart').onclick = () => void start(false)
+  el('restart').onclick = () => void start(false, demo)
   el('replay').onclick = () => {
     if (game?.replay()) {
       previousMode = mode
@@ -260,17 +263,18 @@ function finish(title: string, text: string, score: number) {
   audio.pause(true)
   const key = 'viper.best.' + id
   let best = score
-  try {
-    best = Math.max(score, Number(localStorage.getItem(key)) || 0)
-    localStorage.setItem(key, String(best))
-  } catch {}
+  if (!demo)
+    try {
+      best = Math.max(score, Number(localStorage.getItem(key)) || 0)
+      localStorage.setItem(key, String(best))
+    } catch {}
   popup(
     title,
     '<p class="modaltext">' +
       text +
       '</p>' +
       row('Punkte', score + ' / 100') +
-      row('Bestwert', String(best)) +
+      (demo ? row('Demo', 'Ohne Bestwertung') : row('Bestwert', String(best))) +
       '<button class="full primary" id="restart">Neu starten</button><button class="full" id="replay">Wiederholung</button><button class="full" id="exit">Hauptmenü</button>',
   )
   bindings()
@@ -292,8 +296,9 @@ function endReplay() {
     } else pauseMenu()
   }
 }
-async function start(vr: boolean) {
+async function start(vr: boolean, preview = false) {
   if (mode === 'loading' || (game?.xr() && mode === 'flying')) return
+  demo = preview && !vr && missions[id].spawn === 'valley'
   audio.start()
   mode = 'loading'
   popup('Flugvorbereitung', '<p class="modaltext">Cockpit und Flugdynamik werden geladen …</p>')
@@ -315,7 +320,7 @@ async function start(vr: boolean) {
       await import('./game')
     ).createGame(settings, audio, { finish, error, menu, togglePause, endReplay })
     el('flight').hidden = false
-    await game.start(id, session)
+    await game.start(id, session, demo)
     mode = 'flying'
     el('gui').hidden = vr
     el('menu').hidden = true
@@ -326,6 +331,7 @@ async function start(vr: boolean) {
     error(String(e))
   }
 }
+el('demo').onclick = () => void start(false, true)
 el('start').onclick = () => void start(false)
 el('vr').onclick = () => void start(true)
 el('pause').onclick = togglePause
@@ -342,7 +348,7 @@ document.addEventListener('keydown', (e) => {
       togglePause()
     }
     if (e.code === 'KeyC') game?.camera()
-    if (e.code === 'KeyR') void start(false)
+    if (e.code === 'KeyR') void start(false, demo)
     if (e.code === 'KeyH' && mode === 'flying') {
       pauseMenu()
       help()

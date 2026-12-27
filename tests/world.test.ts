@@ -53,7 +53,7 @@ describe('airport inspection', () => {
     }
     expect(lightDirection('day').y).toBeGreaterThan(lightDirection('sunset').y)
   })
-  it('batches houses and the bridge while keeping the runway clear', () => {
+  it('batches houses while keeping the runway clear', () => {
     const scene = new Group()
     villages(scene)
     expect(scene.children).toHaveLength(1)

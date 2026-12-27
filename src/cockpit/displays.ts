@@ -1,3 +1,5 @@
+import type { Point } from '../missions/valley'
+import { terrainHeight } from '../world/height'
 import { type Avionics, avionics, commands, gearLabel, runwaySymbol } from './avionics'
 import * as T from 'three'
 import type { FlightState, ControlInput } from '../contracts'
@@ -70,7 +72,10 @@ export function hud(controls: Avionics) {
   )
   plane.position.set(0, 0, -0.81)
   plane.renderOrder = 5
-  function draw(s: FlightState) {
+  const bearing = new T.Vector3(),
+    orientation = new T.Quaternion(),
+    angles = new T.Euler()
+  function draw(s: FlightState, gate?: Point) {
     const sw = controls.switches
     plane.visible = sw.hud
     if (!sw.hud) return
@@ -133,6 +138,26 @@ export function hud(controls: Avionics) {
     if (sw.compass) {
       for (let i = -5; i <= 5; i++) line(g, 512 + i * 50, 665, 512 + i * 50, 665 + (i % 2 ? 13 : 24))
       words(heading(s) + '°', 512, 730, 40)
+    }
+    if (gate) {
+      // Project from world space into the same angular coordinates as the HUD ladder.
+      orientation.setFromEuler(angles.set(s.pitch, -s.heading, -s.roll, 'YXZ')).invert()
+      bearing.set(gate[0] - s.x, gate[1] - s.y, gate[2] - s.z).applyQuaternion(orientation)
+      if (bearing.z < -15) {
+        const dx = (bearing.x * 1803) / -bearing.z,
+          dy = (-bearing.y * 1803) / -bearing.z
+        const scale = Math.max(1, Math.abs(dx) / 258, Math.abs(dy) / 172)
+        const x = 512 + dx / scale,
+          y = 384 + dy / scale
+        g.save()
+        g.translate(x, y)
+        g.rotate(Math.PI / 4)
+        g.strokeStyle = '#7efaff'
+        g.strokeRect(-15, -15, 30, 30)
+        g.restore()
+      }
+      const height = Math.round(s.y - terrainHeight(s.x, s.z))
+      text(g, 'AGL ' + height + ' M', 512, 603, 34, height > 455 || height < 65 ? '#ffb34e' : ink)
     }
     if (s.airbrake) words('SPD BRK', 510, 94)
     if (s.aoa > 0.35 && !s.grounded) words('AOA', 510, 145)

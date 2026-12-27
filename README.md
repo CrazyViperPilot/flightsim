@@ -1,16 +1,20 @@
 # VIPER · F-16A
 
-**[Simulator starten](https://crazyviperpilot.github.io/flightsim/)** · [Rolltraining auswählen](https://crazyviperpilot.github.io/flightsim/?mission=taxi) · [3D-Hangar öffnen](https://crazyviperpilot.github.io/flightsim/hangar.html)
+**[Simulator starten](https://crazyviperpilot.github.io/flightsim/)** · [Tiefflug und Demo](https://crazyviperpilot.github.io/flightsim/?mission=valley) · [Talbrücke](https://crazyviperpilot.github.io/flightsim/hangar.html?view=bridge) · [Rolltraining auswählen](https://crazyviperpilot.github.io/flightsim/?mission=taxi) · [3D-Hangar öffnen](https://crazyviperpilot.github.io/flightsim/hangar.html)
 
 Spielbarer Singleplayer-Prototyp für den Desktop und WebXR auf der Meta Quest 3. WebGL2 und JavaScript müssen aktiv sein. Die Menübilder sind Konzeptgrafiken. Im Flug rendert Three.js eine prozedurale Welt und ein eigenes 3D-Modell.
 
-![F-16A auf dem Vorfeld im Modellbetrachter](docs/images/apron.png)
+Im **Tiefflug** startet **Demo** einen rund 79 Sekunden langen automatischen Flug durch alle sechs Ringe. Mit **C** wechselst du zwischen Außenansicht und Cockpit. Die Demo läuft außerhalb von VR und lässt Bestwert und gespeicherte Flugspur unverändert. Mit **Flug starten** oder **VR-Modus** steuerst du selbst.
+
+![Talbrücke aus dem Modellbetrachter mit Fluss, Verkehr und Uferwald](docs/images/bridge.png)
+
+[Vorfeld ansehen](docs/images/apron.png) · [Bild aus der Demo](docs/images/flyby.png)
 
 [Rolltraining ansehen](docs/images/taxi.png) · [Anflug auf Bahn 36 ansehen](docs/images/runway.png) · [GitHub Actions](https://github.com/CrazyViperPilot/flightsim/actions/workflows/viper.yml) · [Projektstatus](PROJECT_STATUS.md)
 
 ## Aktuellen Build ansehen
 
-Unter **Actions → VIPER CI and Pages** den letzten erfolgreichen Lauf öffnen. Unter **Artifacts** enthält `Viper-Hangar` den eigenständigen 3D-Betrachter. Das ZIP entpacken und `Viper-Hangar.html` in einem WebGL2-Browser öffnen. Der Web-Build `Viper-Web` ist für den Pfad `/flightsim/` auf einem HTTPS-Server vorbereitet.
+Unter **Actions → VIPER CI and Pages** den letzten erfolgreichen Lauf öffnen. Unter **Artifacts** enthält `Viper-Hangar` den eigenständigen 3D-Betrachter. Das ZIP entpacken und `Viper-Hangar.html` in einem WebGL2-Browser öffnen. `Viper-Models` enthält F-16A, Cockpit, Flugplatz und Talbrücke als GLB-Dateien. Der Web-Build `Viper-Web` ist für den Pfad `/flightsim/` auf einem HTTPS-Server vorbereitet.
 
 Der Workflow prüft Pull Requests und Pushes auf `main` mit Node.js 24, Vitest, GLB-Validator, JSBSim und Chromium. Nach erfolgreicher Prüfung von `main` veröffentlicht GitHub Actions den Build auf GitHub Pages und vergleicht die ausgelieferten Dateien mit dem getesteten Build. Für eigene Forks unter **Settings → Pages → Source** einmalig **GitHub Actions** wählen und auf `main` **Run workflow** ausführen. Der Offline-Hangar funktioniert unabhängig von Pages.
 
@@ -39,7 +43,7 @@ Für die Entwicklung genügt das fertige `public/f16.glb`. Mit Blender 4.3.2 im 
 
 ## Flugplatz und Tal erkunden
 
-Im **Hangar** auf **Flugplatz** klicken. Die F-16A steht mit ausgefahrenem Fahrwerk vor Halle 04. **Vorfeld**, **Tower**, **Bahn 36** und **Tal** wählen die Kameraposition. Ziehen dreht den Blick um das gewählte Motiv, das Mausrad oder zwei Finger ändern die Entfernung. **Abendrot** und **Nacht** schalten die Beleuchtung um. Die aktive Tageszeit erneut anklicken, um zum Tageslicht zurückzukehren.
+Im **Hangar** auf **Flugplatz** klicken. Die F-16A steht mit ausgefahrenem Fahrwerk vor Halle 04. **Vorfeld**, **Tower**, **Bahn 36**, **Tal** und **Brücke** wählen die Kameraposition. Ziehen dreht den Blick um das gewählte Motiv, das Mausrad oder zwei Finger ändern die Entfernung. **Abendrot** und **Nacht** schalten die Beleuchtung um. Die aktive Tageszeit erneut anklicken, um zum Tageslicht zurückzukehren.
 
 **Cockpit** öffnet die Instrumentenansicht mit Beispieldaten. Über **Flugplatz** gelangst du danach wieder zur letzten Außenansicht. **Studio** bringt das Modell zurück auf die Drehscheibe. Dort sind Fahrwerk, Luftbremse und Funktionstest wieder verfügbar. Die Flugplatzansicht läuft auch im eigenständigen Offline-Hangar.
 
@@ -47,7 +51,9 @@ Im **Hangar** auf **Flugplatz** klicken. Die F-16A steht mit ausgefahrenem Fahrw
 
 Im ZIP liegen `Modelle/Viper-Airport.blend` und `Modelle/Viper-Airport.glb`. Die acht nummerierten Hangars, der Tower und die befestigten Flächen sind getrennt bearbeitbar. Der Ursprung liegt unter der Bahnmitte bei Höhe null. Die Piste verläuft entlang der Z-Achse des GLB, die 36 liegt am südlichen Ende. Die Gebäude stehen auf 20 m Höhe. Blender verwendet Z als Hochachse und zeigt nach Norden entlang +Y. Die geparkte F-16A hat in Three.js den Bezugspunkt (191, 21.75, 765) und ist um 90° um die Hochachse nach Westen gedreht.
 
-`npm run airport` baut die beiden Dateien aus den Quellen unter `src/world/` neu. Sie enthalten die statischen Flugplatzmodelle. Flugzeug, dynamische Lichter, Berge, Fluss und Ortsbebauung sind im Export ausgespart. Der Hangar und die Simulation kombinieren die Modelle zur vollständigen Szene. Die Gebäude haben bislang keine Kollisionskörper.
+`npm run airport` baut die beiden Dateien aus den Quellen unter `src/world/` neu. Sie enthalten die statischen Flugplatzmodelle. Flugzeug, dynamische Lichter, Berge, Fluss und Ortsbebauung sind im Export ausgespart. Der Hangar und die Simulation kombinieren die Modelle zur vollständigen Szene.
+
+`npm run bridge` exportiert die Fachwerkbrücke mit beiden Rampen als `.cache/Viper-Bridge.glb` und `.cache/Viper-Bridge.blend`. Der Ursprung liegt am Talboden unter der Brückenmitte. Die Gesamtlänge beträgt 356 m. Das Modellpaket enthält beide Dateien unter `Modelle/`. Verkehr, Lichtpunkte und Schatten ergänzt die Simulation.
 
 ## Cockpit erkunden
 
@@ -116,9 +122,10 @@ Bei **Greifsteuerung** die rechte Grifftaste halten und die Hand seitlich oder v
 - **Freiflug** beginnt in der Luft südlich des Flugplatzes. Die Region reicht 32 km in jede Richtung vom Platz. Beim Verlassen des Gebiets endet der Flug.
 - **Starttraining** beginnt mit laufendem Triebwerk. Schub erhöhen, ab 150 kt sanft ziehen, nach dem Abheben das Fahrwerk einfahren und über 1.500 ft steigen.
 - **Landetraining und Präzisionslandung** beginnen im Endanflug auf Bahn 36. Mit aktiver Hilfe hält die Simulation bei unverändertem Startschub den Gleitpfad und leitet das Abfangen ein. Nach dem Aufsetzen Schub reduzieren und mit der Radbremse auf der Bahn anhalten. Die Wertung berücksichtigt Sinkrate, Aufsetzpunkt, seitliche Abweichung und Richtung.
-- **Tiefflug und Navigation** verwenden jeweils fünf geordnete Kontrollpunkte. Beim Tiefflug unter 500 m über Grund durch die Ringe fliegen. Bei der Navigation früh über die Berge steigen.
+- **Tiefflug** führt durch sechs Ringe. Fliege durch den orangefarbenen Ring und plane die Kurve zum türkisen Folgering. Ring 3 liegt über der Brücke. Die Raute im HUD markiert das Ziel. Je näher du der Ringmitte kommst, desto mehr Punkte erhältst du. Ein verfehlter Ring oder mehr als 500 m Höhe über Grund beenden den Lauf.
+- **Navigation** führt durch fünf Kontrollpunkte. Steige früh über die Berge.
 
-In allen Missionen beendet eine Kollision mit einer Halle, dem Tower oder einem der beiden Servicefahrzeuge den Flug. Die Kollisionserkennung verwendet vereinfachte Körper für Rumpf, Flügel und Leitwerk.
+In allen Missionen beendet eine Kollision mit einer Halle, dem Tower, der Talbrücke oder einem der beiden Servicefahrzeuge den Flug. Die Kollisionserkennung verwendet vereinfachte Körper für Rumpf, Flügel und Leitwerk. Die Autos auf der Brücke, Bäume und Wohnhäuser haben keine Kollisionskörper.
 
 Einstellungen und Bestwerte bleiben im Browser. Die Wiederholung im Desktop-Pausenmenü zeigt die letzten rund drei Minuten. Beim Beenden oder Neustarten wird eine begrenzte Flugspur mit Leistungsmesswerten lokal in IndexedDB abgelegt. Unter **Einstellungen** lässt sich der letzte gespeicherte Flug als JSON exportieren. Keine Übertragung an einen Telemetriedienst.
 

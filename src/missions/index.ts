@@ -1,4 +1,6 @@
 import type { FlightState, Spawn } from '../contracts'
+import { valley, ceiling, crossGate, type Point } from './valley'
+export { valley, type Point } from './valley'
 import { taxi, taxiStep } from './taxi'
 import type { ObstacleId } from '../world/obstacles'
 export type Day = 'night' | 'day' | 'sunset' | 'overcast'
@@ -24,8 +26,9 @@ export const missions: { name: string; spawn: Spawn; description: string; goal: 
   {
     name: 'Tiefflug',
     spawn: 'valley',
-    description: 'Folge dem Tal durch die Berge und bleibe unter 500 Metern über Grund.',
-    goal: 'Fliege auf niedriger Höhe durch alle Ringe.',
+    description:
+      'Durchfliege sechs Ringe über dem Fluss und der Talbrücke. Bleibe unter 500 m über Grund.',
+    goal: 'Orange durchfliegen · Türkis zeigt den nächsten Ring',
   },
   {
     name: 'Navigation',
@@ -45,14 +48,6 @@ export const missions: { name: string; spawn: Spawn; description: string; goal: 
     description: 'Folge den türkisen Pfeilen ab Halle 08. Halte vor Bahn 36 im gelben Feld.',
     goal: 'Unter 20 kt · Q / E lenken · B bremsen',
   },
-]
-export type Point = [number, number, number]
-export const valley: Point[] = [
-  [0, 350, -1600],
-  [-260, 325, -4200],
-  [200, 310, -7000],
-  [420, 380, -9400],
-  [0, 310, -13000],
 ]
 export const route: Point[] = [
   [0, 1100, 3300],
@@ -75,6 +70,8 @@ export class Mission {
   touchdown: number | null = null
   lastVertical = 0
   done = false
+  private lastSample?: FlightState
+  readonly passes: { time: number; error: number; points: number }[] = []
   constructor(public id: number) {}
   get points() {
     return this.id === 3 ? valley : this.id === 4 ? route : []
@@ -85,6 +82,8 @@ export class Mission {
   step(s: FlightState, ground: number, obstacle?: ObstacleId) {
     if (this.done) return
     if (obstacle) {
+      if (obstacle === 'bridge')
+        return this.finish('Kollision · Talbrücke', 'Die Maschine hat die Stahlbrücke berührt.', 0)
       const object =
         obstacle === 'tower'
           ? 'Tower'
@@ -125,12 +124,44 @@ export class Mission {
           )
       }
     }
-    if (this.target) {
+    if (this.id === 3 && this.target) {
+      if (s.y - ground > ceiling)
+        return this.finish(
+          'Höhenlimit überschritten',
+          'Bleibe auf der gesamten Strecke unter 500 m über Grund.',
+          0,
+        )
+      const last = this.lastSample
+      this.lastSample = s
+      if (!last) return
+      const hit = crossGate(last, s, this.target)
+      if (!hit) return
+      if (!hit.points)
+        return this.finish(
+          'Ring ' + (this.index + 1) + ' verfehlt',
+          'Abstand zur Ringmitte beim Vorbeiflug ' + Math.round(hit.error) + ' m.',
+          0,
+        )
+      this.passes.push({
+        time: last.time + hit.t * (s.time - last.time),
+        error: hit.error,
+        points: hit.points,
+      })
+      this.index++
+      if (!this.target) {
+        const mean = this.passes.reduce((sum, pass) => sum + pass.error, 0) / this.passes.length
+        const score = Math.round(
+          this.passes.reduce((sum, pass) => sum + pass.points, 0) / this.passes.length,
+        )
+        return this.finish(
+          'Talstrecke geschafft',
+          'Alle sechs Ringe durchflogen. Mittlerer Abstand zur Ringmitte ' + mean.toFixed(1) + ' m.',
+          score,
+        )
+      }
+    } else if (this.target) {
       const [x, y, z] = this.target
-      if (
-        Math.hypot(s.x - x, s.y - y, s.z - z) < (this.id === 3 ? 160 : 290) &&
-        (this.id !== 3 || s.y - ground <= 500)
-      ) {
+      if (Math.hypot(s.x - x, s.y - y, s.z - z) < 290) {
         this.index++
         if (!this.target) return this.finish('Route geschafft', 'Alle Kontrollpunkte durchflogen.', 100)
       }

@@ -26,7 +26,7 @@ Der Hauptthread lädt die Spielmodule erst beim Flugstart. Das Menü bleibt so a
 - `createSimulation` kapselt den Worker mit `reset`, `pause`, `input` und `dispose`. Jeder Start initialisiert das Modell neu. Die grafische Ausgabe mischt zwei zeitgestempelte Zustände und behandelt den Winkelsprung bei 360 Grad.
 - `FlightState` enthält Meter, Sekunden, Radiant, Lastvielfaches, normierte Triebwerkswerte und Bodenkontakt. Für die Animation und Wiederholung liefert der Worker Fahrwerksposition und Luftbremsenstellung zwischen 0 und 1 sowie die Winkel von Höhen-, Seiten- und linkem Querruder. Die Gegenseite und die gemischte Leitwerksbewegung sind visuell angenähert. Für die Anzeige erfolgt die Umrechnung auf Fuß und Knoten. Die Geschwindigkeit ist die wahre Fluggeschwindigkeit des Simulationsmodells.
 - Der Worker integriert die lokalen JSBSim-Geschwindigkeiten in Nord- und Ostrichtung. Die Szene verwendet X nach Osten, Y nach oben und −Z nach Norden. Die Umgebung verschiebt sich um den negativen Flugzeugstandort. Dadurch bleiben Pilot und Cockpit nahe dem Ursprung.
-- Terrain und Simulation verwenden die gleiche Höhenfunktion. Der Renderer tastet sie mit unterschiedlichen Gitterabständen ab. Höhenabweichungen an steilen Hängen bleiben möglich. Der Flugplatz ist abgeflacht. Gebäude, Bäume und Brücke besitzen keine eigene Kollision.
+- Terrain und Simulation verwenden die gleiche Höhenfunktion. Der Renderer tastet sie mit unterschiedlichen Gitterabständen ab. Höhenabweichungen an steilen Hängen bleiben möglich. Der Flugplatz ist abgeflacht. Wohnhäuser, Bäume und der fließende Verkehr besitzen keine eigene Kollision.
 - WebXR liefert die Kopfpose im lokalen Sitzraum. Die Sitzkalibrierung kompensiert Translation und Gierwinkel. Das HUD berechnet die Blickrichtung pro Auge an einer räumlichen Scheibe. Instrumente, Schubhebel und Sidestick hängen am Flugzeug.
 - Der Startbildschirm und die Missionswahl nutzen HTML. Im Headset gibt es ein separates Pausenmenü mit Controller-Zeiger. Für einen Missionswechsel endet die immersive Sitzung.
 - Die Missionslogik bewertet die empfangenen Zustände. Die Flugspur zeichnet Zustände auf. Beim Replay werden die Werte interpoliert. Die Flugdynamik läuft dabei nicht erneut.
@@ -51,7 +51,7 @@ Der Hangar nutzt dasselbe GLB mit eigener Studiobeleuchtung. Die Schattenberechn
 
 `world/buildings.ts` bündelt die festen Gebäudeteile nach Material. Die Hallen teilen sich eine Textur für Nummern und eine für die Toroberfläche. Nur im Export zerlegt `tools/airport-export.ts` die Baugruppen wieder nach Standort. Die exportierten Gebäude haben lokale Drehpunkte auf dem Boden und behalten ihre Weltposition. Der Export prüft Namen, Bahnlänge, Texturen und glTF-Konformität.
 
-`world/landscape.ts` zeichnet Äcker, Ortsstraßen, Ufer und Wasser auf eine gemeinsame Karte mit 512 × 4.096 Pixeln. Die Geländeoberfläche liest diese anhand der Weltposition. Damit folgen die Straßen dem Gelände auch bei einem Wechsel der Detailstufe. Brücke und Häuser teilen sich einen Zeichenaufruf. Die Uferbäume halten Wasser, Brücke und Talstraße frei. Die bewaldeten Hänge und Wolken verwenden Instanzen. Für die Flugdynamik bleibt die analytische Höhenfunktion maßgeblich.
+`world/landscape.ts` zeichnet Äcker, Ortsstraßen, Ufer und Wasser auf eine gemeinsame Karte mit 512 × 4.096 Pixeln. Die Geländeoberfläche liest diese anhand der Weltposition. Damit folgen die Straßen dem Gelände auch bei einem Wechsel der Detailstufe. Die Brücke und die Häuser verwenden jeweils eine zusammengefasste Geometrie. Die Uferbäume halten Wasser, Brücke und Talstraße frei. Die bewaldeten Hänge und Wolken verwenden Instanzen. Für die Flugdynamik bleibt die analytische Höhenfunktion maßgeblich.
 
 `world/tour.ts` erstellt die Umgebung im Modellbetrachter erst beim ersten Aufruf des Flugplatzes. Der Bezugspunkt bleibt an der Parkposition der F-16A. Die Farbe der Schwellenlichter folgt der Kameraposition. Die Flugplatzansicht und der Simulator verwenden dieselbe Beleuchtungsfunktion in `world/lighting.ts`. Die Vorfeldkamera verwendet zusätzlich eine lokale Schattenkarte für das Flugzeug. Die freie Flugansicht benötigt diese Schattenkarte nicht.
 
@@ -89,7 +89,7 @@ Das Ergebnis belegt diesen einen Vergleichsfall. Für eine realitätsnahe Validi
 
 Die Startposition auf dem Vorfeld und der Streckenverlauf liegen in `src/missions/taxi.ts`. Die Simulation startet mit Kurs 270° und angelegten Radbremsen. Die Physik bleibt im JSBSim-Worker. Das Rolltraining begrenzt das Lenksignal auf ein Viertel des normalen Werts. `src/world/taxiRoute.ts` zeichnet die Richtungspfeile und das Zielfeld in einer Geometrie. Die Mission prüft den südlichen Rollweg, Geschwindigkeit, Position und die Ausrichtung beim Halt.
 
-`src/world/obstacles.ts` prüft die Strecke zwischen aufeinanderfolgenden Zuständen vor der Missionswertung. Fünf orientierte Quader bilden die F-16 angenähert ab. Gebäude und Servicefahrzeuge verwenden achsenparallele Quader. Für die Prüfung werden Zwischenlagen entlang des Flugwegs abgetastet. Der erste erkannte Treffer beendet die Mission und geht in die Aufzeichnung ein. Abseits des Platzes entfällt die Detailprüfung.
+`src/world/obstacles.ts` prüft die Strecke zwischen aufeinanderfolgenden Zuständen vor der Missionswertung. Fünf orientierte Quader bilden die F-16 angenähert ab. Gebäude und Servicefahrzeuge verwenden achsenparallele Quader. Für die Prüfung werden Zwischenlagen entlang des Flugwegs abgetastet. Der erste erkannte Treffer beendet die Mission und geht in die Aufzeichnung ein. Nur im Bereich von Flugplatz oder Brücke findet eine Detailprüfung statt.
 
 `src/aircraft/groundShadow.ts` projiziert den Grundriss entlang der Lichtrichtung auf die ebene Fläche des Flugplatzes. Höhe und Fluglage beeinflussen die Projektion. Bei Nacht und ab 42 Metern über dem Platz entfällt der Schatten.
 
@@ -100,3 +100,11 @@ Die Startposition auf dem Vorfeld und der Streckenverlauf liegen in `src/mission
 - [Meta IWER](https://github.com/meta-quest/immersive-web-emulation-runtime) für die automatisierte XR-Prüfung in Chromium.
 - [F-16A-Quelldaten](https://github.com/JSBSim-Team/jsbsim/tree/v1.2.4/aircraft/f16), [Triebwerk](https://github.com/JSBSim-Team/jsbsim/blob/v1.2.4/engine/F100-PW-229.xml) und [JSBSim WASM](https://github.com/0x62/jsbsim-wasm) für die Flugphysik.
 - [glTF Transform](https://github.com/donmccurdy/glTF-Transform) und [Khronos Validator](https://github.com/KhronosGroup/glTF-Validator) für die Modellpipeline.
+
+## Talbrücke und Tiefflug
+
+`world/bridgeLayout.ts` definiert Fahrbahnhöhe, Rampen und Spannweite in Weltmetern. Modell, Kollisionskörper und dritter Ring beziehen sich auf dieselbe Brückenposition. Die Kollision approximiert die Seiten des Fachwerks durch geschlossene Quader. `world/traffic.ts` berechnet die Positionen von acht instanzierten Fahrzeugen aus der Simulationszeit. Bei Nacht und ab 2.300 m Abstand entlang der Z-Achse entfällt der Verkehr.
+
+`missions/valley.ts` interpoliert den Schnitt der Flugbahn mit jeder Ringebene in Richtung Norden. Der quadratische Punktabzug wächst von null in der Mitte auf 60 am Rand bei 160 m. Das Ergebnis ist der gerundete Mittelwert der sechs Wertungen. Die Wiederholung rekonstruiert den Zielindex aus der Z-Position.
+
+`simulation/demo.ts` berechnet die Steuereingaben der Demo in jedem Physikschritt aus dem Flugzustand. JSBSim integriert mit 120 Hz. Derselbe Kurs und dieselbe Wertung gelten beim manuellen Flug. Der vollständige Flug ist in `tests/valley-flight.test.ts` reproduzierbar.

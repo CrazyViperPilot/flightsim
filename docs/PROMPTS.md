@@ -52,7 +52,7 @@ Prüfe in `src/cockpit/` die Sicht aus beiden Augen auf die Konsolen. Simuliere 
 
 ## P12 – Airport
 
-Leite für die acht Hallen, den Tower und das Tragwerk der Brücke einfache Kollisionskörper aus einer gemeinsamen Beschreibung in Weltmetern ab. Teile nur die Daten mit dem Simulationsworker. Prüfe den freien Rollweg, einen seitlichen Kontakt mit einer Halle und einen schnellen Überflug über die Brücke. Verifiziere nach `npm run airport` die Baugruppen und Drehpunkte des GLB in Blender. Prüfe die vier Ansichten des Offline-Hangars.
+Prüfe in `src/world/obstacles.ts` die Grenzen der Kollisionskörper an Rampen, Pfeilern und seitlichem Fachwerk mit schrägen Anflügen. Miss die Abweichung zur sichtbaren Geometrie. Behalte den freien Rollweg und den vollständigen Demoflug als Regressionstests bei. Prüfe nach `npm run bridge` und `npm run airport` Maßstab und Ursprung in Blender sowie alle fünf Außenperspektiven im Offline-Hangar.
 
 ## P13 – Sky
 

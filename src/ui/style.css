@@ -203,6 +203,7 @@ h1.long {
   text-shadow: 0 2px 6px #051427;
 }
 .actions {
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: clamp(20px, 4.2vh, 54px);
 }
@@ -734,5 +735,16 @@ select {
 @media (min-aspect-ratio: 1.95) {
   #menu:before {
     background-position: right 35%;
+  }
+}
+
+@media (max-width: 520px) {
+  .actions:has(#demo:not([hidden])) button {
+    padding: 0 10px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .actions:has(#demo:not([hidden])) button svg {
+    width: 16px;
   }
 }

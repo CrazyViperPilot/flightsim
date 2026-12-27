@@ -15,8 +15,8 @@ export function createSimulation(
     else if (m.type === 'status') onStatus(String(m.message))
   }
   return {
-    reset(spawn: Spawn) {
-      worker.postMessage({ type: 'reset', spawn })
+    reset(spawn: Spawn, demo?: boolean) {
+      worker.postMessage({ type: 'reset', spawn, demo })
     },
     input(c: ControlInput) {
       worker.postMessage({ type: 'input', value: c })

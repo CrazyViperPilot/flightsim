@@ -1,3 +1,4 @@
+import type { Point } from '../missions/valley'
 import { addSeat } from './seat'
 import { addConsoles } from './consoles'
 import { commands, gearLabel } from './avionics'
@@ -421,10 +422,10 @@ export function createCockpit(separateAssemblies = false) {
   const switches = buttons.filter(
     (b) => !fixedSwitches.has(b) && b instanceof T.Mesh && b.material !== touch,
   )
-  function update(s: FlightState, c: ControlInput, force = false) {
+  function update(s: FlightState, c: ControlInput, force = false, gate?: Point) {
     stick.rotation.set(c.pitch * 0.28, 0, -c.roll * 0.32)
     throttle.position.set(-0.329, -0.416, -0.132 - c.throttle * 0.241)
-    display.draw(s)
+    display.draw(s, gate)
     if (force || Math.abs(s.time - prev) > 0.095) {
       prev = s.time
       instrument.display(s, c)

@@ -1,9 +1,11 @@
+import { createForest } from './forest'
+import { crossing } from './crossing'
 import { pavement } from './pavement'
 import { airportBuildings } from './buildings'
 import { lightDirection } from './lighting'
 import * as T from 'three'
 import { valleyMap, villages } from './landscape'
-import { terrainHeight, noise, hash, riverAxis, clearOfCorridor } from './height'
+import { terrainHeight, noise, hash } from './height'
 import { surface } from '../cockpit/displays'
 import type { Quality } from '../contracts'
 export { terrainHeight }
@@ -133,11 +135,13 @@ function patches(grid: T.PlaneGeometry, material: T.Material) {
 // shore and road share terrain depth even at low-detail tile boundaries.
 function river(root: T.Group, terrain: T.MeshLambertMaterial) {
   const tex = valleyMap()
+  const flow = { value: 0 }
   villages(root)
   terrain.onBeforeCompile = (shader) => {
     shader.uniforms.valleyMap = { value: tex }
+    shader.uniforms.flowTime = flow
     shader.fragmentShader =
-      'uniform sampler2D valleyMap;\n' +
+      'uniform sampler2D valleyMap; uniform float flowTime;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -146,10 +150,23 @@ function river(root: T.Group, terrain: T.MeshLambertMaterial) {
       vec2 dyValley = dFdy(valleyUV);
       if (all(lessThan(abs(valleyUV - vec2(0.5)), vec2(0.5)))) {
         vec4 paint = textureGrad(valleyMap, valleyUV, dxValley, dyValley);
+        // Reuse the terrain's repeatable noise. Only water samples the two
+        // moving scales. Explicit gradients suppress shimmer in the distance.
+        if (paint.b > paint.r * 1.65 && paint.g > paint.r * 1.55 && paint.a > .85) {
+          vec2 uv = vMapUv * vec2(15.,52.);
+          vec2 dx = dxValley * vec2(2048.,-21504.) * vec2(15.,52.) / 860.;
+          vec2 dy = dyValley * vec2(2048.,-21504.) * vec2(15.,52.) / 860.;
+          float v = textureGrad(map, uv + vec2(.021,-.08)*flowTime,dx,dy).r;
+          float w = textureGrad(map, uv*2.7 + vec2(-.045,-.11)*flowTime,dx*2.7,dy*2.7).g;
+          float ripple = v*.58+w*.42;
+          paint.rgb *= .45+1.15*ripple;
+          paint.rgb += vec3(.19,.32,.38)*smoothstep(.59,.79,ripple);
+        }
         diffuseColor.rgb = mix(diffuseColor.rgb, paint.rgb * (.62 + .58*diffuseColor.g), paint.a);
       }`,
       )
   }
+  return flow
 }
 function airport(root: T.Group) {
   const runway = pavement(root)
@@ -316,7 +333,7 @@ export function createWorld(scene: T.Scene) {
   scene.add(root)
   const terrainMaterial = new T.MeshLambertMaterial({ vertexColors: true, map: texture() })
   let tiles: T.LOD[] = []
-  river(root, terrainMaterial)
+  const flow = river(root, terrainMaterial)
   const airfield = airport(root)
   const seaMat = new T.MeshPhongMaterial({
     color: 0x146785,
@@ -329,41 +346,9 @@ export function createWorld(scene: T.Scene) {
   const sea = new T.Mesh(new T.PlaneGeometry(125000, 125000), seaMat)
   sea.rotateX(-Math.PI / 2)
   root.add(sea)
-  const trees = new T.InstancedMesh(
-    new T.ConeGeometry(1, 1, 5),
-    new T.MeshLambertMaterial({ color: 0xffffff, flatShading: true }),
-    7600,
-  )
-  let n = 0
-  const pine = new T.Color()
-  for (let i = 0; i < 17000 && n < 7600; i++) {
-    const riparian = i % 3 === 0
-    const bank = -2160 - hash(i, 19) * 11400
-    const grove = Math.floor(i / 24),
-      x = riparian
-        ? riverAxis(bank) + (hash(i, 18) > 0.5 ? 1 : -1) * (70 + hash(i, 17) * 68)
-        : (hash(grove, 66) - 0.5) * 7200 + hash(i, 1) * 215,
-      z = riparian ? bank : 5800 - hash(grove, 42) * 18700 + hash(i, 3) * 160,
-      h = terrainHeight(x, z),
-      l = hash(i, 21) * 13 + (riparian ? 10 : 17)
-    if (
-      h > 1260 ||
-      (!riparian && z > -2100 && x > -600 && x < 400) ||
-      h < 5 ||
-      !clearOfCorridor(x, z) ||
-      Math.abs(z + 5500) < 18
-    )
-      continue
-    pine.setHex(riparian ? 0x365735 : 0x26433c).multiplyScalar(0.7 + hash(i, 34) * 0.94)
-    trees.setColorAt(n, pine)
-    trees.setMatrixAt(
-      n++,
-      new T.Matrix4()
-        .makeScale(l * 0.245, l, l * 0.245)
-        .setPosition(x, h + l * (riparian ? 0.42 : 0.25), z),
-    )
-  }
-  trees.count = n
+  const span = crossing(root)
+  const trees = createForest()
+  const n = trees.count
   root.add(trees)
   const clouds = makeClouds()
   root.add(clouds)
@@ -422,6 +407,8 @@ export function createWorld(scene: T.Scene) {
   return {
     update(x: number, y: number, z: number, time: number, viewerZ = z) {
       airfield.update(viewerZ)
+      span.update(time, viewerZ)
+      flow.value = time
       root.position.set(-x, -y, -z)
       sea.position.set(x, 0, z)
       clouds.position.x = time * 1.6
@@ -471,6 +458,7 @@ export function createWorld(scene: T.Scene) {
       ;(scene.fog as T.FogExp2).density = night ? 0.00012 : grey ? 0.00015 : 0.00008
       clouds.material.color.setHex(night ? 0x445574 : dusk ? 0xffba93 : grey ? 0x9ba9b2 : 0xffffff)
       airfield.setNight(night)
+      span.setDay(mode)
       sunDisc.visible = !night && !grey
       sunDisc.position.copy(light).multiplyScalar(42400)
       moon.visible = night

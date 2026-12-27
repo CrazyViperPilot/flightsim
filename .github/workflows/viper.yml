@@ -44,6 +44,20 @@ jobs:
           path: .cache/Viper-Hangar.html
           if-no-files-found: error
       - run: npx playwright install --with-deps chromium
+      - name: Export models and validate dimensions and glTF data
+        run: |
+          node tools/export-cockpit.mjs
+          node tools/export-cockpit.mjs --airport
+          node tools/export-cockpit.mjs --bridge
+          mkdir -p .cache/models
+          cp public/f16.glb .cache/models/Viper-F16A.glb
+          cp .cache/Viper-{Airport,Bridge,Cockpit}.glb .cache/models/
+      - name: Save 3D models
+        uses: actions/upload-artifact@v6
+        with:
+          name: Viper-Models
+          path: .cache/models/*.glb
+          if-no-files-found: error
       - name: Test production build on the Pages path
         run: npm run e2e
       - name: Include matching application and simulator sources
