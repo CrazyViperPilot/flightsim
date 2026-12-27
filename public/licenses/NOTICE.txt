@@ -1,4 +1,4 @@
-Viper 0.6.0, a browser flight simulator prototype
+VIPER, a browser flight simulator prototype
 The application source is distributed under GPL-3.0-or-later. See GPL-3.txt.
 Original Blender model generator: tools/aircraft.py. Original menu artwork: AI-generated for this project.
 No manufacturer endorsement. This is entertainment software, not a flight training device.

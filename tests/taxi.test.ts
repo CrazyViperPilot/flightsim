@@ -11,8 +11,9 @@ import { detectObstacleCollision } from '../src/world/obstacles'
 const training = () => new Mission(missions.findIndex((m) => m.spawn === 'apron'))
 const stopped = { x: taxi.stop, z: taxi.turn, speed: 0, heading: Math.PI * 1.5, grounded: true }
 it('requires the southbound leg, alignment and a complete stop before the holding line', () => {
-  expect(taxiStep(stopped, false)).toBeUndefined()
-  for (const change of [{ speed: 2 }, { heading: 0 }, { z: 1305 }, { x: 105 }]) {
+  expect(taxiStep(stopped, false)?.title).toBe('Rollweg verlassen')
+  expect(taxiStep({ ...stopped, x: 100, z: taxi.start }, false)?.title).toBe('Rollweg verlassen')
+  for (const change of [{ speed: 2 }, { heading: 0 }, { z: 1310 }, { x: 105 }]) {
     expect(taxiStep({ ...stopped, ...change }, true)).toBeUndefined()
   }
   expect(taxiStep(stopped, true)?.score).toBe(100)

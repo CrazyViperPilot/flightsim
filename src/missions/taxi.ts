@@ -12,6 +12,17 @@ export function taxiStep(s: TaxiState, passed: boolean) {
   const lateral = Math.abs(z - turn)
   const yawError = Math.abs(Math.atan2(Math.cos(heading), -Math.sin(heading)))
   if (!grounded) return { title: 'Abgehoben', text: 'Bleibe beim Rolltraining am Boden.', score: 0 }
+  if (
+    (!passed && z > (start + turn) / 2 + 9) ||
+    (x < lane - 13 && lateral > 13) ||
+    z > turn + 13 ||
+    z < start - 18
+  )
+    return {
+      title: 'Rollweg verlassen',
+      text: 'Folge den Pfeilen über den südlichen Rollweg. Erst links auf 180°, dann rechts auf 270°.',
+      score: 0,
+    }
   if (x < hold + 9)
     return {
       title: 'Rollhalt überfahren',
