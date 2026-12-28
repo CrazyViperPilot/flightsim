@@ -47,6 +47,7 @@ export function regionalCover(
   data: Uint8Array,
   heights: Uint16Array,
   sample: (x: number, z: number) => number,
+  extraShadows?: (stamp: (x: number, z: number, radius: number) => void) => void,
 ) {
   if (data.length !== coverBytes) throw Error('Deutschland · Bodenbedeckung unvollständig')
   const root = new T.Group()
@@ -74,6 +75,7 @@ export function regionalCover(
     const u = (x - centre.x) / step + dim / 2 - 0.5,
       v = (z - centre.y) / step + dim / 2 - 0.5
     const radius = r / step
+    if (u < radius || v < radius || u + radius >= dim - 1 || v + radius >= dim - 1) return
     for (let j = Math.ceil(v - radius); j <= v + radius; j++)
       for (let i = Math.ceil(u - radius); i <= u + radius; i++) {
         const darkness = 1 - ((u - i) ** 2 + (v - j) ** 2) / (radius * radius)
@@ -112,6 +114,7 @@ export function regionalCover(
     const near = cityNames.filter((k) => Math.hypot(sites[k].x - cx, sites[k].z - cz) < 8000)
     centre.set(cx, cz)
     shade.fill(0)
+    extraShadows?.(shadow)
     for (const mesh of meshes) mesh.count = 0
     // Keep the first trees of each seeded sequence as distance increases.
     // The full-resolution ground texture continues beyond the 3D crowns.

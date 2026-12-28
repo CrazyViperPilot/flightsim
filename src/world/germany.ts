@@ -3,7 +3,12 @@ import type { AirportCode } from './airports'
 import cities from './cities.json'
 export { cities }
 export type Position = { x: number; z: number }
-export type Departure = Position & { city?: City; airport?: AirportCode; heading?: number }
+export type Departure = Position & {
+  city?: City
+  airport?: AirportCode
+  heading?: number
+  heightAGL?: number
+}
 export type GermanyFlight = { start: Departure; heights: Uint16Array }
 // Equirectangular metres from 51.2 N, 10.5 E. North is -Z.
 // Leave 32 km around playable bounds for the visible horizon.
@@ -28,16 +33,19 @@ export function coordinates({ x, z }: Position) {
   return (51.2 - z / 111200).toFixed(3) + '° N · ' + (10.5 + x / 70000).toFixed(3) + '° E'
 }
 // Scenic targets in projected metres. Approach from the south on heading 000.
+export const bridgeApproach = 'Rheinbrücke · Speyer'
 export const landscapes: Record<string, [number, number]> = {
   'Alpen · Zugspitze': [34000, 420000],
   Bodensee: [-77000, 401000],
   'Harz · Brocken': [8000, -66500],
   'Mittelrhein · Loreley': [-193000, 118000],
   'Ostsee · Rügen': [205000, -342000],
+  [bridgeApproach]: [-141864, 206733],
   'Schwarzwald · Feldberg': [-174500, 370000],
 }
 export function approachLandscape(name: string): Departure {
   const [x, z] = landscapes[name]
+  if (name === bridgeApproach) return { x: x - 460, z: z + 3500, heightAGL: 360 }
   return { x, z: z + 6500 }
 }
 const places = Object.entries({ ...cities, ...landscapes })

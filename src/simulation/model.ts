@@ -45,7 +45,8 @@ export function initialize(
   const groundAt = germany ? (x: number, z: number) => elevation(germany.heights, x, z) : terrainHeight
   const initialGround = groundAt(startX, z)
   const alt = germany
-    ? initialGround + (departure ? 1.68 : germany.start.city ? 650 : altitude)
+    ? initialGround +
+      (departure ? 1.68 : germany.start.city ? 650 : (germany.start.heightAGL ?? altitude))
     : altitude
   const apron = where === 'apron',
     runway = where === 'runway' || apron || departure,

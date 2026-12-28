@@ -181,7 +181,9 @@ el('pick').onclick = () => {
       : p.city
         ? sites[p.city].name + ' · 6 km Anflug · Z für Stadtblick.'
         : name in landscapes
-          ? '6,5 km Anflug von Süden.'
+          ? p.heightAGL
+            ? '3,5 km Anflug · ' + p.heightAGL + ' m über Grund · Brücke rechts.'
+            : '6,5 km Anflug von Süden.'
           : name
             ? '9 km Anflug von Süden.'
             : 'Freier Startpunkt.'

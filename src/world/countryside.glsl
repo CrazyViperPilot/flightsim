@@ -35,10 +35,15 @@ leaves *= max(.19,1.+detail.r*1.67 + macro.r*1.03 + grain.a*.65);
 vec3 surface = mix(crop,grass,smoothstep(.04,.8,meadow));
 surface = mix(surface,leaves,smoothstep(.08,.52,forest+detail.r*.18));
 surface = mix(surface,vec3(.328,.264,.216)*(1.+grain.g*1.65),smoothstep(.06,.84,town));
-surface = mix(surface,vec3(.34,.313,.248),road*.88);
+// Riparian scrub, reeds and pockets of pale gravel break up the tree line.
+float bank = smoothstep(.60,.83,patchData.r) * (1.-smoothstep(.035,.12,abs(patchData.g-.18)));
+float reeds = smoothstep(-.09,.08,macro.g+detail.g*.32+grain.a*.37);
+vec3 shore = mix(vec3(.39,.332,.204),grass*.75,reeds)*(1.+detail.r*.52);
+surface = mix(surface,shore,bank*smoothstep(-.12,.1,macro.r+.5*grain.a));
+surface = mix(surface,vec3(.184,.18,.168),smoothstep(.04,.77,road));
 vec2 treeUV = ((vMapUv-.5)*vec2(800000.,-1024000.)-treeCentre)/8000.+.5;
 float canopyShade = texture2D(shadowTile,treeUV).r;
-surface *= 1. - canopyShade*.79;
+
 diffuseColor.rgb = mix(under*(1.+grain.b*.08),surface,region);
 
 // Break up the snowline with the same world-fixed noise on every pass.

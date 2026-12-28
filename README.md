@@ -16,19 +16,22 @@ Im **Tiefflug** startet **Demo** einen rund 79 Sekunden langen automatischen Flu
 
 ## Deutschland im Freiflug
 
-[Startkarte](docs/images/germany-map.jpg) · [Landschaft im Vergleich](docs/images/germany-nature.jpg) · [Zugspitze](docs/images/germany-alps.jpg) · [Bahn 08L in München](docs/images/germany-munich.jpg) · [Anflug auf Berlin](docs/images/germany.jpg) · [Stadtblick](docs/images/berlin.jpg) · [Alle 15 Stadtmodelle](docs/images/cities.jpg)
+[Startkarte](docs/images/germany-map.jpg) · [Landschaft im Vergleich](docs/images/germany-nature.jpg) · [Rheinbrücke bei Speyer](docs/images/germany-speyer.jpg) · [Zugspitze](docs/images/germany-alps.jpg) · [Bahn 08L in München](docs/images/germany-munich.jpg) · [Anflug auf Berlin](docs/images/germany.jpg) · [Stadtblick](docs/images/berlin.jpg) · [Alle 15 Stadtmodelle](docs/images/cities.jpg)
 
 Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutschlandflug](http://localhost:3000/?mission=germany). Wähle unter **Startort** ein Ziel oder klicke direkt in die Karte. Bestätige mit **Startort übernehmen** und wähle **Flug starten**. Standard ist der Anflug auf Berlin.
 
 - **Flughäfen** bieten einen Bodenstart an 29 Orten. In München (EDDM) stehst du auf Bahn 08L. Halte **W** für Schub, ziehe ab etwa 150 kt mit **↓** die Nase hoch und fahre nach dem Abheben mit **G** das Fahrwerk ein.
 - **Landschaften** bringen dich 6,5 km südlich von Zugspitze, Brocken, Feldberg, Loreley, Bodensee oder Rügen in die Luft.
-- **Bei 15 Städten mit Wahrzeichen** startest du 6 km südlich und 440 m westlich des Motivs in 650 m Höhe über Grund. Mit Kurs Nord fliegst du daran vorbei. Die übrigen 43 Stadtanflüge beginnen 9 km südlich des Zentrums. Dort, bei den Landschaften und bei frei gesetzten Kartenpunkten beträgt die Starthöhe 1.450 m über Grund.
+- Bei **[Rheinbrücke · Speyer](docs/images/germany-speyer-flight.jpg)** startest du 3,5 km südlich und 460 m westlich der Brücke in 360 m Höhe über Grund. Halte Kurs Nord, dann siehst du die Brücke rechts neben der F-16A.
+- **Bei 15 Städten mit Wahrzeichen** startest du 6 km südlich und 440 m westlich des Motivs in 650 m Höhe über Grund. Mit Kurs Nord fliegst du daran vorbei. Die übrigen 43 Stadtanflüge beginnen 9 km südlich des Zentrums. Die Starthöhe beträgt dort wie bei freien Kartenpunkten und den sechs übrigen Landschaftsanflügen 1.450 m über Grund.
 - **Z** oder das Fernglas schaltet im Umkreis von 16 km den Stadtblick ein und aus. Die Kamera folgt vom Flugzeug aus dem nächstgelegenen Wahrzeichen. Du steuerst die Maschine währenddessen selbst. Im Headset bleibt die normale Kopfsteuerung aktiv.
 - **M** blendet die Karte mit Position und Flugrichtung ein und aus. **C** wechselt zwischen Außenansicht und Cockpit. Das linke Display zeigt Gelände, Stadtpunkte und Bahnen. **R** startet erneut am gewählten Ort.
 
 Das Fluggebiet misst 736 × 960 km und umfasst Deutschland sowie Teile der Nachbarländer. 12 km vor dem Kartenrand erscheint eine Warnung. Beim Überfliegen des Randes endet der Flug.
 
 Die Höhen beruhen in Deutschland auf dem DGM200 des Bundesamts für Kartographie und Geodäsie, gemittelt auf 600 m. Das Spiel überträgt diese Werte auf ein 500-m-Gitter. Kleinere Geländestrukturen sind vereinfacht. Kartendaten bestimmen die Lage von Wäldern, Siedlungen, Gewässern, Straßen und Bahnstrecken. Laub- und Nadelwälder, Grünland und Ufer folgen den verfügbaren Flächendaten. Einzelne Bäume, Gebäude, Feldgrenzen und Fahrspuren entstehen prozedural. Für schmale Flüsse und Bäche verwendet die Karte angenäherte Breiten. In WebXR und im Profil **Performance** erscheinen weniger einzelne Bäume. Die 15 Stadtzentren haben handmodellierte Wahrzeichen und stilisierte Viertel ohne Gebäudekollisionen. Die 41 befestigten Start- und Landebahnen folgen den Endpunkten aus OurAirports. Terminals und Rollwege sind auf der Deutschlandkarte nicht nachgebildet.
+
+An geeigneten Querungen von Verkehrswegen und Gewässern stehen stilisierte Brücken. Ihre Lage ergibt sich aus der Karte, die Bauform und der Verkehr sind frei gestaltet. Die Brücken in Deutschland haben keine Kollisionskörper. Manche Querungen fehlen oder weichen vom tatsächlichen Verlauf ab.
 
 Alle Daten liegen im Build. Die Karte eignet sich ausschließlich für das Spiel. [Quellen und Lizenzen](public/licenses/NOTICE.txt) · [Datenaufbereitung](docs/ARCHITECTURE.md#deutschlandkarte)
 

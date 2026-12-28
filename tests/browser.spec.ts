@@ -277,6 +277,8 @@ test('Deutschland: Startort wählen, fliegen und ins Tal zurückkehren', async (
   await page.locator('#atlas').click()
   await expect(page.locator('#city')).toHaveValue('')
   await expect(page.locator('#city optgroup').first().locator('option')).toHaveCount(15)
+  await page.locator('#city').selectOption('Rheinbrücke · Speyer')
+  await expect(page.locator('#approach')).toContainText('360 m über Grund')
   await page.locator('#city').selectOption('Alpen · Zugspitze')
   await expect(page.locator('#approach')).toContainText('6,5 km Anflug')
   await page.locator('#city').selectOption('Hamburg')

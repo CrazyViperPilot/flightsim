@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { halfDepth, halfWidth } from './germany'
+import { crossings, roadLine, type Crossing } from './crossings'
 import { landClass } from './regionalCover'
 import { airportCodes, airports } from './airports'
 
@@ -96,15 +97,26 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
   const origin = new T.Vector2()
   const sampleSize = 1080
   let pixels: Uint8ClampedArray
-  const sample = (x: number, z: number) => {
+  function pixelIndex(x: number, z: number) {
     const i = Math.floor((x - centre.x) / metres + sampleSize / 2)
     const j = Math.floor((z - centre.y) / metres + sampleSize / 2)
-    if (i < 0 || j < 0 || i >= sampleSize || j >= sampleSize) return 0
+    if (i < 0 || j < 0 || i >= sampleSize || j >= sampleSize) return -1
     const k = 4 * (i + j * sampleSize)
-    if (pixels[k + 2] > 24 || pixels[k + 3] < 160) return 0
+    return pixels[k + 3] < 160 ? -1 : k
+  }
+  const sample = (x: number, z: number) => {
+    const k = pixelIndex(x, z)
+    if (k < 0 || pixels[k + 2] > 24) return 0
     if (pixels[k + 1] === 210 && pixels[k] === 0) return 0 // reserved runway verge
+    if (pixels[k] === 219 && pixels[k + 1] === 46) return 1
     if (pixels[k + 1] > 130) return pixels[k] > 175 ? 4 : 1
     return pixels[k] > 200 ? 2 : pixels[k] > 115 ? 3 : 0
+  }
+  const spans: Crossing[] = []
+  function waterAt(x: number, z: number) {
+    const k = pixelIndex(x, z)
+    if (k < 0) return
+    return pixels[k + 2] - Math.min(pixels[k], pixels[k + 1]) > 90
   }
   function update(east: number, south: number) {
     centre.set(east, south)
@@ -129,7 +141,8 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     g.lineJoin = g.lineCap = 'round'
     const fills = ['#000', '#00ff00', '#ff0000', '#980000', '#ffff00']
     const water: { shape: Path2D; width: number }[] = []
-    for (const { kind, points } of nearby(east, south)) {
+    const paths = nearby(east, south)
+    for (const { kind, points } of paths) {
       const shape = new Path2D()
       if (kind === 13) {
         shoreline(shape, points)
@@ -168,7 +181,7 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     // Draw the same pass for every path before the next colour, keeping
     // confluences open. Blue intensity encodes the shallow shelf at each bank.
     for (const [color, padding] of [
-      ['#db0000', 72],
+      ['#db2e00', 78],
       ['#000096', 32],
       ['#0000ff', 0],
     ] as const) {
@@ -193,7 +206,12 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
       }
     const offset = (resolution - sampleSize) / 2
     pixels = g.getImageData(offset, offset, sampleSize, sampleSize).data
+    spans.length = 0
+    for (const { kind, points } of paths) {
+      if (kind < 5 || kind > 7) continue
+      spans.push(...crossings(roadLine(points), widths[kind], { x: east, z: south }, waterAt))
+    }
     map.needsUpdate = true
   }
-  return { map, origin, update, sample }
+  return { map, origin, update, sample, spans }
 }

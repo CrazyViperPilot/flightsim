@@ -1,6 +1,6 @@
 import { coverBytes, landClass } from '../src/world/regionalCover'
 import { airportCodes, airports, airportHint, fieldHeight, axis, depart } from '../src/world/airports'
-import { approachLandscape, landscapes, decodeHeight } from '../src/world/germany'
+import { approachLandscape, landscapes, decodeHeight, bridgeApproach } from '../src/world/germany'
 import { readFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
 import { JSBSimSdk } from '@0x62/jsbsim-wasm'
@@ -140,8 +140,37 @@ it('starts the scenic approaches south of their landmarks with terrain clearance
     const start = approachLandscape(name)
     expect(margin(start)).toBeGreaterThan(12000)
     expect(locationHint({ x, z })).toContain(name)
-    const alt = elevation(heights, start.x, start.z) + spawns.germany[0]
+    const alt = elevation(heights, start.x, start.z) + (start.heightAGL ?? spawns.germany[0])
     for (let south = start.z; south >= z; south -= 250)
-      expect(alt - elevation(heights, x, south)).toBeGreaterThan(300)
+      expect(alt - elevation(heights, start.x, south)).toBeGreaterThan(300)
+  }
+})
+
+it('flies the Speyer approach past the bridge with the gear up', async () => {
+  const sdk = await JSBSimSdk.create({
+    moduleUrl: wasmModuleUrl,
+    wasmUrl: wasmBinaryUrl,
+    log: { console: false },
+  })
+  try {
+    const start = approachLandscape(bridgeApproach)
+    const model = initialize(
+      sdk,
+      files.map((file) => readFileSync('public/jsbsim/' + file, 'utf8')),
+      'germany',
+      false,
+      { start, heights },
+    )
+    const initial = model.read()
+    expect(initial.gear).toBe(false)
+    expect(initial.y - elevation(heights, start.x, start.z)).toBeCloseTo(360, 0)
+    const input = { ...neutral(), throttle: spawns.germany[3] }
+    for (let i = 0; i < 120 * 20; i++) model.step(input)
+    const s = model.read()
+    expect(s.crashed).toBe(false)
+    expect(s.z).toBeLessThan(landscapes[bridgeApproach][1])
+    expect(locationHint(s)).toContain(bridgeApproach)
+  } finally {
+    sdk.destroy()
   }
 })

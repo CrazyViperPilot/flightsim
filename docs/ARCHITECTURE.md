@@ -53,6 +53,12 @@ Beim ersten Deutschlandstart lädt `germanyTerrain.ts` die Farbtextur, die Landn
 
 `regionalCover.ts` platziert Gebäude und Bäume anhand der Flächen und ihrer Weltkoordinaten. Je nach Entfernung nimmt die Zahl der dargestellten Baumkronen ab. Die Profile für WebXR und Performance verwenden eine kleinere Auswahl aus derselben Folge. Eine lokale Textur für die Kronenschatten folgt den Bäumen.
 
+### Flussquerungen
+
+`crossings.ts` tastet die Kurven der gezeichneten Verkehrswege in Schritten bis 6 m auf der lokalen Gewässermaske ab. Eine Querung muss zwei Ufer haben. Die Prüfung verwirft unter anderem enge Kurven, Strecken am Maskenrand, Startbahnen, die lokalen Stadtmodelle und den Hamburger Elbtunnel. Die Karte enthält kein vollständiges Brücken- oder Tunnelverzeichnis.
+
+`riverBridges.ts` passt Fahrbahnhöhe und Rampen an das Höhengitter an. Das Modul fasst Träger, Geländer, Stützen und Markierungen in einer Instanzgruppe zusammen. Die Schatten teilen sich die Bodentextur mit den Baumkronen. Auf Bundesstraßen und Autobahnen bestimmt die Simulationszeit die Fahrzeugposition. Die lokale Geometrie verschiebt sich mit dem Boden. Der Verkehr bleibt bei Wiederholungen reproduzierbar. Die Kollisionslogik der Talbrücke gilt weiterhin nur für das Trainingsgebiet.
+
 ### Stadtmodelle
 
 `src/world/citySites.ts` definiert die ungefähren Koordinaten der Wahrzeichen, die Blickhöhe und den Bildausschnitt. `landmarks.ts` fasst die handmodellierten Formen je Standort in einem farbigen Mesh zusammen. `cityscape.ts` legt eine 5,12 km breite lokale Textur auf das bestehende Höhengitter. Die Straßen, Parks und Wasserläufe sind schematisch gezeichnet. Häuser und Bäume entstehen mithilfe von Instanzen mit reproduzierbarer Verteilung. Das linke Cockpitdisplay behält die generalisierte Landeskarte bei.

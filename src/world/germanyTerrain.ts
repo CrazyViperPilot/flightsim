@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { elevation, halfDepth, halfWidth, spacing, decodeHeight } from './germany'
+import { riverBridges } from './riverBridges'
 import { runwayLayer } from './runwayLayer'
 import { cityscape } from './cityscape'
 import { regionalCover } from './regionalCover'
@@ -85,13 +86,26 @@ export async function germanyTerrain() {
       varying +
       'uniform sampler2D detailMap, natureMap, cropMap, rasterMap, shadowTile;\n' +
       'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth, flowTime;\n' +
-      shader.fragmentShader.replace('#include <map_fragment>', landscapeShader + waterShader)
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        landscapeShader + waterShader + '\ndiffuseColor.rgb *= 1. - canopyShade*.79;\n',
+      )
   }
   // Re-centre a small grid in whole km increments. UVs stay fixed to the country.
   const segments = 72000 / spacing
   const geo = new T.PlaneGeometry(72000, 72000, segments, segments)
   const mesh = new T.Mesh(geo, mat)
-  const vegetation = regionalCover(mesh, new Uint8Array(cover), heights, land.sample)
+  const bridges = riverBridges(mesh, heights)
+  const vegetation = regionalCover(
+    mesh,
+    new Uint8Array(cover),
+    heights,
+    (x, z) => {
+      const kind = land.sample(x, z)
+      return kind && bridges.blocked(x, z) ? 0 : kind
+    },
+    bridges.shadows,
+  )
   const updateRunways = runwayLayer(mesh)
   const updateCity = cityscape(mesh, heights, nature, time)
   const p = geo.attributes.position,
@@ -103,7 +117,11 @@ export async function germanyTerrain() {
     const east = Math.round(x / 4000) * 4000,
       south = Math.round(z / 4000) * 4000
     mesh.position.set(east - x, 0, south - z)
-    if (cx !== east || cz !== south) land.update(east, south)
+    if (cx !== east || cz !== south) {
+      land.update(east, south)
+      bridges.refresh(land.spans, east, south)
+    }
+    bridges.update(x, z, seconds)
     vegetation.update(x, z, simple)
     const city = updateCity(x, z)
     if (cx === east && cz === south) return city

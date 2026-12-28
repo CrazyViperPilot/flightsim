@@ -19,7 +19,7 @@ export function trafficPose(i: number, time: number) {
   }
 }
 
-export function bridgeTraffic() {
+export function carGeometry() {
   const parts: T.BufferGeometry[] = []
   function part(x: number, y: number, z: number, w: number, h: number, d: number, ink: number) {
     const g = new T.BoxGeometry(w, h, d).translate(x, y, z)
@@ -40,7 +40,11 @@ export function bridgeTraffic() {
   }
   const geo = mergeGeometries(parts, false)!
   parts.forEach((p) => p.dispose())
-  const cars = new T.InstancedMesh(geo, new T.MeshLambertMaterial({ vertexColors: true }), 8)
+  return geo
+}
+
+export function bridgeTraffic() {
+  const cars = new T.InstancedMesh(carGeometry(), new T.MeshLambertMaterial({ vertexColors: true }), 8)
   const tints = [0xd75533, 0xd4e7ef, 0x86a8b7, 0xf2bc5d, 0x8c9ea4, 0xbfb8b1, 0xe4e5e3, 0x4c879e]
   tints.forEach((v, i) => cars.setColorAt(i, new T.Color(v)))
   cars.instanceMatrix.setUsage(T.DynamicDrawUsage)
