@@ -20,3 +20,37 @@ For other distributions include these sources alongside the binary and license m
 Three.js and bundled meshopt decoder: MIT. Lucide: ISC and MIT.
 Inter, Barlow and Barlow Condensed: SIL Open Font License.
 See the respective notice files in this directory.
+
+Deutschlandkarte · Freiflug
+
+Höhenmodell DGM200 und Landschaftsmodelle DLM250, DLM1000 sowie Landbedeckung
+CLC5 (CORINE Land Cover 2018) © GeoBasis-DE / BKG (2026) dl-de/by-2-0 (Daten verändert).
+VG250-EW und GN250 © BKG (2026) dl-de/by-2-0 (Daten verändert).
+Datenlizenz Deutschland – Namensnennung – Version 2.0
+https://www.govdata.de/dl-de/by-2-0
+https://gdz.bkg.bund.de/
+https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg_nuts.pdf
+https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_gn250.pdf
+
+Außerhalb Deutschlands
+Produced using Copernicus WorldDEM™-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018
+provided under COPERNICUS by the European Union and ESA. All rights reserved.
+
+Das auf 600 m gemittelte Höhenmodell und die Landschaftsmaske stammen aus
+https://github.com/hartmann-account/deutschland-familie/tree/c8d048b81e72145023864d08b0c8269cfdafdc02/public/data
+Die aufbereiteten Geodaten für Bodennutzung, Gewässer, Verkehrswege und Gipfel stammen aus
+https://github.com/DonMischo/TeachingTools/tree/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen
+
+Flughäfen und Startbahnen · OurAirports (Public Domain)
+https://ourairports.com/data/
+https://github.com/davidmegginson/ourairports-data/tree/7cf29349e536fcd4dc270ae90e8472df23cbf703
+
+Made with Natural Earth. Free vector and raster map data at naturalearthdata.com.
+Stadtpunkte, Grenzen, Nachbarregionen und äußeres Relief (Public Domain)
+https://www.naturalearthdata.com/about/terms-of-use/
+https://github.com/nvkelso/natural-earth-vector (1:10m)
+https://github.com/nvkelso/natural-earth-raster (HYP_HR_SR)
+
+Für den Simulator wurden die Daten gefiltert, umprojiziert, interpoliert, eingefärbt und
+komprimiert. Gipfel und Bodensee wurden höhenkorrigiert, die Pistenbereiche eingeebnet.
+Gebäude und Vegetation sind stilisiert. Die Karte eignet sich nicht für die reale Navigation.

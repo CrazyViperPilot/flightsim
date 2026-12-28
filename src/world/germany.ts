@@ -1,0 +1,88 @@
+import { sites, type City } from './citySites'
+import type { AirportCode } from './airports'
+import cities from './cities.json'
+export { cities }
+export type Position = { x: number; z: number }
+export type Departure = Position & { city?: City; airport?: AirportCode; heading?: number }
+export type GermanyFlight = { start: Departure; heights: Uint16Array }
+// Equirectangular metres from 51.2 N, 10.5 E. North is -Z.
+// Leave 32 km around playable bounds for the visible horizon.
+export const halfWidth = 400000,
+  halfDepth = 512000
+export function approachCity(name: keyof typeof cities): Departure {
+  if (name in sites) {
+    const city = name as City
+    const site = sites[city]
+    return { x: site.x - 440, z: site.z + 6000, city }
+  }
+  const [x, z] = cities[name]
+  return { x, z: z + 9000 }
+}
+export function mapPercent({ x, z }: Position) {
+  return { left: 50 + (50 * x) / halfWidth + '%', top: 50 + (50 * z) / halfDepth + '%' }
+}
+export function margin({ x, z }: Position) {
+  return Math.min(halfWidth - Math.abs(x), halfDepth - Math.abs(z)) - 32000
+}
+export function coordinates({ x, z }: Position) {
+  return (51.2 - z / 111200).toFixed(3) + '° N · ' + (10.5 + x / 70000).toFixed(3) + '° E'
+}
+// Scenic targets in projected metres. Approach from the south on heading 000.
+export const landscapes: Record<string, [number, number]> = {
+  'Alpen · Zugspitze': [34000, 420000],
+  Bodensee: [-77000, 401000],
+  'Harz · Brocken': [8000, -66500],
+  'Mittelrhein · Loreley': [-193000, 118000],
+  'Ostsee · Rügen': [205000, -342000],
+  'Schwarzwald · Feldberg': [-174500, 370000],
+}
+export function approachLandscape(name: string): Departure {
+  const [x, z] = landscapes[name]
+  return { x, z: z + 6500 }
+}
+const places = Object.entries({ ...cities, ...landscapes })
+export function locationHint(p: Position) {
+  if (margin(p) < 12000)
+    return 'Kartenrand in ' + Math.max(0, margin(p) / 1000).toFixed(1) + ' km · Umkehren'
+  let nearest = '',
+    distance = Infinity
+  for (const [name, [x, z]] of places) {
+    const d = Math.hypot(p.x - x, p.z - z)
+    if (d < distance) {
+      nearest = name
+      distance = d
+    }
+  }
+  return nearest + ' · ' + (distance / 1000).toFixed(1) + ' km'
+}
+
+// Unsigned little-endian whole metres, north-west first, including both edges.
+export const spacing = 500
+const stride = (halfWidth * 2) / spacing + 1
+const rows = (halfDepth * 2) / spacing + 1
+export const sampleCount = stride * rows
+export function decodeHeight(buffer: ArrayBuffer) {
+  if (buffer.byteLength !== sampleCount * 2)
+    throw Error('Deutschland · Höhendaten fehlen oder sind unvollständig')
+  const view = new DataView(buffer)
+  const heights = new Uint16Array(buffer)
+  if (new Uint8Array(new Uint16Array([1]).buffer)[0] !== 1) {
+    for (let i = 0; i < sampleCount; i++) heights[i] = view.getUint16(2 * i, true)
+  }
+  return heights
+}
+// Match PlaneGeometry's SW–NE diagonal for contact even on steep slopes.
+export function elevation(data: Uint16Array, x: number, z: number) {
+  const u = Math.max(0, Math.min(stride - 1, (x + halfWidth) / spacing))
+  const v = Math.max(0, Math.min(rows - 1, (z + halfDepth) / spacing))
+  const i = Math.min(stride - 2, Math.floor(u)),
+    j = Math.min(rows - 2, Math.floor(v))
+  const k = j * stride + i,
+    a = u - i,
+    b = v - j
+  const ne = data[k + 1],
+    sw = data[k + stride]
+  return a + b <= 1
+    ? (1 - a - b) * data[k] + a * ne + b * sw
+    : (a + b - 1) * data[k + stride + 1] + (1 - b) * ne + (1 - a) * sw
+}

@@ -12,7 +12,7 @@ Spielbare Alpha für Desktop und WebXR. „Fertig“ bedeutet im beschriebenen A
 | P05 | Tests und Leistungsmonitor | P01 | Fertig | Vitest, Playwright, IWER, Frame- und Draw-Call-Zähler |
 | P06 | Steuerung | P02 | In Umsetzung | Tastatur, Maus, Touch und emulierte Controller, Komforttest offen |
 | P07 | Flugphysik und Bodenkontakt | P03 | Fertig | Abheben und Landung mit Bremsweg laufen im automatisierten Flugtest |
-| P08 | Landschaft | P01 | In Umsetzung | 64 km × 64 km, 16 Kacheln mit LOD. Felder, Straßen, Dorf mit Giebeldächern, Gärten und beleuchteten Fenstern, Uferwald, Wasseroberfläche und Fachwerkbrücke mit animiertem Verkehr. Übergänge an Steilhängen weiter prüfen |
+| P08 | Landschaft | P01 | In Umsetzung | Deutschland mit DGM200-Relief (auf 600 m gemittelt), Landnutzung, Gewässern und Verkehrswegen. 58 Stadtstarts, sechs Landschaftsanflüge, freie Punktwahl und 41 Bahnen an 29 Flughäfen. In 15 Städten gibt es modellierte Wahrzeichen, stilisierte Viertel und einen zuschaltbaren Stadtblick. Terminals, Rollwege und Gebäudekollisionen auf der Deutschlandkarte offen. Trainingsgebiet mit 64 km × 64 km, 16 Kacheln mit LOD. Felder, Straßen, Dorf mit Giebeldächern, Gärten und beleuchteten Fenstern, Uferwald, Wasseroberfläche und Fachwerkbrücke mit animiertem Verkehr. Übergänge an Steilhängen weiter prüfen |
 | P09 | Außenmodell | P04 | Fertig | 28.314 Dreiecke, 1,29 MB im Spiel. Wartungshinweise, Lackvariationen und Gebrauchsspuren. GLB und Blender-Master neu erzeugt |
 | P10 | Erster Flug | P02, P05–P08 | Fertig | Integrierter Browserflug mit Kameras und Pause |
 | P11 | Cockpit | P04, P10 | In Umsetzung | Sitz mit Gurten, Pedalen, neu positioniertem Schubhebel und beweglichen Konsolenhebeln. Fünf Innenansichten im Hangar. Statischer GLB- und Blender-Export geprüft. Ergonomie auf Quest offen |
@@ -23,8 +23,8 @@ Spielbare Alpha für Desktop und WebXR. „Fertig“ bedeutet im beschriebenen A
 | P16 | Cockpitinteraktion | P06, P11 | In Umsetzung | Sechs Displayfunktionen, vier Frontschalter, 22 Bedienelemente auf den Konsolen, Zielpunkt am XR-Strahl und relative Greifgesten. Reichweite und Haptik auf Quest offen |
 | P17 | Animationen | P07, P09 | Fertig | Fahrwerk mit fünf Klappen, Federung, Lenkung und Raddrehung. Flaperons, Leitwerk, Luftbremsen und angenäherte Düsenöffnung. Tests für Zwischenstellungen und Richtungswechsel |
 | P18 | Licht und Materialien | P11–P13 | In Umsetzung | 2K-Farbatlas, 1K-Normalen und 1K-ORM für Blechstöße und Nieten. Haubenreflexion, Studio- und Vorfeldschatten, Innenlicht, Positionslichter und vereinfachter Landescheinwerfer. Projizierter Flugzeugumriss auf dem Flugplatz. Umgebungsreflexionen und Schatten außerhalb des Platzes offen |
-| P19 | Menü und Optionen | P02 | Fertig | Sieben Missionskarten, Hilfen, Profile, VR-Pause und sieben Außenperspektiven mit Lichtwechsel und steuerbarem Alpenrundflug |
-| P20 | Missionen und Bewertung | P10, P12 | Fertig | Sieben Modi, darunter Rolltraining ab Halle 08 und Tiefflug mit sechs Präzisionsringen, Höhenlimit und Demo |
+| P19 | Menü und Optionen | P02 | Fertig | Acht Missionskarten, Hilfen, Profile, VR-Pause und sieben Außenperspektiven mit Lichtwechsel und steuerbarem Alpenrundflug |
+| P20 | Missionen und Bewertung | P10, P12 | Fertig | Acht Modi, darunter Deutschland-Freiflug mit Boden- oder Luftstart, Rolltraining ab Halle 08 und Tiefflug mit sechs Präzisionsringen, Höhenlimit und Demo |
 | P21 | Replay und Telemetrie | P07 | Fertig | Begrenzter Zustandsverlauf, Desktop-Replay, IndexedDB und JSON-Export |
 | P22 | Quest-Performance | P15–P21 | In Umsetzung | Profile, LOD, Dichteanpassung und gemeinsame Geometrie für bewegliche Konsolenteile. Messung am Gerät offen |
 | P23 | Visuelle Prüfung | P22 | In Umsetzung | Desktopflug, Nachtstart, Hangar, sieben Außenperspektiven und fünf Cockpitperspektiven geprüft, zusätzlich Hochformat. Stereo- und Lichtabnahme offen |

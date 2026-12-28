@@ -1,3 +1,5 @@
+import { airportCodes, airports } from '../world/airports'
+import { halfWidth, halfDepth, cities } from '../world/germany'
 import { riverAxis, terrainHeight } from '../world/height'
 import type { FlightState } from '../contracts'
 import { valley, type Point } from '../missions/valley'
@@ -50,10 +52,37 @@ export function paintChart(
   s: Position,
   range: number,
   gate?: Point,
+  germany?: HTMLImageElement,
 ) {
-  const [left, top] = offset(s, -span / 2, -span / 2, range)
-  const side = (151 * span) / (1852 * range)
-  g.drawImage(map, left, top, side, side)
+  const width = germany ? halfWidth * 2 : span,
+    depth = germany ? halfDepth * 2 : span
+  const [left, top] = offset(s, -width / 2, -depth / 2, range)
+  const scale = 151 / (1852 * range)
+  g.drawImage(germany ?? map, left, top, width * scale, depth * scale)
+  if (germany) {
+    g.fillStyle = '#061d2890'
+    g.fillRect(-151, -151, 302, 302)
+    g.strokeStyle = '#adf6ff'
+    g.lineWidth = 3
+    for (const code of airportCodes) {
+      const strips = airports[code].strips
+      const [x, z] = strips[0].start
+      if (Math.hypot(s.x - x, s.z - z) > range * 1852 + 6000) continue
+      for (const { start, finish } of strips) {
+        const [u, v] = offset(s, start[0], start[1], range)
+        const [a, b] = offset(s, finish[0], finish[1], range)
+        g.beginPath()
+        g.moveTo(u, v)
+        g.lineTo(a, b)
+        g.stroke()
+      }
+    }
+    g.fillStyle = '#ffcb6b'
+    for (const [x, z] of Object.values(cities)) {
+      const [u, v] = offset(s, x, z, range)
+      if (Math.hypot(u, v) < 150) g.fillRect(u - 3, v - 3, 6, 6)
+    }
+  }
   const step = (151 * (range <= 5 ? 1 : range <= 10 ? 2 : range <= 20 ? 5 : 10)) / range
   g.strokeStyle = '#92dcba49'
   g.lineWidth = 1

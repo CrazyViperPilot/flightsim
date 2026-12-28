@@ -1,3 +1,14 @@
+import { airportHint, fieldHeight } from './world/airports'
+import { sites } from './world/citySites'
+import { germanyTerrain } from './world/germanyTerrain'
+import {
+  approachCity,
+  mapPercent,
+  coordinates,
+  locationHint,
+  elevation,
+  type Departure,
+} from './world/germany'
 import { demoControls } from './simulation/demo'
 import { outdoorLighting } from './world/lighting'
 import * as T from 'three'
@@ -78,6 +89,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     plane = await createAircraft()
   rig.add(cockpit.root, plane.root)
   const world = createWorld(scene)
+  let country: Awaited<ReturnType<typeof germanyTerrain>> | undefined
+  let startPoint: Departure = approachCity('Berlin')
   const route = taxiRoute()
   scene.add(route)
   const illuminate = landingLight(scene)
@@ -146,7 +159,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       if (!playing || mission.done) return
       if (ready && s.time !== 0) return
       before = latest
-      const hit = before && detectObstacleCollision(before, s)
+      const hit = country?.mesh.visible ? undefined : before && detectObstacleCollision(before, s)
       if (hit && before) s = { ...mix(before, s, hit.time), crashed: true }
       latest = s
       received = performance.now()
@@ -156,7 +169,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       }
       if (paused) return
       recorder.record(s)
-      const result = mission.step(s, terrainHeight(s.x, s.z), hit?.id)
+      const result = mission.step(
+        s,
+        country?.mesh.visible ? elevation(country.heights, s.x, s.z) : terrainHeight(s.x, s.z),
+        hit?.id,
+      )
       if (result) {
         saveFlight()
         if (isXR()) {
@@ -207,7 +224,17 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     el('stats').hidden = !prefs.stats
     input.assist = prefs.assist
   }
+  // A separate lens follows a landmark from the aircraft without changing
+  // the pilot's controls, head pose, or the normal camera's zoom and rotation.
+  const sight = new T.PerspectiveCamera(20, 1, 16, 60000)
+  const cityButton = el('cityView')
+  let tracking = false
+  function cityView(on = !tracking) {
+    tracking = on
+    cityButton.setAttribute('aria-pressed', String(on))
+  }
   function view(outside: boolean) {
+    cityView(false)
     ext = outside && !isXR()
     hint.visible = isXR()
     plane.external(ext)
@@ -215,6 +242,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     orbitDistance = 12.8
     lookX = ext ? -0.58 : 0
     lookY = ext ? 0.31 : 0
+    if (ext && country?.mesh.visible) {
+      lookX = -0.17
+      lookY = 0.28
+      orbitDistance = 19
+    }
     if (ext && demo) {
       lookX = 0
       lookY = 0.16
@@ -283,7 +315,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       .catch(() => {})
     xr.reset()
   }
-  async function start(id: number, session?: XRSession, preview = false) {
+  async function start(id: number, session?: XRSession, preview = false, point?: Departure) {
     if (playing && !demo) saveFlight()
     if (session) {
       await xr.enter(session)
@@ -303,6 +335,20 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         }
       })
     }
+    const germany = missions[id].spawn === 'germany'
+    if (germany) {
+      if (point) startPoint = point
+      if (!country) {
+        country = await germanyTerrain()
+        scene.add(country.mesh)
+      }
+    }
+    if (country) country.mesh.visible = germany
+    world.showValley(!germany)
+    cityButton.hidden = true
+    el('mapToggle').hidden = !germany
+    el('overview').hidden = !germany || innerWidth < 760
+    el('mapToggle').setAttribute('aria-pressed', String(!el('overview').hidden))
     demo = preview && !isXR() && missions[id].spawn === 'valley'
     canvas.dataset.demo = String(demo)
     el('mobile').hidden = demo
@@ -311,7 +357,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     paused = true
     playing = true
     route.visible = missions[id].spawn === 'apron'
-    view(route.visible || demo)
+    view(route.visible || demo || germany)
     xr.hide()
     replayStart = -1
     recorder = new Recorder()
@@ -323,10 +369,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     const { spawn } = missions[id]
     mDown = stickDown = false
     touchX = touchY = 0
+    const airport = germany && startPoint.airport
     Object.assign(input, neutral(), {
       assist: prefs.assist,
-      gear: spawn === 'runway' || spawn === 'approach' || spawn === 'apron',
-      throttle: spawns[spawn][3],
+      gear: !!airport || spawn === 'runway' || spawn === 'approach' || spawn === 'apron',
+      throttle: spawns[airport ? 'runway' : spawn][3],
     })
     power.value = String(input.throttle)
     configure()
@@ -342,7 +389,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         resolve()
       }
     })
-    sim.reset(spawn, demo)
+    sim.reset(
+      spawn,
+      demo,
+      germany && country ? { start: startPoint, heights: country.heights } : undefined,
+    )
     sim.input(input)
     await initialized
     if (!playing || status.startsWith('Fehler'))
@@ -501,6 +552,25 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         clamp((now - received) / Math.max(1, (latest.time - before.time) * 1000), 0, 1),
       )
     if (route.visible) route.position.set(-s.x, -s.y, -s.z)
+    const germany = country?.mesh.visible ? country : undefined
+    const city = germany?.update(s.x, s.z)
+    if (germany) germany.mesh.position.y = -s.y
+    if (cityButton.hidden !== (!city || isXR())) cityButton.hidden = !city || isXR()
+    if (tracking && cityButton.hidden) cityView(false)
+    if (tracking && city && germany) {
+      const site = sites[city]
+      const dx = site.x - s.x,
+        dz = site.z - s.z
+      const dy = elevation(germany.heights, site.x, site.z) + site.aim - s.y
+      sight.aspect = camera.aspect
+      const distance = Math.max(1, Math.hypot(dx, dy, dz))
+      sight.fov = Math.min(
+        100,
+        T.MathUtils.radToDeg(2 * Math.atan(site.width / (2 * distance * Math.min(1.55, sight.aspect)))),
+      )
+      sight.updateProjectionMatrix()
+      sight.lookAt(dx, dy, dz)
+    }
     world.update(s.x, s.y, s.z, s.time)
     rig.rotation.set(s.pitch, -s.heading, -s.roll, 'YXZ')
     rig.position.copy(pilotEye).applyQuaternion(rig.quaternion)
@@ -516,14 +586,19 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     const { switches, night } = cockpit.controls
     plane.lighting(night, switches.position, switches.landing && s.gearPosition >= 0.95)
-    illuminate(s, switches.landing, night)
-    shadow.update(s)
+    illuminate(s, !germany && switches.landing, night)
+    const runwayGround = germany
+      ? fieldHeight(s)
+      : Math.abs(s.x) < 320 && Math.abs(s.z) < 1650
+        ? 20
+        : undefined
+    shadow.update(s, runwayGround)
     plane.update(s)
     const low = mission.id === 3
     const index = low && replayStart >= 0 ? valleyIndex(s.z) : mission.index
     const target = low ? valley[index] : mission.target
     if (!ext && (Math.abs(s.time - lastHud) >= 0.033 || lastHud < 0)) {
-      cockpit.update(s, input, false, low ? target : undefined)
+      cockpit.update(s, input, false, low ? target : undefined, germany?.chart)
       lastHud = s.time
     }
     const next = low && valley[index + 1]
@@ -555,28 +630,36 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       const course =
         (Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) % 360
       guidance(
-        low
-          ? feedback || valleyHint(s, index, terrainHeight(s.x, s.z), true)
-          : route.visible
-            ? taxiHint(s, mission.index === 1, true)
-            : target
-              ? 'RING ' +
-                (mission.index + 1) +
-                ' · ' +
-                course +
-                '° · ' +
-                (ring.position.length() / 1000).toFixed(1) +
-                ' KM'
-              : mission.touchdown !== null
-                ? 'X · BREMSEN'
-                : missions[mission.id].name.toUpperCase() +
+        germany
+          ? locationHint(s)
+          : low
+            ? feedback || valleyHint(s, index, terrainHeight(s.x, s.z), true)
+            : route.visible
+              ? taxiHint(s, mission.index === 1, true)
+              : target
+                ? 'RING ' +
+                  (mission.index + 1) +
                   ' · ' +
-                  Math.round(input.throttle * 100) +
-                  '%',
+                  course +
+                  '° · ' +
+                  (ring.position.length() / 1000).toFixed(1) +
+                  ' KM'
+                : mission.touchdown !== null
+                  ? 'X · BREMSEN'
+                  : missions[mission.id].name.toUpperCase() +
+                    ' · ' +
+                    Math.round(input.throttle * 100) +
+                    '%',
       )
     }
-    if (!isXR() && (low || frames % 5 === 0 || replayStart >= 0)) {
+    // Keep short turn cues and the moving map responsive at low frame rates.
+    if (!isXR() && (low || route.visible || germany || frames % 5 === 0 || replayStart >= 0)) {
       const deg = (Math.round((s.heading * 180) / Math.PI) + 360) % 360
+      if (germany && !el('overview').hidden) {
+        const marker = el('aircraftMark')
+        Object.assign(marker.style, mapPercent(s))
+        marker.style.transform = 'translate(-50%,-50%) rotate(' + s.heading + 'rad)'
+      }
       el('telemetry').textContent = [
         Math.round(s.speed * 1.94384) + ' kt',
         Math.round(s.y * 3.28084) + ' ft',
@@ -591,27 +674,39 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       el('goal').textContent =
         replayStart >= 0
           ? 'Wiederholung · Esc zum Beenden'
-          : low
-            ? (demo ? 'Demo · ' : '') +
-              (feedback || valleyHint(s, index, terrainHeight(s.x, s.z), false))
-            : route.visible
-              ? taxiHint(s, mission.index === 1, false)
-              : target
-                ? 'Ring ' +
-                  (mission.index + 1) +
-                  ' / ' +
-                  mission.points.length +
+          : germany
+            ? (airportHint(s) ??
+              (city
+                ? city +
                   ' · ' +
-                  (ring.position.length() / 1000).toFixed(1) +
-                  ' km · Kurs ' +
-                  ((Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) %
-                    360) +
-                  '°'
-                : mission.touchdown !== null
-                  ? 'Bremse mit B bis zum Stillstand'
-                  : missions[mission.id].goal
+                  sites[city].name +
+                  ' · ' +
+                  (Math.hypot(s.x - sites[city].x, s.z - sites[city].z) / 1000).toFixed(1) +
+                  ' km · ' +
+                  (tracking ? 'Z zurück' : 'Z Stadtblick')
+                : locationHint(s) + ' · ' + coordinates(s)))
+            : low
+              ? (demo ? 'Demo · ' : '') +
+                (feedback || valleyHint(s, index, terrainHeight(s.x, s.z), false))
+              : route.visible
+                ? taxiHint(s, mission.index === 1, false)
+                : target
+                  ? 'Ring ' +
+                    (mission.index + 1) +
+                    ' / ' +
+                    mission.points.length +
+                    ' · ' +
+                    (ring.position.length() / 1000).toFixed(1) +
+                    ' km · Kurs ' +
+                    ((Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) +
+                      360) %
+                      360) +
+                    '°'
+                  : mission.touchdown !== null
+                    ? 'Bremse mit B bis zum Stillstand'
+                    : missions[mission.id].goal
     }
-    renderer.render(scene, camera)
+    renderer.render(scene, tracking ? sight : camera)
     frames++
     if (paused) return
     const info = renderer.info.render
@@ -632,5 +727,15 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       if (isXR() && lateSeconds === 3) world.thin()
     }
   }
-  return { start, pause, stop, configure, xr: isXR, camera: () => view(!ext), replay, endReplay }
+  return {
+    start,
+    pause,
+    stop,
+    configure,
+    cityView,
+    xr: isXR,
+    camera: () => view(!ext),
+    replay,
+    endReplay,
+  }
 }

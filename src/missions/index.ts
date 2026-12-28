@@ -1,6 +1,7 @@
 import type { FlightState, Spawn } from '../contracts'
 import { valley, ceiling, crossGate, type Point } from './valley'
 export { valley, type Point } from './valley'
+import { margin } from '../world/germany'
 import { taxi, taxiStep } from './taxi'
 import type { ObstacleId } from '../world/obstacles'
 export type Day = 'night' | 'day' | 'sunset' | 'overcast'
@@ -47,6 +48,12 @@ export const missions: { name: string; spawn: Spawn; description: string; goal: 
     spawn: 'apron',
     description: 'Folge den türkisen Pfeilen ab Halle 08. Halte vor Bahn 36 im gelben Feld.',
     goal: 'Unter 20 kt · Q / E lenken · B bremsen',
+  },
+  {
+    name: 'Deutschland',
+    spawn: 'germany',
+    description: 'Starte an einem von 29 Flughäfen oder erkunde Deutschland aus der Luft.',
+    goal: 'Deutschland · Freiflug',
   },
 ]
 export const route: Point[] = [
@@ -96,6 +103,8 @@ export class Mission {
         0,
       )
     }
+    if (missions[this.id].spawn === 'germany' && margin(s) < 0)
+      return this.finish('Kartenrand erreicht', 'Du hast das Fluggebiet verlassen.', 0)
     if (s.crashed) return this.finish('Flug beendet', 'Die Maschine wurde beschädigt.', 0)
     if (missions[this.id].spawn === 'apron') {
       if (Math.abs(s.x - taxi.lane) <= 12 && Math.abs(s.z - (taxi.start + taxi.turn) / 2) <= 9)

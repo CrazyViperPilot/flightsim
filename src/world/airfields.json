@@ -1,0 +1,709 @@
+{
+  "EDAH": {
+    "height": 29,
+    "name": "Heringsdorf",
+    "strips": [
+      {
+        "finish": [
+          256781,
+          -297582
+        ],
+        "high": "28",
+        "low": "10",
+        "start": [
+          254415,
+          -298194
+        ],
+        "width": 35
+      }
+    ]
+  },
+  "EDDB": {
+    "height": 48,
+    "name": "Berlin",
+    "strips": [
+      {
+        "finish": [
+          211622,
+          -128818
+        ],
+        "high": "24L",
+        "low": "06R",
+        "start": [
+          207790,
+          -127373
+        ],
+        "width": 60
+      },
+      {
+        "finish": [
+          212115,
+          -131039
+        ],
+        "high": "24R",
+        "low": "06L",
+        "start": [
+          208665,
+          -129740
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDDC": {
+    "height": 230,
+    "name": "Dresden",
+    "strips": [
+      {
+        "finish": [
+          229695,
+          6223
+        ],
+        "high": "22",
+        "low": "04",
+        "start": [
+          227828,
+          8377
+        ],
+        "width": 60
+      }
+    ]
+  },
+  "EDDE": {
+    "height": 316,
+    "name": "Erfurt",
+    "strips": [
+      {
+        "finish": [
+          33353,
+          24648
+        ],
+        "high": "27",
+        "low": "09",
+        "start": [
+          30781,
+          24322
+        ],
+        "width": 50
+      }
+    ]
+  },
+  "EDDF": {
+    "height": 111,
+    "name": "Frankfurt am Main",
+    "strips": [
+      {
+        "finish": [
+          -138159,
+          133608
+        ],
+        "high": "36",
+        "low": "18",
+        "start": [
+          -138184,
+          129642
+        ],
+        "width": 45
+      },
+      {
+        "finish": [
+          -133943,
+          128981
+        ],
+        "high": "25L",
+        "low": "07R",
+        "start": [
+          -137608,
+          130382
+        ],
+        "width": 45
+      },
+      {
+        "finish": [
+          -133911,
+          128425
+        ],
+        "high": "25C",
+        "low": "07C",
+        "start": [
+          -137576,
+          129815
+        ],
+        "width": 60
+      },
+      {
+        "finish": [
+          -137640,
+          128347
+        ],
+        "high": "25R",
+        "low": "07L",
+        "start": [
+          -140204,
+          129314
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDDG": {
+    "height": 49,
+    "name": "Münster/Osnabrück",
+    "strips": [
+      {
+        "finish": [
+          -195999,
+          -104295
+        ],
+        "high": "25",
+        "low": "07",
+        "start": [
+          -198096,
+          -103583
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDDH": {
+    "height": 16,
+    "name": "Hamburg",
+    "strips": [
+      {
+        "finish": [
+          -34965,
+          -269671
+        ],
+        "high": "33",
+        "low": "15",
+        "start": [
+          -36735,
+          -272929
+        ],
+        "width": 46
+      },
+      {
+        "finish": [
+          -34874,
+          -271006
+        ],
+        "high": "23",
+        "low": "05",
+        "start": [
+          -37540,
+          -268915
+        ],
+        "width": 46
+      }
+    ]
+  },
+  "EDDK": {
+    "height": 92,
+    "name": "Köln/Bonn",
+    "strips": [
+      {
+        "finish": [
+          -233402,
+          38342
+        ],
+        "high": "31R",
+        "low": "13L",
+        "start": [
+          -235964,
+          35528
+        ],
+        "width": 60
+      },
+      {
+        "finish": [
+          -234131,
+          36729
+        ],
+        "high": "24",
+        "low": "06",
+        "start": [
+          -236335,
+          37797
+        ],
+        "width": 45
+      },
+      {
+        "finish": [
+          -235288,
+          37975
+        ],
+        "high": "31L",
+        "low": "13R",
+        "start": [
+          -236540,
+          36607
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDDL": {
+    "height": 45,
+    "name": "Düsseldorf",
+    "strips": [
+      {
+        "finish": [
+          -259965,
+          -10664
+        ],
+        "high": "23L",
+        "low": "05R",
+        "start": [
+          -262361,
+          -8851
+        ],
+        "width": 45
+      },
+      {
+        "finish": [
+          -260424,
+          -10942
+        ],
+        "high": "23R",
+        "low": "05L",
+        "start": [
+          -262590,
+          -9307
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDDM": {
+    "height": 453,
+    "name": "München",
+    "strips": [
+      {
+        "finish": [
+          92484,
+          315041
+        ],
+        "high": "26R",
+        "low": "08L",
+        "start": [
+          88732,
+          315497
+        ],
+        "width": 60
+      },
+      {
+        "finish": [
+          91322,
+          317498
+        ],
+        "high": "26L",
+        "low": "08R",
+        "start": [
+          87570,
+          317954
+        ],
+        "width": 60
+      }
+    ]
+  },
+  "EDDN": {
+    "height": 319,
+    "name": "Nürnberg",
+    "strips": [
+      {
+        "finish": [
+          41720,
+          189385
+        ],
+        "high": "28",
+        "low": "10",
+        "start": [
+          39144,
+          188984
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDDP": {
+    "height": 142,
+    "name": "Leipzig/Halle",
+    "strips": [
+      {
+        "finish": [
+          122937,
+          -23799
+        ],
+        "high": "26L",
+        "low": "08R",
+        "start": [
+          119325,
+          -23531
+        ],
+        "width": 60
+      },
+      {
+        "finish": [
+          123718,
+          -25976
+        ],
+        "high": "26R",
+        "low": "08L",
+        "start": [
+          120106,
+          -25709
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDDR": {
+    "height": 322,
+    "name": "Saarbrücken",
+    "strips": [
+      {
+        "finish": [
+          -236340,
+          220732
+        ],
+        "high": "26",
+        "low": "08",
+        "start": [
+          -238232,
+          220821
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDDS": {
+    "height": 389,
+    "name": "Stuttgart",
+    "strips": [
+      {
+        "finish": [
+          -87934,
+          278667
+        ],
+        "high": "25",
+        "low": "07",
+        "start": [
+          -90991,
+          279590
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDDV": {
+    "height": 56,
+    "name": "Hannover",
+    "strips": [
+      {
+        "finish": [
+          -55709,
+          -140871
+        ],
+        "high": "27R",
+        "low": "09L",
+        "start": [
+          -59621,
+          -141044
+        ],
+        "width": 45
+      },
+      {
+        "finish": [
+          -55219,
+          -139445
+        ],
+        "high": "27L",
+        "low": "09R",
+        "start": [
+          -57626,
+          -139556
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDDW": {
+    "height": 4,
+    "name": "Bremen",
+    "strips": [
+      {
+        "finish": [
+          -118346,
+          -205428
+        ],
+        "high": "26",
+        "low": "08",
+        "start": [
+          -121096,
+          -205328
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDFH": {
+    "height": 503,
+    "name": "Frankfurt-Hahn",
+    "strips": [
+      {
+        "finish": [
+          -225730,
+          137866
+        ],
+        "high": "21",
+        "low": "03",
+        "start": [
+          -227718,
+          141068
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDHL": {
+    "height": 16,
+    "name": "Lübeck",
+    "strips": [
+      {
+        "finish": [
+          16236,
+          -289984
+        ],
+        "high": "25",
+        "low": "07",
+        "start": [
+          14112,
+          -289331
+        ],
+        "width": 60
+      }
+    ]
+  },
+  "EDJA": {
+    "height": 633,
+    "name": "Memmingen",
+    "strips": [
+      {
+        "finish": [
+          -17081,
+          356356
+        ],
+        "high": "24",
+        "low": "06",
+        "start": [
+          -19205,
+          357696
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDLP": {
+    "height": 213,
+    "name": "Paderborn/Lippstadt",
+    "strips": [
+      {
+        "finish": [
+          -130929,
+          -46637
+        ],
+        "high": "23",
+        "low": "05",
+        "start": [
+          -132777,
+          -45447
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDLV": {
+    "height": 32,
+    "name": "Weeze",
+    "strips": [
+      {
+        "finish": [
+          -303819,
+          -44714
+        ],
+        "high": "27",
+        "low": "09",
+        "start": [
+          -306282,
+          -44791
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDLW": {
+    "height": 130,
+    "name": "Dortmund",
+    "strips": [
+      {
+        "finish": [
+          -201111,
+          -35973
+        ],
+        "high": "24",
+        "low": "06",
+        "start": [
+          -202867,
+          -34995
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDNY": {
+    "height": 417,
+    "name": "Friedrichshafen",
+    "strips": [
+      {
+        "finish": [
+          -68244,
+          391802
+        ],
+        "high": "24",
+        "low": "06",
+        "start": [
+          -70148,
+          392981
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDSB": {
+    "height": 124,
+    "name": "Karlsruhe/Baden-Baden",
+    "strips": [
+      {
+        "finish": [
+          -168612,
+          267903
+        ],
+        "high": "21",
+        "low": "03",
+        "start": [
+          -170117,
+          270450
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDVK": {
+    "height": 250,
+    "name": "Kassel",
+    "strips": [
+      {
+        "finish": [
+          -76294,
+          -24442
+        ],
+        "high": "27",
+        "low": "09",
+        "start": [
+          -78804,
+          -24664
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "EDWE": {
+    "height": 1,
+    "name": "Emden",
+    "strips": [
+      {
+        "finish": [
+          -228584,
+          -243815
+        ],
+        "high": "25",
+        "low": "07",
+        "start": [
+          -229589,
+          -243519
+        ],
+        "width": 30
+      }
+    ]
+  },
+  "EDXW": {
+    "height": 16,
+    "name": "Sylt",
+    "strips": [
+      {
+        "finish": [
+          -150354,
+          -411874
+        ],
+        "high": "32",
+        "low": "14",
+        "start": [
+          -151698,
+          -413586
+        ],
+        "width": 45
+      },
+      {
+        "finish": [
+          -150361,
+          -413341
+        ],
+        "high": "24",
+        "low": "06",
+        "start": [
+          -151958,
+          -412485
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "ETMN": {
+    "height": 23,
+    "name": "Nordholz",
+    "strips": [
+      {
+        "finish": [
+          -127637,
+          -285773
+        ],
+        "high": "26",
+        "low": "08",
+        "start": [
+          -130173,
+          -285272
+        ],
+        "width": 45
+      }
+    ]
+  },
+  "ETNL": {
+    "height": 42,
+    "name": "Rostock-Laage",
+    "strips": [
+      {
+        "finish": [
+          125881,
+          -302075
+        ],
+        "high": "27",
+        "low": "09",
+        "start": [
+          123219,
+          -302421
+        ],
+        "width": 45
+      }
+    ]
+  }
+}

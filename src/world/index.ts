@@ -305,7 +305,9 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
   const trees = createForest()
   const n = trees.count
   root.add(trees)
-  const clouds = cloudBanks(root, invalidate)
+  const cloudRoot = new T.Group()
+  scene.add(cloudRoot)
+  const clouds = cloudBanks(cloudRoot, invalidate)
   const village = villages(root)
   const skyGeo = new T.SphereGeometry(44000, 64, 48)
   const skyMat = new T.MeshBasicMaterial({
@@ -360,14 +362,19 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
   scene.add(sunDisc)
   scene.fog = new T.FogExp2(0xc3d7df, 0.000083)
   return {
+    showValley(visible: boolean) {
+      root.visible = visible
+    },
     update(x: number, y: number, z: number, time: number, camera?: T.Vector3) {
+      cloudRoot.position.set(-x, -y, -z)
+      clouds.update(x, y, z, time, camera)
+      if (!root.visible) return
       const viewerZ = z + (camera?.z ?? 0)
       airfield.update(viewerZ)
       span.update(time, viewerZ)
       flow.value = time
       root.position.set(-x, -y, -z)
       sea.position.set(x, 0, z)
-      clouds.update(x, y, z, time, camera)
       seaMat.bumpMap!.offset.y = time * 0.012
     },
     thin() {

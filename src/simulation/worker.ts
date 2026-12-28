@@ -1,9 +1,10 @@
+import type { GermanyFlight } from '../world/germany'
 import { JSBSimSdk } from '@0x62/jsbsim-wasm'
 import { initialize, files, stepTime } from './model'
 import { neutral, type ControlInput, type Spawn } from '../contracts'
 type Msg =
   | { type: 'input'; value: ControlInput }
-  | { type: 'reset'; spawn: Spawn; demo?: boolean }
+  | { type: 'reset'; spawn: Spawn; demo?: boolean; germany?: GermanyFlight }
   | { type: 'pause'; value: boolean }
   | { type: 'dispose' }
 // The bundled worker lives in assets/. Resolve public files from the app base.
@@ -18,7 +19,7 @@ let model: ReturnType<typeof initialize> | undefined,
 const status = (message: string) => scope.postMessage({ type: 'status', message })
 const send = () => scope.postMessage({ type: 'state', state: model!.read() })
 let sdk: JSBSimSdk | undefined
-async function start(spawn: Spawn, demo = false) {
+async function start(spawn: Spawn, demo = false, germany?: GermanyFlight) {
   const cycle = ++generation
   paused = true
   model = undefined
@@ -41,7 +42,7 @@ async function start(spawn: Spawn, demo = false) {
     return
   }
   sdk = engine
-  model = initialize(sdk, data, spawn, demo)
+  model = initialize(sdk, data, spawn, demo, germany)
   prev = performance.now()
   acc = 0
   status('JSBSim · F-16A · 120 Hz')
@@ -57,7 +58,7 @@ scope.onmessage = ({ data }: MessageEvent<Msg>) => {
       c = data.value
       break
     case 'reset':
-      void start(data.spawn, data.demo).catch(fail)
+      void start(data.spawn, data.demo, data.germany).catch(fail)
       break
     case 'pause':
       paused = data.value

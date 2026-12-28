@@ -1,0 +1,147 @@
+import { coverBytes, landClass } from '../src/world/regionalCover'
+import { airportCodes, airports, airportHint, fieldHeight, axis, depart } from '../src/world/airports'
+import { approachLandscape, landscapes, decodeHeight } from '../src/world/germany'
+import { readFileSync } from 'node:fs'
+import { it, expect } from 'vitest'
+import { JSBSimSdk } from '@0x62/jsbsim-wasm'
+import { wasmBinaryUrl, wasmModuleUrl } from '@0x62/jsbsim-wasm/wasm'
+import { initialize, files, spawns } from '../src/simulation/model'
+import { neutral } from '../src/contracts'
+import { cities, coordinates, elevation, locationHint, margin, sampleCount } from '../src/world/germany'
+
+const heights = new Uint16Array(readFileSync('public/germany/height.bin').buffer)
+it('covers every city, the Alps and the coast in the same coordinate system', () => {
+  expect(heights.length).toBe(sampleCount)
+  for (const [x, z] of Object.values(cities)) {
+    expect(margin({ x, z: z + 9000 })).toBeGreaterThan(12000)
+  }
+  expect(coordinates({ x: cities.Berlin[0], z: cities.Berlin[1] })).toContain('52.524')
+  expect(elevation(heights, -175000, -400000)).toBe(0)
+  expect(elevation(heights, 33600, 420000)).toBeGreaterThan(1000)
+  expect(locationHint({ x: 360000, z: 0 })).toContain('Umkehren')
+})
+it('uses the same two triangles per 500 m cell as the rendered ground', () => {
+  const data = new Uint16Array(sampleCount)
+  data.set([0, 10], 0)
+  data.set([20, 40], 1601)
+  expect(elevation(data, -399875, -511875)).toBeCloseTo(7.5)
+  expect(elevation(data, -399625, -511625)).toBeCloseTo(27.5)
+})
+it('flies north over Germany outside the training area', async () => {
+  const sdk = await JSBSimSdk.create({
+    moduleUrl: wasmModuleUrl,
+    wasmUrl: wasmBinaryUrl,
+    log: { console: false },
+  })
+  try {
+    const start = { x: cities.Berlin[0], z: cities.Berlin[1] + 9000 }
+    const model = initialize(
+      sdk,
+      files.map((file) => readFileSync('public/jsbsim/' + file, 'utf8')),
+      'germany',
+      false,
+      { start, heights },
+    )
+    expect(model.read().y).toBeCloseTo(elevation(heights, start.x, start.z) + 1450, 0)
+    const controls = { ...neutral(), throttle: spawns.germany[3] }
+    for (let i = 0; i < 120 * 15; i++) model.step(controls)
+    const s = model.read()
+    expect(s.crashed).toBe(false)
+    expect(s.z).toBeLessThan(start.z - 2500)
+    expect(locationHint(s)).toContain('Berlin')
+  } finally {
+    sdk.destroy()
+  }
+})
+
+it('rejects truncated scenery and anchors summit heights in metres', () => {
+  expect(() => decodeHeight(new ArrayBuffer(sampleCount))).toThrow()
+  expect(elevation(heights, 34000, 420000)).toBe(2962)
+  expect(elevation(heights, 8000, -66500)).toBe(1141)
+  expect(elevation(heights, -70000, 400500)).toBe(395)
+  expect(elevation(heights, 203000, -147000)).toBeLessThan(60)
+})
+it('keeps all runway edges on the flight surface and each start aligned', () => {
+  expect(airportCodes.length).toBe(29)
+  let total = 0,
+    maxError = 0
+  for (const code of airportCodes) {
+    const field = airports[code]
+    const start = depart(code)
+    expect(margin(start)).toBeGreaterThan(0)
+    expect(airportHint({ ...start, grounded: true })).toContain(code)
+    expect(fieldHeight({ ...start, y: field.height + 2 })).toBe(field.height)
+    expect(fieldHeight({ ...start, y: field.height + 150 })).toBeUndefined()
+    const { dx, dz, length } = axis(field.strips[0])
+    expect(Math.sin((start.heading! * Math.PI) / 180)).toBeCloseTo(dx / length)
+    expect(-Math.cos((start.heading! * Math.PI) / 180)).toBeCloseTo(dz / length)
+    for (const strip of field.strips) {
+      total++
+      const { dx, dz, length } = axis(strip)
+      for (const side of [-0.5, 0, 0.5])
+        for (let i = 0; i <= 100; i++) {
+          const x = strip.start[0] + (dx * i) / 100 - (side * strip.width * dz) / length
+          const z = strip.start[1] + (dz * i) / 100 + (side * strip.width * dx) / length
+          maxError = Math.max(maxError, Math.abs(elevation(heights, x, z) - field.height))
+        }
+    }
+  }
+  expect(total).toBe(41)
+  expect(maxError).toBeLessThan(0.001)
+})
+it('takes off from Munich on the elevated runway, with the correct heading', async () => {
+  const sdk = await JSBSimSdk.create({
+    moduleUrl: wasmModuleUrl,
+    wasmUrl: wasmBinaryUrl,
+    log: { console: false },
+  })
+  try {
+    const start = depart('EDDM')
+    const model = initialize(
+      sdk,
+      files.map((file) => readFileSync('public/jsbsim/' + file, 'utf8')),
+      'germany',
+      false,
+      { start, heights },
+    )
+    const altitude = airports.EDDM.height
+    const initial = model.read()
+    expect(initial.y).toBeCloseTo(altitude + 1.68, 1)
+    expect(initial.grounded && initial.gear).toBe(true)
+    expect(initial.speed).toBeLessThan(0.1)
+    expect(initial.heading).toBeCloseTo((start.heading! * Math.PI) / 180, 2)
+    const controls = { ...neutral(), gear: true, throttle: 1 }
+    for (let i = 0; i < 120 * 20; i++) {
+      const s = model.read()
+      if (s.speed > 77) controls.pitch = 1
+      if (s.y > altitude + 15) break
+      model.step(controls)
+    }
+    expect(model.read().crashed).toBe(false)
+    expect(model.read().grounded).toBe(false)
+    expect(model.read().y).toBeGreaterThan(altitude + 15)
+  } finally {
+    sdk.destroy()
+  }
+})
+it('decodes regional land use including woodland, urban areas and runway exclusions', () => {
+  const data = readFileSync('public/germany/cover.bin')
+  expect(data.length).toBe(coverBytes)
+  expect(data.some((b) => b === 85)).toBe(true)
+  expect(data.some((b) => b === 170)).toBe(true)
+  for (const code of airportCodes) {
+    const start = depart(code)
+    expect(landClass(data, start.x, start.z)).toBe(0)
+  }
+})
+
+it('starts the scenic approaches south of their landmarks with terrain clearance', () => {
+  for (const [name, [x, z]] of Object.entries(landscapes)) {
+    const start = approachLandscape(name)
+    expect(margin(start)).toBeGreaterThan(12000)
+    expect(locationHint({ x, z })).toContain(name)
+    const alt = elevation(heights, start.x, start.z) + spawns.germany[0]
+    for (let south = start.z; south >= z; south -= 250)
+      expect(alt - elevation(heights, x, south)).toBeGreaterThan(300)
+  }
+})

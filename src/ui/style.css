@@ -282,7 +282,7 @@ small b {
 }
 #missions {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: clamp(9px, 1.1vw, 24px);
 }
 .mission {
@@ -537,22 +537,26 @@ select {
     max-width: 44vw;
   }
   #missions {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .mission.apron {
-    grid-column: 1 / -1;
+  .mission {
+    grid-column: span 2;
+  }
+  .mission.apron,
+  .mission.germany {
+    grid-column: span 3;
     aspect-ratio: auto;
     height: 50px;
     align-items: center;
   }
-  .mission.apron b {
+  .mission:is(.apron, .germany) b {
     margin: 0 0 0 52px;
   }
-  .mission.apron small {
+  .mission:is(.apron, .germany) small {
     left: 16px;
     top: 36%;
   }
-  .mission.apron svg {
+  .mission:is(.apron, .germany) svg {
     top: 30%;
     right: 14px;
   }
@@ -746,5 +750,143 @@ select {
   }
   .actions:has(#demo:not([hidden])) button svg {
     width: 16px;
+  }
+}
+
+.mission.germany:before {
+  background: url('/germany/overview.webp') center 49% / cover;
+}
+#pick {
+  margin-top: 12px;
+  min-height: 36px;
+  background: #061625cc;
+  font-size: 14px;
+}
+#pick:after {
+  content: '⌄';
+  color: var(--accent);
+}
+#atlas {
+  position: relative;
+  width: min(100%, 41vh);
+  margin: auto;
+  cursor: crosshair;
+}
+#atlas img {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+}
+#atlas span {
+  position: absolute;
+  transform: translate(-50%, -110%);
+  font: 700 clamp(10px, 1.5vh, 14px) var(--label);
+  text-shadow:
+    0 1px 3px #000,
+    0 0 4px #000;
+  cursor: pointer;
+}
+#atlas span:hover {
+  color: #ffd39e;
+}
+#atlas #pin {
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  width: 13px;
+  height: 13px;
+  background: var(--accent);
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #1119;
+}
+#city {
+  max-width: 48%;
+  background: #102436;
+}
+#coords {
+  font-size: 12px;
+}
+#content:has(#atlas) {
+  padding: 16px 22px;
+}
+#content:has(#atlas) .bar {
+  margin-bottom: 8px;
+}
+#atlas ~ .modaltext {
+  font-size: 13px;
+  margin: 6px 0;
+}
+.modaltext a {
+  color: #85d9ff;
+}
+#confirm:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+#overview {
+  position: absolute;
+  right: 18px;
+  top: 76px;
+  width: min(24vw, 36vh, 225px);
+  aspect-ratio: 800/1024;
+  border: 1px solid #fff5;
+  border-radius: 8px;
+  box-shadow: 0 6px 18px #04122655;
+  background:
+    linear-gradient(#00132638, #00132638),
+    url('/germany/overview.webp') center / cover;
+}
+#aircraftMark {
+  position: absolute;
+  width: 16px;
+  height: 20px;
+  filter: drop-shadow(0 1px 2px #061625);
+}
+#aircraftMark:before {
+  content: '';
+  display: block;
+  height: 100%;
+  background: #ff8c43;
+  clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+}
+#mapToggle[aria-pressed='true'] {
+  color: #ffb27b;
+}
+#gui:has(#mapToggle:not([hidden])) #goal {
+  max-width: calc(100% - 190px);
+}
+@media (max-width: 520px) {
+  .mission:is(.apron, .germany) b {
+    margin-left: 31px;
+    font-size: 11px;
+  }
+  .mission:is(.apron, .germany) small {
+    left: 8px;
+  }
+  .mission:is(.apron, .germany) svg {
+    right: 5px;
+    width: 16px;
+    height: 16px;
+  }
+}
+#cityView[aria-pressed='true'] {
+  color: #ffb27b;
+}
+#gui:has(#cityView:not([hidden])) #goal {
+  max-width: calc(100% - 245px);
+}
+@media (max-width: 600px) {
+  #gui:has(#cityView:not([hidden])) #tools {
+    gap: 4px;
+    right: 6px;
+  }
+  #gui:has(#cityView:not([hidden])) #tools button {
+    width: 32px;
+    min-height: 36px;
+  }
+  #gui:has(#cityView:not([hidden])) #goal {
+    max-width: calc(100% - 160px);
+    left: 6px;
+    padding: 5px;
   }
 }

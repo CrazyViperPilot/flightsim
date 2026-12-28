@@ -1,0 +1,54 @@
+{
+  "airports.csv": {
+    "path": "davidmegginson/ourairports-data/7cf29349e536fcd4dc270ae90e8472df23cbf703/airports.csv",
+    "sha256": "115a32cefaf35dbd15b2820aa994e779c154f19272b15593c627f783ffaac8d3"
+  },
+  "de-autobahnen.geojson": {
+    "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-autobahnen.geojson",
+    "sha256": "d409c24c57922a4430c0db26208736c213cc0e0cb07c8464cd80a366a4458391"
+  },
+  "de-bahn.geojson": {
+    "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-bahn.geojson",
+    "sha256": "43120b0a40dd4055c7e8b223a5787d58a5524fc9df61d8f0ede969fa48d00592"
+  },
+  "de-bodennutzung-fein.geojson": {
+    "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-bodennutzung-fein.geojson",
+    "sha256": "b3a2180e21c7a1cfdb91321762e8913825f43bd668fa2e788196e13b245a9454"
+  },
+  "de-bundesstrassen.geojson": {
+    "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-bundesstrassen.geojson",
+    "sha256": "fb7d0988403c36c9f51ab5e7fef57d7e1daf7023c2e3ad5157d746639f730814"
+  },
+  "de-fluesse-klein.geojson": {
+    "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-fluesse-klein.geojson",
+    "sha256": "496bc2f963d8e365dc7971a265168b881cae4838216e90657a60ea76bc056771"
+  },
+  "de-fluesse.geojson": {
+    "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-fluesse.geojson",
+    "sha256": "0c407a36c9f307596fb10cd6e45d32487109b38a7e008782ab1666f481d721dc"
+  },
+  "de-gipfel.geojson": {
+    "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-gipfel.geojson",
+    "sha256": "4f9d4f288f27f2e5f32c22948e2f6a314a3cd2123accfa4244ee99e4a57ec349"
+  },
+  "de-landesstrassen.geojson": {
+    "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-landesstrassen.geojson",
+    "sha256": "393be168f49f118e0c8ccde5b5775edd234d41512e80361d51bdd41ed0d5e9c5"
+  },
+  "de-seen.geojson": {
+    "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-seen.geojson",
+    "sha256": "1e1eb13adaf71b7c2979a35cb3ea5b68f4dc78d6823513bef235522ad52eeafb"
+  },
+  "hgt.bin": {
+    "path": "hartmann-account/deutschland-familie/c8d048b81e72145023864d08b0c8269cfdafdc02/public/data/hgt.bin",
+    "sha256": "45d04fa31f351df4e62728a5e1dee783b2977e1decb198f88f3b2db1b43b9895"
+  },
+  "mask.png": {
+    "path": "hartmann-account/deutschland-familie/c8d048b81e72145023864d08b0c8269cfdafdc02/public/data/mask.png",
+    "sha256": "087af38bb83f1b7e14ab814c8f6ced67c605c355867c1c42eb6d7908a402572a"
+  },
+  "runways.csv": {
+    "path": "davidmegginson/ourairports-data/7cf29349e536fcd4dc270ae90e8472df23cbf703/runways.csv",
+    "sha256": "901d838f0984ceaf50bc685553c2ee6361476fb88c0a4fc0eb08c5402c5e6e03"
+  }
+}

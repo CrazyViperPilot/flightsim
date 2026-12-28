@@ -31,6 +31,24 @@ Der Hauptthread lädt die Spielmodule erst beim Flugstart. Das Menü bleibt so a
 - Der Startbildschirm und die Missionswahl nutzen HTML. Im Headset gibt es ein separates Pausenmenü mit Controller-Zeiger. Für einen Missionswechsel endet die immersive Sitzung.
 - Die Missionslogik bewertet die empfangenen Zustände. Die Flugspur zeichnet Zustände auf. Beim Replay werden die Werte interpoliert. Die Flugdynamik läuft dabei nicht erneut.
 
+## Deutschlandkarte
+
+Die Dateien in `public/germany/` sowie `src/world/cities.json` und `src/world/airfields.json` sind im Repository enthalten. Zum Neubau im Projektordner `python3 tools/germany.py` mit NumPy, Pillow, SciPy und pyproj ausführen. Der erste Lauf lädt die Quellen nach `.cache/germany/`. `tools/germany-sources.json` fixiert Revisionen und SHA-256-Prüfsummen für die BKG-Ableitungen und OurAirports. Die Revisionen von Natural Earth stehen im Skript. [Datenquellen und Lizenzen](../public/licenses/NOTICE.txt)
+
+Die Zylinderprojektion verwendet näherungsweise 70.000 m pro Längengrad und 111.200 m pro Breitengrad mit dem Ursprung bei 51,2° N und 10,5° E. Dadurch verzerren sich Ost-West-Distanzen zum Rand. Das äußere Band von 32 km dient der Fernsicht.
+
+- `height.bin` enthält 1.601 × 2.049 Höhen in ganzen Metern als vorzeichenlose 16-Bit-Werte in Little-Endian-Reihenfolge, beginnend im Nordwesten. Die Quelle ist ein auf 600 m gemitteltes Raster in ETRS89 / UTM 32N aus DGM200 und im Ausland Copernicus GLO-90. Der Generator interpoliert auf 500 m, ergänzt Gipfelhöhen aus GN250 und setzt den Bodensee auf 395 m. Jenseits des Quellrasters schätzt er die Höhen der äußeren Nachbarregionen aus den Farben von Natural Earth.
+- `land.webp` und `cover.bin` verwenden 3.200 × 4.096 Zellen zu 250 m. Die Farbkarte enthält Landnutzung, Gewässer, Straßen und Bahnlinien. Die zweite Datei kodiert vier Zellen je Byte, beginnend mit den beiden niederwertigsten Bits. `regionalCover.ts` platziert je nach Klasse Bäume oder Häuser in der Nähe der Maschine. Die Weltkoordinaten der Zellen bestimmen die Verteilung. Für die Übersicht kombiniert `overview.webp` die Farbkarte mit einer Reliefschattierung.
+- `airfields.json` enthält 29 deutsche Flughäfen mit Linienverkehr und 41 ausgewählte befestigte Bahnen ab 1.200 m mit bekannten Endpunkten. Der Generator ebnet die betroffenen Dreiecke auf Flugplatzhöhe ein. `runwayLayer.ts` zeichnet die Bahnen samt schematischen Markierungen. `airports.ts` setzt die Maschine 70 m hinter den Beginn der längsten projizierten Bahn und richtet sie entlang der Mittellinie aus.
+
+Beim ersten Deutschlandstart lädt `germanyTerrain.ts` die Farbtextur, die Landnutzung und das Höhenraster. Der Worker erhält beim Reset eine Kopie des Höhenrasters und den Startpunkt. `germany.ts` interpoliert die Bodenhöhe entlang derselben Dreiecke wie das 72 × 72 km große Gitter. Der Renderer verschiebt es in 4-km-Schritten. Die Textur bleibt ortsfest. Die Trainingslandschaft und die dortigen Kollisionsobjekte sind in diesem Modus inaktiv.
+
+### Stadtmodelle
+
+`src/world/citySites.ts` definiert die ungefähren Koordinaten der Wahrzeichen, die Blickhöhe und den Bildausschnitt. `landmarks.ts` fasst die handmodellierten Formen je Standort in einem farbigen Mesh zusammen. `cityscape.ts` legt eine 5,12 km breite lokale Textur auf das bestehende Höhengitter. Die Straßen, Parks und Wasserläufe sind schematisch gezeichnet. Häuser und Bäume entstehen mithilfe von Instanzen mit reproduzierbarer Verteilung. Das linke Cockpitdisplay behält die generalisierte Landeskarte bei.
+
+Die Modelle werden innerhalb von 16 km aufgebaut und ab 17,5 km wieder freigegeben. Damit bleiben beim Flug durch das Ruhrgebiet mehrere Standorte gleichzeitig sichtbar. Die Stadtansicht verwendet eine eigene Perspektivkamera am verschobenen Weltursprung. Ihr Bildwinkel passt sich an die Entfernung zum Motiv an. Die Flugphysik und die Blickrichtung in WebXR bleiben unabhängig davon.
+
 ## Modell und Koordinaten
 
 Der Ursprung des exportierten Jets dient als Bezugsort der Simulation. Der Augenpunkt liegt 0,94 m darüber und 3,65 m davor. Das Spiel dreht diesen Versatz mit dem Flugzeug. Cockpit und XR-Referenzraum hängen am Augenpunkt. Das Außenmodell trägt den entgegengesetzten Versatz, damit sich der Jet beim Rollen um den Bezugspunkt dreht. Die Abmessungen von 15,038 × 10,035 × 4,907 m einschließlich Messsonde, Positionslichtern und ausgefahrenem Fahrwerk sind Modellmaße.

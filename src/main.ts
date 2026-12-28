@@ -2,6 +2,7 @@ import './ui/style.css'
 import {
   createElement,
   Keyboard,
+  Map as MapIcon,
   Plane,
   Volume2,
   VolumeX,
@@ -12,11 +13,26 @@ import {
   ChevronRight,
   Pause,
   Camera,
+  Binoculars,
   ScanLine,
   Check,
   X,
   type IconNode,
 } from 'lucide'
+import {
+  approachCity,
+  approachLandscape,
+  landscapes,
+  mapPercent,
+  cities,
+  coordinates,
+  halfWidth,
+  halfDepth,
+  margin,
+  type Departure,
+} from './world/germany'
+import { airports, airportCodes, depart } from './world/airports'
+import { cityNames, sites } from './world/citySites'
 import { missions, type Day } from './missions'
 import type { Quality } from './contracts'
 import { FlightAudio } from './audio'
@@ -25,6 +41,8 @@ import { exportTrace } from './recording'
 
 const icons: Record<string, IconNode> = {
   keys: Keyboard,
+  map: MapIcon,
+  binoculars: Binoculars,
   plane: Plane,
   settings: Settings,
   play: Play,
@@ -74,6 +92,7 @@ save()
 const tiles = missions.map((m, i) => {
   const b = document.createElement('button')
   b.className = m.spawn === 'apron' ? 'mission apron' : 'mission'
+  if (m.spawn === 'germany') b.classList.add('germany')
   b.style.setProperty('--pos', (i % 3) * 50 + '% ' + (i < 3 ? 0 : 100) + '%')
   b.innerHTML = '<small>0' + (i + 1) + '</small><b>' + m.name + '</b>'
   b.append(createElement(Check))
@@ -84,6 +103,7 @@ const tiles = missions.map((m, i) => {
 function select(i: number) {
   id = (i + missions.length) % missions.length
   tiles.forEach((b, j) => b.setAttribute('aria-pressed', String(j === id)))
+  el('pick').hidden = missions[id].spawn !== 'germany'
   el('demo').hidden = missions[id].spawn !== 'valley'
   el('mission').textContent = missions[id].name
   el('mission').classList.toggle('long', missions[id].name.length > 10)
@@ -91,7 +111,14 @@ function select(i: number) {
   el('count').innerHTML = '<b>0' + (id + 1) + '</b> / ' + String(missions.length).padStart(2, '0')
 }
 const requested = new URLSearchParams(location.search).get('mission')
-const spawn = requested === 'taxi' ? 'apron' : requested === 'valley' ? 'valley' : 'air'
+const spawn =
+  requested === 'germany'
+    ? 'germany'
+    : requested === 'taxi'
+      ? 'apron'
+      : requested === 'valley'
+        ? 'valley'
+        : 'air'
 select(missions.findIndex((m) => m.spawn === spawn))
 el('hangar').onclick = () => location.assign(import.meta.env.BASE_URL + 'hangar.html')
 el('prev').onclick = () => select(id - 1)
@@ -119,6 +146,98 @@ function popup(title: string, html: string, close?: () => void) {
   if (!modal.open) modal.showModal()
 }
 const close = () => modal.close()
+let departure = approachCity('Berlin')
+let city = 'Berlin'
+el('pick').onclick = () => {
+  popup(
+    'Startort',
+    `
+    <div id="atlas"><img alt="Deutschland mit Nachbarregionen" src="${import.meta.env.BASE_URL}germany/overview.webp" draggable="false"><span id="pin"></span></div>
+    <div class="row"><select id="city" aria-label="Stadt, Landschaft oder Flughafen"><option value="" disabled>Kartenpunkt</option></select><span id="coords"></span></div>
+    <p class="modaltext"><span id="approach"></span> <a href="${import.meta.env.BASE_URL}licenses/NOTICE.txt" target="_blank" rel="noopener">© GeoBasis-DE / BKG (2026) · dl-de/by-2-0 · weitere Quellen</a></p>
+    <button class="full primary" id="confirm">Startort übernehmen</button>`,
+    close,
+  )
+  const atlas = el('atlas')
+  const select = el('city') as HTMLSelectElement
+  const featured = document.createElement('optgroup')
+  featured.label = '3D-Städte mit Wahrzeichen'
+  for (const name of cityNames) featured.append(new Option(name, name))
+  const other = document.createElement('optgroup')
+  other.label = 'Weitere Startorte'
+  for (const name of Object.keys(cities)) if (!(name in sites)) other.append(new Option(name, name))
+  const fields = document.createElement('optgroup')
+  fields.label = 'Flughäfen · Start auf der Bahn'
+  for (const key of airportCodes) fields.append(new Option(key + ' · ' + airports[key].name, key))
+  const nature = document.createElement('optgroup')
+  nature.label = 'Landschaften'
+  for (const name of Object.keys(landscapes)) nature.append(new Option(name, name))
+  select.append(featured, nature, fields, other)
+  let point = departure
+  function place(p: Departure, name = '') {
+    point = p
+    el('approach').textContent = p.airport
+      ? 'Bahn ' + airports[p.airport].strips[0].low + ' · W für Schub · ab 150 kt mit ↓ abheben.'
+      : p.city
+        ? sites[p.city].name + ' · 6 km Anflug · Z für Stadtblick.'
+        : name in landscapes
+          ? '6,5 km Anflug von Süden.'
+          : name
+            ? '9 km Anflug von Süden.'
+            : 'Freier Startpunkt.'
+    select.value = name
+    Object.assign(el('pin').style, mapPercent(p))
+    el('confirm').removeAttribute('disabled')
+    el('coords').textContent = coordinates(p)
+  }
+  for (const name of [
+    'Hamburg',
+    'Berlin',
+    'Köln',
+    'Frankfurt',
+    'Dresden',
+    'München',
+    'Stuttgart',
+    'Hannover',
+  ] as const) {
+    const label = document.createElement('span')
+    const [x, z] = cities[name]
+    label.textContent = name
+    Object.assign(label.style, mapPercent({ x, z }))
+    label.onclick = (e) => {
+      e.stopPropagation()
+      place(approachCity(name), name)
+    }
+    atlas.append(label)
+  }
+  select.onchange = () => {
+    const field = airportCodes.find((key) => key === select.value)
+    const name = select.value
+    if (field) place(depart(field), name)
+    else if (name in landscapes) place(approachLandscape(name), name)
+    else place(approachCity(name as keyof typeof cities), name)
+  }
+  atlas.onclick = (e) => {
+    const rect = atlas.getBoundingClientRect()
+    const p = {
+      x: (((e.clientX - rect.x) / rect.width) * 2 - 1) * halfWidth,
+      z: (((e.clientY - rect.y) / rect.height) * 2 - 1) * halfDepth,
+    }
+    if (margin(p) < 0) {
+      el('coords').textContent = 'Zu nah am Kartenrand'
+      el('confirm').setAttribute('disabled', '')
+      return
+    }
+    place(p)
+  }
+  place(point, city)
+  el('confirm').onclick = () => {
+    departure = point
+    city = select.value
+    el('pick').textContent = 'Startort · ' + (city || coordinates(point))
+    close()
+  }
+}
 const back = () => (mode === 'paused' ? pauseMenu() : close())
 const row = (a: string, b: string) =>
   '<div class="row"><strong>' + a + '</strong><span>' + b + '</span></div>'
@@ -133,6 +252,7 @@ function help() {
     ['Anzeigen und Licht zurücksetzen', 'V'],
     ['Blick · Zentrieren', 'Ziehen · Doppelklick'],
     ['Kamera · Pause · Neustart', 'C · Esc · R'],
+    ['Deutschlandkarte · Stadtblick', 'M · Z'],
     ['Hilfe · Flugdaten', 'H · T'],
   ]
   popup(
@@ -320,7 +440,7 @@ async function start(vr: boolean, preview = false) {
       await import('./game')
     ).createGame(settings, audio, { finish, error, menu, togglePause, endReplay })
     el('flight').hidden = false
-    await game.start(id, session, demo)
+    await game.start(id, session, demo, departure)
     mode = 'flying'
     el('gui').hidden = vr
     el('menu').hidden = true
@@ -335,6 +455,11 @@ el('demo').onclick = () => void start(false, true)
 el('start').onclick = () => void start(false)
 el('vr').onclick = () => void start(true)
 el('pause').onclick = togglePause
+el('mapToggle').onclick = () => {
+  el('overview').hidden = !el('overview').hidden
+  el('mapToggle').setAttribute('aria-pressed', String(!el('overview').hidden))
+}
+el('cityView').onclick = () => game?.cityView()
 el('view').onclick = () => game?.camera()
 document.addEventListener('keydown', (e) => {
   if (e.repeat || modal.open || game?.xr()) return
@@ -347,6 +472,8 @@ document.addEventListener('keydown', (e) => {
       e.preventDefault()
       togglePause()
     }
+    if (e.code === 'KeyM' && !el('mapToggle').hidden) el('mapToggle').click()
+    if (e.code === 'KeyZ' && !el('cityView').hidden) game?.cityView()
     if (e.code === 'KeyC') game?.camera()
     if (e.code === 'KeyR') void start(false, demo)
     if (e.code === 'KeyH' && mode === 'flying') {

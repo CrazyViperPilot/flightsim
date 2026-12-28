@@ -1,3 +1,4 @@
+import type { GermanyFlight } from '../world/germany'
 import type { ControlInput, FlightState, Spawn } from '../contracts'
 import type { Simulation } from './types'
 
@@ -15,8 +16,8 @@ export function createSimulation(
     else if (m.type === 'status') onStatus(String(m.message))
   }
   return {
-    reset(spawn: Spawn, demo?: boolean) {
-      worker.postMessage({ type: 'reset', spawn, demo })
+    reset(spawn: Spawn, demo?: boolean, germany?: GermanyFlight) {
+      worker.postMessage({ type: 'reset', spawn, demo, germany })
     },
     input(c: ControlInput) {
       worker.postMessage({ type: 'input', value: c })

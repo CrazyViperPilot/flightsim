@@ -1,3 +1,4 @@
+import { locationHint } from '../world/germany'
 import type { Point } from '../missions/valley'
 import { paintChart, terrainChart } from './movingMap'
 import { terrainHeight } from '../world/height'
@@ -225,7 +226,7 @@ export function cluster() {
     }
   const controls = avionics()
   const map = terrainChart()
-  function display(s: FlightState, c: ControlInput, gate?: Point) {
+  function display(s: FlightState, c: ControlInput, gate?: Point, germany?: HTMLImageElement) {
     const sw = controls.switches
     g.drawImage(base.canvas, 0, 0)
     if (controls.night) {
@@ -281,7 +282,7 @@ export function cluster() {
       g.arc(0, 0, 151, 0, Math.PI * 2)
       g.clip()
       g.rotate(controls.northUp ? 0 : -s.heading)
-      paintChart(g, map, s, controls.range, gate)
+      paintChart(g, map, s, controls.range, gate, germany)
       g.restore()
     }
     g.strokeStyle = '#509a79'
@@ -296,7 +297,7 @@ export function cluster() {
       if (i % 3 === 0) t(i % 9 ? String(i) : 'NESW'[i / 9], 0, -121, 21, i % 9 ? green : cyan)
       g.rotate(Math.PI / 18)
     }
-    if (sw.runway) {
+    if (sw.runway && !germany) {
       const rx = runway.x * 151,
         ry = runway.y * 151
       g.strokeStyle = amber
@@ -316,7 +317,8 @@ export function cluster() {
     line(g, -19, -2, 19, -2)
     line(g, -7, 11, 7, 11)
     g.restore()
-    if (sw.runway)
+    if (germany) t(locationHint(s), 353, 517, 20, amber)
+    else if (sw.runway)
       t(
         'RWY 36   ' + runway.distance.toFixed(1) + ' NM' + (runway.offScale ? '  OUT' : ''),
         353,

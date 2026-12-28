@@ -1,3 +1,4 @@
+import { elevation, margin, type GermanyFlight } from '../world/germany'
 import { demoControls } from './demo'
 import { JSBSimSdk, TrimMode } from '@0x62/jsbsim-wasm'
 import type { Spawn, FlightState, ControlInput } from '../contracts'
@@ -10,13 +11,20 @@ const ft = 0.3048
 const clip = (v: number, limit = 1) => Math.max(-limit, Math.min(limit, v))
 export const files = ['f16.xml', 'F100-PW-229.xml', 'direct.xml']
 export const spawns = {
+  germany: [1450, 0, 205, 0.42],
   air: [1100, 5400, 160, 0.28],
   valley: [400, 0, 150, 0.28],
   apron: [21.68, taxi.start, 0, 0],
   runway: [21.68, 1350, 0, 0],
   approach: [330, 7000, 85, 0.18],
 } as const
-export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn, demo = false) {
+export function initialize(
+  sdk: JSBSimSdk,
+  data: string[],
+  where: Spawn,
+  demo = false,
+  germany?: GermanyFlight,
+) {
   sdk.setDebugLevel(0)
   ;['aircraft/f16/f16.xml', 'engine/F100-PW-229.xml', 'engine/direct.xml'].forEach((path, i) =>
     sdk.writeDataFile(path, i ? data[i] : flightXML(data[i])),
@@ -29,19 +37,28 @@ export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn, demo = 
   })
   if (!sdk.loadModel('f16')) throw Error('F-16A XML')
   sdk.setDt(stepTime)
-  const [alt, z, speed, throttle] = spawns[where]
+  if ((where === 'germany') !== !!germany) throw Error('Ungültige Kartenauswahl')
+  const departure = germany?.start.airport !== undefined
+  const [altitude, defaultZ, speed, throttle] = spawns[departure ? 'runway' : where]
+  const z = germany?.start.z ?? defaultZ
+  const startX = germany?.start.x ?? (where === 'apron' ? taxi.stand : 0)
+  const groundAt = germany ? (x: number, z: number) => elevation(germany.heights, x, z) : terrainHeight
+  const initialGround = groundAt(startX, z)
+  const alt = germany
+    ? initialGround + (departure ? 1.68 : germany.start.city ? 650 : altitude)
+    : altitude
   const apron = where === 'apron',
-    runway = where === 'runway' || apron,
+    runway = where === 'runway' || apron || departure,
     approach = where === 'approach'
   const gear = runway || approach ? 1 : 0
   const get = (key: string) => sdk.getPropertyValue(key)
   const set = (key: string, v: number) => sdk.setPropertyValue(key, v)
   set('ic/lat-gc-deg', 0)
   set('ic/long-gc-deg', 0)
-  set('ic/terrain-elevation-ft', terrainHeight(apron ? taxi.stand : 0, z) / ft)
+  set('ic/terrain-elevation-ft', initialGround / ft)
   set('ic/h-sl-ft', alt / ft)
   set('ic/vt-fps', speed / ft)
-  set('ic/psi-true-deg', apron ? 270 : 0)
+  set('ic/psi-true-deg', apron ? 270 : (germany?.start.heading ?? 0))
   set('gear/gear-cmd-norm', gear)
   set('gear/gear-pos-norm', gear)
   set('fcs/throttle-cmd-norm', throttle)
@@ -49,7 +66,7 @@ export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn, demo = 
   if (!runway) sdk.doTrim(TrimMode.tLongitudinal)
   set('propulsion/set-running', -1)
   let time = 0,
-    x = apron ? taxi.stand : 0,
+    x = startX,
     north = -z,
     crashed = false,
     wasGrounded = runway
@@ -96,7 +113,7 @@ export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn, demo = 
   function step(c: ControlInput) {
     if (crashed) return
     if (demo && where === 'valley') c = demoControls(read())
-    const ground = Math.max(0, terrainHeight(x, -north))
+    const ground = Math.max(0, groundAt(x, -north))
     set('position/terrain-elevation-asl-ft', ground / ft)
     const v = get('velocities/vt-fps') * ft
     const up = -get('velocities/v-down-fps') * ft
@@ -144,8 +161,7 @@ export function initialize(sdk: JSBSimSdk, data: string[], where: Spawn, demo = 
         (up < -6 || Math.abs(roll) > 0.27 || get('gear/gear-pos-norm') < 0.95)) ||
       tooLow ||
       (contact && ground === 0) ||
-      Math.abs(x) > 32000 ||
-      Math.abs(north) > 32000
+      (germany ? margin({ x, z: -north }) < 0 : Math.abs(x) > 32000 || Math.abs(north) > 32000)
     )
       crashed = true
     wasGrounded = contact || (wasGrounded && height < 1.95)

@@ -53,9 +53,9 @@ export function groundShadow(scene: T.Scene) {
       projection.makeShear(0, 0, -sun.x / sun.y, -sun.z / sun.y, 0, 0)
       projection.elements[5] = 0
     },
-    update(s: FlightState) {
-      const h = s.y - 20.11
-      mesh.visible = opacity > 0 && h > 0 && h < 42 && Math.abs(s.x) < 320 && Math.abs(s.z) < 1650
+    update(s: FlightState, ground: number | undefined) {
+      const h = ground === undefined ? Infinity : s.y - ground - 0.11
+      mesh.visible = opacity > 0 && h > 0 && h < 42
       if (!mesh.visible) return
       mat.opacity = opacity * (1 - T.MathUtils.smoothstep(h, 3, 42))
       mesh.matrix
