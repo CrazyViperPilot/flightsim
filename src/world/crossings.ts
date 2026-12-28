@@ -1,5 +1,5 @@
 import { halfDepth, halfWidth, type Position } from './germany'
-import { airports, airportCodes, axis } from './airports'
+import { airports, airportCodes, stripDistance } from './airports'
 import { cityNames, sites } from './citySites'
 
 // The map paints quadratic curves through the midpoints of successive
@@ -59,11 +59,7 @@ export function crossings(line: Position[], width: number, centre: Position, wat
     if (width === 34 && Math.hypot(x + 40713, z + 260356) < 1050) return
     for (const code of airportCodes)
       for (const strip of airports[code].strips) {
-        const vx = x - strip.start[0],
-          vz = z - strip.start[1]
-        const axisLine = axis(strip)
-        const t = Math.max(0, Math.min(1, (vx * axisLine.dx + vz * axisLine.dz) / axisLine.length ** 2))
-        if (Math.hypot(vx - t * axisLine.dx, vz - t * axisLine.dz) < 250 + length * 0.5) return
+        if (stripDistance({ x, z }, strip) < 420 + length * 0.5) return
       }
     if (cityNames.some((k) => Math.hypot(x - sites[k].x, z - sites[k].z) < 2550 + length * 0.5)) return
     spans.push({ a, b, width, length })

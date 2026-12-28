@@ -2,7 +2,7 @@ import * as T from 'three'
 import { surface } from '../cockpit/displays'
 import type { FlightState } from '../contracts'
 
-/** Inexpensive approximation on the flat 20 m airfield. The terrain is shifted
+/** Inexpensive approximation on level airfield terrain. The terrain is shifted
  * relative to the jet. Fade the footprint before the valley or a steep bank. */
 export function landingLight(scene: T.Scene) {
   const { g, tex } = surface(128, 256)
@@ -22,16 +22,13 @@ export function landingLight(scene: T.Scene) {
   const pool = new T.Mesh(new T.PlaneGeometry(24, 78), mat)
   pool.geometry.rotateX(-Math.PI / 2)
   scene.add(pool)
-  return (s: FlightState, on: boolean, night: boolean) => {
-    const height = s.y - 20
+  return (s: FlightState, on: boolean, night: boolean, ground: number | undefined) => {
+    const height = ground === undefined ? Infinity : s.y - ground
     pool.visible =
       on &&
       s.gearPosition >= 0.95 &&
       height < 65 &&
       height > 0 &&
-      Math.abs(s.x) < 300 &&
-      s.z > -1800 &&
-      s.z < 7200 &&
       Math.abs(s.roll) < 0.52 &&
       Math.abs(s.pitch) < 0.35
     if (!pool.visible) return

@@ -109,7 +109,8 @@ export function initialize(
     throttle: get('fcs/throttle-cmd-norm'),
     airbrake: get('fcs/speedbrake-cmd-norm') > 0,
   })
-  let parked = apron
+  const taxiStart = apron || !!germany?.start.apron
+  let parked = taxiStart
   let integral = 0
   function step(c: ControlInput) {
     if (crashed) return
@@ -128,7 +129,7 @@ export function initialize(
     set('fcs/throttle-cmd-norm', c.throttle)
     // Full keyboard deflection in the default XML permits 80° at walking speed.
     // Limit apron turns to about 17° for the marked 15 m radius.
-    set('fcs/steer-cmd-norm', apron ? c.yaw * 0.25 : c.yaw)
+    set('fcs/steer-cmd-norm', taxiStart ? c.yaw * 0.25 : c.yaw)
     set('fcs/rudder-cmd-norm', -c.yaw * 0.45)
     set('fcs/aileron-cmd-norm', clip(c.roll * 0.62 - (c.assist ? clip(roll * 0.45, 0.45) : 0)))
     const agl = get('position/h-sl-ft') * ft - ground - 1.68

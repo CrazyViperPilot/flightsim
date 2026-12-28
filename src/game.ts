@@ -216,6 +216,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     const mode = mission.id === 5 ? 'sunset' : prefs.day
     world.setDay(mode)
+    country?.setNight(mode === 'night' || mode === 'sunset')
     shadow.configure(mode)
     const night = mode === 'night'
     canvas.dataset.light = mode
@@ -586,12 +587,17 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     const { switches, night } = cockpit.controls
     plane.lighting(night, switches.position, switches.landing && s.gearPosition >= 0.95)
-    illuminate(s, !germany && switches.landing, night)
     const runwayGround = germany
       ? fieldHeight(s)
       : Math.abs(s.x) < 320 && Math.abs(s.z) < 1650
         ? 20
         : undefined
+    const lightGround = germany
+      ? runwayGround
+      : Math.abs(s.x) < 300 && s.z > -1800 && s.z < 7200
+        ? 20
+        : undefined
+    illuminate(s, switches.landing, night, lightGround)
     shadow.update(s, runwayGround)
     plane.update(s)
     const low = mission.id === 3

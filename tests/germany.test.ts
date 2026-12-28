@@ -1,5 +1,16 @@
 import { coverBytes, landClass } from '../src/world/regionalCover'
-import { airportCodes, airports, airportHint, fieldHeight, axis, depart } from '../src/world/airports'
+import {
+  airportCodes,
+  airports,
+  airportHint,
+  fieldHeight,
+  axis,
+  depart,
+  apronPlan,
+  stripDistance,
+  taxiOffset,
+  apronOffset,
+} from '../src/world/airports'
 import { approachLandscape, landscapes, decodeHeight, bridgeApproach } from '../src/world/germany'
 import { readFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
@@ -170,6 +181,63 @@ it('flies the Speyer approach past the bridge with the gear up', async () => {
     expect(s.crashed).toBe(false)
     expect(s.z).toBeLessThan(landscapes[bridgeApproach][1])
     expect(locationHint(s)).toContain(bridgeApproach)
+  } finally {
+    sdk.destroy()
+  }
+})
+
+it('keeps aprons level and clear of crossing runways, with the jet facing the first threshold', () => {
+  for (const code of airportCodes) {
+    const { centre, half, position, length } = apronPlan(code)
+    const field = airports[code]
+    const start = depart(code, true)
+    expect(start.apron).toBe(true)
+    expect(airportHint({ ...start, grounded: true })).toContain('Q/E')
+    expect(fieldHeight({ ...start, y: field.height + 2 })).toBe(field.height)
+    expect(stripDistance(start, field.strips[0])).toBeCloseTo(apronOffset)
+    expect(Math.abs(depart(code).heading! - start.heading!)).toBeCloseTo(180)
+    let clearance = Infinity,
+      error = 0
+    for (let i = 0; i <= 100; i++) {
+      const taxi = position((length * i) / 100, taxiOffset)
+      error = Math.max(error, Math.abs(elevation(heights, taxi.x, taxi.z) - field.height))
+      for (const v of [140, apronOffset, 240, 310, 390]) {
+        const p = position(centre - half + (2 * half * i) / 100, v)
+        error = Math.max(error, Math.abs(elevation(heights, p.x, p.z) - field.height))
+        for (const strip of field.strips)
+          clearance = Math.min(clearance, stripDistance(p, strip) - strip.width / 2)
+      }
+    }
+    expect(error, code).toBeLessThan(0.001)
+    expect(clearance, code).toBeGreaterThan(30)
+  }
+})
+
+it('holds the parked jet until throttle is applied, then taxis down the marked line', async () => {
+  const sdk = await JSBSimSdk.create({
+    moduleUrl: wasmModuleUrl,
+    wasmUrl: wasmBinaryUrl,
+    log: { console: false },
+  })
+  try {
+    const start = depart('EDDF', true)
+    const model = initialize(
+      sdk,
+      files.map((file) => readFileSync('public/jsbsim/' + file, 'utf8')),
+      'germany',
+      false,
+      { start, heights },
+    )
+    const controls = { ...neutral(), gear: true, throttle: 0 }
+    for (let i = 0; i < 120 * 4; i++) model.step(controls)
+    const stopped = model.read()
+    expect(Math.hypot(stopped.x - start.x, stopped.z - start.z)).toBeLessThan(0.3)
+    controls.throttle = 0.35
+    for (let i = 0; i < 120 * 7; i++) model.step(controls)
+    const taxi = model.read()
+    expect(taxi.grounded && !taxi.crashed).toBe(true)
+    expect(stripDistance(taxi, airports.EDDF.strips[0])).toBeCloseTo(apronOffset, 0)
+    expect(taxi.z).toBeLessThan(start.z - 4)
   } finally {
     sdk.destroy()
   }

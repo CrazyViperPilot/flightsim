@@ -1,6 +1,7 @@
 import * as T from 'three'
+import { addApron } from './apron'
 import { hash } from './height'
-import { airportCodes, airports, axis, type Strip } from './airports'
+import { airportCodes, airports, axis, apronPlan, type AirportCode, type Strip } from './airports'
 
 // Long axis toward local -Z. Thresholds, centre markings and aiming points
 // are schematic. The length and width follow the projected runway endpoints.
@@ -52,37 +53,146 @@ function paint({ low, high, width }: Strip, length: number) {
   return map
 }
 
-export function runwayLayer(parent: T.Object3D) {
-  // Only allocate textures near a field, and release them on departure.
-  const active = new Map<Strip, T.Mesh<T.PlaneGeometry, T.MeshLambertMaterial>>()
-  return (east: number, south: number) => {
-    for (const code of airportCodes) {
-      const field = airports[code]
-      for (const strip of field.strips) {
-        const { start, finish, width } = strip
-        const x = (start[0] + finish[0]) / 2 - east,
-          z = (start[1] + finish[1]) / 2 - south
-        let surface = active.get(strip)
-        if (x * x + z * z > 22000 ** 2) {
-          if (surface) {
-            surface.removeFromParent()
-            surface.geometry.dispose()
-            surface.material.map?.dispose()
-            surface.material.dispose()
-            active.delete(strip)
-          }
-          continue
-        }
-        if (!surface) {
-          const { length, heading } = axis(strip)
-          const geometry = new T.PlaneGeometry(width, length).rotateX(-Math.PI / 2)
-          surface = new T.Mesh(geometry, new T.MeshLambertMaterial({ map: paint(strip, length) }))
-          surface.rotation.y = -heading
-          parent.add(surface)
-          active.set(strip, surface)
-        }
-        surface.position.set(x, field.height + 0.04 + field.strips.indexOf(strip) * 0.01, z)
-      }
+function buildStrip(code: AirportCode, strip: Strip) {
+  const { length, heading, dx, dz } = axis(strip)
+  const { width, start } = strip
+  const group = new T.Group()
+  group.rotation.y = Math.PI / 2 - heading
+  const index = airports[code].strips.indexOf(strip)
+  const geometry = new T.PlaneGeometry(width, length, 1, Math.ceil(length / 100))
+    .rotateX(-Math.PI / 2)
+    .rotateY(-Math.PI / 2)
+  const surface = new T.Mesh(geometry, new T.MeshLambertMaterial({ map: paint(strip, length) }))
+  surface.position.set(length / 2, 0.075 + index * 0.008, 0)
+  group.add(surface)
+  const coords: number[] = [],
+    rgb: number[] = []
+  function lamp(u: number, y: number, v: number, color: number) {
+    coords.push(u, y, v)
+    new T.Color(color).toArray(rgb, rgb.length)
+  }
+  let apronLights: ReturnType<typeof addApron> | undefined
+  if (index === 0) {
+    const apron = new T.Group()
+    apron.scale.z = apronPlan(code).side
+    group.add(apron)
+    apronLights = addApron(apron, code, (u, y, v, c) => lamp(u, y, v * apron.scale.z, c))
+  }
+  const warm = 0xfff3d9
+  for (let u = 30; u < length - 15; u += 30) {
+    lamp(u, 0.15, 0, 0xc0cce2)
+    if (u % 60 === 30) for (const edge of [-1, 1]) lamp(u, 0.42, edge * (width / 2 + 1), warm)
+  }
+  // Approach lights and a crossbar outside each threshold.
+  for (const end of [0, length]) {
+    const sign = end === 0 ? -1 : 1
+    for (let d = 30; d <= 300; d += 30) {
+      const span = d === 150 ? 15 : 3
+      for (let v = -span; v <= span; v += 3) lamp(end + sign * d, 0.6, v, warm)
     }
+  }
+  const threshold = coords.length / 3
+  for (const end of [0, length]) for (let v = -5; v <= 5; v++) lamp(end, 0.4, (v * width) / 10, 0xff293a)
+  const lamps = new T.BufferGeometry()
+  lamps.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
+  const colors = new T.Float32BufferAttribute(rgb, 3)
+  lamps.setAttribute('color', colors)
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = 32
+  const g = canvas.getContext('2d')!
+  const glow = g.createRadialGradient(16, 16, 0, 16, 16, 16)
+  glow.addColorStop(0, '#fff')
+  glow.addColorStop(0.24, '#ffffffcd')
+  glow.addColorStop(0.57, '#ffffff32')
+  glow.addColorStop(1, '#ffffff00')
+  g.fillStyle = glow
+  g.fillRect(0, 0, 32, 32)
+  const lights = new T.Points(
+    lamps,
+    new T.PointsMaterial({
+      vertexColors: true,
+      map: new T.CanvasTexture(canvas),
+      transparent: true,
+      blending: T.AdditiveBlending,
+      sizeAttenuation: false,
+      size: 5,
+      depthWrite: false,
+    }),
+  )
+  group.add(lights)
+  let previous = 0
+  return {
+    group,
+    setNight(lit: boolean) {
+      lights.visible = lit
+      apronLights?.(lit)
+    },
+    update(x: number, z: number) {
+      if (!lights.visible) return
+      const u = ((x - start[0]) * dx + (z - start[1]) * dz) / length
+      const approach = u < 0 ? -1 : u > length ? 1 : 0
+      if (approach === previous) return
+      previous = approach
+      for (let i = threshold; i < colors.count; i++) {
+        const near = (i < threshold + 11 ? -1 : 1) === approach
+        colors.setXYZ(i, near ? 0.02 : 1, near ? 1 : 0.025, near ? 0.24 : 0.04)
+      }
+      colors.needsUpdate = true
+    },
+    dispose() {
+      group.removeFromParent()
+      const materials = new Set<T.MeshLambertMaterial | T.MeshBasicMaterial | T.PointsMaterial>()
+      const geometries = new Set<T.BufferGeometry>()
+      group.traverse((object) => {
+        if (object instanceof T.InstancedMesh) object.dispose()
+        if (object instanceof T.Mesh || object instanceof T.Points) {
+          materials.add(object.material)
+          geometries.add(object.geometry)
+        }
+      })
+      for (const geo of geometries) geo.dispose()
+      for (const material of materials) {
+        material.map?.dispose()
+        if (material instanceof T.MeshLambertMaterial) material.emissiveMap?.dispose()
+        material.dispose()
+      }
+    },
+  }
+}
+
+export function runwayLayer(parent: T.Object3D) {
+  const active = new Map<Strip, ReturnType<typeof buildStrip>>()
+  let night = false
+  return {
+    setNight(lit: boolean) {
+      night = lit
+      for (const entry of active.values()) entry.setNight(lit)
+    },
+    update(x: number, z: number) {
+      for (const entry of active.values()) entry.update(x, z)
+    },
+    refresh(east: number, south: number) {
+      for (const code of airportCodes) {
+        const field = airports[code]
+        for (const strip of field.strips) {
+          const { start, finish } = strip
+          const x = (start[0] + finish[0]) / 2 - east,
+            z = (start[1] + finish[1]) / 2 - south
+          let entry = active.get(strip)
+          if (x * x + z * z > 22000 ** 2) {
+            entry?.dispose()
+            active.delete(strip)
+            continue
+          }
+          if (!entry) {
+            entry = buildStrip(code, strip)
+            entry.setNight(night)
+            parent.add(entry.group)
+            active.set(strip, entry)
+          }
+          entry.group.position.set(start[0] - east, field.height, start[1] - south)
+        }
+      }
+    },
   }
 }

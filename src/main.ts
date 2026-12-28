@@ -154,6 +154,7 @@ el('pick').onclick = () => {
     `
     <div id="atlas"><img alt="Deutschland mit Nachbarregionen" src="${import.meta.env.BASE_URL}germany/overview.webp" draggable="false"><span id="pin"></span></div>
     <div class="row"><select id="city" aria-label="Stadt, Landschaft oder Flughafen"><option value="" disabled>Kartenpunkt</option></select><span id="coords"></span></div>
+    <label class="row" id="parking" hidden>Auf dem Vorfeld starten<input type="checkbox" id="apron"></label>
     <p class="modaltext"><span id="approach"></span> <a href="${import.meta.env.BASE_URL}licenses/NOTICE.txt" target="_blank" rel="noopener">© GeoBasis-DE / BKG (2026) · dl-de/by-2-0 · weitere Quellen</a></p>
     <button class="full primary" id="confirm">Startort übernehmen</button>`,
     close,
@@ -167,26 +168,37 @@ el('pick').onclick = () => {
   other.label = 'Weitere Startorte'
   for (const name of Object.keys(cities)) if (!(name in sites)) other.append(new Option(name, name))
   const fields = document.createElement('optgroup')
-  fields.label = 'Flughäfen · Start auf der Bahn'
+  fields.label = 'Flughäfen'
   for (const key of airportCodes) fields.append(new Option(key + ' · ' + airports[key].name, key))
   const nature = document.createElement('optgroup')
   nature.label = 'Landschaften'
   for (const name of Object.keys(landscapes)) nature.append(new Option(name, name))
   select.append(featured, nature, fields, other)
+  const apron = el('apron') as HTMLInputElement
   let point = departure
+  apron.onchange = () => {
+    if (point.airport) place(depart(point.airport, apron.checked), point.airport)
+  }
   function place(p: Departure, name = '') {
     point = p
-    el('approach').textContent = p.airport
-      ? 'Bahn ' + airports[p.airport].strips[0].low + ' · W für Schub · ab 150 kt mit ↓ abheben.'
-      : p.city
-        ? sites[p.city].name + ' · 6 km Anflug · Z für Stadtblick.'
-        : name in landscapes
-          ? p.heightAGL
-            ? '3,5 km Anflug · ' + p.heightAGL + ' m über Grund · Brücke rechts.'
-            : '6,5 km Anflug von Süden.'
-          : name
-            ? '9 km Anflug von Süden.'
-            : 'Freier Startpunkt.'
+    el('parking').hidden = !p.airport
+    apron.checked = !!p.apron
+    el('approach').textContent =
+      p.airport && p.apron
+        ? 'Zur Bahn ' +
+          airports[p.airport].strips[0].low +
+          ' der gelben Linie folgen. W kurz für Schub, Q/E lenken, B bremsen.'
+        : p.airport
+          ? 'Bahn ' + airports[p.airport].strips[0].low + ' · W für Schub · ab 150 kt mit ↓ abheben.'
+          : p.city
+            ? sites[p.city].name + ' · 6 km Anflug · Z für Stadtblick.'
+            : name in landscapes
+              ? p.heightAGL
+                ? '3,5 km Anflug · ' + p.heightAGL + ' m über Grund · Brücke rechts.'
+                : '6,5 km Anflug von Süden.'
+              : name
+                ? '9 km Anflug von Süden.'
+                : 'Freier Startpunkt.'
     select.value = name
     Object.assign(el('pin').style, mapPercent(p))
     el('confirm').removeAttribute('disabled')
@@ -215,7 +227,7 @@ el('pick').onclick = () => {
   select.onchange = () => {
     const field = airportCodes.find((key) => key === select.value)
     const name = select.value
-    if (field) place(depart(field), name)
+    if (field) place(depart(field, apron.checked), name)
     else if (name in landscapes) place(approachLandscape(name), name)
     else place(approachCity(name as keyof typeof cities), name)
   }
@@ -236,7 +248,8 @@ el('pick').onclick = () => {
   el('confirm').onclick = () => {
     departure = point
     city = select.value
-    el('pick').textContent = 'Startort · ' + (city || coordinates(point))
+    el('pick').textContent =
+      'Startort · ' + (city || coordinates(point)) + (point.apron ? ' · Vorfeld' : '')
     close()
   }
 }

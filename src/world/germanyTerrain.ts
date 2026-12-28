@@ -106,7 +106,7 @@ export async function germanyTerrain() {
     },
     bridges.shadows,
   )
-  const updateRunways = runwayLayer(mesh)
+  const runways = runwayLayer(mesh)
   const updateCity = cityscape(mesh, heights, nature, time)
   const p = geo.attributes.position,
     uv = geo.attributes.uv
@@ -118,14 +118,15 @@ export async function germanyTerrain() {
       south = Math.round(z / 4000) * 4000
     mesh.position.set(east - x, 0, south - z)
     if (cx !== east || cz !== south) {
+      runways.refresh(east, south)
       land.update(east, south)
       bridges.refresh(land.spans, east, south)
     }
+    runways.update(x, z)
     bridges.update(x, z, seconds)
     vegetation.update(x, z, simple)
     const city = updateCity(x, z)
     if (cx === east && cz === south) return city
-    updateRunways(east, south)
     cx = east
     cz = south
     for (let i = 0; i < p.count; i++) {
@@ -141,5 +142,5 @@ export async function germanyTerrain() {
     geo.computeBoundingSphere()
     return city
   }
-  return { mesh, update, heights, chart: map.image as HTMLImageElement }
+  return { mesh, update, setNight: runways.setNight, heights, chart: map.image as HTMLImageElement }
 }

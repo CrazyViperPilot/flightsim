@@ -6,6 +6,7 @@ export type Position = { x: number; z: number }
 export type Departure = Position & {
   city?: City
   airport?: AirportCode
+  apron?: boolean
   heading?: number
   heightAGL?: number
 }

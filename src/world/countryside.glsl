@@ -6,6 +6,12 @@ vec2 localKm = (vMapUv - rasterOrigin) * vec2(800.,1024.);
 vec4 grain = texture2D(detailMap,mat2(.8,.6,-.6,.8)*km*.25) - .5;
 vec2 patchUV = (localKm + grain.ab*.009) / rasterWidth + .5;
 vec4 patchData = texture2D(rasterMap,patchUV);
+#ifdef USE_LOGARITHMIC_DEPTH_BUFFER
+// Keep the coarse ground triangles just behind the pavement even on long
+// approaches. Only the reserved airport grass mask (#00d200) gets this bias.
+float airfield = 1.-smoothstep(.025,.16,length(patchData.rgb-vec3(0.,210./255.,0.)));
+gl_FragDepth += .00026 * airfield;
+#endif
 // Fade by horizontal range from the viewer, independent of tile changes.
 vec3 worldDelta = vViewPosition * mat3(viewMatrix);
 float fade = 1.-smoothstep(6000.,10300.,length(worldDelta.xz));

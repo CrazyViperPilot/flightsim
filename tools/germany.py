@@ -172,7 +172,8 @@ def airfields(h):
             view = h[j-15:j+16,i-15:i+16]
             u,v = np.meshgrid(np.arange(i-15,i+16)*500-400000-x,np.arange(j-15,j+16)*500-512000-z)
             t = np.clip((u*dx+v*dz)/(dx*dx+dz*dz),0,1)
-            blend = np.clip((1750-np.hypot(u-dx*t,v-dz*t))/1000,0,1)
+            # Level the apron (400 m) plus the diagonal of one 500 m DEM cell.
+            blend = np.clip((1750-np.hypot(u-dx*t,v-dz*t))/630,0,1)
             view += blend * (field['height']-view)
     for field in fields.values():
         field['strips'].sort(key=lambda s: -np.linalg.norm(np.subtract(s['finish'],s['start'])))

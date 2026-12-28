@@ -772,6 +772,12 @@ select {
   margin: auto;
   cursor: crosshair;
 }
+#atlas:has(~ #parking:not([hidden])) {
+  width: min(100%, 41vh, max(120px, calc(71dvh - 238px)));
+}
+#atlas ~ .row {
+  padding: 6px 0;
+}
 #atlas img {
   display: block;
   width: 100%;

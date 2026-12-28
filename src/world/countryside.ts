@@ -2,7 +2,7 @@ import * as T from 'three'
 import { halfDepth, halfWidth } from './germany'
 import { crossings, roadLine, type Crossing } from './crossings'
 import { landClass } from './regionalCover'
-import { airportCodes, airports } from './airports'
+import { airportCodes, airports, apronPlan, taxiOffset } from './airports'
 
 // tools/countryside.py encodes points in 16 m steps from the NW corner.
 // Index the paths once so a flight only rasterises its immediate vicinity.
@@ -107,7 +107,7 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
   const sample = (x: number, z: number) => {
     const k = pixelIndex(x, z)
     if (k < 0 || pixels[k + 2] > 24) return 0
-    if (pixels[k + 1] === 210 && pixels[k] === 0) return 0 // reserved runway verge
+    if (Math.abs(pixels[k + 1] - 210) < 8 && pixels[k] < 8) return 0 // reserved runway verge
     if (pixels[k] === 219 && pixels[k + 1] === 46) return 1
     if (pixels[k + 1] > 130) return pixels[k] > 175 ? 4 : 1
     return pixels[k] > 200 ? 2 : pixels[k] > 115 ? 3 : 0
@@ -141,6 +141,16 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     g.lineJoin = g.lineCap = 'round'
     const fills = ['#000', '#00ff00', '#ff0000', '#980000', '#ffff00']
     const water: { shape: Path2D; width: number }[] = []
+    // The local land-use layer groups airport grounds with built-up areas.
+    // Identify airport polygons by their runway midpoints in canvas pixels.
+    const fields = airportCodes
+      .flatMap((code) =>
+        airports[code].strips.map(({ start, finish }) => ({
+          x: ((start[0] + finish[0]) / 2 - left) / metres,
+          y: ((start[1] + finish[1]) / 2 - top) / metres,
+        })),
+      )
+      .filter((p) => p.x >= 0 && p.x < resolution && p.y >= 0 && p.y < resolution)
     const paths = nearby(east, south)
     for (const { kind, points } of paths) {
       const shape = new Path2D()
@@ -170,6 +180,19 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
       if (kind <= 4) {
         g.fillStyle = fills[kind]
         g.fill(shape, 'evenodd')
+        if (kind === 4) {
+          // Transport polygons may extend far beyond the airport along roads.
+          for (const p of fields) {
+            if (!g.isPointInPath(shape, p.x, p.y, 'evenodd')) continue
+            g.save()
+            g.clip(shape, 'evenodd')
+            g.fillStyle = '#00d200'
+            g.beginPath()
+            g.arc(left + p.x * metres, top + p.y * metres, 3300, 0, Math.PI * 2)
+            g.fill()
+            g.restore()
+          }
+        }
       } else if (kind <= 7) {
         g.strokeStyle = '#fff'
         g.lineWidth = widths[kind]
@@ -196,14 +219,27 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     }
     // Keep tree crowns and ripples clear of the flattened runway approaches.
     g.strokeStyle = '#00d200'
-    g.lineWidth = 220
-    for (const code of airportCodes)
+    for (const code of airportCodes) {
+      const { centre, half, position, length } = apronPlan(code)
+      const reserve = (from: number, to: number, v: number, width: number) => {
+        const a = position(from, v),
+          b = position(to, v)
+        g.lineWidth = width
+        g.beginPath()
+        g.moveTo(a.x, a.z)
+        g.lineTo(b.x, b.z)
+        g.stroke()
+      }
+      reserve(70, length - 70, taxiOffset / 2, 240)
+      reserve(centre - half, centre + half, 265, 300)
+      g.lineWidth = 220
       for (const { start, finish } of airports[code].strips) {
         g.beginPath()
         g.moveTo(start[0], start[1])
         g.lineTo(finish[0], finish[1])
         g.stroke()
       }
+    }
     const offset = (resolution - sampleSize) / 2
     pixels = g.getImageData(offset, offset, sampleSize, sampleSize).data
     spans.length = 0
