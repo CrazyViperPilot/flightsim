@@ -553,7 +553,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       )
     if (route.visible) route.position.set(-s.x, -s.y, -s.z)
     const germany = country?.mesh.visible ? country : undefined
-    const city = germany?.update(s.x, s.z)
+    const city = germany?.update(s.x, s.z, s.time, isXR() || prefs.quality === 'Performance')
     if (germany) germany.mesh.position.y = -s.y
     if (cityButton.hidden !== (!city || isXR())) cityButton.hidden = !city || isXR()
     if (tracking && cityButton.hidden) cityView(false)

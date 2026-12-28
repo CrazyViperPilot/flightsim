@@ -2,6 +2,7 @@ import * as T from 'three'
 import { sites, cityNames, type City, nearbyCity } from './citySites'
 import { elevation, spacing } from './germany'
 import { hash } from './height'
+import waterShader from './water.glsl?raw'
 import { landmark } from './landmarks'
 
 const water = '#28657b',
@@ -429,7 +430,7 @@ function neighbourhood(city: City, ground: (x: number, z: number) => number, cle
   return { blocks, texture, trees }
 }
 
-function build(city: City, heights: Uint16Array) {
+function build(city: City, heights: Uint16Array, nature: T.Texture, time: { value: number }) {
   const site = sites[city],
     group = new T.Group()
   const ground = (x: number, z: number) => elevation(heights, site.x + x, site.z + z)
@@ -457,11 +458,35 @@ function build(city: City, heights: Uint16Array) {
     polygonOffsetFactor: -1,
     polygonOffsetUnits: -1,
   })
+  // The hand-drawn city plans use a distinct blue for harbours and canals.
+  // Align their waves with the country shader, including at the faded edges.
+  mat.onBeforeCompile = (shader) => {
+    shader.uniforms.natureMap = { value: nature }
+    shader.uniforms.flowTime = time
+    shader.uniforms.cityOrigin = { value: new T.Vector2(400 + site.x / 1000, 512 - site.z / 1000) }
+    shader.fragmentShader =
+      'uniform sampler2D natureMap; uniform float flowTime; uniform vec2 cityOrigin;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+        #include <map_fragment>
+        vec2 km=cityOrigin+(vMapUv-.5)*${((2 * extent) / 1000).toFixed(3)};
+        float water=smoothstep(.02,.07,diffuseColor.b-diffuseColor.g);
+        float deep=.83;
+        float waveVariation=0.;
+      ` + waterShader,
+      )
+  }
   group.add(new T.Mesh(geo, mat))
   return group
 }
 
-export function cityscape(parent: T.Object3D, heights: Uint16Array) {
+export function cityscape(
+  parent: T.Object3D,
+  heights: Uint16Array,
+  nature: T.Texture,
+  time: { value: number },
+) {
   const active = new Map<City, T.Group>()
   return (x: number, z: number) => {
     const nearest = nearbyCity(x, z)
@@ -483,7 +508,7 @@ export function cityscape(parent: T.Object3D, heights: Uint16Array) {
       let group = active.get(city)
       if (!group) {
         if (Math.hypot(site.x - x, site.z - z) > 16000) continue
-        group = build(city, heights)
+        group = build(city, heights, nature, time)
         active.set(city, group)
         parent.add(group)
       }

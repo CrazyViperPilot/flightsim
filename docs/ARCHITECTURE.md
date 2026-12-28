@@ -38,10 +38,20 @@ Die Dateien in `public/germany/` sowie `src/world/cities.json` und `src/world/ai
 Die Zylinderprojektion verwendet näherungsweise 70.000 m pro Längengrad und 111.200 m pro Breitengrad mit dem Ursprung bei 51,2° N und 10,5° E. Dadurch verzerren sich Ost-West-Distanzen zum Rand. Das äußere Band von 32 km dient der Fernsicht.
 
 - `height.bin` enthält 1.601 × 2.049 Höhen in ganzen Metern als vorzeichenlose 16-Bit-Werte in Little-Endian-Reihenfolge, beginnend im Nordwesten. Die Quelle ist ein auf 600 m gemitteltes Raster in ETRS89 / UTM 32N aus DGM200 und im Ausland Copernicus GLO-90. Der Generator interpoliert auf 500 m, ergänzt Gipfelhöhen aus GN250 und setzt den Bodensee auf 395 m. Jenseits des Quellrasters schätzt er die Höhen der äußeren Nachbarregionen aus den Farben von Natural Earth.
-- `land.webp` und `cover.bin` verwenden 3.200 × 4.096 Zellen zu 250 m. Die Farbkarte enthält Landnutzung, Gewässer, Straßen und Bahnlinien. Die zweite Datei kodiert vier Zellen je Byte, beginnend mit den beiden niederwertigsten Bits. `regionalCover.ts` platziert je nach Klasse Bäume oder Häuser in der Nähe der Maschine. Die Weltkoordinaten der Zellen bestimmen die Verteilung. Für die Übersicht kombiniert `overview.webp` die Farbkarte mit einer Reliefschattierung.
+- `land.webp` und `cover.bin` verwenden 3.200 × 4.096 Zellen zu 250 m. Die Farbkarte enthält Landnutzung, Gewässer, Straßen und Bahnlinien. Die zweite Datei kodiert vier Zellen je Byte, beginnend mit den beiden niederwertigsten Bits. Die Werte 0 bis 3 stehen für offene Fläche, Wald, Siedlung und den Bereich außerhalb der deutschen Landnutzung. Für die Übersicht kombiniert `overview.webp` die Farbkarte mit einer Reliefschattierung.
 - `airfields.json` enthält 29 deutsche Flughäfen mit Linienverkehr und 41 ausgewählte befestigte Bahnen ab 1.200 m mit bekannten Endpunkten. Der Generator ebnet die betroffenen Dreiecke auf Flugplatzhöhe ein. `runwayLayer.ts` zeichnet die Bahnen samt schematischen Markierungen. `airports.ts` setzt die Maschine 70 m hinter den Beginn der längsten projizierten Bahn und richtet sie entlang der Mittellinie aus.
 
 Beim ersten Deutschlandstart lädt `germanyTerrain.ts` die Farbtextur, die Landnutzung und das Höhenraster. Der Worker erhält beim Reset eine Kopie des Höhenrasters und den Startpunkt. `germany.ts` interpoliert die Bodenhöhe entlang derselben Dreiecke wie das 72 × 72 km große Gitter. Der Renderer verschiebt es in 4-km-Schritten. Die Textur bleibt ortsfest. Die Trainingslandschaft und die dortigen Kollisionsobjekte sind in diesem Modus inaktiv.
+
+### Landschaft im Nahbereich
+
+`tools/countryside.py` erzeugt beim Kartenbau die lokalen Texturen und `paths.bin`. Letztere enthält die Flächen und Linien der BKG-Karten. Jeder Eintrag beginnt mit Typ und Punktzahl, gefolgt von Koordinatenpaaren. Alle Werte sind vorzeichenlose 16-Bit-Zahlen in Little-Endian-Reihenfolge. Eine Einheit entspricht 16 m in Richtung Osten oder Süden ab der Nordwestecke der Karte. Das Paar (65535, 65535) trennt Innenringe ab, etwa für Inseln.
+
+`countryside.ts` indiziert die Geometrien in 16-km-Zellen. Bei jedem Versatz des Höhengitters zeichnet es einen 25 km breiten Ausschnitt mit 12,5 m pro Pixel. Die Ufer breiter Flüsse und Seen folgen den Flächengeometrien. Für Gewässer ohne Flächendaten bestimmt die Gewässerklasse die gezeichnete Breite. Die Details blenden abhängig von der horizontalen Entfernung zur Kamera in die Landeskarte über.
+
+`fields.webp` enthält eine wiederholbare, 5,12 km breite Ackertextur. Die Kanäle von `nature.png` enthalten Kronenstruktur, Gras und Wellen auf 1,024 km. `countryside.glsl` verwendet ortsfeste Koordinaten. Stadtviertel und Landschaft verwenden `water.glsl` mit der Simulationszeit für Wellen und Lichtreflexe. Die Wasseroberfläche folgt dem vorhandenen Höhengitter. Die Flugphysik bleibt unverändert.
+
+`regionalCover.ts` platziert Gebäude und Bäume anhand der Flächen und ihrer Weltkoordinaten. Je nach Entfernung nimmt die Zahl der dargestellten Baumkronen ab. Die Profile für WebXR und Performance verwenden eine kleinere Auswahl aus derselben Folge. Eine lokale Textur für die Kronenschatten folgt den Bäumen.
 
 ### Stadtmodelle
 

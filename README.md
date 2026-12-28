@@ -16,7 +16,7 @@ Im **Tiefflug** startet **Demo** einen rund 79 Sekunden langen automatischen Flu
 
 ## Deutschland im Freiflug
 
-[Startkarte](docs/images/germany-map.jpg) · [Zugspitze](docs/images/germany-alps.jpg) · [Bahn 08L in München](docs/images/germany-munich.jpg) · [Anflug auf Berlin](docs/images/germany.jpg) · [Stadtblick](docs/images/berlin.jpg) · [Alle 15 Stadtmodelle](docs/images/cities.jpg)
+[Startkarte](docs/images/germany-map.jpg) · [Landschaft im Vergleich](docs/images/germany-nature.jpg) · [Zugspitze](docs/images/germany-alps.jpg) · [Bahn 08L in München](docs/images/germany-munich.jpg) · [Anflug auf Berlin](docs/images/germany.jpg) · [Stadtblick](docs/images/berlin.jpg) · [Alle 15 Stadtmodelle](docs/images/cities.jpg)
 
 Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutschlandflug](http://localhost:3000/?mission=germany). Wähle unter **Startort** ein Ziel oder klicke direkt in die Karte. Bestätige mit **Startort übernehmen** und wähle **Flug starten**. Standard ist der Anflug auf Berlin.
 
@@ -28,7 +28,7 @@ Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutsch
 
 Das Fluggebiet misst 736 × 960 km und umfasst Deutschland sowie Teile der Nachbarländer. 12 km vor dem Kartenrand erscheint eine Warnung. Beim Überfliegen des Randes endet der Flug.
 
-Die Höhen beruhen in Deutschland auf dem DGM200 des Bundesamts für Kartographie und Geodäsie, gemittelt auf 600 m. Das Spiel überträgt diese Werte auf ein 500-m-Gitter. Kleinere Geländestrukturen sind vereinfacht. Kartendaten bestimmen die Lage von Wäldern, Siedlungen, Gewässern, Straßen und Bahnstrecken. Einzelne Bäume und Gebäude entstehen prozedural. Die 15 Stadtzentren haben handmodellierte Wahrzeichen und stilisierte Viertel ohne Gebäudekollisionen. Die 41 befestigten Start- und Landebahnen folgen den Endpunkten aus OurAirports. Terminals und Rollwege sind auf der Deutschlandkarte nicht nachgebildet.
+Die Höhen beruhen in Deutschland auf dem DGM200 des Bundesamts für Kartographie und Geodäsie, gemittelt auf 600 m. Das Spiel überträgt diese Werte auf ein 500-m-Gitter. Kleinere Geländestrukturen sind vereinfacht. Kartendaten bestimmen die Lage von Wäldern, Siedlungen, Gewässern, Straßen und Bahnstrecken. Laub- und Nadelwälder, Grünland und Ufer folgen den verfügbaren Flächendaten. Einzelne Bäume, Gebäude, Feldgrenzen und Fahrspuren entstehen prozedural. Für schmale Flüsse und Bäche verwendet die Karte angenäherte Breiten. In WebXR und im Profil **Performance** erscheinen weniger einzelne Bäume. Die 15 Stadtzentren haben handmodellierte Wahrzeichen und stilisierte Viertel ohne Gebäudekollisionen. Die 41 befestigten Start- und Landebahnen folgen den Endpunkten aus OurAirports. Terminals und Rollwege sind auf der Deutschlandkarte nicht nachgebildet.
 
 Alle Daten liegen im Build. Die Karte eignet sich ausschließlich für das Spiel. [Quellen und Lizenzen](public/licenses/NOTICE.txt) · [Datenaufbereitung](docs/ARCHITECTURE.md#deutschlandkarte)
 

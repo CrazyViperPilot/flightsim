@@ -27,6 +27,10 @@
     "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-fluesse.geojson",
     "sha256": "0c407a36c9f307596fb10cd6e45d32487109b38a7e008782ab1666f481d721dc"
   },
+  "de-gewaesser.geojson": {
+    "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-gewaesser.geojson",
+    "sha256": "3fa7382bd9971778cf7dea3b588b2daac6761f79e641ceb8a93d4d8ee65c1c1d"
+  },
   "de-gipfel.geojson": {
     "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-gipfel.geojson",
     "sha256": "4f9d4f288f27f2e5f32c22948e2f6a314a3cd2123accfa4244ee99e4a57ec349"

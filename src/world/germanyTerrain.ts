@@ -3,16 +3,18 @@ import { elevation, halfDepth, halfWidth, spacing, decodeHeight } from './german
 import { runwayLayer } from './runwayLayer'
 import { cityscape } from './cityscape'
 import { regionalCover } from './regionalCover'
+import { countryside, extent } from './countryside'
+import waterShader from './water.glsl?raw'
+import landscapeShader from './countryside.glsl?raw'
 import { hash, noise } from './height'
 
-// Repeating 4 km microtexture. Red = fields, green = roofs, blue = fine grain, alpha = rock.
+// Repeating 4 km microtexture. Red = crop distortion, green = roofs, blue = fine grain, alpha = rock.
 function details() {
   const data = new Uint8Array(512 * 512 * 4)
   for (let i = 0; i < 512 * 512; i++) {
     const x = i % 512,
       y = i >> 9
-    const block = hash(x >> 6, y >> 6)
-    const field = block > 0.5 ? hash(x >> 4, y >> 6) : hash(x >> 6, y >> 4)
+    const field = noise(x / 24, y / 24)
     data.set(
       [
         85 + 90 * field,
@@ -39,18 +41,39 @@ export async function germanyTerrain() {
     if (!response.ok) throw Error('Deutschland · ' + name + ' fehlt')
     return response.arrayBuffer()
   }
-  const [buffer, cover, map] = await Promise.all([
+  const loader = new T.TextureLoader()
+  const [buffer, cover, map, paths, crops, nature] = await Promise.all([
     load('height.bin'),
     load('cover.bin'),
-    new T.TextureLoader().loadAsync(base + 'land.webp'),
+    loader.loadAsync(base + 'land.webp'),
+    load('paths.bin'),
+    loader.loadAsync(base + 'fields.webp'),
+    loader.loadAsync(base + 'nature.png'),
   ])
   const heights = decodeHeight(buffer)
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
+  const land = countryside(paths, new Uint8Array(cover))
+  crops.colorSpace = T.SRGBColorSpace
+  for (const tile of [crops, nature]) {
+    tile.wrapS = tile.wrapT = T.RepeatWrapping
+    tile.anisotropy = 4
+  }
+  const time = { value: 0 }
   const detail = details()
   const mat = new T.MeshLambertMaterial({ map })
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.detailMap = { value: detail }
+    Object.assign(shader.uniforms, {
+      detailMap: { value: detail },
+      natureMap: { value: nature },
+      cropMap: { value: crops },
+      rasterMap: { value: land.map },
+      rasterOrigin: { value: land.origin },
+      rasterWidth: { value: extent / 1000 },
+      shadowTile: { value: vegetation.shadows },
+      treeCentre: { value: vegetation.centre },
+      flowTime: time,
+    })
     const varying = 'varying vec2 terrainProfile;\n'
     shader.vertexShader =
       varying +
@@ -60,45 +83,28 @@ export async function germanyTerrain() {
       )
     shader.fragmentShader =
       varying +
-      'uniform sampler2D detailMap;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-      #include <map_fragment>
-      vec2 km = vMapUv * vec2(800.,1024.);
-      vec2 uv = mat2(.8,.6,-.6,.8)*km*.25;
-      vec4 grain = texture2D(detailMap,uv) - .5;
-      vec3 d = grain.rgb;
-      float city = smoothstep(.005,.04,diffuseColor.r-diffuseColor.g) * smoothstep(.12,.19,diffuseColor.b);
-      float land = smoothstep(-.03,.04,diffuseColor.g-diffuseColor.b);
-      diffuseColor.rgb *= 1. + land * (mix(d.r*1.6,d.g*1.7,city) + d.b*.22)
-        + (1.-land)*.09*d.b;
-      // Break up the snowline with the same world-fixed noise on every pass.
-      float altitude = terrainProfile.x;
-      float slope = 1. - terrainProfile.y;
-      float alpine = smoothstep(1280., 1750., altitude + slope * 2100.);
-      float snow = smoothstep(2050., 2490., altitude - slope*1350. + grain.a*1050.);
-      vec3 rock = mix(vec3(.184,.172,.158),vec3(.86,.91,.98),snow);
-      diffuseColor.rgb = mix(diffuseColor.rgb, rock * (1. + grain.a * .77 + d.b*.29), alpine);
-    `,
-      )
+      'uniform sampler2D detailMap, natureMap, cropMap, rasterMap, shadowTile;\n' +
+      'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth, flowTime;\n' +
+      shader.fragmentShader.replace('#include <map_fragment>', landscapeShader + waterShader)
   }
   // Re-centre a small grid in whole km increments. UVs stay fixed to the country.
   const segments = 72000 / spacing
   const geo = new T.PlaneGeometry(72000, 72000, segments, segments)
   const mesh = new T.Mesh(geo, mat)
-  const updateCover = regionalCover(mesh, new Uint8Array(cover), heights)
+  const vegetation = regionalCover(mesh, new Uint8Array(cover), heights, land.sample)
   const updateRunways = runwayLayer(mesh)
-  const updateCity = cityscape(mesh, heights)
+  const updateCity = cityscape(mesh, heights, nature, time)
   const p = geo.attributes.position,
     uv = geo.attributes.uv
   let cx = Infinity,
     cz = Infinity
-  function update(x: number, z: number) {
+  function update(x: number, z: number, seconds = 0, simple = false) {
+    time.value = seconds
     const east = Math.round(x / 4000) * 4000,
       south = Math.round(z / 4000) * 4000
     mesh.position.set(east - x, 0, south - z)
-    updateCover(x, z)
+    if (cx !== east || cz !== south) land.update(east, south)
+    vegetation.update(x, z, simple)
     const city = updateCity(x, z)
     if (cx === east && cz === south) return city
     updateRunways(east, south)

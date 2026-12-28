@@ -1,0 +1,117 @@
+"""Germany scenery detail. Called by germany.py, with the same projected paths."""
+import struct
+
+import numpy as np
+from PIL import Image
+from scipy.ndimage import gaussian_filter, map_coordinates, maximum_filter, minimum_filter
+from scipy.spatial import cKDTree
+
+
+def write_paths(out, features):
+    # <kind, vertex count, (east, south)...>, unsigned LE words. Units are
+    # 16 metres from the NW corner of the national map. Order is paint order.
+    land = {'gruenland': 1, 'gruenanlage': 1, 'heide': 1, 'wein': 1, 'obst': 1,
+            'laubwald': 2, 'mischwald': 2, 'gebuesch': 2, 'nadelwald': 3,
+            'siedlung': 4, 'stadtkern': 4, 'industrie': 4, 'verkehr': 4}
+    layers = [
+        ('bodennutzung-fein', lambda p: land.get(p['art'])),
+        ('bahn', lambda p: 5), ('landesstrassen', lambda p: 5),
+        ('bundesstrassen', lambda p: 6), ('autobahnen', lambda p: 7),
+        ('fluesse-klein', lambda p: 8 if p['klasse'] == 4 else 9),
+        ('fluesse', lambda p: 10 if p['klasse'] == 2 else
+         12 if p['name'] in ('Rhein', 'Elbe') else 11),
+        ('seen', lambda p: 13), ('gewaesser', lambda p: 13),
+    ]
+    with (out / 'paths.bin').open('wb') as stream:
+        for name, category in layers:
+            for props, path in features('de-' + name + '.geojson', include_holes=True):
+                kind = category(props)
+                if not kind:
+                    continue
+                points = np.rint(np.asarray(path) * 62.5).clip(0, 65535).astype('<u2')
+                stream.write(struct.pack('<HH', kind, len(points)))
+                stream.write(points.tobytes())
+
+
+def texture(size, rng):
+    """Tileable value noise. Each texel wraps across the periodic boundary."""
+    y, x = np.indices((size, size), dtype='f')
+
+    def noise(period, stretch=1):
+        values = rng.standard_normal((round(size / period), round(size / period / stretch)), dtype='f')
+        return map_coordinates(values, [y * (values.shape[0] / size),
+                                        x * (values.shape[1] / size)], mode='grid-wrap', order=1)
+    return y, x, noise
+
+
+def farmland(out):
+    # 5.12 km tile. Jittered districts have their own row direction. Cut each
+    # into narrow parcels, then add a verge, wheel tracks and changes in crop.
+    rng = np.random.default_rng(216)
+    n = 2048
+    y, x, noise = texture(n, rng)
+    seeds = np.indices((11, 11)).reshape(2, -1).T
+    centers = (seeds + rng.uniform(.06, .94, seeds.shape)) * n / 11
+    tree = cKDTree(centers, boxsize=n)
+    _, district = tree.query(np.dstack((x + noise(85)*5, y + noise(60)*5)))
+    angle = rng.uniform(-1.35, 1.35, len(seeds)).astype('f')[district]
+    dx = (x - centers[:, 0].astype('f')[district] + n/2) % n - n/2
+    dy = (y - centers[:, 1].astype('f')[district] + n/2) % n - n/2
+    u = dx * np.cos(angle) - dy * np.sin(angle)
+    v = dx * np.sin(angle) + dy * np.cos(angle)
+    width = rng.uniform(27, 86, len(seeds)).astype('f')[district]
+    length = rng.uniform(88, 192, len(seeds)).astype('f')[district]
+    parcel = district * 1024 + np.floor(u / width).astype(int) + 32 * np.floor(v / length).astype(int)
+    palette = np.array([[115,143,62], [156,160,63], [102,133,56], [181,163,86],
+                        [196,169,94], [136,154,70], [157,135,86], [123,145,54],
+                        [147,164,76], [112,139,62], [181,151,82], [208,184,100],
+                        [135,153,67], [92,125,58], [164,163,76], [150,132,88]], dtype='f')
+    crops = rng.integers(len(palette), size=(len(seeds)+1)*1024)[parcel]
+    rgb = palette[crops]
+    row = u % width
+    tracks = (row % 10 < 0.8) | ((row+1.6) % 10 < 0.8)
+    shade = (noise(28)*4 + noise(5)*3 + noise(1)*6 + 4*np.sin(row*1.6)
+             + 4*np.sin(row*.6) - 13*tracks + 5*np.sin(v*.05))
+    rgb += shade[:, :, None]
+    edge = maximum_filter(district, 3, mode='wrap') != minimum_filter(district, 3, mode='wrap')
+    path = (v % length < 1.3) | (row < 1.05)
+    rgb[path] = [123, 123, 66]
+    lane = edge & (noise(120) < -.45)
+    rgb[edge] = [65, 92, 42]
+    rgb[lane] = [184, 164, 112]
+    hedge = maximum_filter((edge & ~lane).astype('f'), 3, mode='wrap') * (noise(12) > 0)
+    rgb *= (1 - .41*gaussian_filter(np.roll(hedge, (2, 1), (0, 1)), 1.5, mode='wrap'))[:, :, None]
+    rgb += (noise(1)*14*hedge)[:, :, None]
+    Image.fromarray(rgb.clip(0, 255).astype('u1')).save(out / 'fields.webp', quality=93)
+
+
+def nature(out):
+    # 1.024 km tile. Independent linear channels for canopy relief, grass and
+    # wavelets. PNG keeps high-frequency data independent across channels.
+    rng = np.random.default_rng(317)
+    n = 1024
+    y, x, noise = texture(n, rng)
+    # A height field of overlapping rounded crowns lit from the north-west.
+    tops = np.zeros_like(y)
+    for radius in (4, 6, 9):
+        peaks = rng.uniform(.8, 1.2, (n, n)).astype('f')
+        peaks[rng.random((n, n)) > .005] = 0
+        for row in range(-radius, radius+1):
+            for col in range(-radius, radius+1):
+                d = (row*row + col*col) / radius**2
+                if d < 1:
+                    np.maximum(tops, np.roll(peaks, (row, col), (0, 1)) * (1-d)**.65, out=tops)
+    shade = np.roll(tops, (4, 3), (0, 1))
+    canopy = 94 + tops*92 - shade*56 + noise(30)*15 + noise(2)*13
+    swath = np.sin(y*.57 + x*.21 + noise(84)*2)
+    grass = 128 + swath*12 + noise(125)*29 + noise(24)*15 + noise(5)*9 + noise(1)*14
+    waves = 128 + noise(3, 5)*38 + noise(1, 3)*23 + noise(12, 4)*16
+    data = np.dstack((canopy, grass, waves))
+    Image.fromarray(data.clip(0, 255).astype('u1')).save(out / 'nature.png')
+
+
+if __name__ == '__main__':
+    from pathlib import Path
+    target = Path('public/germany')
+    farmland(target)
+    nature(target)

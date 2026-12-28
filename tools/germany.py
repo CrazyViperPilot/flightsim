@@ -1,6 +1,7 @@
 """Rebuild local scenery from the repo root. Python 3, numpy, Pillow, scipy, pyproj.
 See public/licenses/NOTICE.txt for credits and the datasets' respective licences.
 """
+import countryside
 import csv
 import gzip
 import hashlib
@@ -51,7 +52,7 @@ def project(lon, lat):
     return 400 + (lon - 10.5) * 70, 512 + (51.2 - lat) * 111.2
 
 
-def features(layer):
+def features(layer, include_holes=False):
     for f in json.loads(source(layer).read_text())['features']:
         geo = f['geometry']
         if not geo:
@@ -61,7 +62,13 @@ def features(layer):
             path = shape[0] if geo['type'].endswith('Polygon') else shape
             lon, lat = path[0][:2]
             if 2 < lon < 19 and 44 < lat < 58 or layer == 'admin_0_countries':
-                yield f['properties'], [project(*p[:2]) for p in path]
+                points = [project(*p[:2]) for p in path]
+                # Reserve the all-ones vertex for interior rings in paths.bin.
+                if include_holes and geo['type'].endswith('Polygon'):
+                    for hole in shape[1:]:
+                        points.append((65535/62.5, 65535/62.5))
+                        points.extend(project(*p[:2]) for p in hole)
+                yield f['properties'], points
 
 
 # ETRS89 / UTM zone 32N. The published 600 m grid combines DGM200 and
@@ -272,7 +279,9 @@ for field in fields.values():
         for x,y in ends:
             obstacles.ellipse((x-2,y-2,x+2,y+2),0)
 # Pack four two-bit codes into each byte (west first, least significant bits).
-codes = np.asarray(types)
+codes = np.asarray(types).copy()
+# Outside the national land-use layer, keep the international base map.
+codes[~inside] = 3
 packed = sum(codes[:,i::4] << (2*i) for i in range(4))
 packed.tofile(out/'cover.bin')
 image.save(out / 'land.webp',quality=91)
@@ -301,3 +310,7 @@ for f in json.loads(source('populated_places_simple').read_text())['features']:
     x, y = project(*f['geometry']['coordinates'][:2])
     cities[name] = [round(x*1000)-400000, round(y*1000)-512000]
 Path('src/world/cities.json').write_text(json.dumps(cities, ensure_ascii=False, sort_keys=True, indent=2)+'\n')
+
+countryside.write_paths(out, features)
+countryside.farmland(out)
+countryside.nature(out)

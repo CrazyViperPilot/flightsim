@@ -1,0 +1,56 @@
+#include <map_fragment>
+// World-fixed coordinates in kilometres, positive north. Keep UV gradients
+// independent of the frame where the local raster moves to the next cell.
+vec2 km = vMapUv * vec2(800.,1024.);
+vec2 localKm = (vMapUv - rasterOrigin) * vec2(800.,1024.);
+vec4 grain = texture2D(detailMap,mat2(.8,.6,-.6,.8)*km*.25) - .5;
+vec2 patchUV = (localKm + grain.ab*.009) / rasterWidth + .5;
+vec4 patchData = texture2D(rasterMap,patchUV);
+// Fade by horizontal range from the viewer, independent of tile changes.
+vec3 worldDelta = vViewPosition * mat3(viewMatrix);
+float fade = 1.-smoothstep(6000.,10300.,length(worldDelta.xz));
+float region = fade * patchData.a;
+float altitude = terrainProfile.x;
+float slope = max(0.,1. - terrainProfile.y);
+vec3 under = diffuseColor.rgb;
+
+// Each district has a different rotation and strip width in the crop tile.
+// Warp at a second, larger scale so the plot edges follow the countryside.
+vec2 warp = texture2D(detailMap,km*.041).ra - .5;
+vec2 farmUV = mat2(.96,-.28,.28,.96)*(km + warp*.078)/5.12;
+vec3 crop = texture2D(cropMap,farmUV).rgb;
+vec3 detail = texture2D(natureMap,km/1.024).rgb - .5;
+vec3 macro = texture2D(natureMap,mat2(.8,-.6,.6,.8)*km*.194).rgb - .5;
+float vigour = clamp(.48 + 1.8*macro.g + grain.a*.56,0.,1.);
+vec3 grass = mix(vec3(.107,.217,.037),vec3(.317,.405,.091),vigour);
+grass *= 1. + detail.g*.91 + grain.b*.12;
+crop *= 1. + detail.g*.62 + grain.b*.09 + macro.g*.32;
+float road = min(min(patchData.r,patchData.g),patchData.b);
+float town = max(0.,min(patchData.r,patchData.g)-road);
+float forest = max(0., patchData.r-patchData.g);
+float meadow = max(0.,patchData.g-patchData.r);
+float deciduous = smoothstep(.66,.93,forest);
+vec3 leaves = mix(vec3(.021,.086,.049),vec3(.067,.157,.042),deciduous);
+leaves *= max(.19,1.+detail.r*1.67 + macro.r*1.03 + grain.a*.65);
+vec3 surface = mix(crop,grass,smoothstep(.04,.8,meadow));
+surface = mix(surface,leaves,smoothstep(.08,.52,forest+detail.r*.18));
+surface = mix(surface,vec3(.328,.264,.216)*(1.+grain.g*1.65),smoothstep(.06,.84,town));
+surface = mix(surface,vec3(.34,.313,.248),road*.88);
+vec2 treeUV = ((vMapUv-.5)*vec2(800000.,-1024000.)-treeCentre)/8000.+.5;
+float canopyShade = texture2D(shadowTile,treeUV).r;
+surface *= 1. - canopyShade*.79;
+diffuseColor.rgb = mix(under*(1.+grain.b*.08),surface,region);
+
+// Break up the snowline with the same world-fixed noise on every pass.
+float alpine = smoothstep(1280., 1750., altitude + slope * 2100.);
+float snow = smoothstep(2050., 2490., altitude - slope*1350. + grain.a*1050.);
+vec3 rock = mix(vec3(.184,.172,.158),vec3(.86,.91,.98),snow);
+diffuseColor.rgb = mix(diffuseColor.rgb, rock * (1. + grain.a * .77 + grain.b*.29), alpine);
+
+// Soft shallows surround the darker centre. Draw the water in the terrain
+// material so rivers follow the valley without coplanar surfaces or gaps.
+float depth = max(0.,patchData.b-road);
+float sea = smoothstep(.018,.056,under.b-under.g) * (1.-smoothstep(.03,.11,under.r));
+float water = mix(sea,smoothstep(.18,.48,depth),region);
+float deep = mix(.87,smoothstep(.52,.98,depth+grain.a*.22),region);
+float waveVariation = macro.b;
