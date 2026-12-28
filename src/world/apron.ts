@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { airports, apronPlan, apronOffset, taxiOffset, type AirportCode } from './airports'
+import { serviceRoad } from './airportRoutes'
 import { hash } from './height'
 
 type Plan = ReturnType<typeof apronPlan>
@@ -7,7 +8,8 @@ type Lamp = (u: number, y: number, v: number, color: number) => void
 
 // Local X runs along the runway, Z points from the runway to the terminal.
 // Both paint and models use metres from the first threshold, Y above field level.
-function pavement({ length, half, centre, side }: Plan, gates: number[], lamp: Lamp) {
+function pavement(plan: Plan, gates: number[], lamp: Lamp) {
+  const { length, half, centre, side } = plan
   const canvas = document.createElement('canvas')
   canvas.width = length > 2100 ? 4096 : 2048
   canvas.height = 1024
@@ -49,15 +51,34 @@ function pavement({ length, half, centre, side }: Plan, gates: number[], lamp: L
       g.fillStyle = 'rgba(220,219,207,' + (0.34 + 0.22 * hash(u, v)) + ')'
       g.fillRect(u, v, Math.min(east - u, 9.78), 9.78)
     }
+  // Paint the same closed route the service vehicles follow.
+  const road = serviceRoad(plan)
+  g.beginPath()
+  for (let d = 0; d < road.length; d += 2) {
+    const p = road.at(d)
+    g.lineTo(p.x, p.z)
+  }
+  g.closePath()
+  for (const [w, color] of [
+    [9, '#ebeadc'],
+    [8, '#565d62'],
+  ] as const) {
+    g.strokeStyle = color
+    g.lineWidth = w
+    g.stroke()
+  }
+  g.strokeStyle = '#e7e5d7'
+  g.lineWidth = 0.55
+  g.setLineDash([4, 5])
+  g.stroke()
+  g.setLineDash([])
   g.fillStyle = '#606366'
   g.fillRect(west, 298, 2 * half, 12)
-  g.fillRect(west, 363, 2 * half, 20)
   g.fillStyle = '#f6eddc'
   for (let u = west + 2; u < east - 4; u += 9) {
     g.fillRect(u, 304, 4, 0.65)
-    g.fillRect(u, 373, 4, 0.65)
   }
-  g.fillRect(west, 220, 2 * half, 0.7)
+  g.fillRect(west + 12, 220, 2 * half - 24, 0.7)
   g.fillRect(west, 297, 2 * half, 0.7)
   for (const x of links) {
     g.fillStyle = '#ffc739'
@@ -179,10 +200,11 @@ export function addApron(group: T.Group, code: AirportCode, lamp: Lamp) {
       color = 0xffffff,
       yaw = 0,
       pitch = 0,
+      roll = 0,
     ) {
       matrices.push(
         new T.Matrix4()
-          .makeRotationFromEuler(new T.Euler(pitch, yaw, 0))
+          .makeRotationFromEuler(new T.Euler(pitch, yaw, roll))
           .scale(new T.Vector3(w, h, d))
           .setPosition(x, y, z),
       )
@@ -213,9 +235,7 @@ export function addApron(group: T.Group, code: AirportCode, lamp: Lamp) {
     box(x - 7, 5, 283, 14, 3.7, 4, white, 0.42)
     box(x - 12, 2, 286, 2.4, 4, 3, slate)
     box(x - 12, 8, 286, 1, 1, 1, orange)
-    // Shuttle bus and baggage carts.
-    box(x + 19, 1.6, 303, 10, 3.1, 3, white)
-    box(x + 19, 2, 303, 10.1, 1.25, 3.1, slate)
+    // Baggage carts waiting beside the stands.
     for (let n = 0; n < 3; n++) box(x + 22, 1, 268 + n * 4, 2, 1.8, 3, n === 0 ? orange : steel)
     if (i % 3 === 0) continue
     const livery = [0x147687, 0xc64b34, 0x204983, 0xeba32a][i % 4]
@@ -237,6 +257,46 @@ export function addApron(group: T.Group, code: AirportCode, lamp: Lamp) {
   window(centre, 20, 332, 94, 12, 42)
   box(centre, 26, 332, 100, 1.8, 49, white)
   box(centre, 16, 332, 100, 1.4, 49, white)
+  // Local architectural motifs, simplified to keep the roofline readable
+  // on approach. All variants stay within the same protected building area.
+  if (code === 'EDDM') {
+    // Suspended canopy over the central hall, with blue support masts.
+    for (const d of [-48, 48]) {
+      for (const v of [313, 353]) {
+        box(centre + d, 31, v, 1.5, 26, 1.5, 0x2175ac)
+        for (const s of [-1, 1]) {
+          box(centre + d + s * 10, 37, v, 24, 0.52, 0.52, white, 0, 0, -s * 0.54)
+        }
+      }
+    }
+    for (let i = -6; i <= 6; i++) {
+      const dz = i * 3.5
+      box(centre, 28 + dz * dz * 0.009, 333 + dz, 132, 0.7, 3.8, white, 0, -dz * 0.018)
+    }
+  } else if (code === 'EDDF') {
+    // Barrel vaults with raised glass strips.
+    for (const x of [centre - 96, centre, centre + 96]) {
+      const base = x === centre ? 27 : 16
+      for (let i = -5; i <= 5; i++) {
+        const a = i * 0.19
+        box(
+          x,
+          base + 26 * Math.cos(a) - 14,
+          333 + 26 * Math.sin(a),
+          90,
+          1.1,
+          5.25,
+          i % 4 === 0 ? 0x729bad : white,
+          0,
+          a,
+        )
+      }
+    }
+  } else if (code === 'EDDB') {
+    box(centre, 27.5, 332, 184, 2.4, 61, 0x975139)
+    box(centre, 20, 333, 168, 10, 37, 0x643d35)
+    for (let x = -90; x <= 90; x += 9) box(centre + x, 13, 306, 1, 26, 1, 0x8c4430)
+  }
   const canvas = document.createElement('canvas')
   canvas.width = 1024
   canvas.height = 96
@@ -253,7 +313,7 @@ export function addApron(group: T.Group, code: AirportCode, lamp: Lamp) {
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 8
   const sign = new T.Mesh(new T.PlaneGeometry(90, 8.5), new T.MeshBasicMaterial({ map }))
-  sign.position.set(centre, 21, 310.8)
+  sign.position.set(centre, 21, code === 'EDDB' ? 305 : 310.8)
   sign.rotation.y = Math.PI
   sign.scale.x = plan.side
   group.add(sign)

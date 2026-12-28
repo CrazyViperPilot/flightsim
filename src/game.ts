@@ -225,11 +225,12 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     el('stats').hidden = !prefs.stats
     input.assist = prefs.assist
   }
-  // A separate lens follows a landmark from the aircraft without changing
+  // A separate lens follows landmarks or local air traffic without changing
   // the pilot's controls, head pose, or the normal camera's zoom and rotation.
   const sight = new T.PerspectiveCamera(20, 1, 16, 60000)
   const cityButton = el('cityView')
-  let tracking = false
+  let tracking = false,
+    watchingTraffic = false
   function cityView(on = !tracking) {
     tracking = on
     cityButton.setAttribute('aria-pressed', String(on))
@@ -556,9 +557,24 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     const germany = country?.mesh.visible ? country : undefined
     const city = germany?.update(s.x, s.z, s.time, isXR() || prefs.quality === 'Performance')
     if (germany) germany.mesh.position.y = -s.y
-    if (cityButton.hidden !== (!city || isXR())) cityButton.hidden = !city || isXR()
-    if (tracking && cityButton.hidden) cityView(false)
-    if (tracking && city && germany) {
+    const parked = s.grounded && s.speed < 0.5 && input.throttle <= 0.01 && replayStart < 0
+    const traffic =
+      parked && startPoint.airport && !isXR() && Math.hypot(s.x - startPoint.x, s.z - startPoint.z) < 100
+        ? germany?.traffic(startPoint.airport)
+        : undefined
+    const hideSight = isXR() || (!traffic && (!city || s.grounded))
+    if (cityButton.hidden !== hideSight) cityButton.hidden = hideSight
+    if (watchingTraffic !== !!traffic) {
+      watchingTraffic = !!traffic
+      const title = traffic ? 'Flugverkehr' : 'Stadtblick'
+      cityButton.setAttribute('aria-label', title)
+      cityButton.title = title + ' (Z)'
+      cityView(false)
+    }
+    if (tracking && hideSight) cityView(false)
+    if (tracking && traffic) traffic.follow(sight, camera.aspect)
+    else if (tracking && city && germany) {
+      sight.position.set(0, 0, 0)
       const site = sites[city]
       const dx = site.x - s.x,
         dz = site.z - s.z
@@ -667,6 +683,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         marker.style.transform = 'translate(-50%,-50%) rotate(' + s.heading + 'rad)'
       }
       el('telemetry').textContent = [
+        traffic && tracking ? 'Deine F-16A' : '',
         Math.round(s.speed * 1.94384) + ' kt',
         Math.round(s.y * 3.28084) + ' ft',
         'HDG ' + String(deg).padStart(3, '0') + '°',
@@ -677,8 +694,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       ]
         .filter(Boolean)
         .join('   ·   ')
-      el('goal').textContent =
-        replayStart >= 0
+      el('goal').textContent = traffic
+        ? tracking
+          ? startPoint.airport + ' · Flugverkehr · Bahn ' + traffic.runway + ' · Z zurück'
+          : airportHint(s) + ' · Z Flugverkehr'
+        : replayStart >= 0
           ? 'Wiederholung · Esc zum Beenden'
           : germany
             ? (airportHint(s) ??

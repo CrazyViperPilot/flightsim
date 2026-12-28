@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { addAirTraffic, groundTraffic } from './airportTraffic'
 import { addApron } from './apron'
 import { hash } from './height'
 import { airportCodes, airports, axis, apronPlan, type AirportCode, type Strip } from './airports'
@@ -71,11 +72,14 @@ function buildStrip(code: AirportCode, strip: Strip) {
     coords.push(u, y, v)
     new T.Color(color).toArray(rgb, rgb.length)
   }
+  const airTraffic = addAirTraffic(group, code, strip)
+  let drive: ReturnType<typeof groundTraffic> | undefined
   let apronLights: ReturnType<typeof addApron> | undefined
   if (index === 0) {
     const apron = new T.Group()
     apron.scale.z = apronPlan(code).side
     group.add(apron)
+    drive = groundTraffic(apron, code)
     apronLights = addApron(apron, code, (u, y, v, c) => lamp(u, y, v * apron.scale.z, c))
   }
   const warm = 0xfff3d9
@@ -123,11 +127,14 @@ function buildStrip(code: AirportCode, strip: Strip) {
   let previous = 0
   return {
     group,
+    airTraffic,
     setNight(lit: boolean) {
       lights.visible = lit
       apronLights?.(lit)
     },
-    update(x: number, z: number) {
+    update(x: number, z: number, seconds: number) {
+      airTraffic?.update(seconds, lights.visible)
+      drive?.(seconds, lights.visible)
       if (!lights.visible) return
       const u = ((x - start[0]) * dx + (z - start[1]) * dz) / length
       const approach = u < 0 ? -1 : u > length ? 1 : 0
@@ -164,12 +171,18 @@ export function runwayLayer(parent: T.Object3D) {
   const active = new Map<Strip, ReturnType<typeof buildStrip>>()
   let night = false
   return {
+    traffic(code: AirportCode) {
+      for (const strip of airports[code].strips) {
+        const traffic = active.get(strip)?.airTraffic
+        if (traffic) return traffic
+      }
+    },
     setNight(lit: boolean) {
       night = lit
       for (const entry of active.values()) entry.setNight(lit)
     },
-    update(x: number, z: number) {
-      for (const entry of active.values()) entry.update(x, z)
+    update(x: number, z: number, seconds: number) {
+      for (const entry of active.values()) entry.update(x, z, seconds)
     },
     refresh(east: number, south: number) {
       for (const code of airportCodes) {

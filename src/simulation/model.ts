@@ -110,7 +110,7 @@ export function initialize(
     airbrake: get('fcs/speedbrake-cmd-norm') > 0,
   })
   const taxiStart = apron || !!germany?.start.apron
-  let parked = taxiStart
+  let parked = taxiStart || departure
   let integral = 0
   function step(c: ControlInput) {
     if (crashed) return

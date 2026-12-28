@@ -122,7 +122,7 @@ export async function germanyTerrain() {
       land.update(east, south)
       bridges.refresh(land.spans, east, south)
     }
-    runways.update(x, z)
+    runways.update(x, z, seconds)
     bridges.update(x, z, seconds)
     vegetation.update(x, z, simple)
     const city = updateCity(x, z)
@@ -142,5 +142,12 @@ export async function germanyTerrain() {
     geo.computeBoundingSphere()
     return city
   }
-  return { mesh, update, setNight: runways.setNight, heights, chart: map.image as HTMLImageElement }
+  return {
+    mesh,
+    update,
+    setNight: runways.setNight,
+    traffic: runways.traffic,
+    heights,
+    chart: map.image as HTMLImageElement,
+  }
 }
