@@ -428,7 +428,7 @@ export function createCockpit(separateAssemblies = false) {
     display.draw(s, gate)
     if (force || Math.abs(s.time - prev) > 0.095) {
       prev = s.time
-      instrument.display(s, c)
+      instrument.display(s, c, gate)
       annunciate(s)
       switches.forEach((b, i) => {
         const lit = controls.switches.lampTest || [s.gear, s.airbrake, c.assist, c.brakes][i]

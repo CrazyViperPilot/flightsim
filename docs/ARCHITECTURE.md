@@ -108,3 +108,15 @@ Die Startposition auf dem Vorfeld und der Streckenverlauf liegen in `src/mission
 `missions/valley.ts` interpoliert den Schnitt der Flugbahn mit jeder Ringebene in Richtung Norden. Der quadratische Punktabzug wächst von null in der Mitte auf 60 am Rand bei 160 m. Das Ergebnis ist der gerundete Mittelwert der sechs Wertungen. Die Wiederholung rekonstruiert den Zielindex aus der Z-Position.
 
 `simulation/demo.ts` berechnet die Steuereingaben der Demo in jedem Physikschritt aus dem Flugzustand. JSBSim integriert mit 120 Hz. Derselbe Kurs und dieselbe Wertung gelten beim manuellen Flug. Der vollständige Flug ist in `tests/valley-flight.test.ts` reproduzierbar.
+
+## Alpenflug und Wolken
+
+Der Modellbetrachter berechnet in `world/tour.ts` eine horizontale Kreisbahn mit 158 m/s und einer Umlaufzeit von 132 s. Die Querneigung folgt der Kurvenbeschleunigung. `alpinePose` verschiebt den Weltursprung unter dem Modell. Die Kamera kann dabei unabhängig um das Flugzeug kreisen. Die Zeitsteuerung hat keinen Zugriff auf den JSBSim-Worker oder die Bestwerte.
+
+`npm run clouds` integriert Dichte und Lichtdurchlässigkeit von vier deterministischen Wolkenvolumen in eine 896 × 448 Pixel große Textur. Zur Laufzeit zeichnet `world/clouds.ts` mehrere räumlich versetzte Flächen pro Wolkenbank. Das sind maximal 36, 90 oder 132 Instanzen je nach Profil. Beide Augen sehen dieselbe räumliche Ausrichtung. Die Entfernung steuert Überblendung und Sortierung. Ein 32 km breites wiederholtes Feld begrenzt die Kosten. Bei Bewölkung liegt die Schicht 820 m tiefer. Nah an der Kamera blenden die Flächen aus. Ein volumetrischer Durchflug bleibt offen.
+
+## Dorf und HSD
+
+`world/village.ts` verwendet dieselben Parzellen für das Dorfmesh und die Bodenzeichnung. Alle Häuser teilen sich eine Geometrie mit Fassaden und einer Leuchtmaske. Die lokale Straßenkarte aus `world/landscape.ts` deckt 256 × 2.304 m mit einem Meter pro Texel ab. Sie liegt direkt auf den Geländedreiecken. Die Nachtfenster sind selbstleuchtend und werfen kein Licht auf Nachbargebäude.
+
+`cockpit/movingMap.ts` erzeugt pro Cockpit eine Karte aus 640 × 640 Höhenproben der 64-km-Region. Die linke obere Ecke liegt bei X = −32 km und Z = −32 km. Die X-Achse zeigt nach rechts, die Z-Achse nach unten. Ein Seemeilenwert entspricht 1.852 Metern. Das HSD verschiebt, dreht und skaliert das Kartenbild mit den Symbolen für Bahn und Ringe. Außerhalb der Region bleibt der Hintergrund dunkel.

@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hash, noise, riverAxis, terrainHeight } from './height'
+import { createVillage, lots } from './village'
 import { surface } from '../cockpit/displays'
 
 // One RGBA overlay for the valley, in terrain metres. Alpha blends field edges
@@ -102,34 +102,43 @@ export function valleyMap() {
 }
 
 export function villages(root: T.Group) {
-  const parts: T.BufferGeometry[] = []
-  const color = new T.Color()
-  function add(geo: T.BufferGeometry, ink: number, x: number, y: number, z: number) {
-    const rgb = new Float32Array(geo.attributes.position.count * 3)
-    color.setHex(ink)
-    for (let j = 0; j < rgb.length; j += 3) color.toArray(rgb, j)
-    geo.setAttribute('color', new T.BufferAttribute(rgb, 3))
-    geo.translate(x, y, z)
-    parts.push(geo)
+  const village = createVillage()
+  root.add(village.root)
+  return { setDay: village.setDay }
+}
+
+// One metre per texel across the village. This local map shares the terrain
+// triangles, so paths and road edges cannot float when the tile LOD changes.
+export function streetMap() {
+  const { g, tex } = surface(256, 2304)
+  tex.flipY = false
+  g.translate(608, 944)
+  for (const { i, x, z, w, d } of lots()) {
+    const street = -552 + 70 * Math.floor((i % 6) / 2)
+    const side = Math.sign(x - street)
+    g.fillStyle = ['#7b964f', '#627f43', '#839257', '#577645'][i % 4]
+    g.fillRect(street + side * 5, z - 15, side * 29, 30)
+    g.fillStyle = '#374d2a'
+    g.fillRect(street + side * 33, z - 15, side * 1.4, 30)
+    g.fillRect(street + side * 10, z - 15, side * 24, 1.3)
+    g.fillStyle = '#b8ad96'
+    g.fillRect(street, z - 1.6, x - street, 3.2)
+    g.fillStyle = '#14261390'
+    g.fillRect(x - w * 0.5 + 3, z - d * 0.5 + 3, w + 4, d + 3)
   }
-  for (let block = 0; block < 10; block++) {
-    for (let k = 0; k < 6; k++)
-      for (let lane = 0; lane < 6; lane++) {
-        const i = block * 36 + k * 6 + lane
-        if (hash(i, 33) < 0.28) continue
-        const x = -552 + 70 * Math.floor(lane / 2) + (lane % 2 ? 1 : -1) * (15 + hash(i, 8) * 6)
-        const z = -876 + block * 222 + k * 34 + hash(i, 6) * 8
-        if (Math.abs(z - 690) < 17) continue
-        const w = 11 + hash(i, 12) * 8,
-          d = 13 + hash(i, 23) * 10
-        const y = terrainHeight(x, z) + 5 + hash(i, 73) * 7
-        add(new T.BoxGeometry(w, 18, d), [0xad9d87, 0x9ca6a2, 0xdacfb7, 0xbca987][i % 4], x, y - 9, z)
-        const roof = new T.CylinderGeometry(1, 1, d + 1.6, 3, 1, false)
-        roof.rotateX(-Math.PI / 2)
-        roof.scale((w + 1.6) / Math.sqrt(3), 3.7, 1)
-        add(roof, [0x734939, 0x635655, 0x834934, 0x424e56, 0x965840][i % 5], x, y + 1.8, z)
-      }
+  for (const [width, ink] of [
+    [11, '#afa996'],
+    [8, '#505356'],
+  ] as const) {
+    g.fillStyle = ink
+    for (const x of [-552, -482, -412]) g.fillRect(x - width / 2, -905, width, 2230)
+    for (let i = 0; i < 11; i++) g.fillRect(-573, -900 + i * 222 - width / 2, 186, width)
+    g.fillRect(-412, 689 - width / 2, 60, width)
   }
-  const merged = mergeGeometries(parts)
-  root.add(new T.Mesh(merged, new T.MeshLambertMaterial({ vertexColors: true })))
+  for (const x of [-552, -482, -412]) {
+    g.fillStyle = '#d2ccae'
+    for (let z = -892; z < 1315; z += 12)
+      if ((z + 900) % 222 > 9 && (z + 900) % 222 < 211) g.fillRect(x - 0.36, z, 0.72, 5)
+  }
+  return tex
 }

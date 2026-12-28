@@ -1,10 +1,11 @@
+import { cloudBanks } from './clouds'
 import { createForest } from './forest'
 import { crossing } from './crossing'
 import { pavement } from './pavement'
 import { airportBuildings } from './buildings'
 import { lightDirection } from './lighting'
 import * as T from 'three'
-import { valleyMap, villages } from './landscape'
+import { valleyMap, villages, streetMap } from './landscape'
 import { terrainHeight, noise, hash } from './height'
 import { surface } from '../cockpit/displays'
 import type { Quality } from '../contracts'
@@ -133,15 +134,16 @@ function patches(grid: T.PlaneGeometry, material: T.Material) {
 }
 // Paint one narrow decal directly into the terrain shader, so the water,
 // shore and road share terrain depth even at low-detail tile boundaries.
-function river(root: T.Group, terrain: T.MeshLambertMaterial) {
-  const tex = valleyMap()
+function terrainDetails(terrain: T.MeshLambertMaterial) {
+  const tex = valleyMap(),
+    streets = streetMap()
   const flow = { value: 0 }
-  villages(root)
   terrain.onBeforeCompile = (shader) => {
     shader.uniforms.valleyMap = { value: tex }
+    shader.uniforms.streets = { value: streets }
     shader.uniforms.flowTime = flow
     shader.fragmentShader =
-      'uniform sampler2D valleyMap; uniform float flowTime;\n' +
+      'uniform sampler2D valleyMap, streets; uniform float flowTime;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -150,6 +152,12 @@ function river(root: T.Group, terrain: T.MeshLambertMaterial) {
       vec2 dyValley = dFdy(valleyUV);
       if (all(lessThan(abs(valleyUV - vec2(0.5)), vec2(0.5)))) {
         vec4 paint = textureGrad(valleyMap, valleyUV, dxValley, dyValley);
+        vec2 block=(vMapUv*860.0+vec2(608.,944.))/vec2(256.,2304.);
+        if (all(lessThan(abs(block-vec2(.5)),vec2(.5)))) {
+          vec2 stretch=vec2(2048.,-21504.)/vec2(256.,2304.);
+          vec4 detail=textureGrad(streets,block,dxValley*stretch,dyValley*stretch);
+          paint=mix(paint,vec4(detail.rgb,1.),detail.a);
+        }
         // Reuse the terrain's repeatable noise. Only water samples the two
         // moving scales. Explicit gradients suppress shimmer in the distance.
         if (paint.b > paint.r * 1.65 && paint.g > paint.r * 1.55 && paint.a > .85) {
@@ -275,65 +283,12 @@ function airport(root: T.Group) {
     },
   }
 }
-function makeClouds() {
-  const { g, tex } = surface(512, 256)
-  // Generate a lit, layered cloud once. The planes are instanced and never
-  // ray-marched in stereo. Feather all four sides to hide billboard edges.
-  const pixels = g.createImageData(512, 256)
-  const saturate = (t: number) => T.MathUtils.clamp(t, 0, 1)
-  for (let j = 0; j < 256; j++)
-    for (let i = 0; i < 512; i++) {
-      const u = i / 512,
-        v = j / 256
-      const billow =
-        0.42 * noise(i / 72, j / 60) +
-        0.26 * noise(i / 38, j / 39) +
-        0.17 * noise(i / 17, j / 17) +
-        0.1 * noise(i / 7, j / 7) +
-        0.05 * noise(i / 2, j / 2)
-      const arch = Math.sin(Math.PI * u)
-      const shape =
-        arch * 0.44 + 0.19 * noise(u * 8, 12.5) - Math.abs(v - 0.54) * (v > 0.54 ? 2.45 : 1.04)
-      const density = saturate((shape + billow - 0.64) * 4.7)
-      const a = 255 * density * saturate(9 * Math.min(v, 1 - v, u, 1 - u))
-      const sunlit = saturate(1.13 - v * 1.3 + (billow - 0.5) * 1.17)
-      const k = (i + j * 512) * 4
-      pixels.data[k] = 143 + sunlit * 115
-      pixels.data[k + 1] = 160 + sunlit * 97
-      pixels.data[k + 2] = 181 + sunlit * 70
-      pixels.data[k + 3] = a
-    }
-  g.putImageData(pixels, 0, 0)
-  const clouds = new T.InstancedMesh(
-    new T.PlaneGeometry(1, 1),
-    new T.MeshBasicMaterial({
-      map: tex,
-      transparent: true,
-      opacity: 0.8,
-      depthWrite: false,
-      side: T.DoubleSide,
-    }),
-    60,
-  )
-  const obj = new T.Object3D()
-  for (let i = 0; i < 60; i++) {
-    const a = i * 2.399,
-      r = 5000 + hash(i, 8) * 14000
-    obj.position.set(Math.sin(a) * r, 2110 + hash(i, 1) * 1100, Math.cos(a) * r)
-    obj.rotation.y = a + (i % 2) * Math.PI
-    const w = 2400 + hash(i, 14) * 4100
-    obj.scale.set(w, w * (0.16 + hash(i, 3) * 0.1), 1)
-    obj.updateMatrix()
-    clouds.setMatrixAt(i, obj.matrix)
-  }
-  return clouds
-}
-export function createWorld(scene: T.Scene) {
+export function createWorld(scene: T.Scene, invalidate?: () => void) {
   const root = new T.Group()
   scene.add(root)
   const terrainMaterial = new T.MeshLambertMaterial({ vertexColors: true, map: texture() })
   let tiles: T.LOD[] = []
-  const flow = river(root, terrainMaterial)
+  const flow = terrainDetails(terrainMaterial)
   const airfield = airport(root)
   const seaMat = new T.MeshPhongMaterial({
     color: 0x146785,
@@ -350,8 +305,8 @@ export function createWorld(scene: T.Scene) {
   const trees = createForest()
   const n = trees.count
   root.add(trees)
-  const clouds = makeClouds()
-  root.add(clouds)
+  const clouds = cloudBanks(root, invalidate)
+  const village = villages(root)
   const skyGeo = new T.SphereGeometry(44000, 64, 48)
   const skyMat = new T.MeshBasicMaterial({
     vertexColors: true,
@@ -405,18 +360,19 @@ export function createWorld(scene: T.Scene) {
   scene.add(sunDisc)
   scene.fog = new T.FogExp2(0xc3d7df, 0.000083)
   return {
-    update(x: number, y: number, z: number, time: number, viewerZ = z) {
+    update(x: number, y: number, z: number, time: number, camera?: T.Vector3) {
+      const viewerZ = z + (camera?.z ?? 0)
       airfield.update(viewerZ)
       span.update(time, viewerZ)
       flow.value = time
       root.position.set(-x, -y, -z)
       sea.position.set(x, 0, z)
-      clouds.position.x = time * 1.6
+      clouds.update(x, y, z, time, camera)
       seaMat.bumpMap!.offset.y = time * 0.012
     },
     thin() {
       trees.count = Math.floor(trees.count * 0.45)
-      clouds.count = Math.min(24, clouds.count)
+      clouds.quality('Performance')
     },
     quality(q: Quality) {
       for (const tile of tiles) {
@@ -426,7 +382,7 @@ export function createWorld(scene: T.Scene) {
       tiles = patches(ground(q === 'Performance' ? 208 : q === 'Balanced' ? 288 : 416), terrainMaterial)
       root.add(...tiles)
       trees.count = q === 'Performance' ? Math.floor(n / 3) : n
-      clouds.count = q === 'Performance' ? 24 : 60
+      clouds.quality(q)
     },
     setDay(mode: 'sunset' | 'overcast' | 'day' | 'night') {
       const dusk = mode === 'sunset',
@@ -456,7 +412,8 @@ export function createWorld(scene: T.Scene) {
       skyGeo.setAttribute('color', new T.BufferAttribute(a, 3))
       scene.fog!.color.copy(lower)
       ;(scene.fog as T.FogExp2).density = night ? 0.00012 : grey ? 0.00015 : 0.00008
-      clouds.material.color.setHex(night ? 0x445574 : dusk ? 0xffba93 : grey ? 0x9ba9b2 : 0xffffff)
+      clouds.setDay(mode)
+      village.setDay(mode)
       airfield.setNight(night)
       span.setDay(mode)
       sunDisc.visible = !night && !grey

@@ -52,11 +52,11 @@ Prüfe in `src/cockpit/` die Sicht aus beiden Augen auf die Konsolen. Simuliere 
 
 ## P12 – Airport
 
-Prüfe in `src/world/obstacles.ts` die Grenzen der Kollisionskörper an Rampen, Pfeilern und seitlichem Fachwerk mit schrägen Anflügen. Miss die Abweichung zur sichtbaren Geometrie. Behalte den freien Rollweg und den vollständigen Demoflug als Regressionstests bei. Prüfe nach `npm run bridge` und `npm run airport` Maßstab und Ursprung in Blender sowie alle fünf Außenperspektiven im Offline-Hangar.
+Prüfe in `src/world/obstacles.ts` die Grenzen der Kollisionskörper an Rampen, Pfeilern und seitlichem Fachwerk mit schrägen Anflügen. Miss die Abweichung zur sichtbaren Geometrie. Behalte den freien Rollweg und den vollständigen Demoflug als Regressionstests bei. Prüfe nach `npm run bridge` und `npm run airport` Maßstab und Ursprung in Blender sowie alle sieben Außenperspektiven im Offline-Hangar.
 
 ## P13 – Sky
 
-Prüfe in `src/world/index.ts` die Wolkenkarten im Steigflug über 2.100 Meter. Miss sichtbare Kanten und Flimmern in beiden Augen. Vergleiche die Szene mit `world/lighting.ts` und stelle bei allen Lichtprofilen die Übereinstimmung von Himmelsrichtung und Schattierung sicher. Führe `npm run build` aus und dokumentiere die Kosten pro Auge auf der Quest 3.
+Prüfe in `src/world/clouds.ts` den Überflug der Wolken, die Nahblende und die Sortierung der Wolkenbänke bei starkem Rollen. Nutze den Alpenrundflug für reproduzierbare Kamerastände bei 0, 33, 66 und 99 Sekunden. Miss sichtbare Kanten und Flimmern in beiden Augen. Vergleiche die Szene mit `world/lighting.ts` und stelle bei allen Lichtprofilen die Übereinstimmung von Himmelsrichtung und Schattierung sicher. Führe `npm run build` aus und dokumentiere die Kosten pro Auge auf der Quest 3.
 
 ## P14 – Audio
 
@@ -64,7 +64,7 @@ Erzeuge originale prozedurale Flugzeug- und Cockpitgeräusche. Binde Pegel an Fl
 
 ## P15 – HUD und Instrumente
 
-Zeige Geschwindigkeit, Höhe, Kurs, Vertikalgeschwindigkeit, G und relevante Warnungen lesbar und einheitlich an. Erwartete Prüfung: Werte-Mapping-Tests und Sichtprüfung im Stereo-XR-Modus.
+Vergleiche bei N UP und HDG UP die Geländekarte in `src/cockpit/movingMap.ts` mit der Position der Bahn und der sechs Ringe. Prüfe alle fünf Maßstäbe und den GRID-Schalter in beiden Augen. Miss den Kontrast der Beschriftung und der Kurslinie bei Tag und Nacht. Ergänze Projektionsfälle in `tests/scenery.test.ts` und führe `npm test` aus.
 
 ## P16 – Cockpit-Interaktion
 

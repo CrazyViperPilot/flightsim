@@ -1,6 +1,6 @@
 {
   "name": "flightsim",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Viper · F-16A WebXR flight simulator",
   "directories": {
     "doc": "docs",
@@ -19,7 +19,8 @@
     "hangar": "node tools/hangar.mjs",
     "cockpit": "node tools/export-cockpit.mjs && blender -b -t 2 --python-exit-code 1 -P tools/cockpit-blender.py",
     "bridge": "node tools/export-cockpit.mjs --bridge && blender -b -t 2 --python-exit-code 1 -P tools/cockpit-blender.py -- --bridge",
-    "airport": "node tools/export-cockpit.mjs --airport && blender -b -t 2 --python-exit-code 1 -P tools/cockpit-blender.py -- --airport"
+    "airport": "node tools/export-cockpit.mjs --airport && blender -b -t 2 --python-exit-code 1 -P tools/cockpit-blender.py -- --airport",
+    "clouds": "node tools/clouds.mjs"
   },
   "repository": {
     "type": "git",

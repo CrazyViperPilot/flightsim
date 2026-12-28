@@ -51,7 +51,7 @@ export function addConsoles(
     rightMfd: ['RIGHT', 'Rechtes Display'],
     gauges: ['INST', 'Instrumentenlicht'],
     keys: ['KEYS', 'Tastenbeleuchtung'],
-    grid: ['GRID', 'Displayraster'],
+    grid: ['GRID', 'Geländekarte und Raster'],
     filter: ['GRN', 'Grünfilter'],
     lampTest: ['LAMP TEST', 'Lampentest'],
   }

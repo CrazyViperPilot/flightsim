@@ -58,6 +58,22 @@ export function createForest(): T.InstancedMesh {
   const obj = new T.Object3D()
   const tint = new T.Color()
   let count = 0
+  // Leave the road crossings and front gardens open. Plant narrow pines
+  // along the back fences, using the same mesh and instance budget.
+  for (const x of [-587, -517, -447, -377]) {
+    for (let i = 0; i < 60; i++) {
+      const z = -873 + Math.floor(i / 6) * 222 + (i % 6) * 34
+      if (hash(x, i) < 0.34 || Math.abs(z - 690) < 20) continue
+      const h = 10 + hash(x, i + 100) * 8
+      obj.position.set(x, terrainHeight(x, z) - 1.3, z)
+      obj.scale.set(h * 0.61, h, h * 0.61)
+      obj.rotation.y = hash(i, x) * Math.PI * 2
+      obj.updateMatrix()
+      trees.setMatrixAt(count, obj.matrix)
+      trees.setColorAt(count, tint.setHex(hash(i, x) > 0.35 ? 0x395642 : 0x75844d))
+      count++
+    }
+  }
   for (let i = 0; i < 17000 && count < trees.instanceMatrix.count; i++) {
     const riparian = i % 3 === 0
     const bank = -2160 - hash(i, 19) * 11400

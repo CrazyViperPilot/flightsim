@@ -1,4 +1,4 @@
-import { airportTour, isTourView, tourPose, tourViews } from './world/tour'
+import { lapDuration, airportTour, isTourView, tourPose, tourViews } from './world/tour'
 import { inspectCockpit, stations } from './cockpit/inspection'
 import * as T from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -74,11 +74,30 @@ async function hangar() {
   let cabin: ReturnType<typeof inspectCockpit> | undefined
   let tour: ReturnType<typeof airportTour> | undefined
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
+  const lap = item('lap') as HTMLInputElement
+  lap.max = String(lapDuration)
+  let seconds = 0
+  let running = false
+  function play(start: boolean) {
+    running = start
+    item('play').textContent = running ? 'Ⅱ  Pause' : '▶  Rundflug'
+    item('play').setAttribute('aria-pressed', String(running))
+    last = performance.now()
+    invalidate()
+  }
+  item('play').onclick = () => play(!running)
+  lap.oninput = () => {
+    seconds = lap.valueAsNumber
+    play(false)
+  }
   let exterior = 'front'
   const view = new URLSearchParams(location.search).get('view') ?? ''
   let active = isTourView(view) ? view : 'front'
   function pose(id: string) {
+    if (id !== 'alpine' && running) play(false)
     active = id
+    item('flyover').hidden = id !== 'alpine'
+    studio.position.set(0, 0, 0)
     item('readout').textContent = ''
     canvas.style.cursor = ''
     const outside = isTourView(id)
@@ -104,16 +123,16 @@ async function hangar() {
     }
     exterior = id
     camera.far = outside ? 60000 : 160
-    camera.fov = outside ? (id === 'apron' ? 32 : 43) : 33
+    camera.fov = outside ? (id === 'apron' || id === 'alpine' ? 32 : 43) : 33
     camera.updateProjectionMatrix()
     if (outside) {
-      tour ??= airportTour()
+      tour ??= airportTour(invalidate)
       tour.scene.add(studio)
-      studio.rotation.y = Math.PI / 2
+      studio.rotation.set(0, Math.PI / 2, 0)
       const { eye, target, min, max } = tourPose(id, camera.aspect)
       orbit.minDistance = min
       orbit.maxDistance = max
-      orbit.maxPolarAngle = Math.PI / 2 - 0.045
+      orbit.maxPolarAngle = id === 'alpine' ? Math.PI * 0.95 : Math.PI / 2 - 0.045
       orbit.target.copy(target)
       camera.position.copy(eye)
       orbit.update()
@@ -121,7 +140,7 @@ async function hangar() {
       return
     }
     scene.add(studio)
-    studio.rotation.y = 0
+    studio.rotation.set(0, 0, 0)
     orbit.minDistance = 2.3
     orbit.maxDistance = 125
     orbit.maxPolarAngle = Math.PI * 0.94
@@ -229,14 +248,31 @@ async function hangar() {
     } else {
       const lights = cabin?.controls.switches
       if (tour && isTourView(active)) {
-        model.update({ ...values, gearPosition: 1, brakePosition: 0 })
+        const airborne = active === 'alpine'
+        model.update({
+          ...values,
+          gearPosition: airborne ? 0 : 1,
+          brakePosition: 0,
+          rpm: airborne ? 0.84 : 0,
+          throttle: airborne ? 0.67 : 0,
+        })
         model.lighting(night, lights?.position ?? true, false)
-        tour.configure(
-          night ? 'night' : on('dusk') ? 'sunset' : 'day',
+        if (airborne) {
+          if (running) seconds = (seconds + dt) % lapDuration
+          lap.value = String(seconds)
+          item('elapsed').textContent =
+            Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
+        }
+        const origin = tour.configure(
+          night ? 'night' : on('dusk') ? 'sunset' : on('grey') ? 'overcast' : 'day',
           active,
-          camera.position.z,
-          values.time,
+          camera.position,
+          airborne ? seconds : values.time,
         )
+        if ('yaw' in origin) {
+          studio.rotation.set(0.045, origin.yaw, origin.bank, 'YXZ')
+          studio.position.set(0, 0, 1.35).applyQuaternion(studio.quaternion)
+        }
         renderer.render(tour.scene, camera)
       } else {
         model.lighting(
@@ -248,15 +284,18 @@ async function hangar() {
         renderer.render(scene, camera)
       }
     }
-    if (active === 'bridge' && !night && !reducedMotion.matches) invalidate()
+    if (running || (active === 'bridge' && !night && !reducedMotion.matches)) invalidate()
     if (test || gear !== values.gearPosition || brakes !== values.brakePosition) invalidate()
   }
-  for (const id of ['gear', 'brakes', 'test', 'night', 'dusk'])
+  const lighting = ['night', 'dusk', 'grey']
+  for (const id of ['gear', 'brakes', 'test', ...lighting])
     item(id).onclick = () => {
       last = performance.now()
       item(id).setAttribute('aria-pressed', String(!on(id)))
-      if (id === 'night' || id === 'dusk') {
-        if (on(id)) item(id === 'dusk' ? 'night' : 'dusk').setAttribute('aria-pressed', 'false')
+      if (lighting.includes(id)) {
+        if (on(id))
+          for (const other of lighting)
+            if (other !== id) item(other).setAttribute('aria-pressed', 'false')
         document.body.classList.toggle('night', on('night'))
       }
       if (id === 'gear') gearTarget = Number(on(id))

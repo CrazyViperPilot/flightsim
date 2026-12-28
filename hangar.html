@@ -360,6 +360,7 @@
       }
       body:not(.tour) #tourViews,
       body:not(.tour) #dusk,
+      body:not(.tour) #grey,
       .tour #outsideViews,
       .tour footer,
       .tour section {
@@ -371,6 +372,31 @@
         padding: 0 4vw;
         background: linear-gradient(#041425bf, transparent);
         border: none;
+      }
+      #flyover {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        padding: 4px 12px 4px 4px;
+        background: #071624e0;
+        border: 1px solid #ffffff36;
+        border-radius: 10px;
+        pointer-events: auto;
+      }
+      #flyover button {
+        font-size: 13px;
+        width: 114px;
+        min-height: 32px;
+        padding: 4px 8px;
+      }
+      #flyover output {
+        font: bold 14px monospace;
+        width: 4ch;
+      }
+      .tour #camera:has(#flyover:not([hidden])) {
+        flex-direction: column;
+        gap: 7px;
       }
       .tour #camera {
         top: auto;
@@ -388,10 +414,10 @@
       #tourViews button {
         border-color: transparent;
       }
-      @media (max-width: 520px) {
+      @media (max-width: 680px) {
         #tourViews {
           display: grid;
-          grid-template-columns: repeat(3, 1fr);
+          grid-template-columns: repeat(4, 1fr);
         }
         #tourViews button {
           padding: 5px 10px;
@@ -427,6 +453,25 @@
           justify-content: center;
         }
       }
+      @media (max-width: 490px) {
+        .tour header nav {
+          flex-wrap: wrap;
+          justify-content: center;
+          gap: 3px;
+        }
+        .tour header {
+          height: auto;
+          padding: 8px 2vw;
+        }
+        .tour #tourViews button {
+          padding: 4px;
+        }
+      }
+      @media (max-width: 340px) {
+        .tour #tourViews {
+          grid-template-columns: repeat(3, 1fr);
+        }
+      }
     </style>
   </head>
   <body>
@@ -434,7 +479,8 @@
     <header>
       <b><i>▼</i> VIPER</b><small>MODELLANSICHT</small>
       <nav>
-        <button id="dusk" aria-pressed="false">Abendrot</button
+        <button id="grey" aria-pressed="false">Bewölkt</button
+        ><button id="dusk" aria-pressed="false">Abendrot</button
         ><button id="night" aria-pressed="false">Nacht</button
         ><button id="inside" aria-pressed="false">Cockpit</button><a id="back" href="./">← Missionen</a>
       </nav>
@@ -454,10 +500,23 @@
         ><button id="top">Oben</button><button id="belly">Unten</button
         ><button id="airfield">Flugplatz</button>
       </nav>
-      <nav id="tourViews" aria-label="Flugplatzansichten">
+      <div id="flyover" hidden>
+        <button id="play" aria-pressed="false">▶ Rundflug</button>
+        <input
+          id="lap"
+          type="range"
+          min="0"
+          step="0.1"
+          value="0"
+          aria-label="Position im Rundflug in Sekunden"
+        />
+        <output id="elapsed" for="lap">0:00</output>
+      </div>
+      <nav id="tourViews" aria-label="Außenansichten">
         <button id="apron">Vorfeld</button><button id="tower">Tower</button
-        ><button id="runway">Bahn 36</button><button id="valley">Tal</button
-        ><button id="bridge">Brücke</button><button id="studio">Studio</button>
+        ><button id="runway">Bahn 36</button><button id="village">Dorf</button
+        ><button id="valley">Tal</button><button id="bridge">Brücke</button
+        ><button id="alpine">Alpenflug</button><button id="studio">Studio</button>
       </nav>
     </div>
     <div id="status" role="status">Lade Flugzeug …</div>

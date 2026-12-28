@@ -1,12 +1,14 @@
 # VIPER · F-16A
 
-**[Simulator starten](https://crazyviperpilot.github.io/flightsim/)** · [Tiefflug und Demo](https://crazyviperpilot.github.io/flightsim/?mission=valley) · [Talbrücke](https://crazyviperpilot.github.io/flightsim/hangar.html?view=bridge) · [Rolltraining auswählen](https://crazyviperpilot.github.io/flightsim/?mission=taxi) · [3D-Hangar öffnen](https://crazyviperpilot.github.io/flightsim/hangar.html)
+**[Simulator starten](https://crazyviperpilot.github.io/flightsim/)** · [Alpenflug](https://crazyviperpilot.github.io/flightsim/hangar.html?view=alpine) · [Dorf](https://crazyviperpilot.github.io/flightsim/hangar.html?view=village) · [Tiefflug und Demo](https://crazyviperpilot.github.io/flightsim/?mission=valley) · [Talbrücke](https://crazyviperpilot.github.io/flightsim/hangar.html?view=bridge) · [Rolltraining auswählen](https://crazyviperpilot.github.io/flightsim/?mission=taxi) · [3D-Hangar öffnen](https://crazyviperpilot.github.io/flightsim/hangar.html)
 
 Spielbarer Singleplayer-Prototyp für den Desktop und WebXR auf der Meta Quest 3. WebGL2 und JavaScript müssen aktiv sein. Die Menübilder sind Konzeptgrafiken. Im Flug rendert Three.js eine prozedurale Welt und ein eigenes 3D-Modell.
 
 Im **Tiefflug** startet **Demo** einen rund 79 Sekunden langen automatischen Flug durch alle sechs Ringe. Mit **C** wechselst du zwischen Außenansicht und Cockpit. Die Demo läuft außerhalb von VR und lässt Bestwert und gespeicherte Flugspur unverändert. Mit **Flug starten** oder **VR-Modus** steuerst du selbst.
 
-![Talbrücke aus dem Modellbetrachter mit Fluss, Verkehr und Uferwald](docs/images/bridge.png)
+![F-16A im Alpenflug über den Wolken](docs/images/alpine.png)
+
+[Geländekarte im Cockpit](docs/images/hsd.png) · [Dorf am Flugplatz](docs/images/village.png) · [Talbrücke](docs/images/bridge.png)
 
 [Vorfeld ansehen](docs/images/apron.png) · [Bild aus der Demo](docs/images/flyby.png)
 
@@ -39,11 +41,17 @@ Im Hauptmenü **Hangar** öffnen. Ziehen dreht das Modell, Mausrad oder zwei Fin
 
 Das ZIP enthält unter `Modelle/` die eigenständige HTML-Modellansicht, die editierbare Blender-Datei, ein GLB ohne Meshopt und drei PNGs für Lackierung, Oberflächennormalen und Materialeigenschaften. Zum Betrachten ohne Server die Datei `Viper-Hangar.html` in einem WebGL2-Browser öffnen. Die ursprüngliche F-16A diente als Formvorlage. Die Kennung VP 016 ist frei gestaltet. Die Klappen haben Drehpunkte, die Düse einen Formschlüssel namens `Aperture`. Die Gelenkwege sind visuell angenähert. Für Bewegung und das interaktive Cockpit ist die Anwendung zuständig.
 
+Mit `npm run clouds` kannst du die vier Wolkenformen für alle Grafikprofile neu berechnen. Die fertige Textur liegt unter `src/world/cumulus.webp`.
+
 Für die Entwicklung genügt das fertige `public/f16.glb`. Mit Blender 4.3.2 im Suchpfad und der Schrift DejaVu Sans erzeugt `npm run assets` die Lackierung, den Blender-Master, das GLB sowie das optimierte Spielmodell. `npm run hangar` erzeugt anschließend eine eigenständige `.cache/Viper-Hangar.html` mit eingebetteten Daten. Die Dateien `.cache/Viper-F16A.blend`, `.cache/f16-raw.glb`, `.cache/livery.png`, `.cache/panels-normal.png` und `.cache/panels-orm.png` dienen dem Austausch. Die Skripte ersetzen die generierten Dateien. Eigene Blender-Änderungen unter einem separaten Namen speichern.
+
+## Alpenflug im Modellbetrachter
+
+Öffne **Hangar → Flugplatz → Alpenflug** und drücke **Rundflug**. Die F-16A fliegt in 3.690 m Höhe eine vorgegebene Linkskurve. Ein Umlauf dauert 2 Minuten und 12 Sekunden. **Pause** hält die Szene an. Mit dem Regler springst du zu einer beliebigen Stelle. Du kannst während des Flugs den Blick drehen, zoomen und die Beleuchtung wechseln. Der Rundflug ist eine Modellanimation. Für einen selbst gesteuerten Flug wähle im Hauptmenü eine Mission.
 
 ## Flugplatz und Tal erkunden
 
-Im **Hangar** auf **Flugplatz** klicken. Die F-16A steht mit ausgefahrenem Fahrwerk vor Halle 04. **Vorfeld**, **Tower**, **Bahn 36**, **Tal** und **Brücke** wählen die Kameraposition. Ziehen dreht den Blick um das gewählte Motiv, das Mausrad oder zwei Finger ändern die Entfernung. **Abendrot** und **Nacht** schalten die Beleuchtung um. Die aktive Tageszeit erneut anklicken, um zum Tageslicht zurückzukehren.
+Im **Hangar** auf **Flugplatz** klicken. Die F-16A steht mit ausgefahrenem Fahrwerk vor Halle 04. **Vorfeld**, **Tower**, **Bahn 36**, **Dorf**, **Tal** und **Brücke** wählen die Kameraposition. Ziehen dreht den Blick um das gewählte Motiv, das Mausrad oder zwei Finger ändern die Entfernung. **Bewölkt**, **Abendrot** und **Nacht** schalten die Beleuchtung um. Bei Abendrot und Nacht sind einzelne Fenster im Dorf beleuchtet. Die aktive Tageszeit erneut anklicken, um zum Tageslicht zurückzukehren.
 
 **Cockpit** öffnet die Instrumentenansicht mit Beispieldaten. Über **Flugplatz** gelangst du danach wieder zur letzten Außenansicht. **Studio** bringt das Modell zurück auf die Drehscheibe. Dort sind Fahrwerk, Luftbremse und Funktionstest wieder verfügbar. Die Flugplatzansicht läuft auch im eigenständigen Offline-Hangar.
 
@@ -63,7 +71,7 @@ Die unteren drei beschrifteten Felder pro Display sind im Hangar und im Flug bed
 
 | Anzeige | Bedienung |
 |---|---|
-| Links · HSD | **RNG −** und **RNG +** wählen 2, 5, 10, 20 oder 40 Seemeilen. **HDG UP** und **N UP** wechseln zwischen Flugrichtung und Norden oben. Gelb markiert die Bahnmitte. Ein Kreis am Rand und **OUT** kennzeichnen eine Position außerhalb des Maßstabs. |
+| Links · HSD | **RNG −** und **RNG +** wählen 2, 5, 10, 20 oder 40 Seemeilen. **HDG UP** und **N UP** wechseln zwischen Flugrichtung und Norden oben. Die Geländekarte zeigt die Berge, die Küste und den Fluss. Im Tiefflug markiert Orange den nächsten Ring. Die durchgezogene türkise Linie führt dorthin, die gestrichelte zeigt den weiteren Kurs. Gelb markiert die Bahnmitte. Ein Kreis am Rand und **OUT** kennzeichnen eine Position außerhalb des Maßstabs. |
 | Rechts · ENG | Drehzahl, Treibstoffanteil bezogen auf die Startmenge, Schubhebelstellung und Flugwerte |
 | Rechts · ADI | Künstlicher Horizont mit Kurs, wahrer Fluggeschwindigkeit und Höhe |
 | Rechts · SYS | Fahrwerk, Luftbremse, Radbremsen, Flughilfe, Bugradlenkung und Lastvielfaches |
@@ -85,7 +93,7 @@ Auf beiden Konsolen zusammen lassen sich 16 Kippschalter, vier Drehregler und zw
 | Rechts · LAMP TEST | Schaltet den Test der Warn- und Statuslampen sowie der vier unteren Schalter ein oder aus. |
 | Rechts · MFD BRT und FLOOD | Displayhelligkeit und Innenlicht |
 | Rechts · POWER und DISPLAYS | Visier, Konsolenbeleuchtung und beide Bildschirme einzeln schalten |
-| Rechts · BACKLIGHT und VIDEO | Instrumenten- und Tastenlicht, Raster und Grünfilter |
+| Rechts · BACKLIGHT und VIDEO | Instrumenten- und Tastenlicht, Geländekarte mit Raster über **GRID** und Grünfilter |
 
 Bei Nacht sind die Anzeigen anfangs gedimmt und der Landescheinwerfer eingeschaltet. Sein Lichtfleck erscheint mit ausgefahrenem Fahrwerk in Bodennähe am Flugplatz. Weiße Lichter markieren die Pistenränder, blaue die Rollwege. Beim Anflug erscheint die nahe Schwelle grün und das Bahnende rot.
 

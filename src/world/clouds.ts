@@ -1,0 +1,132 @@
+import * as T from 'three'
+import atlas from './cumulus.webp?inline'
+import type { Quality } from '../contracts'
+import type { Day } from '../missions'
+import { hash } from './height'
+
+// A repeating 32 km square of cloud banks, in world metres. The three
+// constituents of a bank have independent depth, size and silhouette.
+const period = 32000
+const wrap = (d: number) => d - period * Math.round(d / period)
+export const cloudBudget = { Performance: 36, Balanced: 90, Ultra: 132 } satisfies Record<
+  Quality,
+  number
+>
+function formation(i: number) {
+  const bank = Math.floor(i / 3),
+    part = i % 3
+  const x = (hash(bank, 241) - 0.5) * period
+  const z = (hash(bank, 985) - 0.5) * period
+  const w = 2900 + hash(bank, 32) * 3700
+  return {
+    x: x + (part === 0 ? 0 : part === 1 ? -0.3 : 0.32) * w,
+    z: z + (hash(i, 918) - 0.5) * w * 0.55,
+    y: 1920 + hash(bank, 345) * 1260 + (part === 0 ? 320 : hash(i, 494) * 230),
+    width: w * (part === 0 ? 1 : 0.36 + hash(i, 3) * 0.33),
+    aspect: 0.28 + hash(i, 652) * 0.22,
+    tile: Math.floor(hash(i, 102) * 4),
+    index: i,
+    dx: 0,
+    dy: 0,
+    dz: 0,
+    distance: 0,
+    fade: 0,
+  }
+}
+// Reuse storage between updates. Recompute from time so seeking in a replay
+// and switching quality do not change wind phase or the positions of banks.
+export function cloudLayout() {
+  const all = Array.from({ length: cloudBudget.Ultra }, (_, i) => formation(i))
+  const visible: typeof all = []
+  return (x: number, y: number, z: number, time: number, mode: Day, budget: number) => {
+    visible.length = 0
+    for (let i = 0; i < budget; i++) {
+      const c = all[i]
+      c.dx = wrap(c.x + time * 6.4 - x)
+      c.dy = c.y - y - (mode === 'overcast' ? 820 : 0)
+      c.dz = wrap(c.z + time * 1.1 - z)
+      c.distance = Math.sqrt(c.dx * c.dx + c.dy * c.dy + c.dz * c.dz)
+      c.fade =
+        T.MathUtils.smoothstep(c.distance, c.width * 0.13, c.width * 0.42) *
+        (1 - T.MathUtils.smoothstep(c.distance, 11200, 15800))
+      if (c.fade > 0) visible.push(c)
+    }
+    return visible.sort((a, b) => b.distance - a.distance || a.index - b.index)
+  }
+}
+
+export function cloudBanks(root: T.Group, invalidate?: () => void) {
+  const layout = cloudLayout()
+  const map = new T.TextureLoader().load(atlas, () => invalidate?.())
+  map.colorSpace = T.SRGBColorSpace
+  const geo = new T.PlaneGeometry(1, 1)
+  const data = new T.InstancedBufferAttribute(new Float32Array(cloudBudget.Ultra * 4), 4)
+  data.setUsage(T.DynamicDrawUsage)
+  geo.setAttribute('bank', data)
+  const material = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader =
+      'attribute vec4 bank; varying float attenuation;\n' +
+      shader.vertexShader.replace(
+        '#include <uv_vertex>',
+        `#include <uv_vertex>
+      vMapUv.x = bank.z < 0.0 ? 1.0-vMapUv.x : vMapUv.x;
+      vMapUv = (vMapUv + bank.xy) * 0.5;
+      attenuation = bank.w;`,
+      )
+    shader.fragmentShader =
+      'varying float attenuation;\n' +
+      shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+      diffuseColor.a *= attenuation;`,
+      )
+  }
+  const mesh = new T.InstancedMesh(geo, material, cloudBudget.Ultra)
+  mesh.frustumCulled = false
+  mesh.renderOrder = -2
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  root.add(mesh)
+  const pose = new T.Object3D()
+  let budget: number = cloudBudget.Balanced
+  let mode: Day = 'day'
+  return {
+    quality(q: Quality) {
+      budget = cloudBudget[q]
+    },
+    setDay(day: Day) {
+      mode = day
+      material.color.setHex(
+        day === 'night'
+          ? 0x435477
+          : day === 'sunset'
+            ? 0xffc7a2
+            : day === 'overcast'
+              ? 0xaab8c3
+              : 0xffffff,
+      )
+      material.opacity = day === 'night' ? 0.45 : 0.96
+    },
+    update(x: number, y: number, z: number, time: number, camera?: T.Vector3) {
+      if (camera) {
+        x += camera.x
+        y += camera.y
+        z += camera.z
+      }
+      const banks = layout(x, y, z, time, mode, budget)
+      mesh.count = banks.length
+      for (let i = 0; i < banks.length; i++) {
+        const c = banks[i]
+        pose.position.set(x + c.dx, y + c.dy, z + c.dz)
+        // One orientation per bank for both eyes. Tilting towards the viewer
+        // keeps the cards readable from above and below the layer.
+        pose.rotation.set(Math.asin(c.dy / c.distance), Math.atan2(-c.dx, -c.dz), 0, 'YXZ')
+        pose.scale.set(c.width * (mode === 'overcast' ? 1.5 : 1), c.width * c.aspect, 1)
+        pose.updateMatrix()
+        mesh.setMatrixAt(i, pose.matrix)
+        data.setXYZW(i, c.tile % 2, Math.floor(c.tile / 2), c.index % 2 ? 1 : -1, c.fade)
+      }
+      data.needsUpdate = mesh.instanceMatrix.needsUpdate = true
+    },
+  }
+}

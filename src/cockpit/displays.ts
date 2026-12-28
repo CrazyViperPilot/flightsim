@@ -1,4 +1,5 @@
 import type { Point } from '../missions/valley'
+import { paintChart, terrainChart } from './movingMap'
 import { terrainHeight } from '../world/height'
 import { type Avionics, avionics, commands, gearLabel, runwaySymbol } from './avionics'
 import * as T from 'three'
@@ -223,7 +224,8 @@ export function cluster() {
       text(base, x < 900 ? (i ? 'BRT' : 'SYM') : i ? 'DEPR' : 'CONT', x, y + 65, 22)
     }
   const controls = avionics()
-  function display(s: FlightState, c: ControlInput) {
+  const map = terrainChart()
+  function display(s: FlightState, c: ControlInput, gate?: Point) {
     const sw = controls.switches
     g.drawImage(base.canvas, 0, 0)
     if (controls.night) {
@@ -251,12 +253,12 @@ export function cluster() {
       g.fillStyle = field
       g.fillRect(cx - 237, 107, 474, 484)
       g.strokeStyle = '#22493f'
-      if (sw.grid)
+      const left = cx === 353
+      if (!left && sw.grid)
         for (let i = 0; i < 9; i++) {
           line(g, cx - 200 + i * 50, 154, cx - 200 + i * 50, 536)
           line(g, cx - 220, 161 + i * 47, cx + 220, 161 + i * 47)
         }
-      const left = cx === 353
       const labels = left
         ? ['RNG −', controls.northUp ? 'N UP' : 'HDG UP', 'RNG +']
         : ['ENG', 'ADI', 'SYS']
@@ -273,6 +275,15 @@ export function cluster() {
     t(heading(s) + '°', 353, 135, 28)
     g.save()
     g.translate(353, 333)
+    if (sw.grid) {
+      g.save()
+      g.beginPath()
+      g.arc(0, 0, 151, 0, Math.PI * 2)
+      g.clip()
+      g.rotate(controls.northUp ? 0 : -s.heading)
+      paintChart(g, map, s, controls.range, gate)
+      g.restore()
+    }
     g.strokeStyle = '#509a79'
     oval(g, 0, 0, 151)
     g.setLineDash([6, 8])
