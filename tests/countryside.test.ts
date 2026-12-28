@@ -3,7 +3,7 @@ import { expect, it } from 'vitest'
 import * as T from 'three'
 import { pathIndex } from '../src/world/countryside'
 import { regionalCover, coverBytes } from '../src/world/regionalCover'
-import { sampleCount } from '../src/world/germany'
+import { landscapes, motorwayApproach, sampleCount } from '../src/world/germany'
 
 it('indexes a path crossing multiple cells once and rejects partial records', () => {
   const data = new Uint16Array([8, 2, 24000, 30000, 27000, 32000])
@@ -15,11 +15,15 @@ it('indexes a path crossing multiple cells once and rejects partial records', ()
   expect(() => pathIndex(data.buffer.slice(0, -1))).toThrow('Landschaftsdaten')
 })
 
-it('preserves water polygons at the Loreley, small watercourses and both forest types', () => {
+it('layers transport grounds below the A5 and preserves the Loreley river and forest data', () => {
   const data = readFileSync('public/germany/paths.bin')
   const nearby = pathIndex(
     data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer,
   )
+  const bensheim = nearby(...landscapes[motorwayApproach]).map((p) => p.kind)
+  expect(bensheim).toContain(14)
+  expect(bensheim.indexOf(14)).toBeGreaterThan(bensheim.lastIndexOf(4))
+  expect(bensheim.indexOf(7)).toBeGreaterThan(bensheim.lastIndexOf(14))
   const paths = nearby(-194000, 122000)
   const kinds = new Set(paths.map((p) => p.kind))
   for (const kind of [1, 2, 3, 8, 13]) expect(kinds.has(kind)).toBe(true)

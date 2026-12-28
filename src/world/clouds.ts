@@ -94,8 +94,8 @@ export function cloudBanks(root: T.Group, invalidate?: () => void) {
     quality(q: Quality) {
       budget = cloudBudget[q]
     },
-    setDay(day: Day) {
-      mode = day
+    setDay(day: Day, wet = false) {
+      mode = wet ? 'overcast' : day
       material.color.setHex(
         day === 'night'
           ? 0x435477

@@ -160,12 +160,24 @@ export function riverBridges(parent: T.Object3D, heights: Uint16Array) {
     if (parts.instanceColor) parts.instanceColor.needsUpdate = true
     parts.computeBoundingSphere()
   }
-  function update(x: number, z: number, seconds: number) {
+  // Motorway vehicles follow their original route across the deck. Other
+  // roads and the standalone bridge view keep local bridge traffic.
+  function motorwayDeck(x: number, z: number) {
+    for (const s of spans) {
+      if (s.width !== 34) continue
+      const u = (x - s.x) * s.dx + (z - s.z) * s.dz
+      if (Math.abs(u) > s.end) continue
+      const v = (z - s.z) * s.dx - (x - s.x) * s.dz
+      if (Math.abs(v) < Math.max(20, s.half * 0.1)) return { span: s, u }
+    }
+  }
+  function update(x: number, z: number, seconds: number, throughTraffic = false) {
     cars.count = 0
     for (const s of spans) {
       // The smallest transport class also contains railway lines.
       if (s.width <= 13 || Math.hypot(x - s.x, z - s.z) > 3300) continue
       const motorway = s.width === 34
+      if (motorway && throughTraffic) continue
       const amount = Math.max(1, Math.floor(s.end / 55))
       for (const sign of [-1, 1]) {
         const seed = hash(Math.round(s.x), Math.round(s.z) + sign)
@@ -219,5 +231,5 @@ export function riverBridges(parent: T.Object3D, heights: Uint16Array) {
     }
     return false
   }
-  return { refresh, update, shadows, blocked }
+  return { refresh, update, shadows, blocked, motorwayDeck }
 }

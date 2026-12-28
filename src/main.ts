@@ -22,6 +22,7 @@ import {
 import {
   approachCity,
   approachLandscape,
+  motorwayApproach,
   landscapes,
   mapPercent,
   cities,
@@ -66,6 +67,7 @@ let demo = false,
 const defaults = {
   quality: 'Balanced' as Quality,
   day: 'day' as Day,
+  rain: false,
   volume: 0.55,
   muted: false,
   assist: true,
@@ -194,7 +196,11 @@ el('pick').onclick = () => {
             ? sites[p.city].name + ' · 6 km Anflug · Z für Stadtblick.'
             : name in landscapes
               ? p.heightAGL
-                ? '3,5 km Anflug · ' + p.heightAGL + ' m über Grund · Brücke rechts.'
+                ? '3,5 km Anflug · ' +
+                  p.heightAGL +
+                  ' m über Grund · ' +
+                  (name === motorwayApproach ? 'A5' : 'Brücke') +
+                  ' rechts.'
                 : '6,5 km Anflug von Süden.'
               : name
                 ? '9 km Anflug von Süden.'
@@ -309,6 +315,7 @@ function options() {
           ['overcast', 'Bewölkt'],
         ]),
       ) +
+      field('Regen · Deutschland', check('rain')) +
       field('Lautstärke', slider('volume')) +
       field('Flughilfen', check('assist')) +
       field('Quest · Greifsteuerung', check('grip')) +

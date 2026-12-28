@@ -306,6 +306,36 @@ test('Deutschland: Startort wählen, fliegen und ins Tal zurückkehren', async (
   await expect(page.locator('#cityView')).toBeHidden()
 })
 
+test('Deutschland · Regen über der A5 bleibt auf den Deutschlandflug beschränkt', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  await page.goto('./?mission=germany')
+  await page.locator('#settings').click()
+  await expect(page.locator('#rain')).not.toBeChecked()
+  await page.locator('#day').selectOption('day')
+  await page.locator('#rain').check()
+  await page.locator('#ok').click()
+  await page.locator('#pick').click()
+  await page.locator('#city').selectOption('A5 · Bensheim')
+  await expect(page.locator('#approach')).toContainText('340 m über Grund')
+  await page.locator('#confirm').click()
+  await page.locator('#start').click()
+  await expect(page.locator('#goal')).toContainText('A5 · Bensheim')
+  const flight = page.locator('#flight')
+  await expect(flight).toHaveAttribute('data-rain', 'true')
+  await expect(flight).toHaveAttribute('data-light', 'overcast')
+  await page.locator('#pause').click()
+  await page.locator('#exit').click()
+  await page.locator('#next').click()
+  await page.locator('#start').click()
+  await expect(page.locator('#goal')).toContainText('Freier Flug')
+  await expect(flight).toHaveAttribute('data-rain', 'false')
+  await expect(flight).toHaveAttribute('data-light', 'day')
+  expect(errors).toEqual([])
+})
+
 test('Deutschland · ab München auf Bahn 08L mit ausgefahrenem Fahrwerk starten', async ({ page }) => {
   const errors: string[] = []
   page.on('console', (message) => {

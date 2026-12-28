@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { elevation, halfDepth, halfWidth, spacing, decodeHeight } from './germany'
+import { motorwayTraffic } from './motorways'
 import { riverBridges } from './riverBridges'
 import { runwayLayer } from './runwayLayer'
 import { cityscape } from './cityscape'
@@ -60,7 +61,9 @@ export async function germanyTerrain() {
     tile.wrapS = tile.wrapT = T.RepeatWrapping
     tile.anisotropy = 4
   }
-  const time = { value: 0 }
+  const time = { value: 0 },
+    level = { value: 0 },
+    wetness = { value: 0 }
   const detail = details()
   const mat = new T.MeshLambertMaterial({ map })
   mat.onBeforeCompile = (shader) => {
@@ -74,6 +77,8 @@ export async function germanyTerrain() {
       shadowTile: { value: vegetation.shadows },
       treeCentre: { value: vegetation.centre },
       flowTime: time,
+      nightLevel: level,
+      wetness,
     })
     const varying = 'varying vec2 terrainProfile;\n'
     shader.vertexShader =
@@ -85,7 +90,7 @@ export async function germanyTerrain() {
     shader.fragmentShader =
       varying +
       'uniform sampler2D detailMap, natureMap, cropMap, rasterMap, shadowTile;\n' +
-      'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth, flowTime;\n' +
+      'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth, flowTime, nightLevel,wetness;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         landscapeShader + waterShader + '\ndiffuseColor.rgb *= 1. - canopyShade*.79;\n',
@@ -96,6 +101,7 @@ export async function germanyTerrain() {
   const geo = new T.PlaneGeometry(72000, 72000, segments, segments)
   const mesh = new T.Mesh(geo, mat)
   const bridges = riverBridges(mesh, heights)
+  const traffic = motorwayTraffic(mesh, heights, bridges.motorwayDeck, wetness)
   const vegetation = regionalCover(
     mesh,
     new Uint8Array(cover),
@@ -107,7 +113,7 @@ export async function germanyTerrain() {
     bridges.shadows,
   )
   const runways = runwayLayer(mesh)
-  const updateCity = cityscape(mesh, heights, nature, time)
+  const updateCity = cityscape(mesh, heights, nature, time, level)
   const p = geo.attributes.position,
     uv = geo.attributes.uv
   let cx = Infinity,
@@ -121,9 +127,11 @@ export async function germanyTerrain() {
       runways.refresh(east, south)
       land.update(east, south)
       bridges.refresh(land.spans, east, south)
+      traffic.refresh(land.roads, east, south, land.paved)
     }
     runways.update(x, z, seconds)
-    bridges.update(x, z, seconds)
+    bridges.update(x, z, seconds, true)
+    traffic.update(x, z, seconds, level.value > 0, simple)
     vegetation.update(x, z, simple)
     const city = updateCity(x, z)
     if (cx === east && cz === south) return city
@@ -145,7 +153,13 @@ export async function germanyTerrain() {
   return {
     mesh,
     update,
-    setNight: runways.setNight,
+    setRain(wet: boolean) {
+      wetness.value = Number(wet)
+    },
+    setNight(lit: boolean, dusk = false) {
+      runways.setNight(lit)
+      level.value = lit ? (dusk ? 0.48 : 1) : 0
+    },
     traffic: runways.traffic,
     heights,
     chart: map.image as HTMLImageElement,

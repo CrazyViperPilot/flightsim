@@ -34,8 +34,10 @@ export function coordinates({ x, z }: Position) {
   return (51.2 - z / 111200).toFixed(3) + '° N · ' + (10.5 + x / 70000).toFixed(3) + '° E'
 }
 // Scenic targets in projected metres. Approach from the south on heading 000.
+export const motorwayApproach = 'A5 · Bensheim'
 export const bridgeApproach = 'Rheinbrücke · Speyer'
 export const landscapes: Record<string, [number, number]> = {
+  [motorwayApproach]: [-133570, 162600],
   'Alpen · Zugspitze': [34000, 420000],
   Bodensee: [-77000, 401000],
   'Harz · Brocken': [8000, -66500],
@@ -46,6 +48,7 @@ export const landscapes: Record<string, [number, number]> = {
 }
 export function approachLandscape(name: string): Departure {
   const [x, z] = landscapes[name]
+  if (name === motorwayApproach) return { x: x - 120, z: z + 3500, heightAGL: 340 }
   if (name === bridgeApproach) return { x: x - 460, z: z + 3500, heightAGL: 360 }
   return { x, z: z + 6500 }
 }

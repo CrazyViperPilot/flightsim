@@ -1,5 +1,6 @@
 import { airportHint, fieldHeight } from './world/airports'
 import { sites } from './world/citySites'
+import { rainfall } from './world/rain'
 import { germanyTerrain } from './world/germanyTerrain'
 import {
   approachCity,
@@ -89,6 +90,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     plane = await createAircraft()
   rig.add(cockpit.root, plane.root)
   const world = createWorld(scene)
+  const rain = rainfall(scene)
   let country: Awaited<ReturnType<typeof germanyTerrain>> | undefined
   let startPoint: Departure = approachCity('Berlin')
   const route = taxiRoute()
@@ -214,9 +216,13 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       quality = prefs.quality
       resize()
     }
-    const mode = mission.id === 5 ? 'sunset' : prefs.day
-    world.setDay(mode)
-    country?.setNight(mode === 'night' || mode === 'sunset')
+    const wet = !!country?.mesh.visible && prefs.rain
+    const mode = mission.id === 5 ? 'sunset' : wet && prefs.day === 'day' ? 'overcast' : prefs.day
+    world.setDay(mode, wet)
+    rain.configure(wet)
+    country?.setRain(wet)
+    canvas.dataset.rain = String(wet)
+    country?.setNight(mode === 'night' || mode === 'sunset', mode === 'sunset')
     shadow.configure(mode)
     const night = mode === 'night'
     canvas.dataset.light = mode
@@ -732,6 +738,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
                     ? 'Bremse mit B bis zum Stillstand'
                     : missions[mission.id].goal
     }
+    rain.update(s, tracking ? sight : camera, isXR() || prefs.quality === 'Performance', night)
     renderer.render(scene, tracking ? sight : camera)
     frames++
     if (paused) return

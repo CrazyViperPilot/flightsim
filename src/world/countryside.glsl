@@ -8,7 +8,7 @@ vec2 patchUV = (localKm + grain.ab*.009) / rasterWidth + .5;
 vec4 patchData = texture2D(rasterMap,patchUV);
 #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
 // Keep the coarse ground triangles just behind the pavement even on long
-// approaches. Only the reserved airport grass mask (#00d200) gets this bias.
+// approaches. Apply this bias within reserved transport grounds (#00d200).
 float airfield = 1.-smoothstep(.025,.16,length(patchData.rgb-vec3(0.,210./255.,0.)));
 gl_FragDepth += .00026 * airfield;
 #endif
@@ -65,3 +65,15 @@ float sea = smoothstep(.018,.056,under.b-under.g) * (1.-smoothstep(.03,.11,under
 float water = mix(sea,smoothstep(.18,.48,depth),region);
 float deep = mix(.87,smoothstep(.52,.98,depth+grain.a*.22),region);
 float waveVariation = macro.b;
+// Clusters of warm points in mapped settlements outside the detailed centres.
+// Sample at fixed map coordinates to avoid lights swimming as the aircraft moves.
+vec2 lots=km*22.;
+vec2 lightUV=(floor(lots)+.5)/512.;
+float occupied=texture2D(detailMap,lightUV).b;
+vec2 spot=abs(fract(lots)-.5);
+float glow=exp(-length(spot)*9.);
+float blur=smoothstep(.15,.82,length(fwidth(lots)));
+float buildings=smoothstep(.63,.98,town)*region*(1.-water);
+totalEmissiveRadiance+=nightLevel*buildings*vec3(1.,.53,.21)*mix(glow*step(.55,occupied),.032,blur);
+float sheen=1.-abs(dot(normalize(vViewPosition),mat3(viewMatrix)*vec3(0.,1.,0.)));
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.64+vec3(.16,.21,.23)*pow(sheen,3.),wetness*road*region);

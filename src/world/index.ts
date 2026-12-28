@@ -391,7 +391,7 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
       trees.count = q === 'Performance' ? Math.floor(n / 3) : n
       clouds.quality(q)
     },
-    setDay(mode: 'sunset' | 'overcast' | 'day' | 'night') {
+    setDay(mode: 'sunset' | 'overcast' | 'day' | 'night', wet = false) {
       const dusk = mode === 'sunset',
         grey = mode === 'overcast',
         night = mode === 'night'
@@ -419,14 +419,14 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
       skyGeo.setAttribute('color', new T.BufferAttribute(a, 3))
       scene.fog!.color.copy(lower)
       ;(scene.fog as T.FogExp2).density = night ? 0.00012 : grey ? 0.00015 : 0.00008
-      clouds.setDay(mode)
+      clouds.setDay(mode, wet)
       village.setDay(mode)
       airfield.setNight(night)
       span.setDay(mode)
-      sunDisc.visible = !night && !grey
+      sunDisc.visible = !night && !grey && !wet
       sunDisc.position.copy(light).multiplyScalar(42400)
-      moon.visible = night
-      stars.visible = night
+      moon.visible = night && !wet
+      stars.visible = night && !wet
     },
   }
 }

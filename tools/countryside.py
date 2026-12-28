@@ -12,7 +12,7 @@ def write_paths(out, features):
     # 16 metres from the NW corner of the national map. Order is paint order.
     land = {'gruenland': 1, 'gruenanlage': 1, 'heide': 1, 'wein': 1, 'obst': 1,
             'laubwald': 2, 'mischwald': 2, 'gebuesch': 2, 'nadelwald': 3,
-            'siedlung': 4, 'stadtkern': 4, 'industrie': 4, 'verkehr': 4}
+            'siedlung': 4, 'stadtkern': 4, 'industrie': 4, 'verkehr': 14}
     layers = [
         ('bodennutzung-fein', lambda p: land.get(p['art'])),
         ('bahn', lambda p: 5), ('landesstrassen', lambda p: 5),

@@ -3,6 +3,7 @@ import { sites, cityNames, type City, nearbyCity } from './citySites'
 import { elevation, spacing } from './germany'
 import { hash } from './height'
 import waterShader from './water.glsl?raw'
+import { illuminateLandmark, windowShader, streetShader, type NightLevel } from './cityLighting'
 import { landmark } from './landmarks'
 
 const water = '#28657b',
@@ -253,7 +254,12 @@ function districts(g: CanvasRenderingContext2D, city: City) {
 
 // Instanced blocks share one facade material. A separate colour on the roof
 // avoids placing the window pattern horizontally. All dimensions in metres.
-function neighbourhood(city: City, ground: (x: number, z: number) => number, clear: T.Box3[]) {
+function neighbourhood(
+  city: City,
+  ground: (x: number, z: number) => number,
+  clear: T.Box3[],
+  level: NightLevel,
+) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1024
   const g = canvas.getContext('2d')!
@@ -275,18 +281,21 @@ function neighbourhood(city: City, ground: (x: number, z: number) => number, cle
   const geo = new T.BoxGeometry()
   const mat = new T.MeshLambertMaterial()
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.nightLevel = level
     shader.vertexShader =
-      'varying vec3 block; varying vec3 face;\n' +
+      'varying vec3 block; varying vec3 face; varying float blockSeed;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
      #include <begin_vertex>
      block = (position + .5) * vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
      face = normal;
+     blockSeed=floor(instanceMatrix[3].x*2.+instanceMatrix[3].z);
    `,
       )
     shader.fragmentShader =
-      'varying vec3 block; varying vec3 face;\n' +
+      'varying vec3 block; varying vec3 face; varying float blockSeed;\n' +
+      windowShader +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `
@@ -296,6 +305,7 @@ function neighbourhood(city: City, ground: (x: number, z: number) => number, cle
      if(face.y<.5){
        vec2 cell=abs(fract(grid)-.5);
        float windowMask=1.-smoothstep(.27,.34,max(cell.x,cell.y));
+       if(nightLevel>0.)totalEmissiveRadiance+=litWindows(grid,windowMask,fade,blockSeed);
        diffuseColor.rgb=mix(vec3(.69,.62,.51),vec3(.09,.15,.19),mix(.38,windowMask,fade));
        diffuseColor.rgb*=smoothstep(-2.,14.,block.y)*.65+.35;
      } else {
@@ -430,13 +440,20 @@ function neighbourhood(city: City, ground: (x: number, z: number) => number, cle
   return { blocks, texture, trees }
 }
 
-function build(city: City, heights: Uint16Array, nature: T.Texture, time: { value: number }) {
+function build(
+  city: City,
+  heights: Uint16Array,
+  nature: T.Texture,
+  time: { value: number },
+  level: NightLevel,
+) {
   const site = sites[city],
     group = new T.Group()
   const ground = (x: number, z: number) => elevation(heights, site.x + x, site.z + z)
   const { mesh: feature, footprints } = landmark(city)
+  illuminateLandmark(feature.material, level)
   feature.position.y = ground(0, 0)
-  const { blocks, texture, trees } = neighbourhood(city, ground, footprints)
+  const { blocks, texture, trees } = neighbourhood(city, ground, footprints, level)
   group.add(feature, blocks, trees)
   // Same grid origin, diagonal and heights as the main terrain. Offset in
   // depth only, so the transparent city fringe merges with the coarse map.
@@ -461,11 +478,13 @@ function build(city: City, heights: Uint16Array, nature: T.Texture, time: { valu
   // The hand-drawn city plans use a distinct blue for harbours and canals.
   // Align their waves with the country shader, including at the faded edges.
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.nightLevel = level
+    shader.uniforms.streetAxis = { value: new T.Vector2(Math.cos(site.angle), Math.sin(site.angle)) }
     shader.uniforms.natureMap = { value: nature }
     shader.uniforms.flowTime = time
     shader.uniforms.cityOrigin = { value: new T.Vector2(400 + site.x / 1000, 512 - site.z / 1000) }
     shader.fragmentShader =
-      'uniform sampler2D natureMap; uniform float flowTime; uniform vec2 cityOrigin;\n' +
+      'uniform sampler2D natureMap; uniform float flowTime, nightLevel; uniform vec2 streetAxis; uniform vec2 cityOrigin;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -474,7 +493,9 @@ function build(city: City, heights: Uint16Array, nature: T.Texture, time: { valu
         float water=smoothstep(.02,.07,diffuseColor.b-diffuseColor.g);
         float deep=.83;
         float waveVariation=0.;
-      ` + waterShader,
+      ` +
+          waterShader +
+          streetShader,
       )
   }
   group.add(new T.Mesh(geo, mat))
@@ -486,6 +507,7 @@ export function cityscape(
   heights: Uint16Array,
   nature: T.Texture,
   time: { value: number },
+  level: NightLevel,
 ) {
   const active = new Map<City, T.Group>()
   return (x: number, z: number) => {
@@ -508,7 +530,7 @@ export function cityscape(
       let group = active.get(city)
       if (!group) {
         if (Math.hypot(site.x - x, site.z - z) > 16000) continue
-        group = build(city, heights, nature, time)
+        group = build(city, heights, nature, time, level)
         active.set(city, group)
         parent.add(group)
       }

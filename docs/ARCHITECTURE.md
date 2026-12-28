@@ -49,7 +49,7 @@ Beim ersten Deutschlandstart lädt `germanyTerrain.ts` die Farbtextur, die Landn
 
 ### Landschaft im Nahbereich
 
-`tools/countryside.py` erzeugt beim Kartenbau die lokalen Texturen und `paths.bin`. Letztere enthält die Flächen und Linien der BKG-Karten. Jeder Eintrag beginnt mit Typ und Punktzahl, gefolgt von Koordinatenpaaren. Alle Werte sind vorzeichenlose 16-Bit-Zahlen in Little-Endian-Reihenfolge. Eine Einheit entspricht 16 m in Richtung Osten oder Süden ab der Nordwestecke der Karte. Das Paar (65535, 65535) trennt Innenringe ab, etwa für Inseln.
+`tools/countryside.py` erzeugt beim Kartenbau die lokalen Texturen und `paths.bin`. Letztere enthält die Flächen und Linien der BKG-Karten. Jeder Eintrag beginnt mit Typ und Punktzahl, gefolgt von Koordinatenpaaren. Alle Werte sind vorzeichenlose 16-Bit-Zahlen in Little-Endian-Reihenfolge. Eine Einheit entspricht 16 m in Richtung Osten oder Süden ab der Nordwestecke der Karte. Das Paar (65535, 65535) trennt Innenringe ab, etwa für Inseln. Verkehrsflächen (Typ 14) liegen über den Siedlungen (Typ 4) und unter den Linien der Verkehrswege (Typen 5 bis 7). Damit bleiben Fahrbahnen und Flughafenflächen frei von Wohnhäusern und Siedlungslichtern.
 
 `countryside.ts` indiziert die Geometrien in 16-km-Zellen. Bei jedem Versatz des Höhengitters zeichnet es einen 25 km breiten Ausschnitt mit 12,5 m pro Pixel. Die Ufer breiter Flüsse und Seen folgen den Flächengeometrien. Für Gewässer ohne Flächendaten bestimmt die Gewässerklasse die gezeichnete Breite. Die Details blenden abhängig von der horizontalen Entfernung zur Kamera in die Landeskarte über.
 
@@ -63,9 +63,15 @@ Beim ersten Deutschlandstart lädt `germanyTerrain.ts` die Farbtextur, die Landn
 
 `riverBridges.ts` passt Fahrbahnhöhe und Rampen an das Höhengitter an. Das Modul fasst Träger, Geländer, Stützen und Markierungen in einer Instanzgruppe zusammen. Die Schatten teilen sich die Bodentextur mit den Baumkronen. Auf Bundesstraßen und Autobahnen bestimmt die Simulationszeit die Fahrzeugposition. Die lokale Geometrie verschiebt sich mit dem Boden. Der Verkehr bleibt bei Wiederholungen reproduzierbar. Die Kollisionslogik der Talbrücke gilt weiterhin nur für das Trainingsgebiet.
 
+### Autobahnen und Regen
+
+`motorways.ts` verwendet dieselben Kurven wie die Brückensuche. Eine laufende Distanz ab dem ersten Punkt jedes Autobahnzugs bestimmt Markierungen und Fahrzeugpositionen. Die Reihenfolge in `paths.bin` dient als stabiler Schlüssel. Auf Brücken übernimmt das Modul Höhe und Ausrichtung vom Fahrbahnprofil. Die lokale Brückenanimation entfällt dort für Autobahnen. Im Performance-Profil und in WebXR sinkt der Verkehrsradius von 3.650 auf 2.100 m.
+
+`rain.ts` verschiebt ein periodisches Volumen von 48 m Kantenlänge anhand der Simulationszeit und der Kameraposition. Die Tropfen fallen mit 14 m/s und treiben mit der Wolkenschicht. Zwischen 1.800 und 2.750 m über dem Meer gehen Tropfen und zusätzliche Nebeldichte stufenlos zurück. Der Effekt ändert keine Eingaben für JSBSim.
+
 ### Stadtmodelle
 
-`src/world/citySites.ts` definiert die ungefähren Koordinaten der Wahrzeichen, die Blickhöhe und den Bildausschnitt. `landmarks.ts` fasst die handmodellierten Formen je Standort in einem farbigen Mesh zusammen. `cityscape.ts` legt eine 5,12 km breite lokale Textur auf das bestehende Höhengitter. Die Straßen, Parks und Wasserläufe sind schematisch gezeichnet. Häuser und Bäume entstehen mithilfe von Instanzen mit reproduzierbarer Verteilung. Das linke Cockpitdisplay behält die generalisierte Landeskarte bei.
+`src/world/citySites.ts` definiert die ungefähren Koordinaten der Wahrzeichen, die Blickhöhe und den Bildausschnitt. `landmarks.ts` fasst die handmodellierten Formen je Standort in einem farbigen Mesh zusammen. `cityscape.ts` legt eine 5,12 km breite lokale Textur auf das bestehende Höhengitter. Die Straßen, Parks und Wasserläufe sind schematisch gezeichnet. Häuser und Bäume entstehen mithilfe von Instanzen mit reproduzierbarer Verteilung. `cityLighting.ts` bestimmt die Fensterbeleuchtung aus festen Fassadenkoordinaten und legt Lichtkegel entlang des Straßenrasters. Die Fenster und Wahrzeichen teilen sich mit den Siedlungen im Umland einen Helligkeitswert für Tag, Abendrot und Nacht. Das linke Cockpitdisplay behält die generalisierte Landeskarte bei.
 
 Die Modelle werden innerhalb von 16 km aufgebaut und ab 17,5 km wieder freigegeben. Damit bleiben beim Flug durch das Ruhrgebiet mehrere Standorte gleichzeitig sichtbar. Die Stadtansicht verwendet eine eigene Perspektivkamera am verschobenen Weltursprung. Ihr Bildwinkel passt sich an die Entfernung zum Motiv an. Die Flugphysik und die Blickrichtung in WebXR bleiben unabhängig davon.
 
