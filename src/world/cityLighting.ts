@@ -4,25 +4,40 @@ import * as T from 'three'
 // after a change of time of day. Grids use metres, never screen coordinates.
 export type NightLevel = { value: number }
 export const windowShader = `
-uniform float nightLevel;
+uniform float nightLevel,cityTime;
 float lightSeed(vec2 cell) {
   vec3 p=fract(vec3(cell.xyx)*vec3(.1031,.103,.0973));
   p+=dot(p,p.yzx+33.33);
   return fract((p.x+p.y)*p.z);
 }
 vec3 litWindows(vec2 grid, float mask, float detail, float seed) {
+  if(nightLevel<=0.) return vec3(0.);
   vec2 id=floor(grid)+vec2(seed,0.);
   float occupied=lightSeed(id);
+  // A minority of rooms change occupancy. Stagger the transition by room,
+  // driven by simulation seconds so a replay restores the same windows.
+  float clock=cityTime/39.+lightSeed(id+17.);
+  float phase=floor(clock);
+  float oldLamp=step(.58,lightSeed(id+phase));
+  float newLamp=step(.58,lightSeed(id+phase+1.));
+  float lamp=mix(step(.58,occupied),mix(oldLamp,newLamp,smoothstep(.954,1.,fract(clock))),
+                 step(.77,lightSeed(id+12.)));
+
   vec3 bulb=mix(vec3(1.,.51,.19),vec3(.55,.78,1.),smoothstep(.72,.93,occupied));
   // Integrate small windows into a muted average at long range.
-  vec3 panes=bulb*mask*step(.58,occupied)*(.54+.4*lightSeed(id.yx+23.));
+  vec3 panes=bulb*mask*lamp*(.54+.4*lightSeed(id.yx+23.));
   return nightLevel*mix(vec3(.096,.062,.032),panes,detail);
 }
 `
 
-export function illuminateLandmark(material: T.MeshLambertMaterial, level: NightLevel) {
+export function illuminateLandmark(
+  material: T.MeshLambertMaterial,
+  level: NightLevel,
+  time: { value: number },
+) {
   material.onBeforeCompile = (shader) => {
     shader.uniforms.nightLevel = level
+    shader.uniforms.cityTime = time
     const varying = 'varying vec3 localPoint; varying vec3 localNormal;\n'
     shader.vertexShader =
       varying +
@@ -44,17 +59,46 @@ export function illuminateLandmark(material: T.MeshLambertMaterial, level: Night
       vec3 n=normalize(localNormal);
       vec2 grid=vec2(dot(localPoint.xz,vec2(-n.z,n.x)),localPoint.y)/vec2(3.2,3.8);
       float detail=1.-smoothstep(.32,1.,max(fwidth(grid.x),fwidth(grid.y)));
+      vec3 c=diffuseColor.rgb;
+      float vertical=1.-smoothstep(.15,.55,abs(n.y));
+      float seed=floor(dot(localPoint.xz,n.xz)*.5);
+      vec2 cell=fract(grid);
+      float frame=smoothstep(.404,.49,max(abs(cell.x-.5),abs(cell.y-.5)));
+      if(c.b>c.r*1.6 && c.b>.14 && vertical>.1){
+        // Reflect the sky in blue glazing. Individual panels pick up
+        // slightly different colours and low-angle specular highlights.
+        vec3 eye=normalize(vViewPosition)*mat3(viewMatrix);
+        float variation=lightSeed(floor(grid)+vec2(seed,7.));
+        vec3 ray=reflect(-eye,normalize(n+vec3(0.,(variation-.5)*.064,0.)));
+        float band=smoothstep(-.28,.22,ray.y+.09*sin(ray.x*7.+ray.z*2.));
+        vec3 glass=mix(c*.21,vec3(.39,.61,.76),band);
+        glass*=.65+.25*variation+.32*smoothstep(0.,120.,localPoint.y);
+        float dusk=1.-smoothstep(.0,.48,abs(nightLevel-.48));
+        glass=mix(glass,vec3(.9,.38,.16),dusk*band*.61);
+        #if NUM_DIR_LIGHTS > 0
+          vec3 light=directionalLights[0].direction*mat3(viewMatrix);
+          float spec=pow(max(0.,dot(ray,light)),86.);
+          totalEmissiveRadiance+=directionalLights[0].color*spec*.5;
+        #endif
+        diffuseColor.rgb=mix(glass,vec3(.28,.35,.37),frame*detail*.69);
+        totalEmissiveRadiance+=litWindows(grid,1.-frame,detail,seed);
+      }else if(c.r>.26 && c.g<.10 && c.b<.07 && vertical>.1){
+        vec2 brick=grid*vec2(4.,9.);
+        brick.x+=step(.5,fract(brick.y*.5))*.5;
+        float brickDetail=1.-smoothstep(.4,1.3,length(fwidth(grid*vec2(4.,9.))));
+        float grout=max(step(.94,fract(brick.x)),step(.86,fract(brick.y)));
+        diffuseColor.rgb*=.87+brickDetail*(.27*lightSeed(floor(brick))+.46*grout);
+      }
       if(nightLevel>0.){
-        vec3 c=diffuseColor.rgb;
-        float uplight=.21+.28*abs(n.z*.85+n.x*.52);
-        totalEmissiveRadiance+=nightLevel*uplight*c*vec3(1.,.79,.58);
-        if(c.b>c.r*1.65 && c.b>.22 && abs(n.y)<.45){
-          vec2 pane=abs(fract(grid)-.5);
-          float mask=1.-smoothstep(.32,.44,max(pane.x,pane.y));
-          totalEmissiveRadiance+=litWindows(grid,mask,detail,61.);
+        float uplight=.12+.19*abs(n.z*.85+n.x*.52);
+        float wash=pow(.5+.5*cos(grid.x*1.41),5.)*exp(-abs(localPoint.y-7.)*.063);
+        totalEmissiveRadiance+=nightLevel*(uplight+.85*wash)*c*vec3(1.,.72,.44);
+        if(c.r>.95 && c.g>.56 && c.g<.82 && c.b<.29)
+          totalEmissiveRadiance+=nightLevel*vec3(2.,1.22,.44);
+        if(localPoint.y>145. && c.r>c.g*4.){
+          float pulse=smoothstep(.78,.97,cos(cityTime*3.14));
+          totalEmissiveRadiance+=nightLevel*vec3(.75,.025,.009)*(.16+1.76*pulse);
         }
-        // Light the red and white mast segments and observation galleries.
-        if(localPoint.y>145. && c.r>c.g*4.)totalEmissiveRadiance+=nightLevel*vec3(.82,.025,.009);
         if(localPoint.y>145. && c.b<.12 && c.b>c.r*1.8)
           totalEmissiveRadiance+=nightLevel*vec3(.85,.46,.17);
       }
@@ -73,7 +117,20 @@ export const streetShader = `
   float dist=min(length(vec2(edges.x,bulbs.y)),length(vec2(bulbs.x,edges.y)));
   float asphalt=1.-smoothstep(.009,.051,abs(diffuseColor.r-diffuseColor.g)+abs(diffuseColor.b-diffuseColor.g));
   float visibility=1.-smoothstep(1650.,2370.,length(metres));
+  float pavement=visibility*asphalt*(1.-water);
+  float nearEdge=min(edges.x,edges.y);
+  float along=max(edges.x,edges.y);
+  float pixel=length(fwidth(street));
+  float width=clamp(pixel*.4,.04,.94);
+  float kerb=smoothstep(4.1-width,4.1+width,nearEdge);
+  float walk=kerb*(1.-smoothstep(6.6,7.5,nearEdge));
+  float lane=1.-smoothstep(.085-width,.135+width,nearEdge);
+  float stripe=step(.49,fract(along/8.))*smoothstep(5.,6.,along);
+  float paint=lane*stripe*min(1.,.165/width)*(1.-smoothstep(.65,2.,pixel));
+  float road=1.-kerb;
+  diffuseColor.rgb*=1.+pavement*(.42*walk-.39*road);
+  diffuseColor.rgb+=vec3(.52,.51,.46)*paint*pavement;
   float cone=.14*exp(-dist*.085)+1.55*exp(-dist*.65);
-  float aa=smoothstep(3.,16.,length(fwidth(street)));
-  totalEmissiveRadiance+=nightLevel*visibility*asphalt*vec3(1.,.48,.13)*mix(cone,.105,aa);
+  float aa=smoothstep(3.,16.,pixel);
+  totalEmissiveRadiance+=nightLevel*pavement*vec3(1.,.48,.13)*mix(cone,.105,aa);
 `

@@ -26,6 +26,7 @@ export function regionalCover(
   sample: (x: number, z: number) => number,
   extraShadows?: (stamp: (x: number, z: number, radius: number) => void) => void,
   level = { value: 0 },
+  time = { value: 0 },
 ) {
   if (data.length !== coverBytes) throw Error('Deutschland · Bodenbedeckung unvollständig')
   const root = new T.Group()
@@ -36,7 +37,7 @@ export function regionalCover(
   const broadleaf = new T.InstancedMesh(leafCrown.geometry, leafCrown.material, 16000)
   const pine = new T.InstancedMesh(firCrown.geometry, firCrown.material, 16000)
   const centre = new T.Vector2()
-  const facade = villageMaterial(level, centre)
+  const facade = villageMaterial(level, centre, time)
   const buildings = new T.InstancedMesh(house(), facade, 36 * 36 * 20)
   const churches = new T.InstancedMesh(house(true), facade, 160)
   const halls = new T.InstancedMesh(warehouse(), material, 36 * 36 * 4)

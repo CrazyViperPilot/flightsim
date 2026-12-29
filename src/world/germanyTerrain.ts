@@ -174,9 +174,10 @@ export async function germanyTerrain() {
       scenic.shadows(stamp)
     },
     level,
+    time,
   )
   const runways = runwayLayer(mesh)
-  const updateCity = cityscape(mesh, heights, nature, time, level)
+  const cities = cityscape(mesh, heights, nature, time, level)
   let cx = Infinity,
     cz = Infinity
   function update(
@@ -210,7 +211,7 @@ export async function germanyTerrain() {
     ships.update(x, z, seconds, simple)
     traffic.update(x, z, seconds, level.value > 0, simple)
     vegetation.update(x, z, simple)
-    const city = updateCity(x, z)
+    const city = cities.update(x, z)
     let target:
       { x: number; z: number; aim: number; width: number; label: string; view: string } | undefined =
       city ? { ...sites[city], label: city + ' · ' + sites[city].name, view: 'Stadtblick' } : undefined
@@ -269,6 +270,7 @@ export async function germanyTerrain() {
   return {
     mesh,
     update,
+    reflect: cities.reflect,
     setRain(wet: boolean) {
       wetness.value = Number(wet)
     },

@@ -18,6 +18,8 @@ Im **Tiefflug** startet **Demo** einen rund 79 Sekunden langen automatischen Flu
 
 [Aus dem Cockpit bei Tag](docs/images/germany-cockpit-day.jpg) · [Abendrot über Ramsau](docs/images/germany-cockpit-sunset.jpg) · [Tiefflug im Schwarzwald](docs/images/germany-black-forest.jpg) · [Tal bei Ramsau](docs/images/germany-alpine-valley.jpg)
 
+[Elbphilharmonie bei Abendrot](docs/images/germany-elbe-sunset.jpg) · [Elbe bei Nacht](docs/images/germany-elbe-night.jpg) · [Berliner Häuser im Tiefflug](docs/images/germany-berlin-facades.jpg)
+
 [Startkarte](docs/images/germany-map.jpg) · [Terminal München](docs/images/germany-terminal.jpg) · [Flughafen bei Nacht](docs/images/germany-airport-night.jpg) · [Landschaft im Vergleich](docs/images/germany-nature.jpg) · [Rheinbrücke bei Speyer](docs/images/germany-speyer.jpg) · [Zugspitze](docs/images/germany-alps.jpg) · [Bahn 08L in München](docs/images/germany-munich.jpg) · [Anflug auf Berlin](docs/images/germany.jpg) · [Stadtblick](docs/images/berlin.jpg) · [Alle 15 Stadtmodelle](docs/images/cities.jpg)
 
 Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutschlandflug](http://localhost:3000/?mission=germany). Wähle unter **Startort** ein Ziel oder klicke direkt in die Karte. Bestätige mit **Startort übernehmen** und wähle **Flug starten**. Standard ist der Anflug auf Berlin.
@@ -41,6 +43,8 @@ Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutsch
 - Bei **[Windpark · Fehmarn](docs/images/germany-wind.jpg)** und **[Nordsee · Borkum Riffgrund](docs/images/germany-offshore.jpg)** startest du 390 m über Grund. Wähle **Abendrot** für die roten Warnlichter an den Gondeln.
 - **[Burg auf Fehmarn](docs/images/germany-burg.jpg)** zeigt die kleinteiligen Wohnviertel mit Satteldächern, Hecken und Gartenbäumen. Im Hintergrund siehst du die Windräder der Insel.
 - Bei **[A5 · Bensheim](docs/images/germany-motorway.jpg)** startest du 340 m über Grund. Folge der Autobahn nach Norden. Bei Abendrot und Nacht erkennst du die Fahrtrichtung der Autos an den weißen Scheinwerfern und roten Rücklichtern.
+- Für die Spiegelung der Elbphilharmonie wähle **Startort → Hamburg** und **Einstellungen → Atmosphäre → Abendrot**. Drücke im Anflug **Z** für den Stadtblick. Besonders gut siehst du die Fenster und die Lichter der Promenade, wenn du flach über die Elbe fliegst. Die Nahaufnahmen oben zeigen die Spielszene aus einer frei gesetzten Kamera.
+- Mit **Ausgewogen** oder **Ultra** spiegeln sich Gebäude auf städtischen Gewässern bis etwa 6 km vom Stadtzentrum. Im Profil **Performance** und in VR bleiben Wellen, Himmel und Sonnenreflexe aktiv. Die Spiegelung verwendet pro Stadt eine gemeinsame Wasserhöhe. An geneigten Ufern kann sie deshalb leicht versetzt erscheinen.
 - Wähle **Einstellungen → Atmosphäre → Nacht** für beleuchtete Fenster, Straßen und Wahrzeichen. Starte zum Beispiel in **[Berlin](docs/images/germany-berlin-night.jpg)** und drücke **Z** für den Blick auf den Fernsehturm.
 - **[Regen · Deutschland](docs/images/germany-rain.jpg)** lässt sich in den Einstellungen mit jeder Tageszeit kombinieren. Die Sichtweite sinkt, die Straßen glänzen und tagsüber zieht Bewölkung auf. Oberhalb von 1.800 m über dem Meer lässt der Regen nach. Ab 2.750 m fliegst du über dem Regen. Die Flugphysik bleibt gleich.
 - Bei **[Rheinbrücke · Speyer](docs/images/germany-speyer-flight.jpg)** startest du 3,5 km südlich und 460 m westlich der Brücke in 360 m Höhe über Grund. Halte Kurs Nord, dann siehst du die Brücke rechts neben der F-16A.

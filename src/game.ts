@@ -743,11 +743,19 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
                     : missions[mission.id].goal
     }
     rain.update(s, tracking ? sight : camera, isXR() || prefs.quality === 'Performance', night)
-    renderer.render(scene, tracking ? sight : camera)
+    const viewCamera = tracking ? sight : camera
+    const reflection = germany?.reflect(renderer, scene, viewCamera, prefs.quality)
+    renderer.render(scene, viewCamera)
     frames++
     if (paused) return
     const info = renderer.info.render
-    const mark = recorder.sample(now, interval, s.time, info.calls, info.triangles)
+    const mark = recorder.sample(
+      now,
+      interval,
+      s.time,
+      info.calls + (reflection?.calls ?? 0),
+      info.triangles + (reflection?.triangles ?? 0),
+    )
     if (mark) {
       el('stats').textContent =
         status +

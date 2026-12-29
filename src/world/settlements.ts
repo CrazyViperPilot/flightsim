@@ -50,10 +50,11 @@ export function storage() {
   }
   return finish()
 }
-export function villageMaterial(level: NightLevel, centre: T.Vector2) {
+export function villageMaterial(level: NightLevel, centre: T.Vector2, time = { value: 0 }) {
   const mat = new T.MeshLambertMaterial({ vertexColors: true })
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.nightLevel = level
+    shader.uniforms.cityTime = time
     shader.uniforms.villageCentre = { value: centre }
     const varying = 'varying vec3 facade; varying float wall; varying float seed;\n'
     shader.vertexShader =
@@ -82,8 +83,13 @@ export function villageMaterial(level: NightLevel, centre: T.Vector2) {
       if(wall>.5 && facade.y>.6){
         vec2 cell=abs(fract(grid)-.5);
         float pane=1.-smoothstep(.18,.26,max(cell.x,cell.y));
+        float trim=1.-smoothstep(.27,.31,max(cell.x,cell.y));
+        float bar=1.-smoothstep(.01,.033,min(cell.x,cell.y));
         vec3 plaster=mix(vec3(.53,.241,.124),vec3(.92,.836,.68),smoothstep(.0,.68,fract(seed*.723)));
-        diffuseColor.rgb=mix(plaster,vec3(.07,.1,.13),mix(.17,pane,detail));
+        vec3 frame=mix(plaster,vec3(.83,.78,.62),trim*detail);
+        vec3 glass=mix(vec3(.032,.068,.096),vec3(.2,.2,.17),bar*detail);
+        diffuseColor.rgb=mix(frame,glass,mix(.17,pane,detail));
+        diffuseColor.rgb*=.73+.27*smoothstep(.6,3.,facade.y);
         totalEmissiveRadiance+=litWindows(grid,pane,detail,seed);
       }
     `,

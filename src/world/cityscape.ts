@@ -1,9 +1,13 @@
+import { blockGeometry, blockMaterial } from './districtBlocks'
+import { foliage } from './foliage'
+import { cityReflection, skylineLayer } from './reflection'
+import type { Quality } from '../contracts'
 import * as T from 'three'
 import { sites, cityNames, type City, nearbyCity } from './citySites'
 import { elevation, spacing } from './germany'
 import { hash } from './height'
 import waterShader from './water.glsl?raw'
-import { illuminateLandmark, windowShader, streetShader, type NightLevel } from './cityLighting'
+import { illuminateLandmark, streetShader, type NightLevel } from './cityLighting'
 import { landmark } from './landmarks'
 
 const water = '#28657b',
@@ -259,6 +263,7 @@ function neighbourhood(
   ground: (x: number, z: number) => number,
   clear: T.Box3[],
   level: NightLevel,
+  time: { value: number },
 ) {
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 1024
@@ -278,44 +283,8 @@ function neighbourhood(
     for (let channel = 0; channel < 3; channel++) pixels.data[i + channel] += grain
   }
   g.putImageData(pixels, 0, 0)
-  const geo = new T.BoxGeometry()
-  const mat = new T.MeshLambertMaterial()
-  mat.onBeforeCompile = (shader) => {
-    shader.uniforms.nightLevel = level
-    shader.vertexShader =
-      'varying vec3 block; varying vec3 face; varying float blockSeed;\n' +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
-     #include <begin_vertex>
-     block = (position + .5) * vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
-     face = normal;
-     blockSeed=floor(instanceMatrix[3].x*2.+instanceMatrix[3].z);
-   `,
-      )
-    shader.fragmentShader =
-      'varying vec3 block; varying vec3 face; varying float blockSeed;\n' +
-      windowShader +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-     #include <color_fragment>
-     vec2 grid=vec2(block.x*abs(face.z)+block.z*abs(face.x),block.y)/vec2(4.,3.7);
-     float fade=1.-smoothstep(.2,.8,max(fwidth(grid.x),fwidth(grid.y)));
-     if(face.y<.5){
-       vec2 cell=abs(fract(grid)-.5);
-       float windowMask=1.-smoothstep(.27,.34,max(cell.x,cell.y));
-       if(nightLevel>0.)totalEmissiveRadiance+=litWindows(grid,windowMask,fade,blockSeed);
-       diffuseColor.rgb=mix(vec3(.69,.62,.51),vec3(.09,.15,.19),mix(.38,windowMask,fade));
-       diffuseColor.rgb*=smoothstep(-2.,14.,block.y)*.65+.35;
-     } else {
-       vec2 edge=min(vUv,1.-vUv);
-       diffuseColor.rgb*=.78+.22*smoothstep(.02,.07,min(edge.x,edge.y));
-     }
-   `,
-      )
-  }
-  mat.defines = { USE_UV: '' }
+  const geo = blockGeometry()
+  const mat = blockMaterial(level, time)
   const blocks = new T.InstancedMesh(geo, mat, 41 * 41 * 4)
   const pose = new T.Object3D(),
     color = new T.Color()
@@ -376,19 +345,16 @@ function neighbourhood(
       g.restore()
     }
   blocks.count = count
-  // The park and street trees share a low-poly crown. Project the outlines
+  // The park and street trees share a layered crown. Project the outlines
   // of the main buildings on the map in the direction of the daytime sun.
-  const trees = new T.InstancedMesh(
-    new T.IcosahedronGeometry(1, 0),
-    new T.MeshLambertMaterial({ flatShading: true }),
-    4500,
-  )
+  const canopy = foliage(false, 1.1, 0)
+  const trees = new T.InstancedMesh(canopy.geometry, canopy.material, 4500)
   let planted = 0
   const plant = (x: number, z: number) => {
     if (planted === 4500) return
     const h = 7 + hash(x, z) * 8
     pose.position.set(x, ground(x, z) + h * 0.47, z)
-    pose.scale.set(h * 0.47, h * 0.59, h * 0.47)
+    pose.scale.set(h * 0.47, h, h * 0.47)
     pose.rotation.y = h
     pose.updateMatrix()
     trees.setMatrixAt(planted, pose.matrix)
@@ -410,7 +376,11 @@ function neighbourhood(
       const x = (i * cos - j * sin) * 115,
         z = (i * sin + j * cos) * 115
       if (!free(x, z) || Math.hypot(x, z) < 130) continue
-      for (let k = -2; k <= 2; k++) plant(x + cos * k * 20 - sin * 51, z + sin * k * 20 + cos * 51)
+      for (let k = -2; k <= 2; k++) {
+        const tx = x + cos * k * 20 - sin * 51,
+          tz = z + sin * k * 20 + cos * 51
+        if (free(tx, tz)) plant(tx, tz)
+      }
     }
   trees.count = planted
   g.fillStyle = '#1b223769'
@@ -428,6 +398,20 @@ function neighbourhood(
     g.closePath()
   }
   g.fill()
+  // Restore the original water colours under projected shadows so a dark
+  // reflection cannot split a harbour into strips of apparent pavement.
+  const waterBounds = new T.Box3()
+  const point = new T.Vector3()
+  const shaded = g.getImageData(0, 0, 1024, 1024)
+  for (let i = 0; i < mask.length; i += 4) {
+    if (mask[i + 2] - mask[i + 1] < 18) continue
+    const pixel = i / 4
+    waterBounds.expandByPoint(
+      point.set((pixel % 1024) * 5 - extent, 0, Math.floor(pixel / 1024) * 5 - extent),
+    )
+    for (let k = 0; k < 3; k++) shaded.data[i + k] = pixels.data[i + k]
+  }
+  g.putImageData(shaded, 0, 0)
   const edge = g.createRadialGradient(0, 0, 1800, 0, 0, extent)
   edge.addColorStop(0, 'black')
   edge.addColorStop(1, 'transparent')
@@ -437,7 +421,7 @@ function neighbourhood(
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 4
-  return { blocks, texture, trees }
+  return { blocks, texture, trees, waterBounds }
 }
 
 function build(
@@ -446,15 +430,17 @@ function build(
   nature: T.Texture,
   time: { value: number },
   level: NightLevel,
+  reflection: ReturnType<typeof cityReflection>,
 ) {
   const site = sites[city],
     group = new T.Group()
   const ground = (x: number, z: number) => elevation(heights, site.x + x, site.z + z)
   const { mesh: feature, footprints } = landmark(city)
-  illuminateLandmark(feature.material, level)
+  illuminateLandmark(feature.material, level, time)
   feature.position.y = ground(0, 0)
-  const { blocks, texture, trees } = neighbourhood(city, ground, footprints, level)
+  const { blocks, texture, trees, waterBounds } = neighbourhood(city, ground, footprints, level, time)
   group.add(feature, blocks, trees)
+  const skylineStrength = { value: 0 }
   // Same grid origin, diagonal and heights as the main terrain. Offset in
   // depth only, so the transparent city fringe merges with the coarse map.
   const geo = new T.PlaneGeometry(6000, 6000, 6000 / spacing, 6000 / spacing)
@@ -479,12 +465,21 @@ function build(
   // Align their waves with the country shader, including at the faded edges.
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.nightLevel = level
+    Object.assign(shader.uniforms, reflection.uniforms, { skylineStrength })
+    shader.vertexShader =
+      'uniform mat4 skylineProjection; varying vec4 skylineUV;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+      skylineUV=skylineProjection*vec4(position.x,0.,position.z,1.);
+    `,
+      )
     shader.uniforms.streetAxis = { value: new T.Vector2(Math.cos(site.angle), Math.sin(site.angle)) }
     shader.uniforms.natureMap = { value: nature }
     shader.uniforms.flowTime = time
     shader.uniforms.cityOrigin = { value: new T.Vector2(400 + site.x / 1000, 512 - site.z / 1000) }
     shader.fragmentShader =
-      'uniform sampler2D natureMap; uniform float flowTime, nightLevel; uniform vec2 streetAxis; uniform vec2 cityOrigin;\n' +
+      '#define CITY_WATER\nuniform sampler2D skylineMap; uniform float skylineStrength; varying vec4 skylineUV;\nuniform sampler2D natureMap; uniform float flowTime, nightLevel; uniform vec2 streetAxis; uniform vec2 cityOrigin;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -499,7 +494,13 @@ function build(
       )
   }
   group.add(new T.Mesh(geo, mat))
-  return group
+  return {
+    group,
+    waterBounds,
+    skylineStrength,
+    silhouettes: [feature, blocks],
+    elevation: feature.position.y,
+  }
 }
 
 export function cityscape(
@@ -509,10 +510,20 @@ export function cityscape(
   time: { value: number },
   level: NightLevel,
 ) {
-  const active = new Map<City, T.Group>()
-  return (x: number, z: number) => {
-    const nearest = nearbyCity(x, z)
-    for (const [city, group] of active) {
+  const active = new Map<City, ReturnType<typeof build>>()
+  const reflection = cityReflection()
+  let nearest: City | undefined
+  function reflect(
+    renderer: T.WebGLRenderer,
+    scene: T.Scene,
+    view: T.PerspectiveCamera,
+    quality: Quality,
+  ) {
+    return reflection.draw(renderer, scene, view, quality, nearest && active.get(nearest))
+  }
+  function update(x: number, z: number) {
+    nearest = nearbyCity(x, z)
+    for (const [city, { group }] of active) {
       if (Math.hypot(sites[city].x - x, sites[city].z - z) < 17500) continue
       group.removeFromParent()
       group.traverse((o) => {
@@ -527,15 +538,20 @@ export function cityscape(
     }
     for (const city of cityNames) {
       const site = sites[city]
-      let group = active.get(city)
-      if (!group) {
+      let district = active.get(city)
+      if (!district) {
         if (Math.hypot(site.x - x, site.z - z) > 16000) continue
-        group = build(city, heights, nature, time, level)
-        active.set(city, group)
-        parent.add(group)
+        district = build(city, heights, nature, time, level, reflection)
+        active.set(city, district)
+        parent.add(district.group)
       }
-      group.position.set(site.x - x - parent.position.x, 0, site.z - z - parent.position.z)
+      for (const mesh of district.silhouettes) {
+        if (city === nearest) mesh.layers.enable(skylineLayer)
+        else mesh.layers.disable(skylineLayer)
+      }
+      district.group.position.set(site.x - x - parent.position.x, 0, site.z - z - parent.position.z)
     }
     return nearest
   }
+  return { update, reflect }
 }

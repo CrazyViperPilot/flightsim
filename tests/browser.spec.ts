@@ -270,6 +270,10 @@ test('Alpenflug starten, spulen und zur Dorfansicht wechseln', async ({ page }) 
 })
 
 test('Deutschland: Startort wählen, fliegen und ins Tal zurückkehren', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
   await page.goto('./?mission=germany')
   await page.locator('#pick').click()
   await page.locator('#atlas').click({ position: { x: 1, y: 1 } })
@@ -315,6 +319,7 @@ test('Deutschland: Startort wählen, fliegen und ins Tal zurückkehren', async (
   await expect(page.locator('#goal')).toContainText('Freier Flug')
   await expect(page.locator('#mapToggle')).toBeHidden()
   await expect(page.locator('#cityView')).toBeHidden()
+  expect(errors).toEqual([])
 })
 
 for (const [destination, view] of [

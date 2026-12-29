@@ -111,6 +111,28 @@ export function landmark(city: City) {
     case 'Hamburg':
       box(0, -9, 0, 118, 46, 80, brick)
       box(0, 37, 0, 120, 5, 82, slate)
+      // Promenade and a continuous, recessed band of plaza windows.
+      box(0, -6, 0, 139, 8, 105, 0x806f60)
+      box(0, 2, 0, 140, 0.9, 106, 0xc0ad96)
+      box(0, 37.7, 0, 121, 3.8, 83, 0x285678)
+      for (const k of [-1, 1]) {
+        for (let i = -6; i <= 6; i++) {
+          const x = i * 9
+          box(x, 28, k * 40.3, 5.1, 2.1, 1, 0x314e67)
+          box(x, 38, k * 41.7, 0.48, 4, 0.46, steel)
+          box(x, 35.8, k * 40.4, 6, 0.45, 0.6, 0xffd173)
+        }
+        for (let i = -3; i <= 3; i++) {
+          box(k * 59.1, 6, i * 10, 1, 21, 4, 0x613532)
+          box(k * 59.3, 28, i * 10, 1, 2.1, 5, 0x314e67)
+        }
+        for (let i = -5; i <= 5; i++) {
+          drum(i * 12, 2.9, k * 50, 0.21, 0.17, 4.7, slate, 6)
+          drum(i * 12, 7.6, k * 50, 0.49, 0.58, 0.85, 0xffd173, 8)
+        }
+        box(0, 3.7, k * 52, 137, 0.16, 0.16, steel)
+        for (let i = -17; i <= 17; i++) box(i * 4, 2.9, k * 52, 0.12, 0.92, 0.12, steel)
+      }
       // Glass sails with an asymmetric, scalloped white roofline.
       {
         const crest = (x: number, z: number) => {
