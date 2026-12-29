@@ -2,7 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { halfWidth, halfDepth, elevation } from './germany'
 import { cityNames, sites } from './citySites'
-import { house, villageMaterial } from './settlements'
+import { house, villageMaterial, warehouse, storage } from './settlements'
 import { hash, noise } from './height'
 
 // A byte covers four adjacent 250 m cells, from west to east. The local
@@ -61,7 +61,9 @@ export function regionalCover(
   const facade = villageMaterial(level, centre)
   const buildings = new T.InstancedMesh(house(), facade, 36 * 36 * 20)
   const churches = new T.InstancedMesh(house(true), facade, 160)
-  const meshes = [broadleaf, pine, buildings, churches]
+  const halls = new T.InstancedMesh(warehouse(), material, 36 * 36 * 4)
+  const tanks = new T.InstancedMesh(storage(), material, 36 * 36 * 4)
+  const meshes = [broadleaf, pine, buildings, churches, halls, tanks]
   root.add(...meshes)
   const pose = new T.Object3D(),
     color = new T.Color()
@@ -131,6 +133,33 @@ export function regionalCover(
         if (dist > 4500 || near.some((k) => Math.hypot(sites[k].x - wx, sites[k].z - wz) < 2440))
           continue
         if (landClass(data, wx, wz) === 2) {
+          // Keep the whole footprint away from roads, water and landmarks.
+          for (let k = 0; k < 4; k++) {
+            const px = wx + (k % 2 ? 62 : -62),
+              pz = wz + (k < 2 ? 60 : -60)
+            if (sample(px, pz) !== 5) continue
+            const base = elevation(heights, px, pz)
+            let clear = true
+            for (const dx of [-50, 0, 50])
+              for (const dz of [-50, 0, 50]) {
+                if (
+                  sample(px + dx, pz + dz) !== 5 ||
+                  Math.abs(elevation(heights, px + dx, pz + dz) - base) > 5
+                )
+                  clear = false
+              }
+            if (!clear) continue
+            const tint = hash(px, pz)
+            if (tint < 0.14) continue
+            const mesh = tint < 0.34 ? tanks : halls
+            pose.position.set(px - cx, base, pz - cz)
+            pose.rotation.y = (hash(wx, wz) - 0.5) * 0.24 + (hash(wx + 99, wz) < 0.33 ? Math.PI / 2 : 0)
+            pose.scale.set(0.85 + 0.29 * tint, 0.75 + hash(px + 11, pz) * 0.62, 1)
+            pose.updateMatrix()
+            mesh.setMatrixAt(mesh.count, pose.matrix)
+            mesh.setColorAt(mesh.count++, color.setRGB(0.62 + 0.38 * tint, 0.71 + 0.29 * tint, 0.85))
+            shadow(px + 9, pz + 9, 48)
+          }
           // Four rows flanking two village streets, in the same 250 m
           // cells as the gardens in the terrain shader. Keep alternate
           // sites at a distance, always retaining the local steeple.
@@ -199,7 +228,7 @@ export function regionalCover(
           const px = wx + (hash(wx + k, wz) - 0.5) * cell,
             pz = wz + (hash(wx, wz + k + 8) - 0.5) * cell
           const kind = sample(px, pz)
-          if (kind === 0 || kind === 4) continue
+          if (kind === 0 || kind >= 4) continue
           const tint = hash(wx - k - 7, wz + 137)
           // Small groups of trees along meadow edges, leaving open grassland.
           if (kind === 1 && (tint < 0.78 || noise(px / 95, pz / 95) < 0.72)) continue

@@ -1,3 +1,5 @@
+import { scenicLayer } from './scenicLayer'
+import type { Scenic } from './scenicSites'
 import * as T from 'three'
 import { elevation, halfDepth, halfWidth, spacing, decodeHeight, trainApproach } from './germany'
 import { railway } from './railway'
@@ -13,6 +15,7 @@ import { runwayLayer } from './runwayLayer'
 import { cityscape } from './cityscape'
 import { regionalCover } from './regionalCover'
 import { countryside, extent } from './countryside'
+import coastShader from './coast.glsl?raw'
 import waterShader from './water.glsl?raw'
 import landscapeShader from './countryside.glsl?raw'
 import { hash, noise } from './height'
@@ -82,6 +85,7 @@ export async function germanyTerrain() {
       detailMap: { value: detail },
       natureMap: { value: nature },
       cropMap: { value: crops },
+      coastMap: { value: land.coastMap },
       rasterMap: { value: land.map },
       rasterOrigin: { value: land.origin },
       rasterWidth: { value: extent / 1000 },
@@ -100,11 +104,11 @@ export async function germanyTerrain() {
       )
     shader.fragmentShader =
       varying +
-      'uniform sampler2D detailMap, natureMap, cropMap, rasterMap, shadowTile;\n' +
+      'uniform sampler2D detailMap, natureMap, cropMap, rasterMap, coastMap, shadowTile;\n' +
       'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth, flowTime, nightLevel,wetness;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
-        landscapeShader + waterShader + '\ndiffuseColor.rgb *= 1. - canopyShade*.79;\n',
+        landscapeShader + waterShader + coastShader + '\ndiffuseColor.rgb *= 1. - canopyShade*.79;\n',
       )
   }
   // Re-centre a small grid in whole km increments. UVs stay fixed to the country.
@@ -116,21 +120,28 @@ export async function germanyTerrain() {
   const ships = shipping(mesh, heights, rivers, land.waterAt, bridges.blocked)
   const wind = windFarms(mesh, new Uint8Array(cover), heights)
   const forts = castleLayer(mesh, heights, level)
+  const scenic = scenicLayer(mesh, heights, level)
   const trains = railway(mesh, heights, bridges.railwayDeck, land.paved)
-  const power = powerLines(mesh, grid, heights, (x, z) => land.open(x, z) && !forts.blocked(x, z))
+  const power = powerLines(
+    mesh,
+    grid,
+    heights,
+    (x, z) => land.open(x, z) && !forts.blocked(x, z) && !scenic.blocked(x, z),
+  )
   const vegetation = regionalCover(
     mesh,
     new Uint8Array(cover),
     heights,
     (x, z) => {
       const kind = land.sample(x, z)
-      return kind && (bridges.blocked(x, z) || forts.blocked(x, z)) ? 0 : kind
+      return kind && (bridges.blocked(x, z) || forts.blocked(x, z) || scenic.blocked(x, z)) ? 0 : kind
     },
     (stamp) => {
       bridges.shadows(stamp)
       wind.shadows(stamp)
       power.shadows(stamp)
       forts.shadows(stamp)
+      scenic.shadows(stamp)
     },
     level,
   )
@@ -140,7 +151,14 @@ export async function germanyTerrain() {
     uv = geo.attributes.uv
   let cx = Infinity,
     cz = Infinity
-  function update(x: number, z: number, seconds = 0, simple = false, followTrain = false) {
+  function update(
+    x: number,
+    z: number,
+    seconds = 0,
+    simple = false,
+    followTrain = false,
+    selected?: Scenic,
+  ) {
     time.value = seconds
     const east = Math.round(x / 4000) * 4000,
       south = Math.round(z / 4000) * 4000
@@ -151,6 +169,7 @@ export async function germanyTerrain() {
       bridges.refresh(land.spans, east, south)
       wind.refresh(east, south)
       forts.refresh(east, south)
+      scenic.refresh(east, south)
       trains.refresh(land.rails, east, south)
       power.refresh(east, south)
       ships.refresh(east, south)
@@ -173,6 +192,14 @@ export async function germanyTerrain() {
       if (distance < 12000 && (!target || distance < Math.hypot(target.x - x, target.z - z)))
         target = { ...site, label: name, view: 'Burgblick' }
     }
+    const feature = scenic.update(x, z, seconds, selected)
+    if (
+      feature &&
+      (feature.label === selected ||
+        !target ||
+        Math.hypot(feature.x - x, feature.z - z) < Math.hypot(target.x - x, target.z - z))
+    )
+      target = feature
     if (train && followTrain)
       target = {
         x: train.x,

@@ -1,3 +1,4 @@
+import { scenery, scenicNames, approachScenic, type Scenic } from './world/scenicSites'
 import './ui/style.css'
 import {
   createElement,
@@ -179,7 +180,10 @@ el('pick').onclick = () => {
   const heritage = document.createElement('optgroup')
   heritage.label = 'Burgen und Schlösser'
   for (const name of castleNames) heritage.append(new Option(name, name))
-  select.append(featured, heritage, nature, fields, other)
+  const maritime = document.createElement('optgroup')
+  maritime.label = 'Häfen, Leuchttürme und Industrie'
+  for (const name of scenicNames) maritime.append(new Option(name, name))
+  select.append(featured, heritage, maritime, nature, fields, other)
   const apron = el('apron') as HTMLInputElement
   let point = departure
   apron.onchange = () => {
@@ -198,13 +202,15 @@ el('pick').onclick = () => {
           ? 'Bahn ' + airports[p.airport].strips[0].low + ' · W für Schub · ab 150 kt mit ↓ abheben.'
           : p.city
             ? sites[p.city].name + ' · 6 km Anflug · Z für Stadtblick.'
-            : name in castles
-              ? '5 km Anflug · ' + p.heightAGL + ' m über Grund · Z für Burgblick.'
-              : name in landscapes
-                ? landscapeHint(name)
-                : name
-                  ? '9 km Anflug von Süden.'
-                  : 'Freier Startpunkt.'
+            : p.scenic
+              ? '5 km Anflug · ' + p.heightAGL + ' m über Grund · Z für ' + scenery[p.scenic].view + '.'
+              : name in castles
+                ? '5 km Anflug · ' + p.heightAGL + ' m über Grund · Z für Burgblick.'
+                : name in landscapes
+                  ? landscapeHint(name)
+                  : name
+                    ? '9 km Anflug von Süden.'
+                    : 'Freier Startpunkt.'
     select.value = name
     Object.assign(el('pin').style, mapPercent(p))
     el('confirm').removeAttribute('disabled')
@@ -234,6 +240,7 @@ el('pick').onclick = () => {
     const field = airportCodes.find((key) => key === select.value)
     const name = select.value
     if (field) place(depart(field, apron.checked), name)
+    else if (name in scenery) place(approachScenic(name as Scenic), name)
     else if (name in castles) place(approachCastle(name as Castle), name)
     else if (name in landscapes) place(approachLandscape(name), name)
     else place(approachCity(name as keyof typeof cities), name)

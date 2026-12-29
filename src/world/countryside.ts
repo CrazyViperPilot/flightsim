@@ -1,3 +1,4 @@
+import { paintBerths } from './scenicSites'
 import * as T from 'three'
 import { halfDepth, halfWidth } from './germany'
 import { crossings, roadLine, type Crossing } from './crossings'
@@ -11,7 +12,7 @@ const bin = 16000
 export const extent = 25000
 const resolution = 2000,
   metres = extent / resolution
-const widths = [0, 0, 0, 0, 0, 13, 19, 34, 13, 24, 55, 110, 230, 0, 0, 12]
+const widths = [0, 0, 0, 0, 0, 13, 19, 34, 13, 24, 55, 110, 230, 0, 0, 12, 0, 0, 0, 0]
 type Path = { kind: number; points: Uint16Array; order: number }
 export function pathIndex(buffer: ArrayBuffer) {
   if (!buffer.byteLength || buffer.byteLength % 2)
@@ -51,7 +52,8 @@ export function pathIndex(buffer: ArrayBuffer) {
       for (let z = Math.floor((south - radius) / bin); z <= Math.floor((south + radius) / bin); z++)
         for (const path of cells.get(z * 128 + x) ?? []) paths.add(path)
     // Transport grounds (14) and rails (15) are painted before roads.
-    const layer = (path: Path) => (path.kind === 14 ? 4.5 : path.kind === 15 ? 4.75 : path.kind)
+    const layer = (path: Path) =>
+      path.kind === 19 ? 4.25 : path.kind === 14 ? 4.5 : path.kind === 15 ? 4.75 : path.kind
     return Array.from(paths).sort((a, b) => layer(a) - layer(b) || a.order - b.order)
   }
 }
@@ -94,6 +96,11 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
   const nearby = pathIndex(buffer)
   const g = canvas(resolution),
     base = canvas(extent / 250)
+  // One texel per 25 m. Additive channels keep intertidal flats even where
+  // they overlap open sea. Only redraw when crossing a coastal tile.
+  const coast = canvas(resolution / 2)
+  const coastMap = new T.CanvasTexture(coast.canvas)
+  let coastal = false
   const map = new T.CanvasTexture(g.canvas)
   map.anisotropy = 4
   const centre = new T.Vector2()
@@ -111,6 +118,7 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     const k = pixelIndex(x, z)
     if (k < 0 || pixels[k + 2] > 24) return 0
     if (Math.abs(pixels[k + 1] - 210) < 8 && pixels[k] < 8) return 0 // reserved transport grounds
+    if (pixels[k] === 125 && pixels[k + 1] === 106) return 5 // industrial lot
     if (pixels[k] === 219 && pixels[k + 1] === 46) return 1
     if (pixels[k + 1] > 130) return pixels[k] > 175 ? 4 : 1
     return pixels[k] > 200 ? 2 : pixels[k] > 115 ? 3 : 0
@@ -153,16 +161,33 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     g.setTransform(1 / metres, 0, 0, 1 / metres, -left / metres, -top / metres)
     g.lineJoin = g.lineCap = 'round'
     const fills = ['#000', '#00ff00', '#ff0000', '#980000', '#ffff00']
-    const water: { shape: Path2D; width: number }[] = []
+    const water: { shape: Path2D; width: number; sea?: boolean }[] = []
     const paths = nearby(east, south)
+    const drawCoast = paths.some(({ kind }) => kind >= 16 && kind <= 18)
+    if (drawCoast || coastal) {
+      coast.resetTransform()
+      coast.clearRect(0, 0, resolution / 2, resolution / 2)
+      coast.globalCompositeOperation = 'lighter'
+      coast.setTransform(0.5 / metres, 0, 0, 0.5 / metres, -left / (2 * metres), -top / (2 * metres))
+      coastMap.needsUpdate = true
+    }
+    coastal = drawCoast
     for (const { kind, points } of paths) {
       const shape = new Path2D()
-      if (kind === 13) {
+      if (kind === 13 || (kind >= 16 && kind <= 18)) {
         shoreline(shape, points)
-        water.push({ shape, width: 0 })
+        if (kind >= 16) {
+          coast.fillStyle = kind === 16 ? '#f00' : kind === 17 ? '#0f0' : '#00f'
+          coast.fill(shape, 'evenodd')
+          if (kind === 17) {
+            g.fillStyle = '#000'
+            g.fill(shape, 'evenodd')
+          }
+        }
+        if (kind <= 16) water.push({ shape, width: 0, sea: kind === 16 })
         continue
       }
-      const polygon = kind <= 4 || kind === 14
+      const polygon = kind <= 4 || kind === 14 || kind === 19
       for (let i = 0; i < points.length; i += 2) {
         const x = points[i] * 16 - halfWidth,
           z = points[i + 1] * 16 - halfDepth
@@ -181,7 +206,7 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
         else shape.lineTo(x, z)
       }
       if (polygon) {
-        g.fillStyle = kind === 14 ? '#00d200' : fills[kind]
+        g.fillStyle = kind === 14 ? '#00d200' : kind === 19 ? '#7d6a00' : fills[kind]
         g.fill(shape, 'evenodd')
       } else if (kind <= 7 || kind === 15) {
         g.strokeStyle = '#fff'
@@ -199,7 +224,10 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
       ['#0000ff', 0],
     ] as const) {
       g.strokeStyle = g.fillStyle = color
-      for (const { shape, width } of water) {
+      for (const { shape, width, sea } of water) {
+        // The ocean shelf has its own sand and spray. Suppress the red
+        // riparian scrub stroke that otherwise seeds trees in the surf.
+        if (padding === 78) g.strokeStyle = sea ? '#000' : color
         if (!width && !padding) g.fill(shape, 'evenodd')
         else {
           g.lineWidth = width + (width && width < 50 ? padding * 0.36 : padding)
@@ -207,6 +235,7 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
         }
       }
     }
+    paintBerths(g, east, south)
     // Keep tree crowns and ripples clear of the flattened runway approaches.
     g.strokeStyle = '#00d200'
     for (const code of airportCodes) {
@@ -242,5 +271,5 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     }
     map.needsUpdate = true
   }
-  return { map, origin, update, sample, spans, roads, rails, paved, open, waterAt }
+  return { map, coastMap, origin, update, sample, spans, roads, rails, paved, open, waterAt }
 }

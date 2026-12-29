@@ -566,6 +566,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       s.time,
       isXR() || prefs.quality === 'Performance',
       startPoint.train,
+      startPoint.scenic,
     )
     if (germany) germany.mesh.position.y = -s.y
     const parked = s.grounded && s.speed < 0.5 && input.throttle <= 0.01 && replayStart < 0

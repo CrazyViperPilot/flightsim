@@ -1,3 +1,4 @@
+import type { Scenic } from './scenicSites'
 import { sites, type City } from './citySites'
 import type { AirportCode } from './airports'
 import cities from './cities.json'
@@ -6,6 +7,7 @@ export type Position = { x: number; z: number }
 export type Departure = Position & {
   city?: City
   train?: boolean
+  scenic?: Scenic
   airport?: AirportCode
   apron?: boolean
   heading?: number

@@ -57,6 +57,12 @@ Beim ersten Deutschlandstart lädt `germanyTerrain.ts` die Farbtextur, die Landn
 
 `regionalCover.ts` platziert Gebäude und Bäume anhand der Flächen und ihrer Weltkoordinaten. Je nach Entfernung nimmt die Zahl der dargestellten Baumkronen ab. Die Profile für WebXR und Performance verwenden eine kleinere Auswahl aus derselben Folge. Eine lokale Textur für die Kronenschatten folgt den Bäumen.
 
+### Küsten, Häfen und Industrie
+
+`paths.bin` trennt Meer (16), Watt (17), Küstenland im Norden (18) und Industrie (19). `countryside.ts` zeichnet die drei Küstenklassen additiv in die RGB-Kanäle einer lokalen Textur mit 25 m pro Pixel. `coast.glsl` nutzt eine gröbere Mipmap-Stufe der Meeresmaske, um Schaumkämme auf die Küste zulaufen zu lassen. Der 4-km-Versatz der Geländekachel entspricht 160 Pixeln und bleibt bis zur fünften Mipmap-Stufe am Raster ausgerichtet. Industriestandorte liegen über dem Siedlungsgrund und unter den Verkehrsflächen. `regionalCover.ts` prüft Platz und Höhenunterschiede an neun Punkten je Hallen- oder Tankstandort.
+
+`scenicSites.ts` enthält die geschätzten Standorte, Anflugrichtungen, Liegeplätze und Kameraausschnitte. `scenicModels.ts` baut die Modelle in lokalen Metern, bei den Häfen zeigt +Z vom Kai zum Schiff. `scenicLayer.ts` hält das ausgewählte Ziel bis 10,5 km im Fernglas, auch wenn ein Stadtzentrum näher liegt. Bei einem freien Überflug beträgt die Reichweite für diese Ziele 5,4 km. Lichtkegel und die 78 Partikel in `coolingSteam.ts` folgen der Simulationszeit.
+
 ### Bahnstrecken und Freileitungen
 
 `routeSections.ts` unterteilt Bahn- und Autobahnkurven in Abschnitte von höchstens 24 m. Die Entfernung ab Linienanfang bleibt beim Wechsel des Kartenausschnitts erhalten. `railway.ts` zeichnet zwei Gleise mit Schwellen, unterbricht das Gleisbett an fehlenden Querungen und übernimmt das Höhenprofil der 12 m breiten Bahnbrücken. Jeder Wagen folgt über zwei Abtastpunkte dem Gleis. Die Fahrtrichtung bestimmt das Gleis, die Simulationszeit den Ort. Beim Start an der Bergstraße folgt die Kamera auf Wunsch dem dritten Wagen des südwärts fahrenden Zugs.

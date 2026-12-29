@@ -12,7 +12,8 @@ def write_paths(out, features):
     # 16 metres from the NW corner of the national map. Order is paint order.
     land = {'gruenland': 1, 'gruenanlage': 1, 'heide': 1, 'wein': 1, 'obst': 1,
             'laubwald': 2, 'mischwald': 2, 'gebuesch': 2, 'nadelwald': 3,
-            'siedlung': 4, 'stadtkern': 4, 'industrie': 4, 'verkehr': 14}
+            'siedlung': 4, 'stadtkern': 4, 'industrie': 19, 'verkehr': 14,
+            'watt': 17, 'kueste': 18}
     layers = [
         ('bodennutzung-fein', lambda p: land.get(p['art'])),
         ('bahn', lambda p: 15), ('landesstrassen', lambda p: 5),
@@ -20,17 +21,23 @@ def write_paths(out, features):
         ('fluesse-klein', lambda p: 8 if p['klasse'] == 4 else 9),
         ('fluesse', lambda p: 10 if p['klasse'] == 2 else
          12 if p['name'] in ('Rhein', 'Elbe') else 11),
-        ('seen', lambda p: 13), ('gewaesser', lambda p: 13),
+        ('seen', lambda p: 13), ('gewaesser', lambda p: 16 if p['art'] == 'meer' else 13),
     ]
+    # Append coastal land classes so offsets used to seed rail/road traffic stay stable.
+    coast = []
     with (out / 'paths.bin').open('wb') as stream:
         for name, category in layers:
             for props, path in features('de-' + name + '.geojson', include_holes=True):
                 kind = category(props)
-                if not kind:
+                if not kind or (kind == 18 and min(y for x, y in path) > 280):
                     continue
                 points = np.rint(np.asarray(path) * 62.5).clip(0, 65535).astype('<u2')
-                stream.write(struct.pack('<HH', kind, len(points)))
-                stream.write(points.tobytes())
+                record = struct.pack('<HH', kind, len(points)) + points.tobytes()
+                if kind in (17, 18):
+                    coast.append(record)
+                else:
+                    stream.write(record)
+        stream.writelines(coast)
 
 
 def texture(size, rng):

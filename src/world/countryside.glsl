@@ -55,6 +55,10 @@ gardens=mix(gardens,vec3(.041,.096,.027),hedge*.79*smoothstep(-.23,.08,macro.g+d
 gardens=mix(gardens,vec3(.36,.3,.22),path);
 vec3 village=mix(gardens,vec3(.169,.166,.151),lane);
 surface=mix(surface,mix(village,vec3(.29,.25,.19)*(1.+grain.g),smoothstep(2450.,4400.,length(worldDelta.xz))),smoothstep(.06,.84,town));
+// BKG industrial land. Keep the loading yards free of residential gardens.
+float industry = 1.-smoothstep(.02,.13,length(patchData.rgb-vec3(125.,106.,0.)/255.));
+vec3 paving = mix(vec3(.21,.205,.182),vec3(.118,.13,.14),lane);
+surface = mix(surface,paving*(1.+detail.g*.32+grain.a*.22),industry);
 // Riparian scrub, reeds and pockets of pale gravel break up the tree line.
 float bank = smoothstep(.60,.83,patchData.r) * (1.-smoothstep(.035,.12,abs(patchData.g-.18)));
 float reeds = smoothstep(-.09,.08,macro.g+detail.g*.32+grain.a*.37);

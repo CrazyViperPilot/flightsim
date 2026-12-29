@@ -28,6 +28,28 @@ export function house(church = false) {
   }
   return finish()
 }
+// A 76 x 52 m warehouse, origin at grade. Two rows of skylights, loading
+// doors on the south facade and a deep foundation for shallow slopes.
+export function warehouse() {
+  const { box, finish } = model()
+  box(0, 4, 0, 76, 20, 52, 0xcac9bd)
+  box(0, 14, 0, 78, 1.3, 54, 0x89949e)
+  for (const z of [-11, 11]) box(0, 15, z, 68, 1.5, 4, 0xd4e1e4)
+  for (let x = -28; x <= 28; x += 14) box(x, 3.8, 26, 8, 7.6, 1, 0x455b67)
+  box(0, 9, 28, 69, 1, 6, 0x586776)
+  return finish()
+}
+// A pair of storage tanks on the same industrial plot.
+export function storage() {
+  const { part, box, finish } = model()
+  for (const x of [-21, 21]) {
+    part(new T.CylinderGeometry(17, 17, 28, 12).translate(x, 8, 0), 0xe0e0d9)
+    part(new T.CylinderGeometry(5, 17.4, 4, 12).translate(x, 24, 0), 0x7d919e)
+    part(new T.CylinderGeometry(17.2, 17.2, 1.7, 12).translate(x, 17, 0), 0xb95c42)
+    box(x, 10, 17, 1.2, 23, 1, 0x434a4f)
+  }
+  return finish()
+}
 export function villageMaterial(level: NightLevel, centre: T.Vector2) {
   const mat = new T.MeshLambertMaterial({ vertexColors: true })
   mat.onBeforeCompile = (shader) => {
