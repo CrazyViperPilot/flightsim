@@ -70,11 +70,22 @@ float canopyShade = texture2D(shadowTile,treeUV).r;
 
 diffuseColor.rgb = mix(under*(1.+grain.b*.08),surface,region);
 
-// Break up the snowline with the same world-fixed noise on every pass.
-float alpine = smoothstep(1280., 1750., altitude + slope * 2100.);
-float snow = smoothstep(2050., 2490., altitude - slope*1350. + grain.a*1050.);
-vec3 rock = mix(vec3(.184,.172,.158),vec3(.86,.91,.98),snow);
-diffuseColor.rgb = mix(diffuseColor.rgb, rock * (1. + grain.a * .77 + grain.b*.29), alpine);
+// Alpine grass above the treeline, exposed strata on steep slopes and
+// lingering snow on ledges. Surface derivatives retain crags in a smooth DEM.
+vec3 face = normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))) * mat3(viewMatrix);
+float steepness = max(slope, (1.-abs(face.y))*.84);
+float upland = smoothstep(770.,1320.,altitude+steepness*1000.);
+float heath = upland*(1.-smoothstep(.05,.46,town+road+forest));
+diffuseColor.rgb = mix(diffuseColor.rgb,grass*vec3(.82,.92,1.14),heath*.91);
+float alpine = smoothstep(1520.,2050.,altitude + steepness*2570. + macro.g*268.);
+float seam = altitude*.18 + km.x*22. - km.y*9. + macro.r*8. + detail.r*3.;
+float grainRock = grain.a*.89+detail.r*.52+macro.r*.53;
+float ledge = .5+.5*cos(seam);
+vec3 stone = mix(vec3(.085,.091,.102),vec3(.36,.34,.306),clamp(.52+grainRock,0.,1.));
+stone *= .82+.21*ledge+.16*grain.b;
+float snow = smoothstep(2080.,2480.,altitude - steepness*1660. + grainRock*530.+ledge*88.);
+vec3 rock = mix(stone,vec3(.86,.91,.98)*(1.+detail.g*.22),snow);
+diffuseColor.rgb = mix(diffuseColor.rgb,rock,alpine);
 
 // Soft shallows surround the darker centre. Draw the water in the terrain
 // material so rivers follow the valley without coplanar surfaces or gaps.

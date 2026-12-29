@@ -1,3 +1,5 @@
+import { mountains, type Mountain } from '../src/world/mountainSites'
+import { mountainModel } from '../src/world/mountainModels'
 import { readFileSync } from 'node:fs'
 import { expect, it } from 'vitest'
 import * as T from 'three'
@@ -26,7 +28,10 @@ it.each(scenicNames)('%s approach passes beside the landmark above its highest p
   }
   expect(distance).toBeGreaterThan(230)
   expect(distance).toBeLessThan(500)
-  const model = scenicGeometry(name)
+  const model =
+    name in mountains
+      ? mountainModel(name as Mountain, heights, new T.MeshLambertMaterial(), { value: 0 }).geometry
+      : scenicGeometry(name)
   model.computeBoundingBox()
   const bounds = model.boundingBox!
   expect(bounds.min.y).toBeLessThan(0)

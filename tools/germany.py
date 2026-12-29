@@ -2,6 +2,7 @@
 See public/licenses/NOTICE.txt for credits and the datasets' respective licences.
 """
 import countryside
+import highlands
 import csv
 import gzip
 import hashlib
@@ -216,7 +217,7 @@ def paint(layer, draw, color, width=1, polygon=False):
 mask = landcover()
 height = heights()
 fields = airfields(height)
-np.rint(height).astype('<u2').tofile(out / 'height.bin')
+highlands.write(out, height, features)
 print('Height range:', height.min(),height.max(), 'airports:',len(fields),
       'runways:',sum(len(a['strips']) for a in fields.values()),flush=True)
 

@@ -318,6 +318,10 @@ test('Deutschland: Startort wählen, fliegen und ins Tal zurückkehren', async (
 })
 
 for (const [destination, view] of [
+  ['Gipfelstation · Zugspitze', 'Gipfelblick'],
+  ['Röthbachfall', 'Wasserfallblick'],
+  ['Ramsau bei Berchtesgaden', 'Dorfblick'],
+  ['Edersee', 'Staumauerblick'],
   ['Burchardkai · Hamburg', 'Hafenblick'],
   ['Westerheversand', 'Leuchtturmblick'],
   ['Stahlwerk · Duisburg', 'Industrieblick'],

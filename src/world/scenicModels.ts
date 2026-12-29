@@ -305,7 +305,9 @@ export function scenicGeometry(name: Scenic) {
       return terminal(name === 'Burchardkai · Hamburg')
     case 'Industrieblick':
       return works(name === 'Kraftwerk · Niederaußem')
-    default:
+    case 'Leuchtturmblick':
       return lighthouse(name)
+    default:
+      throw new Error('Unbekanntes Küsten- oder Industrieziel')
   }
 }

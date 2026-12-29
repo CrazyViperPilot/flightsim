@@ -1,7 +1,17 @@
 import { scenicLayer } from './scenicLayer'
 import type { Scenic } from './scenicSites'
 import * as T from 'three'
-import { elevation, halfDepth, halfWidth, spacing, decodeHeight, trainApproach } from './germany'
+import {
+  elevation,
+  halfDepth,
+  halfWidth,
+  spacing,
+  detailSpacing,
+  nearHighlands,
+  decodeHeight,
+  sampleCount,
+  trainApproach,
+} from './germany'
 import { railway } from './railway'
 import { powerLines } from './powerLines'
 import { castleLayer } from './castles'
@@ -57,7 +67,8 @@ export async function germanyTerrain() {
     JSON.parse(new TextDecoder().decode(await load(name))) as number[][][]
   const loader = new T.TextureLoader()
   const [buffer, cover, map, paths, crops, nature, rivers, grid] = await Promise.all([
-    load('height.bin'),
+    // Invalidate cached files when the grid layout grows.
+    load(`height.bin?samples=${sampleCount}`),
     load('cover.bin'),
     loader.loadAsync(base + 'land.webp'),
     load('paths.bin'),
@@ -113,14 +124,19 @@ export async function germanyTerrain() {
   }
   // Re-centre a small grid in whole km increments. UVs stay fixed to the country.
   const segments = 72000 / spacing
-  const geo = new T.PlaneGeometry(72000, 72000, segments, segments)
-  const mesh = new T.Mesh(geo, mat)
+  const coarse = new T.PlaneGeometry(72000, 72000, segments, segments)
+  // Use 125 m spacing within 12 km of the tile centre, then return to
+  // 500 m out to the 36 km horizon. One connected grid avoids cracks.
+  const inner = 12000 / detailSpacing
+  const refined = 2 * (inner + 24000 / spacing)
+  let fine: T.PlaneGeometry | undefined
+  const mesh = new T.Mesh(coarse, mat)
   const bridges = riverBridges(mesh, heights)
   const traffic = motorwayTraffic(mesh, heights, bridges.motorwayDeck, wetness)
   const ships = shipping(mesh, heights, rivers, land.waterAt, bridges.blocked)
   const wind = windFarms(mesh, new Uint8Array(cover), heights)
   const forts = castleLayer(mesh, heights, level)
-  const scenic = scenicLayer(mesh, heights, level)
+  const scenic = scenicLayer(mesh, heights, level, mat)
   const trains = railway(mesh, heights, bridges.railwayDeck, land.paved)
   const power = powerLines(
     mesh,
@@ -147,8 +163,6 @@ export async function germanyTerrain() {
   )
   const runways = runwayLayer(mesh)
   const updateCity = cityscape(mesh, heights, nature, time, level)
-  const p = geo.attributes.position,
-    uv = geo.attributes.uv
   let cx = Infinity,
     cz = Infinity
   function update(
@@ -212,9 +226,22 @@ export async function germanyTerrain() {
     if (cx === east && cz === south) return target
     cx = east
     cz = south
+    const detailed = nearHighlands(cx, cz)
+    if (detailed) fine ??= new T.PlaneGeometry(72000, 72000, refined, refined)
+    const geo = (mesh.geometry = detailed ? fine! : coarse)
+    const n = detailed ? refined : segments
+    const p = geo.attributes.position,
+      uv = geo.attributes.uv
+    const axis = (index: number) => {
+      const d = index - n / 2
+      if (!detailed) return d * spacing
+      return Math.abs(d) <= inner
+        ? d * detailSpacing
+        : Math.sign(d) * (12000 + (Math.abs(d) - inner) * spacing)
+    }
     for (let i = 0; i < p.count; i++) {
-      const dx = ((i % (segments + 1)) - segments / 2) * spacing,
-        dz = (Math.floor(i / (segments + 1)) - segments / 2) * spacing
+      const dx = axis(i % (n + 1)),
+        dz = axis(Math.floor(i / (n + 1)))
       const wx = cx + dx,
         wz = cz + dz
       p.setXYZ(i, dx, elevation(heights, wx, wz), dz)

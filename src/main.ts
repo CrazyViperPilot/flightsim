@@ -1,3 +1,4 @@
+import { mountains, mountainNames } from './world/mountainSites'
 import { scenery, scenicNames, approachScenic, type Scenic } from './world/scenicSites'
 import './ui/style.css'
 import {
@@ -182,8 +183,11 @@ el('pick').onclick = () => {
   for (const name of castleNames) heritage.append(new Option(name, name))
   const maritime = document.createElement('optgroup')
   maritime.label = 'Häfen, Leuchttürme und Industrie'
-  for (const name of scenicNames) maritime.append(new Option(name, name))
-  select.append(featured, heritage, maritime, nature, fields, other)
+  for (const name of scenicNames) if (!(name in mountains)) maritime.append(new Option(name, name))
+  const alpine = document.createElement('optgroup')
+  alpine.label = 'Berge, Wasserfälle und Stauseen'
+  for (const name of mountainNames) alpine.append(new Option(name, name))
+  select.append(featured, heritage, alpine, maritime, nature, fields, other)
   const apron = el('apron') as HTMLInputElement
   let point = departure
   apron.onchange = () => {

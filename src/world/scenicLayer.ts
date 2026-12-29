@@ -1,3 +1,5 @@
+import { mountains, type Mountain } from './mountainSites'
+import { mountainModel } from './mountainModels'
 import * as T from 'three'
 import type { NightLevel } from './cityLighting'
 import { elevation } from './germany'
@@ -30,7 +32,12 @@ function beacon(height: number) {
   beam.position.y = height
   return beam
 }
-export function scenicLayer(parent: T.Object3D, heights: Uint16Array, level: NightLevel) {
+export function scenicLayer(
+  parent: T.Object3D,
+  heights: Uint16Array,
+  level: NightLevel,
+  terrain?: T.Material,
+) {
   const time = { value: 0 }
   const material = new T.MeshLambertMaterial({ vertexColors: true })
   material.onBeforeCompile = (shader) => {
@@ -58,7 +65,10 @@ export function scenicLayer(parent: T.Object3D, heights: Uint16Array, level: Nig
       const site = scenery[key]
       let mesh = meshes.get(key)
       if (!mesh) {
-        mesh = new T.Mesh(scenicGeometry(key), material)
+        mesh =
+          key in mountains
+            ? mountainModel(key as Mountain, heights, material, time, terrain)
+            : new T.Mesh(scenicGeometry(key), material)
         if (site.view === 'Leuchtturmblick') {
           const beam = beacon(site.aim * 2 - 4)
           beams.set(key, beam)
@@ -105,6 +115,14 @@ export function scenicLayer(parent: T.Object3D, heights: Uint16Array, level: Nig
       const u = dx * c - dz * s,
         v = dx * s + dz * c
       switch (site.view) {
+        case 'Dorfblick':
+          return Math.abs(u) < 172 && Math.abs(v) < 126
+        case 'Wasserfallblick':
+          return Math.abs(u) < site.width * 0.43 && v < site.aim && v > -site.width * 0.67
+        case 'Staumauerblick':
+          return Math.abs(u) < site.width * 0.36 && v < 220 && v > -136
+        case 'Gipfelblick':
+          return Math.abs(u) < 132 && Math.abs(v) < 65
         case 'Hafenblick':
           return Math.abs(u) < 273 && v > -217 && v < 90
         case 'Industrieblick':
@@ -120,6 +138,7 @@ export function scenicLayer(parent: T.Object3D, heights: Uint16Array, level: Nig
   function shadows(stamp: (x: number, z: number, r: number) => void) {
     for (const name of local) {
       const s = scenery[name]
+      if (name in mountains) continue
       if (s.view === 'Leuchtturmblick') {
         for (let j = 0; j < s.aim * 1.65; j += 3) stamp(s.x + j, s.z + j * 0.8, 7)
       } else {

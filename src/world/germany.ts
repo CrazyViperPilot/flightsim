@@ -1,3 +1,4 @@
+import highlands from './highlands.json'
 import type { Scenic } from './scenicSites'
 import { sites, type City } from './citySites'
 import type { AirportCode } from './airports'
@@ -107,7 +108,23 @@ export function locationHint(p: Position) {
 export const spacing = 500
 const stride = (halfWidth * 2) / spacing + 1
 const rows = (halfDepth * 2) / spacing + 1
-export const sampleCount = stride * rows
+// The detail grids follow the national grid in the same buffer, including
+// when copied into the flight dynamics worker.
+export const detailSpacing = highlands.step
+let count = stride * rows
+const tiles = highlands.bounds.map(([west, north, east, south]) => {
+  const cols = (east - west) / detailSpacing + 1,
+    rows = (south - north) / detailSpacing + 1
+  const offset = count
+  count += rows * cols
+  return { west, north, east, south, cols, rows, offset }
+})
+export const sampleCount = count
+export function nearHighlands(x: number, z: number) {
+  return tiles.some(
+    (t) => x >= t.west - 16000 && x <= t.east + 16000 && z >= t.north - 16000 && z <= t.south + 16000,
+  )
+}
 export function decodeHeight(buffer: ArrayBuffer) {
   if (buffer.byteLength !== sampleCount * 2)
     throw Error('Deutschland · Höhendaten fehlen oder sind unvollständig')
@@ -120,11 +137,32 @@ export function decodeHeight(buffer: ArrayBuffer) {
 }
 // Match PlaneGeometry's SW–NE diagonal for contact even on steep slopes.
 export function elevation(data: Uint16Array, x: number, z: number) {
+  for (const t of tiles) {
+    if (x <= t.west || x >= t.east || z <= t.north || z >= t.south) continue
+    return interpolate(
+      data,
+      (x - t.west) / detailSpacing,
+      (z - t.north) / detailSpacing,
+      t.cols,
+      t.rows,
+      t.offset,
+    )
+  }
   const u = Math.max(0, Math.min(stride - 1, (x + halfWidth) / spacing))
   const v = Math.max(0, Math.min(rows - 1, (z + halfDepth) / spacing))
+  return interpolate(data, u, v, stride, rows, 0)
+}
+function interpolate(
+  data: Uint16Array,
+  u: number,
+  v: number,
+  stride: number,
+  rows: number,
+  offset: number,
+) {
   const i = Math.min(stride - 2, Math.floor(u)),
     j = Math.min(rows - 2, Math.floor(v))
-  const k = j * stride + i,
+  const k = offset + j * stride + i,
     a = u - i,
     b = v - j
   const ne = data[k + 1],

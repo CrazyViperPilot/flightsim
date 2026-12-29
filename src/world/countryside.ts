@@ -1,3 +1,4 @@
+import { paintMountains } from './mountainSites'
 import { paintBerths } from './scenicSites'
 import * as T from 'three'
 import { halfDepth, halfWidth } from './germany'
@@ -236,6 +237,7 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
       }
     }
     paintBerths(g, east, south)
+    paintMountains(g, east, south)
     // Keep tree crowns and ripples clear of the flattened runway approaches.
     g.strokeStyle = '#00d200'
     for (const code of airportCodes) {

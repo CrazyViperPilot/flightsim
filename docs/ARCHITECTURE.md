@@ -37,7 +37,7 @@ Die Dateien in `public/germany/` sowie `src/world/cities.json`, `src/world/airfi
 
 Die Zylinderprojektion verwendet näherungsweise 70.000 m pro Längengrad und 111.200 m pro Breitengrad mit dem Ursprung bei 51,2° N und 10,5° E. Dadurch verzerren sich Ost-West-Distanzen zum Rand. Das äußere Band von 32 km dient der Fernsicht.
 
-- `height.bin` enthält 1.601 × 2.049 Höhen in ganzen Metern als vorzeichenlose 16-Bit-Werte in Little-Endian-Reihenfolge, beginnend im Nordwesten. Die Quelle ist ein auf 600 m gemitteltes Raster in ETRS89 / UTM 32N aus DGM200 und im Ausland Copernicus GLO-90. Der Generator interpoliert auf 500 m, ergänzt Gipfelhöhen aus GN250 und setzt den Bodensee auf 395 m. Jenseits des Quellrasters schätzt er die Höhen der äußeren Nachbarregionen aus den Farben von Natural Earth.
+- `height.bin` enthält zuerst 1.601 × 2.049 Höhen in ganzen Metern als vorzeichenlose 16-Bit-Werte in Little-Endian-Reihenfolge, beginnend im Nordwesten. Die Quelle ist ein auf 600 m gemitteltes Raster in ETRS89 / UTM 32N aus DGM200 und im Ausland Copernicus GLO-90. Der Generator interpoliert auf 500 m, ergänzt Gipfelhöhen aus GN250 und setzt den Bodensee auf 395 m. Jenseits des Quellrasters schätzt er die Höhen der äußeren Nachbarregionen aus den Farben von Natural Earth.
 - `land.webp` und `cover.bin` verwenden 3.200 × 4.096 Zellen zu 250 m. Die Farbkarte enthält Landnutzung, Gewässer, Straßen und Bahnlinien. Die zweite Datei kodiert vier Zellen je Byte, beginnend mit den beiden niederwertigsten Bits. Die Werte 0 bis 3 stehen für offene Fläche, Wald, Siedlung und den Bereich außerhalb der deutschen Landnutzung. Für die Übersicht kombiniert `overview.webp` die Farbkarte mit einer Reliefschattierung.
 - `airfields.json` enthält 29 deutsche Flughäfen mit Linienverkehr und 41 ausgewählte befestigte Bahnen ab 1.200 m mit bekannten Endpunkten. Der Generator ebnet die Gitterpunkte bis 1.120 m Abstand auf Flugplatzhöhe ein. Damit liegen auch die Dreiecke unter dem Vorfeld auf derselben Höhe. Bis zum Abstand von 1.750 m geht das Gelände in das Höhenmodell über.
 - `airports.ts` legt für die längste projizierte Bahn ein lokales Koordinatensystem in Metern fest. Die erste Achse zeigt vom Bahnanfang zum Ende, die zweite zum Terminal. Die Maschine startet wahlweise 70 m hinter dem Bahnanfang auf der Mittellinie oder mit Gegenkurs auf dem Vorfeld. Bei beiden Bodenstarts hält die Bremse bis zur ersten Schubeingabe.
@@ -56,6 +56,14 @@ Beim ersten Deutschlandstart lädt `germanyTerrain.ts` die Farbtextur, die Landn
 `fields.webp` enthält eine wiederholbare, 5,12 km breite Ackertextur. Die Kanäle von `nature.png` enthalten Kronenstruktur, Gras und Wellen auf 1,024 km. `countryside.glsl` verwendet ortsfeste Koordinaten. Stadtviertel und Landschaft verwenden `water.glsl` mit der Simulationszeit für Wellen und Lichtreflexe. Die Wasseroberfläche folgt dem vorhandenen Höhengitter. Die Flugphysik bleibt unverändert.
 
 `regionalCover.ts` platziert Gebäude und Bäume anhand der Flächen und ihrer Weltkoordinaten. Je nach Entfernung nimmt die Zahl der dargestellten Baumkronen ab. Die Profile für WebXR und Performance verwenden eine kleinere Auswahl aus derselben Folge. Eine lokale Textur für die Kronenschatten folgt den Bäumen.
+
+### Gebirge und Stauseen
+
+`tools/germany.py` ruft `tools/highlands.py` auf. Der Generator hängt vier Rasterblöcke an `height.bin` an. Reihenfolge, Grenzen in Metern und Schrittweite stehen in `src/world/highlands.json`. Jeder Block enthält beide Randpunkte jeder Achse. Ausgangspunkt sind die Dreiecke des nationalen 500-m-Gitters. Zwischen ihren Eckpunkten ergänzt der Generator auf steilen Hängen mit festem Seed Felsstrukturen. Am Außenrand jedes Blocks geht das Relief über 1 km ins nationale Raster über. Für neun Alpenseen und drei Talsperren nutzt er die vorhandenen Seeumrisse und angenäherte Wasserstände. Unterhalb jeder Mauer senkt er das Flussbett ab.
+
+`germany.ts` liest die 125-m-Blöcke für die Flugphysik und die Darstellung aus demselben Datenformat. Nähert sich die Rastermitte einem Block auf 16 km, erhält das Gelände in den mittleren 24 × 24 km einen Punktabstand von 125 m. Bis zum Rand geht das zusammenhängende Gitter mit 500 m Abstand weiter. Die Flächen teilen sich an den Übergängen die Eckpunkte.
+
+`mountainSites.ts` definiert die Anflüge und zeichnet die Ufer und Dorfstraßen in die lokale Landkarte. `mountainModels.ts` baut die Modelle im lokalen Koordinatensystem in Metern mit +Z talwärts. `waterfall.ts` formt die Felswand und die drei Wasserstränge entlang desselben Profils. Die Simulation gibt die Zeit für die Strömung vor. Die dekorativen Modelle haben keine eigene Kollisionsgeometrie.
 
 ### Küsten, Häfen und Industrie
 

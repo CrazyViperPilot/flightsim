@@ -1,3 +1,4 @@
+import { mountains } from './mountainSites'
 import type { Departure } from './germany'
 
 // Approximate geographic centres. The local +Z axis points out from the quay.
@@ -22,6 +23,7 @@ function site(
   }
 }
 export const scenery = {
+  ...mountains,
   'Burchardkai · Hamburg': site(53.53, 9.911, 2.4, 244, 39, 645, 'Hafenblick'),
   'Containerterminal · Bremerhaven': site(53.585, 8.53, -1.11, 28, 39, 695, 'Hafenblick'),
   Westerheversand: site(54.373, 8.639, -0.23, 12, 23, 149, 'Leuchtturmblick'),
@@ -34,16 +36,17 @@ export const scenery = {
 export type Scenic = keyof typeof scenery
 export const scenicNames = Object.keys(scenery) as Scenic[]
 export function approachScenic(name: Scenic): Departure {
-  const { x, z, heading, view } = scenery[name]
+  const target = scenery[name]
+  const { x, z, heading, view } = target
   const light = view === 'Leuchtturmblick'
   const a = (heading * Math.PI) / 180
-  const side = light ? 250 : 480
+  const side = 'alt' in target ? 300 : light ? 250 : 480
   return {
     x: Math.round(x - 5000 * Math.sin(a) - side * Math.cos(a)),
     z: Math.round(z + 5000 * Math.cos(a) - side * Math.sin(a)),
     heading,
     scenic: name,
-    heightAGL: light ? 310 : view === 'Hafenblick' ? 440 : 610,
+    heightAGL: 'alt' in target ? target.alt : light ? 310 : view === 'Hafenblick' ? 440 : 610,
   }
 }
 
