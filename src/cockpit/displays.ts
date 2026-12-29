@@ -44,7 +44,7 @@ function heading(s: FlightState) {
 export function hud(controls: Avionics) {
   const { g, tex } = surface(1024, 768)
   const plane = new T.Mesh(
-    new T.PlaneGeometry(0.46, 0.345),
+    new T.PlaneGeometry(0.46, 0.406).translate(0, 0.0305, 0),
     new T.ShaderMaterial({
       uniforms: { intensity: { value: 1 }, displayMap: { value: tex } },
       transparent: true,
@@ -67,7 +67,12 @@ export function hud(controls: Avionics) {
     #include <logdepthbuf_fragment>
     if(any(lessThan(coords,vec2(0.)))||any(greaterThan(coords,vec2(1.)))) discard;
     gl_FragColor=texture2D(displayMap,coords);
-    gl_FragColor.rgb*=intensity;
+    // A soft phosphor halo follows the actual strokes and the brightness dial.
+    vec2 stepUV=vec2(3./1024.,3./768.);
+    float halo=.25*(texture2D(displayMap,coords+stepUV).a+texture2D(displayMap,coords-stepUV).a+
+               texture2D(displayMap,coords+vec2(stepUV.x,-stepUV.y)).a+texture2D(displayMap,coords+vec2(-stepUV.x,stepUV.y)).a);
+    gl_FragColor.rgb=gl_FragColor.rgb*intensity+vec3(.035,.22,.076)*halo*intensity;
+    gl_FragColor.a=max(gl_FragColor.a,halo*.23*intensity);
     #include <colorspace_fragment>
    }`,
     }),
@@ -84,10 +89,10 @@ export function hud(controls: Avionics) {
     plane.material.uniforms.intensity.value = [0.08, 0.22, 0.44, 0.69, 1][controls.dials.hudLevel]
     g.clearRect(0, 0, 1024, 768)
     g.save()
-    const ink = '#75ff88'
+    const ink = '#8affaa'
     g.lineWidth = 5
     g.strokeStyle = ink
-    g.shadowColor = '#103319'
+    g.shadowColor = '#061a12'
     g.shadowBlur = 6
     g.shadowOffsetY = 2
     const words = (str: string, x: number, y: number, sz = 37) => text(g, str, x, y, sz, ink)

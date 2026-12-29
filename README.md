@@ -16,6 +16,8 @@ Im **Tiefflug** startet **Demo** einen rund 79 Sekunden langen automatischen Flu
 
 ## Deutschland im Freiflug
 
+[Aus dem Cockpit bei Tag](docs/images/germany-cockpit-day.jpg) · [Abendrot über Ramsau](docs/images/germany-cockpit-sunset.jpg) · [Tiefflug im Schwarzwald](docs/images/germany-black-forest.jpg) · [Tal bei Ramsau](docs/images/germany-alpine-valley.jpg)
+
 [Startkarte](docs/images/germany-map.jpg) · [Terminal München](docs/images/germany-terminal.jpg) · [Flughafen bei Nacht](docs/images/germany-airport-night.jpg) · [Landschaft im Vergleich](docs/images/germany-nature.jpg) · [Rheinbrücke bei Speyer](docs/images/germany-speyer.jpg) · [Zugspitze](docs/images/germany-alps.jpg) · [Bahn 08L in München](docs/images/germany-munich.jpg) · [Anflug auf Berlin](docs/images/germany.jpg) · [Stadtblick](docs/images/berlin.jpg) · [Alle 15 Stadtmodelle](docs/images/cities.jpg)
 
 Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutschlandflug](http://localhost:3000/?mission=germany). Wähle unter **Startort** ein Ziel oder klicke direkt in die Karte. Bestätige mit **Startort übernehmen** und wähle **Flug starten**. Standard ist der Anflug auf Berlin.
@@ -170,6 +172,8 @@ Das ZIP enthält unter `Modelle/` zusätzlich **Viper-Cockpit.glb** und **Viper-
 | Schalter | Anklicken | Trigger mit Zeiger |
 | Außenansicht / Neustart | C / R | Neustart im VR-Pausenmenü |
 | Hilfe / Leistungsdaten | H / T | Optionen vor dem Einstieg |
+
+Für eine **Rolle** im Freiflug bei der Standardempfindlichkeit **A** oder **D** gedrückt halten oder den rechten Stick ganz zur Seite bewegen. Die Flughilfe nimmt die automatische Ausrichtung bei stärkerem Ausschlag zurück und richtet die Tragflächen nach dem Loslassen wieder waagerecht aus. Der Jet kann während der Rolle Höhe verlieren. Bei der Empfindlichkeit unter 1 erreicht die Steuerung nur einen Teil des maximalen Ausschlags.
 
 Bei **Greifsteuerung** die rechte Grifftaste halten und die Hand seitlich oder vor und zurück bewegen. Links den Schub mit der Grifftaste verschieben. Die Handposition beim Greifen ist der jeweilige Bezugspunkt. Loslassen zentriert den Stick und behält die Schubstellung bei.
 

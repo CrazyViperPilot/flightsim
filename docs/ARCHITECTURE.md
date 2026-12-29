@@ -55,7 +55,7 @@ Beim ersten Deutschlandstart lädt `germanyTerrain.ts` die Farbtextur, die Landn
 
 `fields.webp` enthält eine wiederholbare, 5,12 km breite Ackertextur. Die Kanäle von `nature.png` enthalten Kronenstruktur, Gras und Wellen auf 1,024 km. `countryside.glsl` verwendet ortsfeste Koordinaten. Stadtviertel und Landschaft verwenden `water.glsl` mit der Simulationszeit für Wellen und Lichtreflexe. Die Wasseroberfläche folgt dem vorhandenen Höhengitter. Die Flugphysik bleibt unverändert.
 
-`regionalCover.ts` platziert Gebäude und Bäume anhand der Flächen und ihrer Weltkoordinaten. Je nach Entfernung nimmt die Zahl der dargestellten Baumkronen ab. Die Profile für WebXR und Performance verwenden eine kleinere Auswahl aus derselben Folge. Eine lokale Textur für die Kronenschatten folgt den Bäumen.
+`regionalCover.ts` platziert Gebäude und Bäume anhand der Flächen und ihrer Weltkoordinaten. Je nach Entfernung nimmt die Zahl der dargestellten Baumkronen ab. Die Profile für WebXR und Performance verwenden eine kleinere Auswahl aus derselben Folge. Eine lokale Textur für die Kronenschatten folgt den Bäumen. `foliage.ts` erzeugt die Texturen für Laub und Nadeln mit festem Seed. Drei senkrechte Flächen und zwei geneigte Kronenlagen ergeben 20 Dreiecke pro Baum im Trainingsgebiet und in Deutschland. `strata.ts` erzeugt eine wiederholbare Relieftextur für die Felsbeleuchtung im Deutschlandflug. Diese Textur hat keinen Einfluss auf die Bodenhöhe.
 
 ### Gebirge und Stauseen
 
@@ -135,9 +135,11 @@ Der Hangar nutzt dasselbe GLB mit eigener Studiobeleuchtung. Die Schattenberechn
 
 Die Geometrie in `src/cockpit/` verwendet Meter relativ zum Pilotensitz mit dem Ursprung auf Augenhöhe. `seat.ts` und `consoles.ts` übergeben statische Teile an denselben Geometriesammler. Das Spiel fasst diese Geometrie pro Material zusammen. Stick, Schubhebel und die vier unteren Schaltflächen bleiben beweglich oder einzeln beleuchtbar. Ein kleiner, deterministisch erzeugter Gewebetextur-Ausschnitt und eine gemeinsame Beschriftungstextur versorgen Sitz und Konsolen.
 
+`finish.ts` ergänzt Glanz und Kanten auf den lackierten Flächen, Displayglas und die Projektorlinse. Die Desktopkamera sitzt im Flug 56 mm höher als der nominale Augenpunkt. In WebXR bestimmt die kalibrierte Kopfpose die Höhe. Die vergrößerte HUD-Fläche in `displays.ts` projiziert die Symbole weiterhin über den Blickstrahl je Auge.
+
 `avionics.ts` verwaltet Kartenausrichtung, Reichweite und rechte Anzeigeseite unabhängig von der Flugphysik. Das HSD skaliert auf 1.852 Meter pro Seemeile. Der Ursprung der Welt ist die Bahnmitte. Der künstliche Horizont verwendet Roll- und Nickwinkel in Radiant. Sechs unsichtbare Trefferflächen decken die Displayfelder und die unteren Rahmentasten ab. Die Strahlen von Maus und XR-Controller treffen dieselben Objekte. Das Spiel aktualisiert das Instrumentenbild mit ungefähr 10 Hz. Ein Seitenwechsel fordert die Aktualisierung beim nächsten Cockpitbild an.
 
-`inspection.ts` erzeugt den Innenraum im Hangar erst beim Öffnen. Fünf Kamerapositionen und ein lokaler Testzustand nutzen dieselbe Darstellung wie der Flug. Die Testwerte beeinflussen keine Mission. `npm run cockpit` baut eine statische Kopie mit getrennten Baugruppen, prüft das GLB und importiert es mit eingebetteten Texturen nach Blender. Der Export verzichtet auf das blickabhängige HUD-Bild und die unsichtbaren Trefferflächen. Das ausgelieferte Cockpit-GLB umfasst 41.066 Dreiecke und sechs Texturen.
+`inspection.ts` erzeugt den Innenraum im Hangar erst beim Öffnen. Fünf Kamerapositionen und ein lokaler Testzustand nutzen dieselbe Darstellung wie der Flug. Die Testwerte beeinflussen keine Mission. `npm run cockpit` baut eine statische Kopie mit getrennten Baugruppen, prüft das GLB und importiert es mit eingebetteten Texturen nach Blender. Der Export verzichtet auf das blickabhängige HUD-Bild und die unsichtbaren Trefferflächen. Der aktuelle Cockpit-Export umfasst 51.712 Dreiecke und sieben Texturen.
 
 ## Seitenkonsolen und Nachtflug
 
@@ -150,6 +152,8 @@ Die 22 Bedienelemente der Seitenkonsolen nutzen 26 Trefferflächen, je zwei pro 
 ## Flugmodell und Referenz
 
 Die F-16A-Konfiguration stammt aus JSBSim v1.2.4. Der verwendete WASM-Wrapper ist eine Betaversion. Bei unveränderten Hilfssystemen und einigen benannten Schalterwerten löste der Build eine numerische Ausnahme aus. `src/simulation/compat.mjs` lässt den Schlepper sowie die Fanghaken-Systemdatei weg und verwendet die Standardsignale für Nick- und Rollsteuerung sowie die Haubensteuerung. Die Quelldatei bleibt im Paket erhalten. Bei einem Fehler bricht die Anwendung den Start mit einer Meldung ab.
+
+In `simulation/model.ts` wirken bis 35 Prozent Rollausschlag die bisherige Verstärkung von 0,62 und die gewählte Querneigungshilfe. Danach steigt die Verstärkung stufenlos auf 1. Bei Vollausschlag entfällt das automatische Gegensteuern. Zwischen 60° und 90° Querneigung sinkt die Vertikalgeschwindigkeitshilfe auf null. Die Nickdämpfung bleibt bei eingeschalteter Hilfe aktiv. `tests/roll.test.ts` integriert die Rollrate um die Flugzeuglängsachse ab 205 m/s für beide Richtungen mit und ohne Hilfe. Die Messung erfasst eine volle Drehung ohne zusätzliche Nickeingabe. Die Zeit einer geflogenen Fassrolle hängt vom Manöver ab.
 
 Der Vergleich verwendet einen längs getrimmten Flug aus 10.000 ft bei 250 kt, 1.200 Schritten und laufendem Triebwerk. Der native Python-Lauf verwendet die ursprüngliche Konfiguration. Die WebAssembly-Gegenprobe nutzt dieselben Anfangswerte mit den beschriebenen Anpassungen.
 
@@ -189,7 +193,7 @@ Die Startposition auf dem Vorfeld und der Streckenverlauf liegen in `src/mission
 
 Der Modellbetrachter berechnet in `world/tour.ts` eine horizontale Kreisbahn mit 158 m/s und einer Umlaufzeit von 132 s. Die Querneigung folgt der Kurvenbeschleunigung. `alpinePose` verschiebt den Weltursprung unter dem Modell. Die Kamera kann dabei unabhängig um das Flugzeug kreisen. Die Zeitsteuerung hat keinen Zugriff auf den JSBSim-Worker oder die Bestwerte.
 
-`npm run clouds` integriert Dichte und Lichtdurchlässigkeit von vier deterministischen Wolkenvolumen in eine 896 × 448 Pixel große Textur. Zur Laufzeit zeichnet `world/clouds.ts` mehrere räumlich versetzte Flächen pro Wolkenbank. Das sind maximal 36, 90 oder 132 Instanzen je nach Profil. Beide Augen sehen dieselbe räumliche Ausrichtung. Die Entfernung steuert Überblendung und Sortierung. Ein 32 km breites wiederholtes Feld begrenzt die Kosten. Bei Bewölkung liegt die Schicht 820 m tiefer. Nah an der Kamera blenden die Flächen aus. Ein volumetrischer Durchflug bleibt offen.
+`npm run clouds` integriert Dichte und Lichtdurchlässigkeit von vier deterministischen Wolkenvolumen in eine 896 × 448 Pixel große Textur. Zur Laufzeit zeichnet `world/clouds.ts` mehrere räumlich versetzte Flächen pro Wolkenbank. Das sind maximal 36, 90 oder 132 Instanzen je nach Profil. Beide Augen sehen dieselbe räumliche Ausrichtung. Die Entfernung steuert Überblendung und Sortierung. Ein 32 km breites wiederholtes Feld begrenzt die Kosten. Bei Bewölkung liegt die Schicht 820 m tiefer. Nah an der Kamera blenden die Flächen aus. Eine weiche Schattenkarte aus den Wolkenpositionen des Profils Balanced läuft mit demselben Wind über beide Landschaften. Die Projektion verwendet für alle Profile eine angenäherte Wolkenhöhe von 2.650 m. Ein volumetrischer Durchflug bleibt offen.
 
 ## Dorf und HSD
 

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import atlas from './cumulus.webp?inline'
+import atlas from './cumulus.webp'
 import type { Quality } from '../contracts'
 import type { Day } from '../missions'
 import { hash } from './height'
@@ -130,3 +130,42 @@ export function cloudBanks(root: T.Group, invalidate?: () => void) {
     },
   }
 }
+
+// A soft overhead projection of the persistent banks. A single repeating
+// texture serves both landscapes. Motion uses the same wind as cloudLayout.
+export function cloudFootprints() {
+  const size = 512
+  const pixels = new Uint8Array(size * size)
+  for (let i = 0; i < cloudBudget.Balanced; i++) {
+    const c = formation(i)
+    const x = (c.x / period + 0.5) * size,
+      y = (c.z / period + 0.5) * size
+    const radius = ((c.width * 0.57) / period) * size
+    for (let v = Math.floor(y - radius); v <= y + radius; v++)
+      for (let u = Math.floor(x - radius); u <= x + radius; u++) {
+        const d = Math.hypot(u - x, (v - y) * 1.32) / radius
+        const n = ((v + size) % size) * size + ((u + size) % size)
+        pixels[n] = Math.max(pixels[n], 255 * (1 - T.MathUtils.smoothstep(d, 0.24, 1)))
+      }
+  }
+  const map = new T.DataTexture(pixels, size, size, T.RedFormat)
+  map.wrapS = map.wrapT = T.RepeatWrapping
+  map.magFilter = T.LinearFilter
+  map.minFilter = T.LinearMipmapLinearFilter
+  map.generateMipmaps = true
+  map.needsUpdate = true
+  return map
+}
+
+// World positions in metres, +X east, +Z south. Move the projected shade
+// towards the bank on rising ground and attenuate it above the cloud deck.
+export const shadeGround = `
+#if NUM_DIR_LIGHTS > 0
+  vec3 sunDirection=directionalLights[0].direction*mat3(viewMatrix);
+  float thickness=clamp(2650.-groundHeight,0.,3000.);
+  vec2 projected=groundXZ-flowTime*vec2(6.4,1.1)+sunDirection.xz*thickness/max(.24,sunDirection.y);
+  float shade=texture2D(cloudShadow,projected/32000.+.5).r;
+  float sunPower=smoothstep(.72,2.1,directionalLights[0].color.r);
+  diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.58,.77),shade*sunPower*smoothstep(0.,900.,thickness));
+#endif
+`

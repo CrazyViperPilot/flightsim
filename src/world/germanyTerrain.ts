@@ -1,3 +1,5 @@
+import { strata } from './strata'
+import { cloudFootprints, shadeGround } from './clouds'
 import { scenicLayer } from './scenicLayer'
 import type { Scenic } from './scenicSites'
 import * as T from 'three'
@@ -89,11 +91,15 @@ export async function germanyTerrain() {
   const time = { value: 0 },
     level = { value: 0 },
     wetness = { value: 0 }
-  const detail = details()
+  const detail = details(),
+    rockMap = strata(),
+    cloudShadow = cloudFootprints()
   const mat = new T.MeshLambertMaterial({ map })
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       detailMap: { value: detail },
+      rockMap: { value: rockMap },
+      cloudShadow: { value: cloudShadow },
       natureMap: { value: nature },
       cropMap: { value: crops },
       coastMap: { value: land.coastMap },
@@ -115,11 +121,19 @@ export async function germanyTerrain() {
       )
     shader.fragmentShader =
       varying +
-      'uniform sampler2D detailMap, natureMap, cropMap, rasterMap, coastMap, shadowTile;\n' +
+      'uniform sampler2D rockMap,cloudShadow,detailMap, natureMap, cropMap, rasterMap, coastMap, shadowTile;\n' +
       'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth, flowTime, nightLevel,wetness;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
-        landscapeShader + waterShader + coastShader + '\ndiffuseColor.rgb *= 1. - canopyShade*.79;\n',
+        landscapeShader +
+          waterShader +
+          coastShader +
+          `
+        diffuseColor.rgb *= 1. - canopyShade*.79;
+        vec2 groundXZ=(vMapUv-.5)*vec2(800000.,-1024000.);
+        float groundHeight=altitude;
+        ${shadeGround}
+      `,
       )
   }
   // Re-centre a small grid in whole km increments. UVs stay fixed to the country.

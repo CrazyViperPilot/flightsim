@@ -131,16 +131,25 @@ export function initialize(
     // Limit apron turns to about 17° for the marked 15 m radius.
     set('fcs/steer-cmd-norm', taxiStart ? c.yaw * 0.25 : c.yaw)
     set('fcs/rudder-cmd-norm', -c.yaw * 0.45)
-    set('fcs/aileron-cmd-norm', clip(c.roll * 0.62 - (c.assist ? clip(roll * 0.45, 0.45) : 0)))
+    // Keep fine inputs gentle. At full stick the pilot owns the entire
+    // JSBSim rate command, including across the bank angle wrap at ±pi.
+    const stick = clip(c.roll)
+    const t = Math.max(0, (Math.abs(stick) - 0.35) / 0.65)
+    const manual = t * t * (3 - 2 * t)
+    const level = c.assist ? clip(roll * 0.45, 0.45) * (1 - manual) : 0
+    set('fcs/aileron-cmd-norm', clip(stick * (0.62 + 0.38 * manual) - level))
     const agl = get('position/h-sl-ft') * ft - ground - 1.68
     const glide = clip(((-north - 1200) * 0.052 - agl) * 0.13, 3) - Math.min(5.3, v * 0.052)
     const target = approach && c.assist && !wasGrounded ? Math.max(glide, -Math.max(1.7, agl * 0.3)) : 0
     const error = (target - up) / Math.max(50, v)
-    if (c.assist && !wasGrounded && Math.abs(c.pitch) < 0.05)
+    // Vertical speed feedback changes sign in inverted flight. Retain
+    // pitch damping, but don't wind up the altitude assist during a roll.
+    const upright = Math.max(0, Math.min(1, Math.cos(roll) * 2))
+    if (c.assist && !wasGrounded && upright === 1 && Math.abs(c.pitch) < 0.05)
       integral = clip(integral + error * stepTime * 0.35, 0.27)
     const pitchAssist =
       c.assist && !wasGrounded
-        ? clip(error * 2.7 + integral - get('velocities/q-rad_sec') * 1.35, 0.45)
+        ? clip((error * 2.7 + integral) * upright - get('velocities/q-rad_sec') * 1.35, 0.45)
         : 0
     set('fcs/pitch-trim-cmd-norm', trim)
     set('fcs/elevator-cmd-norm', v < 55 && wasGrounded ? 0 : clip(-c.pitch * 0.68 - pitchAssist))

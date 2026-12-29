@@ -82,11 +82,11 @@ it('samples both traffic lanes and ramp heights reproducibly during replay', () 
     expect(a.y - roadHeight(a.x - bridge.x)).toBeCloseTo(0.15)
   }
 })
-it('keeps low-poly trees off the bridge and runway with deterministic placement', () => {
+it('keeps instanced trees off the bridge and runway with deterministic placement', () => {
   const a = createForest(),
     b = createForest()
   expect(a.count).toBeGreaterThan(2000)
-  expect(a.geometry.attributes.position.count / 3).toBeLessThanOrEqual(20)
+  expect((a.geometry.index?.count ?? a.geometry.attributes.position.count) / 3).toBeLessThanOrEqual(20)
   expect(a.instanceMatrix.array.every((n, i) => n === b.instanceMatrix.array[i])).toBe(true)
   const positions = a.instanceMatrix.array
   for (let i = 0; i < a.count; i++) {

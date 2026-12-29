@@ -603,7 +603,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     rig.rotation.set(s.pitch, -s.heading, -s.roll, 'YXZ')
     rig.position.copy(pilotEye).applyQuaternion(rig.quaternion)
     if (!isXR()) {
-      camera.position.set(0, 0, 0)
+      // Raise the desktop eye within the HUD eye box for better terrain visibility.
+      camera.position.set(0, ext ? 0 : 0.056, 0)
       if (ext) {
         camera.rotation.set(-lookY, lookX, 0, 'YXZ')
         camera.translateZ(orbitDistance / Math.min(1, camera.aspect / 1.22))

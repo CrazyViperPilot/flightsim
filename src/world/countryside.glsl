@@ -4,7 +4,7 @@
 vec2 km = vMapUv * vec2(800.,1024.);
 vec2 localKm = (vMapUv - rasterOrigin) * vec2(800.,1024.);
 vec4 grain = texture2D(detailMap,mat2(.8,.6,-.6,.8)*km*.25) - .5;
-vec2 patchUV = (localKm + grain.ab*.009) / rasterWidth + .5;
+vec2 patchUV = (localKm + grain.ab*.011) / rasterWidth + .5;
 vec4 patchData = texture2D(rasterMap,patchUV);
 #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
 // Keep the coarse ground triangles just behind the pavement even on long
@@ -27,18 +27,31 @@ vec2 farmUV = mat2(.96,-.28,.28,.96)*(km + warp*.078)/5.12;
 vec3 crop = texture2D(cropMap,farmUV).rgb;
 vec3 detail = texture2D(natureMap,km/1.024).rgb - .5;
 vec3 macro = texture2D(natureMap,mat2(.8,-.6,.6,.8)*km*.194).rgb - .5;
+// Separate fine structure from the larger groups of trees and crops.
+vec3 fleck=texture2D(natureMap,mat2(.6,.8,-.8,.6)*km*5.7).rgb-.5;
 float vigour = clamp(.48 + 1.8*macro.g + grain.a*.56,0.,1.);
-vec3 grass = mix(vec3(.107,.217,.037),vec3(.317,.405,.091),vigour);
-grass *= 1. + detail.g*.91 + grain.b*.12;
-crop *= 1. + detail.g*.62 + grain.b*.09 + macro.g*.32;
+vec3 grass = mix(vec3(.082,.18,.046),vec3(.259,.335,.106),vigour);
+grass *= 1. + detail.g*.94 + grain.b*.17 + fleck.g*.86;
+crop=mix(crop,vec3(dot(crop,vec3(.26,.65,.09))),.21)*vec3(.84,.9,.98);
+crop *= 1. + detail.g*.71 + grain.b*.13 + macro.g*.42+fleck.g*.56;
+
 float road = min(min(patchData.r,patchData.g),patchData.b);
 float town = max(0.,min(patchData.r,patchData.g)-road);
 float forest = max(0., patchData.r-patchData.g);
 float meadow = max(0.,patchData.g-patchData.r);
 float deciduous = smoothstep(.66,.93,forest);
-vec3 leaves = mix(vec3(.021,.086,.049),vec3(.067,.157,.042),deciduous);
+vec3 leaves = mix(vec3(.017,.062,.032),vec3(.057,.12,.028),deciduous);
+vec2 crownUV=km/1.024;
+float crownShade=texture2D(natureMap,crownUV-vec2(.007,-.005)).r;
+leaves*=clamp(1.05+(.5-crownShade)*1.39+fleck.r*1.27,.34,1.75);
 leaves *= max(.19,1.+detail.r*1.67 + macro.r*1.03 + grain.a*.65);
-vec3 surface = mix(crop,grass,smoothstep(.04,.8,meadow));
+// Reduce cultivation on steep hillsides. Disturb the vegetation boundary
+// separately so stream banks and road alignments stay in place.
+float pasture=max(smoothstep(.04,.8,meadow),smoothstep(.012,.065,slope));
+vec3 surface = mix(crop,grass,pasture);
+vec4 fringe=texture2D(rasterMap,patchUV+(detail.rg+.4*macro.rg)*.074/rasterWidth);
+float thicket=max(fringe.r-fringe.g,0.)*smoothstep(.02,.19,detail.r+.55*macro.g);
+forest=max(forest,thicket);
 surface = mix(surface,leaves,smoothstep(.08,.52,forest+detail.r*.18));
 // Smaller streets between the garden rows. The cell edges match regionalCover.
 vec2 plan=(km-vec2(400.,512.))*vec2(1000.,-1000.);
@@ -78,14 +91,25 @@ float upland = smoothstep(770.,1320.,altitude+steepness*1000.);
 float heath = upland*(1.-smoothstep(.05,.46,town+road+forest));
 diffuseColor.rgb = mix(diffuseColor.rgb,grass*vec3(.82,.92,1.14),heath*.91);
 float alpine = smoothstep(1520.,2050.,altitude + steepness*2570. + macro.g*268.);
-float seam = altitude*.18 + km.x*22. - km.y*9. + macro.r*8. + detail.r*3.;
-float grainRock = grain.a*.89+detail.r*.52+macro.r*.53;
-float ledge = .5+.5*cos(seam);
-vec3 stone = mix(vec3(.085,.091,.102),vec3(.36,.34,.306),clamp(.52+grainRock,0.,1.));
-stone *= .82+.21*ledge+.16*grain.b;
-float snow = smoothstep(2080.,2480.,altitude - steepness*1660. + grainRock*530.+ledge*88.);
-vec3 rock = mix(stone,vec3(.86,.91,.98)*(1.+detail.g*.22),snow);
+// Two projections at different scales. Include elevation in the second
+// projection to avoid stretching along near-vertical walls.
+vec2 rockUV=mat2(.8,.6,-.6,.8)*km;
+vec3 ridge=texture2D(rockMap,rockUV*.51).rgb-.5;
+vec3 chip=texture2D(rockMap,km*1.72+vec2(.00039,-.0017)*altitude).rgb-.5;
+float grainRock=ridge.r*.86+chip.r*.51+grain.a*.29+fleck.g*.27;
+vec3 stone=mix(vec3(.052,.058,.068),vec3(.39,.357,.319),smoothstep(-.4,.46,grainRock));
+vec3 lightAxis=normalize(vec3(-.6,.65,-.5));
+#if NUM_DIR_LIGHTS > 0
+  lightAxis=directionalLights[0].direction*mat3(viewMatrix);
+#endif
+float relief=clamp(dot(face,lightAxis)-lightAxis.y,-.6,.38);
+vec2 lighting=mat2(.8,.6,-.6,.8)*vec2(lightAxis.x,-lightAxis.z);
+float facet=dot(ridge.gb+chip.gb*.54,-lighting);
+stone*=clamp(.94+.77*relief+facet+.13*grain.b,.3,1.62);
+float snow = smoothstep(1980.,2420.,altitude - steepness*1350. + grainRock*680.);
+vec3 rock = mix(stone,vec3(.86,.91,.98)*(1.+facet*.45),snow);
 diffuseColor.rgb = mix(diffuseColor.rgb,rock,alpine);
+diffuseColor.rgb *= 1.+.41*relief*smoothstep(.006,.1,steepness);
 
 // Soft shallows surround the darker centre. Draw the water in the terrain
 // material so rivers follow the valley without coplanar surfaces or gaps.

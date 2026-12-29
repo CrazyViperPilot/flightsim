@@ -1,3 +1,4 @@
+import { coaming, enamel, hudGlass, panelFinish } from './finish'
 import type { Point } from '../missions/valley'
 import { addSeat } from './seat'
 import { addConsoles } from './consoles'
@@ -17,17 +18,18 @@ export function createCockpit(separateAssemblies = false) {
   let seed = 105
   for (let i = 0; i < pixels.length; i += 4) {
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
-    const gray = 208 + (seed >>> 27)
+    const gray = 184 + (seed >>> 26)
     pixels[i] = pixels[i + 1] = pixels[i + 2] = gray
     pixels[i + 3] = 255
   }
   const grain = new T.DataTexture(pixels, 128, 128, T.RGBAFormat)
+  grain.wrapS = grain.wrapT = T.RepeatWrapping
   grain.generateMipmaps = true
   grain.magFilter = T.LinearFilter
   grain.minFilter = T.LinearMipmapLinearFilter
   grain.needsUpdate = true
-  const paint = (color: number) =>
-    new T.MeshStandardMaterial({ color, map: grain, roughness: 0.65, metalness: 0.27 })
+  const daylight = { value: 1 }
+  const paint = (color: number) => enamel(color, grain, color === 0x515e67)
   const black = paint(0x0d1318),
     metal = paint(0x515e67),
     charcoal = paint(0x252e34),
@@ -97,6 +99,7 @@ export function createCockpit(separateAssemblies = false) {
   const kit = { part, box, black, metal, charcoal, pale, red }
   addSeat(kit)
   if (separateAssemblies) batch('Seat and pedals')
+  coaming(kit)
   const instrument = cluster()
   const controls = instrument.controls
   const refreshConsoles = addConsoles(kit, root, buttons, controls)
@@ -105,13 +108,7 @@ export function createCockpit(separateAssemblies = false) {
   box(1.21, 0.13, 1.76, 0, -0.86, -0.25, black)
   box(1.15, 0.59, 0.22, 0, -0.51, -0.82, charcoal, 0.042)
   box(1.1, 0.39, 0.042, 0, -0.415, -0.69, black, 0.024)
-  mesh(
-    new T.PlaneGeometry(1.07, 0.401),
-    new T.MeshBasicMaterial({ map: instrument.tex }),
-    0,
-    -0.415,
-    -0.665,
-  )
+  mesh(new T.PlaneGeometry(1.07, 0.401), panelFinish(instrument.tex, daylight), 0, -0.415, -0.665)
   // Physical MFD bezels follow the screen rectangles drawn by cluster() on the
   // 1.07 x 0.401 m panel plane. The rails sit just ahead of the glass edges.
   for (const cx of [-0.35, 0.35]) {
@@ -235,9 +232,9 @@ export function createCockpit(separateAssemblies = false) {
       for (const y of [-0.298, -0.436])
         part(new T.CylinderGeometry(0.005, 0.005, 0.006, 8), k * 0.512, y, z, metal, 0, 0, Math.PI / 2)
     }
-    box(0.02, 0.337, 0.031, k * 0.228, -0.013, -0.814, charcoal, 0.007, k * 0.055)
+    box(0.02, 0.18, 0.031, k * 0.228, -0.083, -0.814, charcoal, 0.007, k * 0.055)
     box(0.031, 0.164, 0.094, k * 0.241, -0.102, -0.777, black, 0.008, -k * 0.07)
-    for (let j = 0; j < 3; j++) bolt(k * 0.241, -0.04 - j * 0.059, -0.729)
+
     box(0.19, 0.012, 0.014, k * 0.119, -0.164, -0.779, metal, 0.005)
   }
   // F-16 front coaming is a low, layered glare shield; the curved canopy bow
@@ -298,19 +295,9 @@ export function createCockpit(separateAssemblies = false) {
     box(0.092, 0.155, 0.071, side * 0.443, 0.35, 0.584, black, 0.012, side * 0.18)
     for (let i = 0; i < 4; i++) bolt(side * (0.45 - i * 0.0065), 0.29 + i * 0.036, 0.548, 0.004)
   }
-  const combiner = mesh(
-    new T.PlaneGeometry(0.46, 0.345),
-    new T.MeshBasicMaterial({
-      color: 0x328c71,
-      transparent: true,
-      opacity: 0.145,
-      side: T.DoubleSide,
-      depthWrite: false,
-    }),
-    0,
-    0,
-    -0.814,
-  )
+  const combiner = hudGlass(daylight)
+  combiner.position.z = -0.814
+  root.add(combiner)
   combiner.renderOrder = 4
   const display = hud(controls)
   root.add(display.plane)
@@ -407,6 +394,7 @@ export function createCockpit(separateAssemblies = false) {
   refresh()
   function setNight(enabled: boolean) {
     if (controls.night === enabled) return
+    daylight.value = enabled ? 0.09 : 1
     controls.setNight(enabled)
     refresh()
   }

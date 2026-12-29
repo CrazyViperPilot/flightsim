@@ -1,4 +1,4 @@
-import { cloudBanks } from './clouds'
+import { cloudBanks, cloudFootprints, shadeGround } from './clouds'
 import { createForest } from './forest'
 import { crossing } from './crossing'
 import { pavement } from './pavement'
@@ -137,13 +137,21 @@ function patches(grid: T.PlaneGeometry, material: T.Material) {
 function terrainDetails(terrain: T.MeshLambertMaterial) {
   const tex = valleyMap(),
     streets = streetMap()
-  const flow = { value: 0 }
+  const flow = { value: 0 },
+    cloudShadow = cloudFootprints()
   terrain.onBeforeCompile = (shader) => {
     shader.uniforms.valleyMap = { value: tex }
     shader.uniforms.streets = { value: streets }
     shader.uniforms.flowTime = flow
+    shader.uniforms.cloudShadow = { value: cloudShadow }
+    shader.vertexShader =
+      'varying float groundHeight;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\ngroundHeight=position.y;',
+      )
     shader.fragmentShader =
-      'uniform sampler2D valleyMap, streets; uniform float flowTime;\n' +
+      'varying float groundHeight;uniform sampler2D cloudShadow,valleyMap, streets; uniform float flowTime;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -171,7 +179,9 @@ function terrainDetails(terrain: T.MeshLambertMaterial) {
           paint.rgb += vec3(.19,.32,.38)*smoothstep(.59,.79,ripple);
         }
         diffuseColor.rgb = mix(diffuseColor.rgb, paint.rgb * (.62 + .58*diffuseColor.g), paint.a);
-      }`,
+      }
+      vec2 groundXZ=vMapUv*860.;
+      ${shadeGround}`,
       )
   }
   return flow
@@ -395,8 +405,8 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
       const dusk = mode === 'sunset',
         grey = mode === 'overcast',
         night = mode === 'night'
-      const upper = new T.Color(night ? 0x070b20 : dusk ? 0x393e6d : grey ? 0x748e9e : 0x15589c)
-      const lower = new T.Color(night ? 0x26324d : dusk ? 0xffbe83 : grey ? 0xb7c0c5 : 0xc2dfef)
+      const upper = new T.Color(night ? 0x070b20 : dusk ? 0x393e6d : grey ? 0x748e9e : 0x194677)
+      const lower = new T.Color(night ? 0x26324d : dusk ? 0xffbe83 : grey ? 0xb7c0c5 : 0xc4d8e6)
       const p = skyGeo.attributes.position,
         c = new T.Color(),
         v = new T.Vector3(),
@@ -404,7 +414,7 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
       const light = lightDirection(mode)
       for (let i = 0; i < p.count; i++) {
         v.fromBufferAttribute(p, i).normalize()
-        c.copy(lower).lerp(upper, Math.pow(Math.max(0, v.y), 0.56))
+        c.copy(lower).lerp(upper, Math.pow(Math.max(0, v.y), 0.45))
         const alignment = Math.max(0, v.dot(light))
         const glow = Math.pow(alignment, night ? 180 : dusk ? 17 : 10)
         if (!grey)
@@ -418,7 +428,7 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
       }
       skyGeo.setAttribute('color', new T.BufferAttribute(a, 3))
       scene.fog!.color.copy(lower)
-      ;(scene.fog as T.FogExp2).density = night ? 0.00012 : grey ? 0.00015 : 0.00008
+      ;(scene.fog as T.FogExp2).density = night ? 0.00012 : grey ? 0.00015 : 0.000094
       clouds.setDay(mode, wet)
       village.setDay(mode)
       airfield.setNight(night)

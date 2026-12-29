@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { foliage } from './foliage'
 import { halfWidth, halfDepth, elevation } from './germany'
 import { cityNames, sites } from './citySites'
 import { house, villageMaterial, warehouse, storage } from './settlements'
@@ -19,30 +19,6 @@ export function landClass(data: Uint8Array, x: number, z: number) {
   return (data[i >> 2] >> ((i & 3) * 2)) & 3
 }
 
-// Crown geometry is in unit radius / unit height. Baked shading darkens
-// the underside, so overlapping trees read as one canopy from altitude.
-function crowns(conifer: boolean) {
-  const trunk = new T.CylinderGeometry(0.034, 0.06, 0.47, 4, 1, true)
-    .translate(0, -0.32, 0)
-    .toNonIndexed()
-  const top = conifer
-    ? [
-        new T.ConeGeometry(1, 0.62, 5, 1, true).translate(0, -0.02, 0).toNonIndexed(),
-        new T.ConeGeometry(0.74, 0.59, 5, 1, true).translate(0, 0.205, 0).rotateY(0.6).toNonIndexed(),
-      ]
-    : [new T.IcosahedronGeometry(1, 0).scale(1, 0.421, 0.92).translate(0, 0.12, 0)]
-  const shape = mergeGeometries([trunk, ...top])
-  const p = shape.attributes.position
-  const shade = new T.BufferAttribute(new Float32Array(p.count * 3), 3)
-  for (let i = 0; i < p.count; i++) {
-    const v = 0.79 + 0.8 * p.getY(i)
-    if (i < trunk.attributes.position.count) shade.setXYZ(i, 0.73, 0.23, 0.17)
-    else shade.setXYZ(i, v, v, v)
-  }
-  shape.setAttribute('color', shade)
-  return shape
-}
-
 export function regionalCover(
   parent: T.Object3D,
   data: Uint8Array,
@@ -55,8 +31,10 @@ export function regionalCover(
   const root = new T.Group()
   parent.add(root)
   const material = new T.MeshLambertMaterial({ vertexColors: true })
-  const broadleaf = new T.InstancedMesh(crowns(false), material, 16000)
-  const pine = new T.InstancedMesh(crowns(true), material, 16000)
+  const leafCrown = foliage(false, 1.12, 0),
+    firCrown = foliage(true, 1.24, 0)
+  const broadleaf = new T.InstancedMesh(leafCrown.geometry, leafCrown.material, 16000)
+  const pine = new T.InstancedMesh(firCrown.geometry, firCrown.material, 16000)
   const centre = new T.Vector2()
   const facade = villageMaterial(level, centre)
   const buildings = new T.InstancedMesh(house(), facade, 36 * 36 * 20)
@@ -238,9 +216,10 @@ export function regionalCover(
           const evergreen = kind === 3 ? tint > 0.08 : kind === 2 && tint < 0.17
           const width = evergreen ? 6 + size * 5 : 8 + size * 7
           const h = evergreen ? 16 + size * 15 : 10 + size * 12
-          shadow(px + h * 0.34, pz + h * 0.27, width * 1.35)
+          shadow(px, pz, width * 1.14)
+          shadow(px + h * 0.49, pz + h * 0.41, width * 1.34)
           if (evergreen) color.setRGB(0.026 + tint * 0.024, 0.088 + tint * 0.068, 0.044 + tint * 0.027)
-          else color.setRGB(0.052 + size * 0.095, 0.13 + tint * 0.118, 0.028 + tint * 0.035)
+          else color.setRGB(0.057 + size * 0.061, 0.144 + tint * 0.086, 0.037 + tint * 0.034)
           plant(evergreen ? pine : broadleaf, px, pz, base, h, width, width * 0.92, tint * 6.28)
         }
       }
