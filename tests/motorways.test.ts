@@ -1,7 +1,8 @@
 import * as T from 'three'
 import { expect, it } from 'vitest'
 import { sampleCount } from '../src/world/germany'
-import { motorwaySections, motorwayTraffic, vehicles } from '../src/world/motorways'
+import { routeSections } from '../src/world/routeSections'
+import { motorwayTraffic, vehicles } from '../src/world/motorways'
 import { riverBridges } from '../src/world/riverBridges'
 import { rainIntensity, rainfall } from '../src/world/rain'
 import type { FlightState } from '../src/contracts'
@@ -19,7 +20,7 @@ const route = (length: number) => [
 it('keeps motorway traffic in the same lanes and positions after recentering', () => {
   function traffic(east: number, time: number) {
     const cars: { x: number; z: number; dx: number; seed: number }[] = []
-    for (const section of motorwaySections(route(9000), east, 0, () => true)) {
+    for (const section of routeSections(route(9000), east, 0, () => true)) {
       vehicles(section, time, (x, z, dx, _, seed) => {
         if (Math.abs(x) < 1500) cars.push({ x, z, dx, seed })
       })

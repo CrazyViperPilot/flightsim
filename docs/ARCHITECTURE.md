@@ -33,7 +33,7 @@ Der Hauptthread lädt die Spielmodule erst beim Flugstart. Das Menü bleibt so a
 
 ## Deutschlandkarte
 
-Die Dateien in `public/germany/` sowie `src/world/cities.json`, `src/world/airfields.json` und `src/world/windFarms.json` sind im Repository enthalten. Zum Neubau im Projektordner `python3 tools/germany.py` mit NumPy, Pillow, SciPy und pyproj ausführen. Der erste Lauf lädt die Quellen nach `.cache/germany/`. `tools/germany-sources.json` fixiert Revisionen und SHA-256-Prüfsummen für die BKG-Ableitungen, OurAirports und die Global Power Plant Database. Die Revisionen von Natural Earth stehen im Skript. [Datenquellen und Lizenzen](../public/licenses/NOTICE.txt)
+Die Dateien in `public/germany/` sowie `src/world/cities.json`, `src/world/airfields.json` und `src/world/windFarms.json` sind im Repository enthalten. Zum Neubau im Projektordner `python3 tools/germany.py` mit NumPy, Pillow, SciPy und pyproj ausführen. Der erste Lauf lädt die Quellen nach `.cache/germany/`. `tools/germany-sources.json` fixiert Revisionen und SHA-256-Prüfsummen für die BKG-Ableitungen, OurAirports, PyPSA-Eur und die Global Power Plant Database. Die Revisionen von Natural Earth stehen im Skript. [Datenquellen und Lizenzen](../public/licenses/NOTICE.txt)
 
 Die Zylinderprojektion verwendet näherungsweise 70.000 m pro Längengrad und 111.200 m pro Breitengrad mit dem Ursprung bei 51,2° N und 10,5° E. Dadurch verzerren sich Ost-West-Distanzen zum Rand. Das äußere Band von 32 km dient der Fernsicht.
 
@@ -49,13 +49,23 @@ Beim ersten Deutschlandstart lädt `germanyTerrain.ts` die Farbtextur, die Landn
 
 ### Landschaft im Nahbereich
 
-`tools/countryside.py` erzeugt beim Kartenbau die lokalen Texturen und `paths.bin`. Letztere enthält die Flächen und Linien der BKG-Karten. Jeder Eintrag beginnt mit Typ und Punktzahl, gefolgt von Koordinatenpaaren. Alle Werte sind vorzeichenlose 16-Bit-Zahlen in Little-Endian-Reihenfolge. Eine Einheit entspricht 16 m in Richtung Osten oder Süden ab der Nordwestecke der Karte. Das Paar (65535, 65535) trennt Innenringe ab, etwa für Inseln. Verkehrsflächen (Typ 14) liegen über den Siedlungen (Typ 4) und unter den Linien der Verkehrswege (Typen 5 bis 7). Damit bleiben Fahrbahnen und Flughafenflächen frei von Wohnhäusern und Siedlungslichtern.
+`tools/countryside.py` erzeugt beim Kartenbau die lokalen Texturen und `paths.bin`. Letztere enthält die Flächen und Linien der BKG-Karten. Jeder Eintrag beginnt mit Typ und Punktzahl, gefolgt von Koordinatenpaaren. Alle Werte sind vorzeichenlose 16-Bit-Zahlen in Little-Endian-Reihenfolge. Eine Einheit entspricht 16 m in Richtung Osten oder Süden ab der Nordwestecke der Karte. Das Paar (65535, 65535) trennt Innenringe ab, etwa für Inseln. Verkehrsflächen (Typ 14) liegen über den Siedlungen (Typ 4) und unter der Bahn (Typ 15) sowie den Straßen (Typen 5 bis 7). Damit bleiben Fahrbahnen und Flughafenflächen frei von Wohnhäusern und Siedlungslichtern.
 
 `countryside.ts` indiziert die Geometrien in 16-km-Zellen. Bei jedem Versatz des Höhengitters zeichnet es einen 25 km breiten Ausschnitt mit 12,5 m pro Pixel. Die Ufer breiter Flüsse und Seen folgen den Flächengeometrien. Für Gewässer ohne Flächendaten bestimmt die Gewässerklasse die gezeichnete Breite. Die Details blenden abhängig von der horizontalen Entfernung zur Kamera in die Landeskarte über.
 
 `fields.webp` enthält eine wiederholbare, 5,12 km breite Ackertextur. Die Kanäle von `nature.png` enthalten Kronenstruktur, Gras und Wellen auf 1,024 km. `countryside.glsl` verwendet ortsfeste Koordinaten. Stadtviertel und Landschaft verwenden `water.glsl` mit der Simulationszeit für Wellen und Lichtreflexe. Die Wasseroberfläche folgt dem vorhandenen Höhengitter. Die Flugphysik bleibt unverändert.
 
 `regionalCover.ts` platziert Gebäude und Bäume anhand der Flächen und ihrer Weltkoordinaten. Je nach Entfernung nimmt die Zahl der dargestellten Baumkronen ab. Die Profile für WebXR und Performance verwenden eine kleinere Auswahl aus derselben Folge. Eine lokale Textur für die Kronenschatten folgt den Bäumen.
+
+### Bahnstrecken und Freileitungen
+
+`routeSections.ts` unterteilt Bahn- und Autobahnkurven in Abschnitte von höchstens 24 m. Die Entfernung ab Linienanfang bleibt beim Wechsel des Kartenausschnitts erhalten. `railway.ts` zeichnet zwei Gleise mit Schwellen, unterbricht das Gleisbett an fehlenden Querungen und übernimmt das Höhenprofil der 12 m breiten Bahnbrücken. Jeder Wagen folgt über zwei Abtastpunkte dem Gleis. Die Fahrtrichtung bestimmt das Gleis, die Simulationszeit den Ort. Beim Start an der Bergstraße folgt die Kamera auf Wunsch dem dritten Wagen des südwärts fahrenden Zugs.
+
+`tools/germany.py` filtert die Freileitungen mit Länderkennung DE und 220 oder 380 kV aus dem GridKit-Datensatz von PyPSA-Eur. `grid.json` enthält die projizierten Linien in Metern relativ zum Kartenursprung. `powerLines.ts` verteilt die Masten in Abständen bis 345 m, prüft die Zwischenhöhen an drei Punkten und erzeugt sechs durchhängende Leiterseile je Abschnitt. Die schematischen Leitungen enden unter anderem an gesperrten Flächen, dicht bebauten Gebieten und Flugplätzen.
+
+### Burgen und Schlösser
+
+`castleSites.ts` enthält vier angenäherte Standorte sowie Blickhöhen und Bildbreiten für das Fernglas. `castles.ts` baut jedes Modell einmalig aus farbigen Einzelteilen in lokalen Metern mit dem Ursprung im Hof. Der Felsfuß folgt dem Gelände und die Bäume stehen auf den sichtbaren Dreiecken des Hangs. Die Kamera kann innerhalb von 12 km das nächste Bauwerk verfolgen. Die Flugphysik bleibt auch bei eingeschaltetem Fernglas aktiv.
 
 ### Schiffe, Windparks und Ortschaften
 

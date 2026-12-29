@@ -43,6 +43,10 @@
     "path": "DonMischo/TeachingTools/78b4e76a2c7459ddf917c748502e3de9c8992e3b/data/karten/ebenen/de-seen.geojson",
     "sha256": "1e1eb13adaf71b7c2979a35cb3ea5b68f4dc78d6823513bef235522ad52eeafb"
   },
+  "grid.csv": {
+    "path": "PyPSA/pypsa-eur/83a01ad4f5afe3e02890374272b7c9b9f55b139a/data/entsoegridkit/lines.csv",
+    "sha256": "ad46bd0093a0fdffdd11b721f510929d2f6f98c1b48a19ccb0ac9162245eda9a"
+  },
   "hgt.bin": {
     "path": "hartmann-account/deutschland-familie/c8d048b81e72145023864d08b0c8269cfdafdc02/public/data/hgt.bin",
     "sha256": "45d04fa31f351df4e62728a5e1dee783b2977e1decb198f88f3b2db1b43b9895"

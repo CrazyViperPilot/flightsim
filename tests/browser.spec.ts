@@ -280,6 +280,7 @@ test('Deutschland: Startort wählen, fliegen und ins Tal zurückkehren', async (
   for (const [name, subject] of [
     ['Fähre · Bodensee', 'Fähre'],
     ['Frachter · Rhein', 'Frachter'],
+    ['Freileitung · Börde', 'Masten'],
     ['Burg auf Fehmarn', 'Ortskern'],
     ['Windpark · Fehmarn', 'Windpark'],
     ['Nordsee · Borkum Riffgrund', 'Windpark'],
@@ -315,6 +316,31 @@ test('Deutschland: Startort wählen, fliegen und ins Tal zurückkehren', async (
   await expect(page.locator('#mapToggle')).toBeHidden()
   await expect(page.locator('#cityView')).toBeHidden()
 })
+
+for (const [destination, view] of [
+  ['Schloss Neuschwanstein', 'Burgblick'],
+  ['Fernzug · Bergstraße', 'Zugblick'],
+]) {
+  test('Deutschland · ' + view + ' öffnen und wieder verlassen', async ({ page }) => {
+    const errors: string[] = []
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text())
+    })
+    await page.goto('./?mission=germany')
+    await page.locator('#pick').click()
+    await page.locator('#city').selectOption(destination)
+    await expect(page.locator('#approach')).toContainText('Z für ' + view)
+    await page.locator('#confirm').click()
+    await page.locator('#start').click()
+    await expect(page.locator('#goal')).toContainText(destination)
+    await expect(page.locator('#cityView')).toHaveAccessibleName(view)
+    await page.keyboard.press('z')
+    await expect(page.locator('#goal')).toContainText('Z zurück')
+    await page.keyboard.press('z')
+    await expect(page.locator('#cityView')).toHaveAttribute('aria-pressed', 'false')
+    expect(errors).toEqual([])
+  })
+}
 
 test('Deutschland · Regen über der A5 bleibt auf den Deutschlandflug beschränkt', async ({ page }) => {
   const errors: string[] = []

@@ -15,7 +15,7 @@ def write_paths(out, features):
             'siedlung': 4, 'stadtkern': 4, 'industrie': 4, 'verkehr': 14}
     layers = [
         ('bodennutzung-fein', lambda p: land.get(p['art'])),
-        ('bahn', lambda p: 5), ('landesstrassen', lambda p: 5),
+        ('bahn', lambda p: 15), ('landesstrassen', lambda p: 5),
         ('bundesstrassen', lambda p: 6), ('autobahnen', lambda p: 7),
         ('fluesse-klein', lambda p: 8 if p['klasse'] == 4 else 9),
         ('fluesse', lambda p: 10 if p['klasse'] == 2 else

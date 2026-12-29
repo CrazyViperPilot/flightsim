@@ -327,3 +327,18 @@ for row in csv.DictReader(source('power.csv').open(encoding='utf-8')):
 farms = [[x, z, round(mw)] for (x, z), mw in sorted(wind.items())]
 Path('src/world/windFarms.json').write_text(json.dumps(farms) + '\n')
 countryside.waterways(out, features)
+
+# PyPSA-Eur / GridKit. Keep the generalised overhead routes separate from
+# the land-use dataset. Each point is [east, south] in projected metres.
+grid = []
+with source('grid.csv').open(encoding='utf-8') as stream:
+    for row in csv.DictReader(stream, quotechar="'"):
+        if ('"country"=>"DE"' not in row['tags'] or row['voltage'] not in ('220', '380')
+                or row['underground'] != 'False' or row['under_construction'] != 'False'):
+            continue
+        path = []
+        for vertex in row['geometry'].removeprefix('LINESTRING(').removesuffix(')').split(','):
+            u, v = project(*map(float, vertex.split()))
+            path.append([round(u * 1000) - 400000, round(v * 1000) - 512000])
+        grid.append(path)
+(out / 'grid.json').write_text(json.dumps(grid, separators=(',', ':')) + '\n')

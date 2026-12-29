@@ -45,6 +45,14 @@ Flughäfen und Startbahnen · OurAirports (Public Domain)
 https://ourairports.com/data/
 https://github.com/davidmegginson/ourairports-data/tree/7cf29349e536fcd4dc270ae90e8472df23cbf703
 
+Hochspannungsleitungen · PyPSA-Eur, inoffizieller GridKit-Auszug der ENTSO-E-Karte vom März 2022
+Copyright 2017–2023 The PyPSA-Eur Authors. CC BY 4.0 · https://creativecommons.org/licenses/by/4.0/
+https://github.com/PyPSA/pypsa-eur/tree/83a01ad4f5afe3e02890374272b7c9b9f55b139a/data/entsoegridkit
+https://github.com/PyPSA/pypsa-eur/blob/83a01ad4f5afe3e02890374272b7c9b9f55b139a/.reuse/dep5
+Auswahl und Umprojektion deutscher 220- und 380-kV-Freileitungen für grid.json.
+Die Trassen sind schematisch, die Mastpositionen simuliert. ENTSO-E hat diesen
+Datenauszug weder geprüft noch bestätigt.
+
 Windparkstandorte · Global Energy Observatory, Google, KTH Royal Institute of Technology
 in Stockholm, Enipedia, World Resources Institute. 2021. Global Power Plant Database.
 Published on Resource Watch and Google Earth Engine, Washington, DC, World Resources Institute.

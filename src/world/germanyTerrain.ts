@@ -1,5 +1,10 @@
 import * as T from 'three'
-import { elevation, halfDepth, halfWidth, spacing, decodeHeight } from './germany'
+import { elevation, halfDepth, halfWidth, spacing, decodeHeight, trainApproach } from './germany'
+import { railway } from './railway'
+import { powerLines } from './powerLines'
+import { castleLayer } from './castles'
+import { castles, castleNames } from './castleSites'
+import { sites } from './citySites'
 import { shipping } from './shipping'
 import { windFarms } from './wind'
 import { motorwayTraffic } from './motorways'
@@ -45,15 +50,18 @@ export async function germanyTerrain() {
     if (!response.ok) throw Error('Deutschland · ' + name + ' fehlt')
     return response.arrayBuffer()
   }
+  const lines = async (name: string) =>
+    JSON.parse(new TextDecoder().decode(await load(name))) as number[][][]
   const loader = new T.TextureLoader()
-  const [buffer, cover, map, paths, crops, nature, rivers] = await Promise.all([
+  const [buffer, cover, map, paths, crops, nature, rivers, grid] = await Promise.all([
     load('height.bin'),
     load('cover.bin'),
     loader.loadAsync(base + 'land.webp'),
     load('paths.bin'),
     loader.loadAsync(base + 'fields.webp'),
     loader.loadAsync(base + 'nature.png'),
-    load('waterways.json').then((data) => JSON.parse(new TextDecoder().decode(data)) as number[][][]),
+    lines('waterways.json'),
+    lines('grid.json'),
   ])
   const heights = decodeHeight(buffer)
   map.colorSpace = T.SRGBColorSpace
@@ -107,17 +115,22 @@ export async function germanyTerrain() {
   const traffic = motorwayTraffic(mesh, heights, bridges.motorwayDeck, wetness)
   const ships = shipping(mesh, heights, rivers, land.waterAt, bridges.blocked)
   const wind = windFarms(mesh, new Uint8Array(cover), heights)
+  const forts = castleLayer(mesh, heights, level)
+  const trains = railway(mesh, heights, bridges.railwayDeck, land.paved)
+  const power = powerLines(mesh, grid, heights, (x, z) => land.open(x, z) && !forts.blocked(x, z))
   const vegetation = regionalCover(
     mesh,
     new Uint8Array(cover),
     heights,
     (x, z) => {
       const kind = land.sample(x, z)
-      return kind && bridges.blocked(x, z) ? 0 : kind
+      return kind && (bridges.blocked(x, z) || forts.blocked(x, z)) ? 0 : kind
     },
     (stamp) => {
       bridges.shadows(stamp)
       wind.shadows(stamp)
+      power.shadows(stamp)
+      forts.shadows(stamp)
     },
     level,
   )
@@ -127,7 +140,7 @@ export async function germanyTerrain() {
     uv = geo.attributes.uv
   let cx = Infinity,
     cz = Infinity
-  function update(x: number, z: number, seconds = 0, simple = false) {
+  function update(x: number, z: number, seconds = 0, simple = false, followTrain = false) {
     time.value = seconds
     const east = Math.round(x / 4000) * 4000,
       south = Math.round(z / 4000) * 4000
@@ -137,17 +150,39 @@ export async function germanyTerrain() {
       land.update(east, south)
       bridges.refresh(land.spans, east, south)
       wind.refresh(east, south)
+      forts.refresh(east, south)
+      trains.refresh(land.rails, east, south)
+      power.refresh(east, south)
       ships.refresh(east, south)
       traffic.refresh(land.roads, east, south, land.paved)
     }
     runways.update(x, z, seconds)
     bridges.update(x, z, seconds, true)
     wind.update(seconds, level.value > 0)
+    const train = trains.update(x, z, seconds, simple, followTrain)
     ships.update(x, z, seconds, simple)
     traffic.update(x, z, seconds, level.value > 0, simple)
     vegetation.update(x, z, simple)
     const city = updateCity(x, z)
-    if (cx === east && cz === south) return city
+    let target:
+      { x: number; z: number; aim: number; width: number; label: string; view: string } | undefined =
+      city ? { ...sites[city], label: city + ' · ' + sites[city].name, view: 'Stadtblick' } : undefined
+    for (const name of castleNames) {
+      const site = castles[name],
+        distance = Math.hypot(site.x - x, site.z - z)
+      if (distance < 12000 && (!target || distance < Math.hypot(target.x - x, target.z - z)))
+        target = { ...site, label: name, view: 'Burgblick' }
+    }
+    if (train && followTrain)
+      target = {
+        x: train.x,
+        z: train.z,
+        aim: train.y - elevation(heights, train.x, train.z) + 2,
+        width: 252,
+        label: trainApproach,
+        view: 'Zugblick',
+      }
+    if (cx === east && cz === south) return target
     cx = east
     cz = south
     for (let i = 0; i < p.count; i++) {
@@ -161,7 +196,7 @@ export async function germanyTerrain() {
     p.needsUpdate = uv.needsUpdate = true
     geo.computeVertexNormals()
     geo.computeBoundingSphere()
-    return city
+    return target
   }
   return {
     mesh,

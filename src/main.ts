@@ -33,6 +33,7 @@ import {
   type Departure,
 } from './world/germany'
 import { airports, airportCodes, depart } from './world/airports'
+import { approachCastle, castleNames, castles, type Castle } from './world/castleSites'
 import { cityNames, sites } from './world/citySites'
 import { missions, type Day } from './missions'
 import type { Quality } from './contracts'
@@ -175,7 +176,10 @@ el('pick').onclick = () => {
   const nature = document.createElement('optgroup')
   nature.label = 'Landschaften'
   for (const name of Object.keys(landscapes)) nature.append(new Option(name, name))
-  select.append(featured, nature, fields, other)
+  const heritage = document.createElement('optgroup')
+  heritage.label = 'Burgen und Schlösser'
+  for (const name of castleNames) heritage.append(new Option(name, name))
+  select.append(featured, heritage, nature, fields, other)
   const apron = el('apron') as HTMLInputElement
   let point = departure
   apron.onchange = () => {
@@ -194,11 +198,13 @@ el('pick').onclick = () => {
           ? 'Bahn ' + airports[p.airport].strips[0].low + ' · W für Schub · ab 150 kt mit ↓ abheben.'
           : p.city
             ? sites[p.city].name + ' · 6 km Anflug · Z für Stadtblick.'
-            : name in landscapes
-              ? landscapeHint(name)
-              : name
-                ? '9 km Anflug von Süden.'
-                : 'Freier Startpunkt.'
+            : name in castles
+              ? '5 km Anflug · ' + p.heightAGL + ' m über Grund · Z für Burgblick.'
+              : name in landscapes
+                ? landscapeHint(name)
+                : name
+                  ? '9 km Anflug von Süden.'
+                  : 'Freier Startpunkt.'
     select.value = name
     Object.assign(el('pin').style, mapPercent(p))
     el('confirm').removeAttribute('disabled')
@@ -228,6 +234,7 @@ el('pick').onclick = () => {
     const field = airportCodes.find((key) => key === select.value)
     const name = select.value
     if (field) place(depart(field, apron.checked), name)
+    else if (name in castles) place(approachCastle(name as Castle), name)
     else if (name in landscapes) place(approachLandscape(name), name)
     else place(approachCity(name as keyof typeof cities), name)
   }
@@ -267,7 +274,7 @@ function help() {
     ['Anzeigen und Licht zurücksetzen', 'V'],
     ['Blick · Zentrieren', 'Ziehen · Doppelklick'],
     ['Kamera · Pause · Neustart', 'C · Esc · R'],
-    ['Deutschlandkarte · Stadtblick', 'M · Z'],
+    ['Deutschlandkarte · Fernglas', 'M · Z'],
     ['Hilfe · Flugdaten', 'H · T'],
   ]
   popup(

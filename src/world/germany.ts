@@ -5,6 +5,7 @@ export { cities }
 export type Position = { x: number; z: number }
 export type Departure = Position & {
   city?: City
+  train?: boolean
   airport?: AirportCode
   apron?: boolean
   heading?: number
@@ -35,6 +36,7 @@ export function coordinates({ x, z }: Position) {
 }
 // Scenic targets in projected metres. Approach from the south on heading 000.
 export const motorwayApproach = 'A5 · Bensheim'
+export const trainApproach = 'Fernzug · Bergstraße'
 export const bridgeApproach = 'Rheinbrücke · Speyer'
 export const landscapes: Record<string, [number, number]> = {
   [motorwayApproach]: [-133570, 162600],
@@ -42,7 +44,9 @@ export const landscapes: Record<string, [number, number]> = {
   Bodensee: [-77000, 401000],
   'Burg auf Fehmarn': [48635, -359680],
   'Fähre · Bodensee': [-75914, 397623],
+  [trainApproach]: [-132615, 162414],
   'Frachter · Rhein': [-143134, 207896],
+  'Freileitung · Börde': [79712, -83498],
   'Harz · Brocken': [8000, -66500],
   'Mittelrhein · Loreley': [-193000, 118000],
   'Nordsee · Borkum Riffgrund': [-276500, -307657],
@@ -53,6 +57,8 @@ export const landscapes: Record<string, [number, number]> = {
 }
 const lowPasses: Record<string, { west: number; height: number; subject: string }> = {
   [motorwayApproach]: { west: 120, height: 340, subject: 'A5' },
+  [trainApproach]: { west: 320, height: 350, subject: 'Zug' },
+  'Freileitung · Börde': { west: 255, height: 370, subject: 'Masten' },
   [bridgeApproach]: { west: 460, height: 360, subject: 'Brücke' },
   'Burg auf Fehmarn': { west: 270, height: 340, subject: 'Ortskern' },
   'Fähre · Bodensee': { west: 210, height: 320, subject: 'Fähre' },
@@ -62,6 +68,7 @@ const lowPasses: Record<string, { west: number; height: number; subject: string 
 }
 export function landscapeHint(name: string) {
   const approach = lowPasses[name]
+  if (name === trainApproach) return '3,5 km Anflug · 350 m über Grund · Z für Zugblick.'
   return approach
     ? '3,5 km Anflug · ' + approach.height + ' m über Grund · ' + approach.subject + ' rechts.'
     : '6,5 km Anflug von Süden.'
@@ -69,7 +76,13 @@ export function landscapeHint(name: string) {
 export function approachLandscape(name: string): Departure {
   const [x, z] = landscapes[name]
   const approach = lowPasses[name]
-  if (approach) return { x: x - approach.west, z: z + 3500, heightAGL: approach.height }
+  if (approach)
+    return {
+      x: x - approach.west,
+      z: z + 3500,
+      heightAGL: approach.height,
+      train: name === trainApproach,
+    }
   return { x, z: z + 6500 }
 }
 const places = Object.entries({ ...cities, ...landscapes })

@@ -1,55 +1,12 @@
 import * as T from 'three'
 import type { riverBridges } from './riverBridges'
 import { carGeometry } from './traffic'
-import { elevation, type Position } from './germany'
+import { elevation } from './germany'
 import { hash } from './height'
 import { cityNames, sites } from './citySites'
 
-export type Motorway = { id: number; line: Position[] }
-type Section = { x: number; z: number; dx: number; dz: number; start: number; end: number; id: number }
-const extent = 6100,
-  capacity = 1600
-// Absolute distance along the entire BKG curve, even for the parts outside
-// the local terrain tile. This keeps the traffic phase stable on recentering.
-export function motorwaySections(
-  roads: Motorway[],
-  east: number,
-  south: number,
-  clear: (x: number, z: number) => boolean,
-) {
-  const sections: Section[] = []
-  for (const { id, line } of roads) {
-    let start = 0
-    for (let i = 1; i < line.length; i++) {
-      const a = line[i - 1],
-        b = line[i]
-      const length = Math.hypot(b.x - a.x, b.z - a.z)
-      if (!length) continue
-      if (
-        Math.min(a.x, b.x) < east + extent &&
-        Math.max(a.x, b.x) > east - extent &&
-        Math.min(a.z, b.z) < south + extent &&
-        Math.max(a.z, b.z) > south - extent
-      ) {
-        const dx = (b.x - a.x) / length,
-          dz = (b.z - a.z) / length
-        const n = Math.ceil(length / 24)
-        for (let j = 0; j < n; j++) {
-          const d = (j * length) / n,
-            x = a.x + d * dx,
-            z = a.z + d * dz
-          const cx = x + (dx * length) / (2 * n),
-            cz = z + (dz * length) / (2 * n)
-          if (Math.hypot(cx - east, cz - south) > extent || !clear(cx, cz)) continue
-          sections.push({ x, z, dx, dz, start: start + d, end: start + ((j + 1) * length) / n, id })
-        }
-      }
-      start += length
-    }
-  }
-  return sections
-}
-
+import { routeSections, extent, type RouteLine, type Section } from './routeSections'
+const capacity = 1600
 // Right-hand traffic. One stream per direction, with stable spacing even
 // when a car moves from one chord to the next. Distances and speed in SI.
 export function vehicles(
@@ -149,11 +106,16 @@ export function motorwayTraffic(
     (c) => new T.Color(c),
   )
   const ground = (x: number, z: number) => elevation(heights, x, z)
-  function refresh(roads: Motorway[], cx: number, cz: number, clear: (x: number, z: number) => boolean) {
+  function refresh(
+    roads: RouteLine[],
+    cx: number,
+    cz: number,
+    clear: (x: number, z: number) => boolean,
+  ) {
     east = cx
     south = cz
     const cities = cityNames.filter((k) => Math.hypot(sites[k].x - cx, sites[k].z - cz) < extent + 2500)
-    sections = motorwaySections(
+    sections = routeSections(
       roads,
       cx,
       cz,

@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { halfDepth, halfWidth } from './germany'
 import { crossings, roadLine, type Crossing } from './crossings'
-import type { Motorway } from './motorways'
+import type { RouteLine } from './routeSections'
 import { landClass } from './regionalCover'
 import { airportCodes, airports, apronPlan, taxiOffset } from './airports'
 
@@ -11,7 +11,7 @@ const bin = 16000
 export const extent = 25000
 const resolution = 2000,
   metres = extent / resolution
-const widths = [0, 0, 0, 0, 0, 13, 19, 34, 13, 24, 55, 110, 230, 0, 0]
+const widths = [0, 0, 0, 0, 0, 13, 19, 34, 13, 24, 55, 110, 230, 0, 0, 12]
 type Path = { kind: number; points: Uint16Array; order: number }
 export function pathIndex(buffer: ArrayBuffer) {
   if (!buffer.byteLength || buffer.byteLength % 2)
@@ -50,8 +50,8 @@ export function pathIndex(buffer: ArrayBuffer) {
     for (let x = Math.floor((east - radius) / bin); x <= Math.floor((east + radius) / bin); x++)
       for (let z = Math.floor((south - radius) / bin); z <= Math.floor((south + radius) / bin); z++)
         for (const path of cells.get(z * 128 + x) ?? []) paths.add(path)
-    // Transport grounds (14) are polygons below the linear roads.
-    const layer = (path: Path) => (path.kind === 14 ? 4.5 : path.kind)
+    // Transport grounds (14) and rails (15) are painted before roads.
+    const layer = (path: Path) => (path.kind === 14 ? 4.5 : path.kind === 15 ? 4.75 : path.kind)
     return Array.from(paths).sort((a, b) => layer(a) - layer(b) || a.order - b.order)
   }
 }
@@ -116,10 +116,15 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     return pixels[k] > 200 ? 2 : pixels[k] > 115 ? 3 : 0
   }
   const spans: Crossing[] = []
-  const roads: Motorway[] = []
+  const roads: RouteLine[] = [],
+    rails: RouteLine[] = []
   function paved(x: number, z: number) {
     const k = pixelIndex(x, z)
     return k >= 0 && Math.min(pixels[k], pixels[k + 1], pixels[k + 2]) > 100
+  }
+  function open(x: number, z: number) {
+    const k = pixelIndex(x, z)
+    return k >= 0 && pixels[k] < 70 && pixels[k + 2] < 30 && (pixels[k + 1] < 60 || pixels[k + 1] > 230)
   }
   function waterAt(x: number, z: number) {
     const k = pixelIndex(x, z)
@@ -178,7 +183,7 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
       if (polygon) {
         g.fillStyle = kind === 14 ? '#00d200' : fills[kind]
         g.fill(shape, 'evenodd')
-      } else if (kind <= 7) {
+      } else if (kind <= 7 || kind === 15) {
         g.strokeStyle = '#fff'
         g.lineWidth = widths[kind]
         g.stroke(shape)
@@ -227,14 +232,15 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     }
     const offset = (resolution - sampleSize) / 2
     pixels = g.getImageData(offset, offset, sampleSize, sampleSize).data
-    spans.length = roads.length = 0
+    spans.length = roads.length = rails.length = 0
     for (const { kind, points, order } of paths) {
-      if (kind < 5 || kind > 7) continue
+      if (kind !== 15 && (kind < 5 || kind > 7)) continue
       const line = roadLine(points)
       if (kind === 7) roads.push({ id: order, line })
+      if (kind === 15) rails.push({ id: order, line })
       spans.push(...crossings(line, widths[kind], { x: east, z: south }, waterAt))
     }
     map.needsUpdate = true
   }
-  return { map, origin, update, sample, spans, roads, paved, waterAt }
+  return { map, origin, update, sample, spans, roads, rails, paved, open, waterAt }
 }

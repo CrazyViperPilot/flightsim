@@ -108,9 +108,10 @@ export function riverBridges(parent: T.Object3D, heights: Uint16Array) {
       }
       if (motorway) beam(a, y1 + 0.34, b, y2 + 0.34, 0, 1.05, 0.82, concrete)
     }
-    for (let u = -half + 4; u < half - 4; u += 16)
-      for (const v of motorway ? [-7.6, 7.6] : [0])
-        place(parts, s, u, deck + 0.08, v, 0, 6, 0.1, 0.32, paint)
+    if (width !== 12)
+      for (let u = -half + 4; u < half - 4; u += 16)
+        for (const v of motorway ? [-7.6, 7.6] : [0])
+          place(parts, s, u, deck + 0.08, v, 0, 6, 0.1, 0.32, paint)
     const cable = motorway && half > 120
     const supports = cable
       ? [-half * 0.58, half * 0.58]
@@ -162,19 +163,21 @@ export function riverBridges(parent: T.Object3D, heights: Uint16Array) {
   }
   // Motorway vehicles follow their original route across the deck. Other
   // roads and the standalone bridge view keep local bridge traffic.
-  function motorwayDeck(x: number, z: number) {
+  function findDeck(x: number, z: number, width: number) {
     for (const s of spans) {
-      if (s.width !== 34) continue
+      if (s.width !== width) continue
       const u = (x - s.x) * s.dx + (z - s.z) * s.dz
       if (Math.abs(u) > s.end) continue
       const v = (z - s.z) * s.dx - (x - s.x) * s.dz
       if (Math.abs(v) < Math.max(20, s.half * 0.1)) return { span: s, u }
     }
   }
+  const motorwayDeck = (x: number, z: number) => findDeck(x, z, 34)
+  const railwayDeck = (x: number, z: number) => findDeck(x, z, 12)
   function update(x: number, z: number, seconds: number, throughTraffic = false) {
     cars.count = 0
     for (const s of spans) {
-      // The smallest transport class also contains railway lines.
+      // Local roads and railways do not carry the generated bridge cars.
       if (s.width <= 13 || Math.hypot(x - s.x, z - s.z) > 3300) continue
       const motorway = s.width === 34
       if (motorway && throughTraffic) continue
@@ -231,5 +234,5 @@ export function riverBridges(parent: T.Object3D, heights: Uint16Array) {
     }
     return false
   }
-  return { refresh, update, shadows, blocked, motorwayDeck }
+  return { refresh, update, shadows, blocked, motorwayDeck, railwayDeck }
 }

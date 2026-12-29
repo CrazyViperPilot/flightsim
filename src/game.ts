@@ -1,5 +1,4 @@
 import { airportHint, fieldHeight } from './world/airports'
-import { sites } from './world/citySites'
 import { rainfall } from './world/rain'
 import { germanyTerrain } from './world/germanyTerrain'
 import {
@@ -236,7 +235,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const sight = new T.PerspectiveCamera(20, 1, 16, 60000)
   const cityButton = el('cityView')
   let tracking = false,
-    watchingTraffic = false
+    viewTitle = 'Stadtblick'
   function cityView(on = !tracking) {
     tracking = on
     cityButton.setAttribute('aria-pressed', String(on))
@@ -561,27 +560,32 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       )
     if (route.visible) route.position.set(-s.x, -s.y, -s.z)
     const germany = country?.mesh.visible ? country : undefined
-    const city = germany?.update(s.x, s.z, s.time, isXR() || prefs.quality === 'Performance')
+    const site = germany?.update(
+      s.x,
+      s.z,
+      s.time,
+      isXR() || prefs.quality === 'Performance',
+      startPoint.train,
+    )
     if (germany) germany.mesh.position.y = -s.y
     const parked = s.grounded && s.speed < 0.5 && input.throttle <= 0.01 && replayStart < 0
     const traffic =
       parked && startPoint.airport && !isXR() && Math.hypot(s.x - startPoint.x, s.z - startPoint.z) < 100
         ? germany?.traffic(startPoint.airport)
         : undefined
-    const hideSight = isXR() || (!traffic && (!city || s.grounded))
+    const hideSight = isXR() || (!traffic && (!site || s.grounded))
     if (cityButton.hidden !== hideSight) cityButton.hidden = hideSight
-    if (watchingTraffic !== !!traffic) {
-      watchingTraffic = !!traffic
-      const title = traffic ? 'Flugverkehr' : 'Stadtblick'
+    const title = traffic ? 'Flugverkehr' : (site?.view ?? 'Stadtblick')
+    if (viewTitle !== title) {
+      viewTitle = title
       cityButton.setAttribute('aria-label', title)
       cityButton.title = title + ' (Z)'
       cityView(false)
     }
     if (tracking && hideSight) cityView(false)
     if (tracking && traffic) traffic.follow(sight, camera.aspect)
-    else if (tracking && city && germany) {
+    else if (tracking && site && germany) {
       sight.position.set(0, 0, 0)
-      const site = sites[city]
       const dx = site.x - s.x,
         dz = site.z - s.z
       const dy = elevation(germany.heights, site.x, site.z) + site.aim - s.y
@@ -708,14 +712,12 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
           ? 'Wiederholung · Esc zum Beenden'
           : germany
             ? (airportHint(s) ??
-              (city
-                ? city +
+              (site
+                ? site.label +
                   ' · ' +
-                  sites[city].name +
-                  ' · ' +
-                  (Math.hypot(s.x - sites[city].x, s.z - sites[city].z) / 1000).toFixed(1) +
+                  (Math.hypot(s.x - site.x, s.z - site.z) / 1000).toFixed(1) +
                   ' km · ' +
-                  (tracking ? 'Z zurück' : 'Z Stadtblick')
+                  (tracking ? 'Z zurück' : 'Z ' + site.view)
                 : locationHint(s) + ' · ' + coordinates(s)))
             : low
               ? (demo ? 'Demo · ' : '') +
