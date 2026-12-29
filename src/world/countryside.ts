@@ -236,5 +236,5 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     }
     map.needsUpdate = true
   }
-  return { map, origin, update, sample, spans, roads, paved }
+  return { map, origin, update, sample, spans, roads, paved, waterAt }
 }

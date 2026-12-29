@@ -22,7 +22,7 @@ import {
 import {
   approachCity,
   approachLandscape,
-  motorwayApproach,
+  landscapeHint,
   landscapes,
   mapPercent,
   cities,
@@ -195,13 +195,7 @@ el('pick').onclick = () => {
           : p.city
             ? sites[p.city].name + ' · 6 km Anflug · Z für Stadtblick.'
             : name in landscapes
-              ? p.heightAGL
-                ? '3,5 km Anflug · ' +
-                  p.heightAGL +
-                  ' m über Grund · ' +
-                  (name === motorwayApproach ? 'A5' : 'Brücke') +
-                  ' rechts.'
-                : '6,5 km Anflug von Süden.'
+              ? landscapeHint(name)
               : name
                 ? '9 km Anflug von Süden.'
                 : 'Freier Startpunkt.'

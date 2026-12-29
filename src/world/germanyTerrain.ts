@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { elevation, halfDepth, halfWidth, spacing, decodeHeight } from './germany'
+import { shipping } from './shipping'
+import { windFarms } from './wind'
 import { motorwayTraffic } from './motorways'
 import { riverBridges } from './riverBridges'
 import { runwayLayer } from './runwayLayer'
@@ -44,13 +46,14 @@ export async function germanyTerrain() {
     return response.arrayBuffer()
   }
   const loader = new T.TextureLoader()
-  const [buffer, cover, map, paths, crops, nature] = await Promise.all([
+  const [buffer, cover, map, paths, crops, nature, rivers] = await Promise.all([
     load('height.bin'),
     load('cover.bin'),
     loader.loadAsync(base + 'land.webp'),
     load('paths.bin'),
     loader.loadAsync(base + 'fields.webp'),
     loader.loadAsync(base + 'nature.png'),
+    load('waterways.json').then((data) => JSON.parse(new TextDecoder().decode(data)) as number[][][]),
   ])
   const heights = decodeHeight(buffer)
   map.colorSpace = T.SRGBColorSpace
@@ -102,6 +105,8 @@ export async function germanyTerrain() {
   const mesh = new T.Mesh(geo, mat)
   const bridges = riverBridges(mesh, heights)
   const traffic = motorwayTraffic(mesh, heights, bridges.motorwayDeck, wetness)
+  const ships = shipping(mesh, heights, rivers, land.waterAt, bridges.blocked)
+  const wind = windFarms(mesh, new Uint8Array(cover), heights)
   const vegetation = regionalCover(
     mesh,
     new Uint8Array(cover),
@@ -110,7 +115,11 @@ export async function germanyTerrain() {
       const kind = land.sample(x, z)
       return kind && bridges.blocked(x, z) ? 0 : kind
     },
-    bridges.shadows,
+    (stamp) => {
+      bridges.shadows(stamp)
+      wind.shadows(stamp)
+    },
+    level,
   )
   const runways = runwayLayer(mesh)
   const updateCity = cityscape(mesh, heights, nature, time, level)
@@ -127,10 +136,14 @@ export async function germanyTerrain() {
       runways.refresh(east, south)
       land.update(east, south)
       bridges.refresh(land.spans, east, south)
+      wind.refresh(east, south)
+      ships.refresh(east, south)
       traffic.refresh(land.roads, east, south, land.paved)
     }
     runways.update(x, z, seconds)
     bridges.update(x, z, seconds, true)
+    wind.update(seconds, level.value > 0)
+    ships.update(x, z, seconds, simple)
     traffic.update(x, z, seconds, level.value > 0, simple)
     vegetation.update(x, z, simple)
     const city = updateCity(x, z)

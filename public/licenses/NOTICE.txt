@@ -45,6 +45,15 @@ Flughäfen und Startbahnen · OurAirports (Public Domain)
 https://ourairports.com/data/
 https://github.com/davidmegginson/ourairports-data/tree/7cf29349e536fcd4dc270ae90e8472df23cbf703
 
+Windparkstandorte · Global Energy Observatory, Google, KTH Royal Institute of Technology
+in Stockholm, Enipedia, World Resources Institute. 2021. Global Power Plant Database.
+Published on Resource Watch and Google Earth Engine, Washington, DC, World Resources Institute.
+https://datasets.wri.org/datasets/global-power-plant-database
+https://github.com/wri/global-power-plant-database/tree/7a91cfbb2a4e272597acbc00506d61fc1ec73b3d
+Creative Commons Attribution 4.0 International · https://creativecommons.org/licenses/by/4.0/
+Auswahl deutscher Windparks, Zusammenfassung gleicher Koordinaten, gerundete Leistung
+und Umprojektion für windFarms.json. Die einzelnen Turbinen sind frei angeordnet.
+
 Made with Natural Earth. Free vector and raster map data at naturalearthdata.com.
 Stadtpunkte, Grenzen, Nachbarregionen und äußeres Relief (Public Domain)
 https://www.naturalearthdata.com/about/terms-of-use/

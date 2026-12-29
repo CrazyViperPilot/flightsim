@@ -40,7 +40,21 @@ vec3 leaves = mix(vec3(.021,.086,.049),vec3(.067,.157,.042),deciduous);
 leaves *= max(.19,1.+detail.r*1.67 + macro.r*1.03 + grain.a*.65);
 vec3 surface = mix(crop,grass,smoothstep(.04,.8,meadow));
 surface = mix(surface,leaves,smoothstep(.08,.52,forest+detail.r*.18));
-surface = mix(surface,vec3(.328,.264,.216)*(1.+grain.g*1.65),smoothstep(.06,.84,town));
+// Smaller streets between the garden rows. The cell edges match regionalCover.
+vec2 plan=(km-vec2(400.,512.))*vec2(1000.,-1000.);
+plan.y-=31.*sin(plan.x*.0054);
+plan.x-=29.*sin(plan.y*.0061);
+vec2 plot=abs(fract(plan/vec2(250.,125.)+.5)-.5)*vec2(250.,125.);
+float lane=1.-smoothstep(3.,6.,min(plot.x,plot.y));
+vec3 gardens=mix(grass*.81,vec3(.31,.245,.19),smoothstep(-.23,.22,macro.r+grain.g*.35));
+vec2 garden=abs(fract(plan/vec2(50.,125.)+vec2(.5,0.))-.5)*vec2(50.,125.);
+float hedge=1.-smoothstep(.7,1.9,min(garden.x,garden.y));
+float path=(1.-smoothstep(1.,2.,abs(garden.x-10.)))*(1.-smoothstep(15.,38.,plot.y));
+gardens*=1.+grain.r*.34+detail.g*.6;
+gardens=mix(gardens,vec3(.041,.096,.027),hedge*.79*smoothstep(-.23,.08,macro.g+detail.r*.16));
+gardens=mix(gardens,vec3(.36,.3,.22),path);
+vec3 village=mix(gardens,vec3(.169,.166,.151),lane);
+surface=mix(surface,mix(village,vec3(.29,.25,.19)*(1.+grain.g),smoothstep(2450.,4400.,length(worldDelta.xz))),smoothstep(.06,.84,town));
 // Riparian scrub, reeds and pockets of pale gravel break up the tree line.
 float bank = smoothstep(.60,.83,patchData.r) * (1.-smoothstep(.035,.12,abs(patchData.g-.18)));
 float reeds = smoothstep(-.09,.08,macro.g+detail.g*.32+grain.a*.37);

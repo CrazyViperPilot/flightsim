@@ -51,6 +51,10 @@
     "path": "hartmann-account/deutschland-familie/c8d048b81e72145023864d08b0c8269cfdafdc02/public/data/mask.png",
     "sha256": "087af38bb83f1b7e14ab814c8f6ced67c605c355867c1c42eb6d7908a402572a"
   },
+  "power.csv": {
+    "path": "wri/global-power-plant-database/7a91cfbb2a4e272597acbc00506d61fc1ec73b3d/output_database/global_power_plant_database.csv",
+    "sha256": "4b1f93e0fd93664f18684d9b05d0a52ed9658c6a8cf0d21ff2520791379ba7fc"
+  },
   "runways.csv": {
     "path": "davidmegginson/ourairports-data/7cf29349e536fcd4dc270ae90e8472df23cbf703/runways.csv",
     "sha256": "901d838f0984ceaf50bc685553c2ee6361476fb88c0a4fc0eb08c5402c5e6e03"

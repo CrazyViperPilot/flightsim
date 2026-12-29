@@ -33,7 +33,7 @@ Der Hauptthread lädt die Spielmodule erst beim Flugstart. Das Menü bleibt so a
 
 ## Deutschlandkarte
 
-Die Dateien in `public/germany/` sowie `src/world/cities.json` und `src/world/airfields.json` sind im Repository enthalten. Zum Neubau im Projektordner `python3 tools/germany.py` mit NumPy, Pillow, SciPy und pyproj ausführen. Der erste Lauf lädt die Quellen nach `.cache/germany/`. `tools/germany-sources.json` fixiert Revisionen und SHA-256-Prüfsummen für die BKG-Ableitungen und OurAirports. Die Revisionen von Natural Earth stehen im Skript. [Datenquellen und Lizenzen](../public/licenses/NOTICE.txt)
+Die Dateien in `public/germany/` sowie `src/world/cities.json`, `src/world/airfields.json` und `src/world/windFarms.json` sind im Repository enthalten. Zum Neubau im Projektordner `python3 tools/germany.py` mit NumPy, Pillow, SciPy und pyproj ausführen. Der erste Lauf lädt die Quellen nach `.cache/germany/`. `tools/germany-sources.json` fixiert Revisionen und SHA-256-Prüfsummen für die BKG-Ableitungen, OurAirports und die Global Power Plant Database. Die Revisionen von Natural Earth stehen im Skript. [Datenquellen und Lizenzen](../public/licenses/NOTICE.txt)
 
 Die Zylinderprojektion verwendet näherungsweise 70.000 m pro Längengrad und 111.200 m pro Breitengrad mit dem Ursprung bei 51,2° N und 10,5° E. Dadurch verzerren sich Ost-West-Distanzen zum Rand. Das äußere Band von 32 km dient der Fernsicht.
 
@@ -56,6 +56,14 @@ Beim ersten Deutschlandstart lädt `germanyTerrain.ts` die Farbtextur, die Landn
 `fields.webp` enthält eine wiederholbare, 5,12 km breite Ackertextur. Die Kanäle von `nature.png` enthalten Kronenstruktur, Gras und Wellen auf 1,024 km. `countryside.glsl` verwendet ortsfeste Koordinaten. Stadtviertel und Landschaft verwenden `water.glsl` mit der Simulationszeit für Wellen und Lichtreflexe. Die Wasseroberfläche folgt dem vorhandenen Höhengitter. Die Flugphysik bleibt unverändert.
 
 `regionalCover.ts` platziert Gebäude und Bäume anhand der Flächen und ihrer Weltkoordinaten. Je nach Entfernung nimmt die Zahl der dargestellten Baumkronen ab. Die Profile für WebXR und Performance verwenden eine kleinere Auswahl aus derselben Folge. Eine lokale Textur für die Kronenschatten folgt den Bäumen.
+
+### Schiffe, Windparks und Ortschaften
+
+`tools/countryside.py` leitet aus vier Uferpolygonen von Rhein und Elbe die Fahrspuren in `waterways.json` ab. Der Generator verbindet die nächstgelegenen Punkte beider Ufer, glättet die Mittellinie und speichert alle 120 m ein Koordinatenpaar in Metern relativ zum Kartenursprung. `shipping.ts` ergänzt fünf geschlossene Seerouten. Aus der Bogenlänge und der Simulationszeit folgen Position und Kurs. Die Wassermaske und die Brückenprüfung begrenzen die Darstellung an Bug, Mitte und Heck. Die Kielwelle folgt der Neigung der Geländeoberfläche. Im Performance-Profil und in WebXR sinkt der Sichtradius von 3.600 auf 2.200 m.
+
+`windFarms.json` enthält je Standort Ost- und Südversatz in Metern sowie die gerundete Leistung in MW. `wind.ts` leitet daraus ein vereinfachtes Parklayout mit mindestens 340 m Abstand zwischen den Türmen ab. Rotoren und Türme sind getrennte Instanzgruppen. Der Drehwinkel hängt von Anlagengröße, Standort und Simulationszeit ab.
+
+`regionalCover.ts` und `countryside.glsl` verwenden dieselbe geschwungene Straßenführung innerhalb der Siedlungsmaske. `settlements.ts` erzeugt Häuser und Kirchen mit farbigen Dächern und beleuchteten Fenstern. Die Standorte sind generiert. In größerer Entfernung und bei reduzierter Grafikqualität bleibt nur eine Teilmenge der Gebäude sichtbar.
 
 ### Flussquerungen
 

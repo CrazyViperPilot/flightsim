@@ -40,16 +40,36 @@ export const landscapes: Record<string, [number, number]> = {
   [motorwayApproach]: [-133570, 162600],
   'Alpen · Zugspitze': [34000, 420000],
   Bodensee: [-77000, 401000],
+  'Burg auf Fehmarn': [48635, -359680],
+  'Fähre · Bodensee': [-75914, 397623],
+  'Frachter · Rhein': [-143134, 207896],
   'Harz · Brocken': [8000, -66500],
   'Mittelrhein · Loreley': [-193000, 118000],
+  'Nordsee · Borkum Riffgrund': [-276500, -307657],
   'Ostsee · Rügen': [205000, -342000],
   [bridgeApproach]: [-141864, 206733],
   'Schwarzwald · Feldberg': [-174500, 370000],
+  'Windpark · Fehmarn': [42679, -365359],
+}
+const lowPasses: Record<string, { west: number; height: number; subject: string }> = {
+  [motorwayApproach]: { west: 120, height: 340, subject: 'A5' },
+  [bridgeApproach]: { west: 460, height: 360, subject: 'Brücke' },
+  'Burg auf Fehmarn': { west: 270, height: 340, subject: 'Ortskern' },
+  'Fähre · Bodensee': { west: 210, height: 320, subject: 'Fähre' },
+  'Frachter · Rhein': { west: 250, height: 330, subject: 'Frachter' },
+  'Nordsee · Borkum Riffgrund': { west: 360, height: 390, subject: 'Windpark' },
+  'Windpark · Fehmarn': { west: 330, height: 390, subject: 'Windpark' },
+}
+export function landscapeHint(name: string) {
+  const approach = lowPasses[name]
+  return approach
+    ? '3,5 km Anflug · ' + approach.height + ' m über Grund · ' + approach.subject + ' rechts.'
+    : '6,5 km Anflug von Süden.'
 }
 export function approachLandscape(name: string): Departure {
   const [x, z] = landscapes[name]
-  if (name === motorwayApproach) return { x: x - 120, z: z + 3500, heightAGL: 340 }
-  if (name === bridgeApproach) return { x: x - 460, z: z + 3500, heightAGL: 360 }
+  const approach = lowPasses[name]
+  if (approach) return { x: x - approach.west, z: z + 3500, heightAGL: approach.height }
   return { x, z: z + 6500 }
 }
 const places = Object.entries({ ...cities, ...landscapes })

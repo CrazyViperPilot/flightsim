@@ -115,3 +115,34 @@ if __name__ == '__main__':
     target = Path('public/germany')
     farmland(target)
     nature(target)
+
+
+def waterways(out, features):
+    """Approximate four long Rhine/Elbe channels from opposite BKG banks."""
+    import json
+    # Indices at the two ends of each closed ring in the pinned source.
+    ends = {'DEBKGDL1000077XZ': (22, 395), 'DEBKGDL100003P6G': (1, 162),
+            'DEBKGDL100003P6E': (39, 252), 'DEBKGDL100003P6R': (0, 117)}
+
+    def samples(line, spacing):
+        d = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+        return np.column_stack([np.interp(np.arange(0, d[-1], spacing), d, axis)
+                                for axis in line.T])
+
+    routes = []
+    for props, path in features('de-gewaesser.geojson'):
+        if props['id'] not in ends:
+            continue
+        i, j = ends[props['id']]
+        ring = np.array(path) * 1000 - [400000, 512000]
+        bank = samples(ring[i:j+1], 40)
+        other = samples(np.vstack((ring[j:], ring[1:i+1])), 40)
+        # Couple to the closest point across the channel, smooth over
+        # 120 m to remove small bank irregularities and trim the end caps.
+        opposite = other[cKDTree(other).query(bank)[1]]
+        middle = gaussian_filter((bank + opposite) / 2, sigma=(3, 0))
+        route = samples(middle[12:-12], 120)
+        routes.append(np.rint(route).astype(int).tolist())
+    if len(routes) != len(ends):
+        raise ValueError('Missing BKG river banks')
+    (out / 'waterways.json').write_text(json.dumps(routes, separators=(',', ':')) + '\n')

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { halfWidth, halfDepth, elevation } from './germany'
 import { cityNames, sites } from './citySites'
+import { house, villageMaterial } from './settlements'
 import { hash, noise } from './height'
 
 // A byte covers four adjacent 250 m cells, from west to east. The local
@@ -48,6 +49,7 @@ export function regionalCover(
   heights: Uint16Array,
   sample: (x: number, z: number) => number,
   extraShadows?: (stamp: (x: number, z: number, radius: number) => void) => void,
+  level = { value: 0 },
 ) {
   if (data.length !== coverBytes) throw Error('Deutschland · Bodenbedeckung unvollständig')
   const root = new T.Group()
@@ -55,12 +57,15 @@ export function regionalCover(
   const material = new T.MeshLambertMaterial({ vertexColors: true })
   const broadleaf = new T.InstancedMesh(crowns(false), material, 16000)
   const pine = new T.InstancedMesh(crowns(true), material, 16000)
-  const buildings = new T.InstancedMesh(new T.BoxGeometry(), new T.MeshLambertMaterial(), 36 * 36 * 6)
-  const meshes = [broadleaf, pine, buildings]
+  const centre = new T.Vector2()
+  const facade = villageMaterial(level, centre)
+  const buildings = new T.InstancedMesh(house(), facade, 36 * 36 * 20)
+  const churches = new T.InstancedMesh(house(true), facade, 160)
+  const meshes = [broadleaf, pine, buildings, churches]
   root.add(...meshes)
   const pose = new T.Object3D(),
     color = new T.Color()
-  const roofs = [0xa47158, 0xb6aba0, 0x927c6a, 0xafa290, 0x906450]
+  const roofs = [0xa04930, 0xb4643d, 0x79432e, 0x595557, 0x84331e, 0x484c52]
   // Local canopy shadows share a single 8 km texture, north at low V.
   // Darken the actual slope instead of projecting a separate plane per tree.
   const dim = 1024,
@@ -70,7 +75,6 @@ export function regionalCover(
   shadows.magFilter = T.LinearFilter
   shadows.minFilter = T.LinearMipmapLinearFilter
   shadows.generateMipmaps = true
-  const centre = new T.Vector2()
   function shadow(x: number, z: number, r: number) {
     const u = (x - centre.x) / step + dim / 2 - 0.5,
       v = (z - centre.y) / step + dim / 2 - 0.5
@@ -95,6 +99,7 @@ export function regionalCover(
     d: number,
     angle: number,
   ) {
+    if (mesh.count >= mesh.instanceMatrix.count) return
     pose.position.set(x - cx, base + h * 0.5 - 2, z - cz)
     pose.rotation.y = angle
     pose.scale.set(w, h + 4, d)
@@ -126,16 +131,66 @@ export function regionalCover(
         if (dist > 4500 || near.some((k) => Math.hypot(sites[k].x - wx, sites[k].z - wz) < 2440))
           continue
         if (landClass(data, wx, wz) === 2) {
-          const angle = (Math.floor(hash(wx, wz) * 6) * Math.PI) / 12
-          for (let k = 0; k < 6; k++) {
-            const a = hash(wx + k, wz),
+          // Four rows flanking two village streets, in the same 250 m
+          // cells as the gardens in the terrain shader. Keep alternate
+          // sites at a distance, always retaining the local steeple.
+          const angle = (hash(wx, wz) - 0.5) * 0.4
+          const parish = hash(wx + 147, wz) < 0.056
+          for (let k = 0; k < 20; k++) {
+            const steeple = parish && k === 7
+            if (!steeple && (((dist > 2300 || simple) && k % 2 === 1) || (dist > 3350 && k % 4 !== 0)))
+              continue
+            const a = hash(wx + k, wz + 91),
               b = hash(wx, wz + k + 8)
-            const px = wx + ((k % 3) - 1) * 76 + (a - 0.5) * 18,
-              pz = wz + (k < 3 ? -45 : 45) + (b - 0.5) * 25
+            const gx = wx + ((k % 5) - 2) * 50 + (a - 0.5) * 11
+            const gz = wz + (Math.floor(k / 5) - 1.5) * 62.5 + (b - 0.5) * 14
+            // Match the broad curves of the street grid in countryside.glsl.
+            const px = gx + 29 * Math.sin(gz * 0.0061)
+            const pz = gz + 31 * Math.sin(px * 0.0054)
+            if (sample(px, pz) !== 4 || sample(px + 12, pz) !== 4 || sample(px - 12, pz) !== 4) continue
             const base = elevation(heights, px, pz)
-            if (base <= 0 || sample(px, pz) !== 4) continue
+            if (base <= 0) continue
+            if (!steeple && hash(wx + 57, wz + k) < 0.16) {
+              if (dist < 2200) {
+                color.setRGB(0.055, 0.185 + 0.1 * a, 0.048)
+                for (const offset of [-9, 0, 9]) {
+                  const tx = px + offset,
+                    tz = pz + (offset === 0 ? 8 : -6)
+                  if (sample(tx, tz) !== 4) continue
+                  plant(broadleaf, tx, tz, elevation(heights, tx, tz), 12 + 6 * a, 9, 9, b * 5)
+                  shadow(tx + 5, tz + 4, 11)
+                }
+              }
+              continue
+            }
+            const mesh = steeple ? churches : buildings
+            if (mesh.count >= mesh.instanceMatrix.count) continue
+            pose.position.set(px - cx, base, pz - cz)
+            pose.rotation.y =
+              angle -
+              0.167 * Math.cos(px * 0.0054) +
+              (b > 0.78 ? Math.PI / 2 : 0) +
+              (k % 2 ? Math.PI : 0)
+            if (steeple) pose.scale.setScalar(1)
+            else pose.scale.set(0.84 + 0.68 * b, 0.73 + 0.56 * a, 0.85 + 0.4 * b)
+            pose.updateMatrix()
+            mesh.setMatrixAt(mesh.count, pose.matrix)
             color.setHex(roofs[Math.floor(a * roofs.length)])
-            plant(buildings, px, pz, base, 7 + 17 * b, 25 + a * 23, 17 + b * 9, angle)
+            mesh.setColorAt(mesh.count++, color)
+            shadow(px + 4, pz + 4, steeple ? 24 : 16)
+            if (steeple) for (let q = 12; q < 44; q += 6) shadow(px + 0.91 * q, pz + 0.76 * q, 8)
+            const tx = px + (a > 0.6 ? 17 : -17),
+              tz = pz + (k % 2 ? 16 : -16)
+            if (
+              dist < 2200 &&
+              a > 0.32 &&
+              sample(tx, tz) === 4 &&
+              broadleaf.count < broadleaf.instanceMatrix.count
+            ) {
+              color.setRGB(0.08, 0.15 + b * 0.11, 0.033)
+              plant(broadleaf, tx, tz, elevation(heights, tx, tz), 10 + 5 * a, 6, 6, b * 5)
+              shadow(tx + 4, tz + 3, 9)
+            }
           }
         }
         if (dist > 3600) continue

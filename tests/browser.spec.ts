@@ -277,6 +277,16 @@ test('Deutschland: Startort wählen, fliegen und ins Tal zurückkehren', async (
   await page.locator('#atlas').click()
   await expect(page.locator('#city')).toHaveValue('')
   await expect(page.locator('#city optgroup').first().locator('option')).toHaveCount(15)
+  for (const [name, subject] of [
+    ['Fähre · Bodensee', 'Fähre'],
+    ['Frachter · Rhein', 'Frachter'],
+    ['Burg auf Fehmarn', 'Ortskern'],
+    ['Windpark · Fehmarn', 'Windpark'],
+    ['Nordsee · Borkum Riffgrund', 'Windpark'],
+  ]) {
+    await page.locator('#city').selectOption(name)
+    await expect(page.locator('#approach')).toContainText(subject + ' rechts.')
+  }
   await page.locator('#city').selectOption('Rheinbrücke · Speyer')
   await expect(page.locator('#approach')).toContainText('360 m über Grund')
   await page.locator('#city').selectOption('Alpen · Zugspitze')

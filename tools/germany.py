@@ -315,3 +315,15 @@ Path('src/world/cities.json').write_text(json.dumps(cities, ensure_ascii=False, 
 countryside.write_paths(out, features)
 countryside.farmland(out)
 countryside.nature(out)
+
+# WRI records refer to farms, not individual turbines. Combine entries at
+# identical coordinates and preserve capacity in MW for the visual layout.
+wind = {}
+for row in csv.DictReader(source('power.csv').open(encoding='utf-8')):
+    if row['country'] == 'DEU' and row['primary_fuel'] == 'Wind':
+        u, v = project(float(row['longitude']), float(row['latitude']))
+        key = round(u * 1000) - 400000, round(v * 1000) - 512000
+        wind[key] = wind.get(key, 0) + float(row['capacity_mw'])
+farms = [[x, z, round(mw)] for (x, z), mw in sorted(wind.items())]
+Path('src/world/windFarms.json').write_text(json.dumps(farms) + '\n')
+countryside.waterways(out, features)
