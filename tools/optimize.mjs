@@ -29,6 +29,9 @@ async function verify(file) {
     .map((node) => node.getName())
   for (const name of [
     'Fuselage',
+    'Fuselage MCID inlet',
+    'Fuselage IFF array',
+    'Block 50 tail base',
     'Stabilizer_L',
     'Stabilizer_R',
     'Flaperon_L',

@@ -6,6 +6,14 @@ export const commands = [
 ] as const
 const ranges = [2, 5, 10, 20, 40]
 export type Page = (typeof commands)[1][number]
+export const dataKeys = [
+  ['dedList', 'Anzeigeseiten'],
+  ['dedCruise', 'Reiseflugdaten'],
+  ['dedTime', 'Flugzeit'],
+  ['dedFix', 'Position'],
+  ['dedNav', 'Zurück zur Navigation'],
+] as const
+type DataPage = (typeof dataKeys)[number][0]
 const initial = {
   position: true,
   landing: false,
@@ -34,11 +42,13 @@ export function avionics() {
   const switches = { ...initial }
   const dials = { ...levels }
   let night = false
+  let ded: DataPage = 'dedNav'
   let page: Page = 'engine'
   function reset() {
     Object.assign(switches, initial, { landing: night })
     Object.assign(dials, levels, night ? { hudLevel: 2, mfdLevel: 2, flood: 2 } : {})
     page = 'engine'
+    ded = 'dedNav'
   }
   return {
     switches,
@@ -48,6 +58,9 @@ export function avionics() {
     },
     get northUp() {
       return switches.orientation
+    },
+    get ded() {
+      return ded
     },
     get page() {
       return page
@@ -65,6 +78,11 @@ export function avionics() {
     },
     reset,
     select(action: string) {
+      const key = dataKeys.find(([name]) => name === action)
+      if (key) {
+        ded = key[0]
+        return true
+      }
       if (action === 'restore') {
         reset()
         return true

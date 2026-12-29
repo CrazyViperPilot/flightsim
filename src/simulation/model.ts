@@ -9,7 +9,7 @@ import { terrainHeight } from '../world/height'
 export const stepTime = 1 / 120
 const ft = 0.3048
 const clip = (v: number, limit = 1) => Math.max(-limit, Math.min(limit, v))
-export const files = ['f16.xml', 'F100-PW-229.xml', 'direct.xml']
+export const files = ['f16.xml', 'F110-GE-129.xml', 'direct.xml']
 export const spawns = {
   germany: [1450, 0, 205, 0.42],
   air: [1100, 5400, 160, 0.28],
@@ -26,7 +26,7 @@ export function initialize(
   germany?: GermanyFlight,
 ) {
   sdk.setDebugLevel(0)
-  ;['aircraft/f16/f16.xml', 'engine/F100-PW-229.xml', 'engine/direct.xml'].forEach((path, i) =>
+  ;['aircraft/f16/f16.xml', 'engine/F110-GE-129.xml', 'engine/direct.xml'].forEach((path, i) =>
     sdk.writeDataFile(path, i ? data[i] : flightXML(data[i])),
   )
   sdk.configurePaths({
@@ -35,7 +35,7 @@ export function initialize(
     enginePath: 'engine',
     systemsPath: 'systems',
   })
-  if (!sdk.loadModel('f16')) throw Error('F-16A XML')
+  if (!sdk.loadModel('f16')) throw Error('F-16C XML')
   sdk.setDt(stepTime)
   if ((where === 'germany') !== !!germany) throw Error('Ungültige Kartenauswahl')
   const departure = germany?.start.airport !== undefined

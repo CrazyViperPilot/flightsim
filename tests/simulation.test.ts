@@ -52,7 +52,7 @@ async function simulate(spawn: Spawn, seconds: number, roll = false) {
     sdk.destroy()
   }
 }
-it('F-16A maintains altitude with assistance', async () => {
+it('F-16C Block 50 maintains altitude with assistance', async () => {
   const { s } = await simulate('air', 25)
   expect(s.time).toBeCloseTo(25)
   expect(Math.abs(s.y - 1100)).toBeLessThan(10)

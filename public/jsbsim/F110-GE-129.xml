@@ -1,20 +1,14 @@
 <?xml version="1.0"?>
 <!--
-  File:     F100-PW-229.xml
-  Author:   Aero-Matic v 0.8
-
-  Inputs:
-    name:           F100
-    type:           turbine
-    thrust:         17800 lb
-    augmented?      yes
-    injected?       no
+  VIPER F110-GE-129 approximation for the Block 50 game model.
+  Derived from JSBSim 1.2.4 F100-PW-229.xml (Aero-Matic v 0.8).
+  Nominal thrust in lbf and bypass ratio adjusted. The normalized thrust
+  tables, fuel consumption and spool parameters remain the original proxy.
 -->
-
-<turbine_engine name="F100">
-  <milthrust>   17800.0 </milthrust>
-  <maxthrust>   29000.0 </maxthrust>
-  <bypassratio>     0.4 </bypassratio>
+<turbine_engine name="F110-GE-129">
+  <milthrust>   17155.0 </milthrust>
+  <maxthrust>   29588.0 </maxthrust>
+  <bypassratio>    0.76 </bypassratio>
   <tsfc>            0.74 </tsfc>
   <atsfc>           2.05 </atsfc>
   <idlen1>         40.0 </idlen1>

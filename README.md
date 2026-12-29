@@ -1,4 +1,4 @@
-# VIPER · F-16A
+# VIPER · F-16C Block 50
 
 **[Simulator starten](https://crazyviperpilot.github.io/flightsim/)** · [Alpenflug](https://crazyviperpilot.github.io/flightsim/hangar.html?view=alpine) · [Dorf](https://crazyviperpilot.github.io/flightsim/hangar.html?view=village) · [Tiefflug und Demo](https://crazyviperpilot.github.io/flightsim/?mission=valley) · [Talbrücke](https://crazyviperpilot.github.io/flightsim/hangar.html?view=bridge) · [Rolltraining auswählen](https://crazyviperpilot.github.io/flightsim/?mission=taxi) · [3D-Hangar öffnen](https://crazyviperpilot.github.io/flightsim/hangar.html)
 
@@ -6,7 +6,17 @@ Spielbarer Singleplayer-Prototyp für den Desktop und WebXR auf der Meta Quest 3
 
 Im **Tiefflug** startet **Demo** einen rund 79 Sekunden langen automatischen Flug durch alle sechs Ringe. Mit **C** wechselst du zwischen Außenansicht und Cockpit. Die Demo läuft außerhalb von VR und lässt Bestwert und gespeicherte Flugspur unverändert. Mit **Flug starten** oder **VR-Modus** steuerst du selbst.
 
-![F-16A im Alpenflug über den Wolken](docs/images/alpine.png)
+## F-16C Block 50
+
+Die VP 016 orientiert sich an einer modernisierten, einsitzigen Block 50. Im [Hangar](https://crazyviperpilot.github.io/flightsim/hangar.html) kannst du den breiten Lufteinlauf und die vier IFF-Antennen vor der Haube heranzoomen. Wähle **Heck → Funktionstest**, um die zwölf beweglichen Düsenklappen zu sehen. Unter **Unten** zeigt der Fahrwerksregler die gewölbten Hauptfahrwerksklappen und die beiden Leuchten an der Bugfahrwerksklappe.
+
+Das Flugmodell kombiniert die bisherige F-16A-Aerodynamik aus JSBSim mit einer Annäherung an das F110-GE-129. Schub und Nebenstromverhältnis sind angepasst. Verbrauch, Hochlaufverhalten und die normierten Schubkurven stammen weiterhin aus der F100-Vorlage. Das Cockpit bietet ausgewählte Flug- und Navigationsfunktionen. Die Systeme sind für den Simulator vereinfacht.
+
+![F-16C Block 50 im Alpenflug](docs/images/block50-alps.jpg)
+
+*Die Flugaufnahmen in diesem Abschnitt zeigen die Spielszene aus frei gewählten Kamerapositionen.*
+
+[Bug und Lufteinlauf](docs/images/block50-front.jpg) · [Heckansicht](docs/images/block50-rear.jpg) · [Instrumente](docs/images/block50-panel.jpg) · [Cockpit bei Abendrot](docs/images/block50-dusk.jpg)
 
 [Geländekarte im Cockpit](docs/images/hsd.png) · [Dorf am Flugplatz](docs/images/village.png) · [Talbrücke](docs/images/bridge.png)
 
@@ -30,13 +40,13 @@ Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutsch
 - Für längere Bergschatten wähle **Ramsau bei Berchtesgaden** und **Einstellungen → Atmosphäre → Abendrot**. Die Landschaftsbilder oben zeigen die Spielszene zum Teil aus frei gesetzten Kamerapositionen.
 - **Flughäfen** bieten einen Bodenstart an 29 Orten. In München (EDDM) stehst du auf Bahn 08L. Halte **W** für Schub, ziehe ab etwa 150 kt mit **↓** die Nase hoch und fahre nach dem Abheben mit **G** das Fahrwerk ein.
 - Für den **[Start auf dem Vorfeld](docs/images/germany-taxi.jpg)** wählst du einen Flughafen und aktivierst **Auf dem Vorfeld starten**. Tippe **W** an, um die Parkbremse zu lösen. Reduziere mit **S** den Schub, lenke mit **Q/E** und bremse mit **B**. Folge der gelben Linie geradeaus an den Gates vorbei zum parallelen Rollweg. Am Ende des Rollwegs biegst du zur Startbahn ab.
-- **[Flugverkehr beobachten](docs/images/germany-spotter.jpg)** kannst du am Startpunkt mit **Z** oder dem Fernglas, solange deine F-16A steht. Drücke erneut **Z** oder gib Schub, um zurückzukehren. In München setzt der Jet kurz nach dem Start der Simulation auf Bahn 08R auf und hebt wieder ab. Die Werte am unteren Bildrand gehören weiter zu deiner F-16A.
+- **[Flugverkehr beobachten](docs/images/germany-spotter.jpg)** kannst du am Startpunkt mit **Z** oder dem Fernglas, solange deine F-16C Block 50 steht. Drücke erneut **Z** oder gib Schub, um zurückzukehren. In München setzt der Jet kurz nach dem Start der Simulation auf Bahn 08R auf und hebt wieder ab. Die Werte am unteren Bildrand gehören weiter zu deiner F-16C Block 50.
 - **Landschaften** bringen dich 6,5 km südlich von Zugspitze, Brocken, Feldberg, Loreley, Bodensee oder Rügen in die Luft.
 - Unter **Berge, Wasserfälle und Stauseen** starten acht Anflüge jeweils 5 km vor dem Ziel. Drücke **Z** oder klicke auf das Fernglas, um den Blick auf das Ziel zu richten. Du steuerst weiter selbst. Mit **Z** kommst du zurück zur Flugansicht.
   - Für die [Gipfelstation · Zugspitze](docs/images/germany-gipfelstation.jpg) startest du nördlich des Gipfels beim Eibsee mit Kurs 175° und 2.450 m über Grund. Bei konstantem Kurs fliegst du mit 300 m seitlichem Abstand an Station und Gipfelkreuz vorbei.
   - Beim [Röthbachfall](docs/images/germany-roethbach.jpg) und am [Todtnauer Wasserfall](docs/images/germany-todtnau.jpg) folgt das Wasser den Felsstufen bis ins Becken. In [Ramsau bei Berchtesgaden](docs/images/germany-ramsau.jpg) führt ein Holzsteg über den Bach zur Kirche. In [Mittenwald](docs/images/germany-mittenwald.jpg) erkennst du den Ortskern am grünen Zwiebelturm.
   - Fliege vom Tal auf die Staumauern am [Edersee](docs/images/germany-edersee.jpg), [Möhnesee](docs/images/germany-moehnesee.jpg) und [Schluchsee](docs/images/germany-schluchsee.jpg) zu. Die Wasserstände sind im Spiel fest eingestellt.
-- Wähle **Häfen, Leuchttürme und Industrie** für acht Anflüge aus 5 km Entfernung. Drücke **Z** oder klicke auf das Fernglas, um das Ziel zu verfolgen. Die F-16A steuerst du weiter selbst. Mit **Z** kehrst du zur Flugansicht zurück.
+- Wähle **Häfen, Leuchttürme und Industrie** für acht Anflüge aus 5 km Entfernung. Drücke **Z** oder klicke auf das Fernglas, um das Ziel zu verfolgen. Die F-16C Block 50 steuerst du weiter selbst. Mit **Z** kehrst du zur Flugansicht zurück.
   - Am [Burchardkai in Hamburg](docs/images/germany-burchardkai.jpg) und am [Containerterminal in Bremerhaven](docs/images/germany-bremerhaven.jpg) fliegst du auf 440 m über Grund an den Containerbrücken vorbei.
   - Auf 310 m über Grund siehst du die Leuchttürme [Westerheversand](docs/images/germany-westerhever.jpg), [Roter Sand](docs/images/germany-roter-sand.jpg), [Warnemünde](docs/images/germany-warnemuende.jpg) und [Kap Arkona](docs/images/germany-arkona.jpg). Bei **Abendrot** und **Nacht** drehen sich die Lichtkegel.
   - Beim [Kraftwerk Niederaußem](docs/images/germany-niederaussem.jpg) und am [Stahlwerk Duisburg](docs/images/germany-stahlwerk.jpg) startest du auf 610 m über Grund. Achte auf den Dampf über den Kühltürmen und die Hochöfen zwischen den Werkhallen.
@@ -51,7 +61,7 @@ Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutsch
 - Mit **Ausgewogen** oder **Ultra** spiegeln sich Gebäude auf städtischen Gewässern bis etwa 6 km vom Stadtzentrum. Im Profil **Performance** und in VR bleiben Wellen, Himmel und Sonnenreflexe aktiv. Die Spiegelung verwendet pro Stadt eine gemeinsame Wasserhöhe. An geneigten Ufern kann sie deshalb leicht versetzt erscheinen.
 - Wähle **Einstellungen → Atmosphäre → Nacht** für beleuchtete Fenster, Straßen und Wahrzeichen. Starte zum Beispiel in **[Berlin](docs/images/germany-berlin-night.jpg)** und drücke **Z** für den Blick auf den Fernsehturm.
 - **[Regen · Deutschland](docs/images/germany-rain.jpg)** lässt sich in den Einstellungen mit jeder Tageszeit kombinieren. Die Sichtweite sinkt, die Straßen glänzen und tagsüber zieht Bewölkung auf. Oberhalb von 1.800 m über dem Meer lässt der Regen nach. Ab 2.750 m fliegst du über dem Regen. Die Flugphysik bleibt gleich.
-- Bei **[Rheinbrücke · Speyer](docs/images/germany-speyer-flight.jpg)** startest du 3,5 km südlich und 460 m westlich der Brücke in 360 m Höhe über Grund. Halte Kurs Nord, dann siehst du die Brücke rechts neben der F-16A.
+- Bei **[Rheinbrücke · Speyer](docs/images/germany-speyer-flight.jpg)** startest du 3,5 km südlich und 460 m westlich der Brücke in 360 m Höhe über Grund. Halte Kurs Nord, dann siehst du die Brücke rechts neben der F-16C Block 50.
 - **Bei 15 Städten mit Wahrzeichen** startest du 6 km südlich und 440 m westlich des Motivs in 650 m Höhe über Grund. Mit Kurs Nord fliegst du daran vorbei. Die übrigen 43 Stadtanflüge beginnen 9 km südlich des Zentrums. Die Starthöhe beträgt dort wie bei freien Kartenpunkten und den sechs übrigen Landschaftsanflügen 1.450 m über Grund.
 - In der Luft schaltet **Z** oder das Fernglas im Umkreis von 16 km den Stadtblick ein und aus. Die Kamera folgt vom Flugzeug aus dem nächstgelegenen Wahrzeichen. Du steuerst die Maschine währenddessen selbst. Im Headset bleibt die normale Kopfsteuerung aktiv.
 - **M** blendet die Karte mit Position und Flugrichtung ein und aus. **C** wechselt zwischen Außenansicht und Cockpit. Das linke Display zeigt Gelände, Stadtpunkte und Bahnen. **R** startet erneut am gewählten Ort.
@@ -76,7 +86,7 @@ Alle Daten liegen im Build. Die Karte eignet sich ausschließlich für das Spiel
 
 ## Aktuellen Build ansehen
 
-Unter **Actions → VIPER CI and Pages** den letzten erfolgreichen Lauf öffnen. Unter **Artifacts** enthält `Viper-Hangar` den eigenständigen 3D-Betrachter. Das ZIP entpacken und `Viper-Hangar.html` in einem WebGL2-Browser öffnen. `Viper-Models` enthält F-16A, Cockpit, Flugplatz und Talbrücke als GLB-Dateien. Der Web-Build `Viper-Web` ist für den Pfad `/flightsim/` auf einem HTTPS-Server vorbereitet.
+Unter **Actions → VIPER CI and Pages** den letzten erfolgreichen Lauf öffnen. Unter **Artifacts** enthält `Viper-Hangar` den eigenständigen 3D-Betrachter. Das ZIP entpacken und `Viper-Hangar.html` in einem WebGL2-Browser öffnen. `Viper-Models` enthält F-16C Block 50, Cockpit, Flugplatz und Talbrücke als GLB-Dateien. Der Web-Build `Viper-Web` ist für den Pfad `/flightsim/` auf einem HTTPS-Server vorbereitet.
 
 Der Workflow prüft Pull Requests und Pushes auf `main` mit Node.js 24, Vitest, GLB-Validator, JSBSim und Chromium. Nach erfolgreicher Prüfung von `main` veröffentlicht GitHub Actions den Build auf GitHub Pages und vergleicht die ausgelieferten Dateien mit dem getesteten Build. Für eigene Forks unter **Settings → Pages → Source** einmalig **GitHub Actions** wählen und auf `main` **Run workflow** ausführen. Der Offline-Hangar funktioniert unabhängig von Pages.
 
@@ -99,25 +109,25 @@ Der fertige Build liegt nach `npm run build` im Ordner `dist`. Mit `npm run prev
 
 Im Hauptmenü **Hangar** öffnen. Ziehen dreht das Modell, Mausrad oder zwei Finger ändern den Abstand. Die fünf Ansichten zeigen Bug, Seite, Heck, Ober- und Unterseite. **Fahrwerk** fährt das Fahrwerk ein oder aus. Unter **Unten** lässt sich der Ablauf mit dem Regler **Ausgefahren** bei jeder ganzen Prozentstufe anhalten. **Funktionstest** bewegt die Ruder und die Schubdüse. Bei ausgefahrenem Fahrwerk demonstriert er zusätzlich Federung, Lenkung und Raddrehung. Die Luftbremse ist separat schaltbar. Der Hangar läuft als normale Browseransicht. Im Desktopflug wechselt **C** zur Außenansicht. Das Mausrad zoomt, ein Doppelklick stellt den Standardabstand wieder her.
 
-Das ZIP enthält unter `Modelle/` die eigenständige HTML-Modellansicht, die editierbare Blender-Datei, ein GLB ohne Meshopt und drei PNGs für Lackierung, Oberflächennormalen und Materialeigenschaften. Zum Betrachten ohne Server die Datei `Viper-Hangar.html` in einem WebGL2-Browser öffnen. Die ursprüngliche F-16A diente als Formvorlage. Die Kennung VP 016 ist frei gestaltet. Die Klappen haben Drehpunkte, die Düse einen Formschlüssel namens `Aperture`. Die Gelenkwege sind visuell angenähert. Für Bewegung und das interaktive Cockpit ist die Anwendung zuständig.
+Das ZIP enthält unter `Modelle/` die eigenständige HTML-Modellansicht, die editierbare Blender-Datei, ein GLB ohne Meshopt und drei PNGs für Lackierung, Oberflächennormalen und Materialeigenschaften. Zum Betrachten ohne Server die Datei `Viper-Hangar.html` in einem WebGL2-Browser öffnen. Das Außenmodell orientiert sich an einer F-16C Block 50 nach der CCIP-Modernisierung. Die Kennung VP 016 ist frei gestaltet. Die Klappen haben Drehpunkte, die Düse einen Formschlüssel namens `Aperture`. Die Gelenkwege sind visuell angenähert. Für Bewegung und das interaktive Cockpit ist die Anwendung zuständig.
 
 Mit `npm run clouds` kannst du die vier Wolkenformen für alle Grafikprofile neu berechnen. Die fertige Textur liegt unter `src/world/cumulus.webp`.
 
-Für die Entwicklung genügt das fertige `public/f16.glb`. Mit Blender 4.3.2 im Suchpfad und der Schrift DejaVu Sans erzeugt `npm run assets` die Lackierung, den Blender-Master, das GLB sowie das optimierte Spielmodell. `npm run hangar` erzeugt anschließend eine eigenständige `.cache/Viper-Hangar.html` mit eingebetteten Daten. Die Dateien `.cache/Viper-F16A.blend`, `.cache/f16-raw.glb`, `.cache/livery.png`, `.cache/panels-normal.png` und `.cache/panels-orm.png` dienen dem Austausch. Die Skripte ersetzen die generierten Dateien. Eigene Blender-Änderungen unter einem separaten Namen speichern.
+Für die Entwicklung genügt das fertige `public/f16.glb`. Mit Blender 4.3.2 im Suchpfad und der Schrift DejaVu Sans erzeugt `npm run assets` die Lackierung, den Blender-Master, das GLB sowie das optimierte Spielmodell. `npm run hangar` erzeugt anschließend eine eigenständige `.cache/Viper-Hangar.html` mit eingebetteten Daten. Die Dateien `.cache/Viper-F16C-Block50.blend`, `.cache/f16-raw.glb`, `.cache/livery.png`, `.cache/panels-normal.png` und `.cache/panels-orm.png` dienen dem Austausch. Die Skripte ersetzen die generierten Dateien. Eigene Blender-Änderungen unter einem separaten Namen speichern.
 
 ## Alpenflug im Modellbetrachter
 
-Öffne **Hangar → Flugplatz → Alpenflug** und drücke **Rundflug**. Die F-16A fliegt in 3.690 m Höhe eine vorgegebene Linkskurve. Ein Umlauf dauert 2 Minuten und 12 Sekunden. **Pause** hält die Szene an. Mit dem Regler springst du zu einer beliebigen Stelle. Du kannst während des Flugs den Blick drehen, zoomen und die Beleuchtung wechseln. Der Rundflug ist eine Modellanimation. Für einen selbst gesteuerten Flug wähle im Hauptmenü eine Mission.
+Öffne **Hangar → Flugplatz → Alpenflug** und drücke **Rundflug**. Die F-16C Block 50 fliegt in 3.690 m Höhe eine vorgegebene Linkskurve. Ein Umlauf dauert 2 Minuten und 12 Sekunden. **Pause** hält die Szene an. Mit dem Regler springst du zu einer beliebigen Stelle. Du kannst während des Flugs den Blick drehen, zoomen und die Beleuchtung wechseln. Der Rundflug ist eine Modellanimation. Für einen selbst gesteuerten Flug wähle im Hauptmenü eine Mission.
 
 ## Flugplatz und Tal erkunden
 
-Im **Hangar** auf **Flugplatz** klicken. Die F-16A steht mit ausgefahrenem Fahrwerk vor Halle 04. **Vorfeld**, **Tower**, **Bahn 36**, **Dorf**, **Tal** und **Brücke** wählen die Kameraposition. Ziehen dreht den Blick um das gewählte Motiv, das Mausrad oder zwei Finger ändern die Entfernung. **Bewölkt**, **Abendrot** und **Nacht** schalten die Beleuchtung um. Bei Abendrot und Nacht sind einzelne Fenster im Dorf beleuchtet. Die aktive Tageszeit erneut anklicken, um zum Tageslicht zurückzukehren.
+Im **Hangar** auf **Flugplatz** klicken. Die F-16C Block 50 steht mit ausgefahrenem Fahrwerk vor Halle 04. **Vorfeld**, **Tower**, **Bahn 36**, **Dorf**, **Tal** und **Brücke** wählen die Kameraposition. Ziehen dreht den Blick um das gewählte Motiv, das Mausrad oder zwei Finger ändern die Entfernung. **Bewölkt**, **Abendrot** und **Nacht** schalten die Beleuchtung um. Bei Abendrot und Nacht sind einzelne Fenster im Dorf beleuchtet. Die aktive Tageszeit erneut anklicken, um zum Tageslicht zurückzukehren.
 
 **Cockpit** öffnet die Instrumentenansicht mit Beispieldaten. Über **Flugplatz** gelangst du danach wieder zur letzten Außenansicht. **Studio** bringt das Modell zurück auf die Drehscheibe. Dort sind Fahrwerk, Luftbremse und Funktionstest wieder verfügbar. Die Flugplatzansicht läuft auch im eigenständigen Offline-Hangar.
 
 ### Flugplatzmodell bearbeiten
 
-Im ZIP liegen `Modelle/Viper-Airport.blend` und `Modelle/Viper-Airport.glb`. Die acht nummerierten Hangars, der Tower und die befestigten Flächen sind getrennt bearbeitbar. Der Ursprung liegt unter der Bahnmitte bei Höhe null. Die Piste verläuft entlang der Z-Achse des GLB, die 36 liegt am südlichen Ende. Die Gebäude stehen auf 20 m Höhe. Blender verwendet Z als Hochachse und zeigt nach Norden entlang +Y. Die geparkte F-16A hat in Three.js den Bezugspunkt (191, 21.75, 765) und ist um 90° um die Hochachse nach Westen gedreht.
+Im ZIP liegen `Modelle/Viper-Airport.blend` und `Modelle/Viper-Airport.glb`. Die acht nummerierten Hangars, der Tower und die befestigten Flächen sind getrennt bearbeitbar. Der Ursprung liegt unter der Bahnmitte bei Höhe null. Die Piste verläuft entlang der Z-Achse des GLB, die 36 liegt am südlichen Ende. Die Gebäude stehen auf 20 m Höhe. Blender verwendet Z als Hochachse und zeigt nach Norden entlang +Y. Die geparkte F-16C Block 50 hat in Three.js den Bezugspunkt (191, 21.75, 765) und ist um 90° um die Hochachse nach Westen gedreht.
 
 `npm run airport` baut die beiden Dateien aus den Quellen unter `src/world/` neu. Sie enthalten die statischen Flugplatzmodelle. Flugzeug, dynamische Lichter, Berge, Fluss und Ortsbebauung sind im Export ausgespart. Der Hangar und die Simulation kombinieren die Modelle zur vollständigen Szene.
 
@@ -136,7 +146,19 @@ Die unteren drei beschrifteten Felder pro Display sind im Hangar und im Flug bed
 | Rechts · ADI | Künstlicher Horizont mit Kurs, wahrer Fluggeschwindigkeit und Höhe |
 | Rechts · SYS | Fahrwerk, Luftbremse, Radbremsen, Flughilfe, Bugradlenkung und Lastvielfaches |
 
-Unter den Displays sitzen vier weitere Schalter für Fahrwerk, Luftbremse, Flughilfe und Radbremse. Die übrigen Tasten am Rahmen, das zentrale Tastenfeld und der Sitzgriff sind dekorativ.
+Unter den Displays sitzen vier weitere Schalter für Fahrwerk, Luftbremse, Flughilfe und Radbremse. Die übrigen Rahmentasten und der Sitzgriff sind dekorativ.
+
+Das fünfzeilige **Data Entry Display (DED)** rechts neben dem HUD zeigt beim Start Kurs, Geschwindigkeit, Höhe, Tankinhalt, Fahrwerk und Flugzeit. Wähle im Hangar **Cockpit → Panel** oder nutze im Flug die mittlere Tastatur (ICP).
+
+| Taste | Anzeige |
+|---|---|
+| **LIST** | Übersicht der verfügbaren Seiten |
+| **5 CRUS** | Geschwindigkeit, Höhe, Steigrate und Tankinhalt |
+| **6 TIME** | Flugzeit ab Missionsbeginn, auch bei der Wiedergabe |
+| **8 FIX** | Breite und Länge im Deutschlandflug, sonst lokale Koordinaten |
+| **RCL** | Zurück zur Navigationsseite |
+
+Die übrigen ICP-Tasten sind dekorativ. Bei ausgefahrenem Fahrwerk zeigt die Leiste links am HUD den Anstellwinkel an. Der grüne Kreis steht im Spiel für 11 bis 14 Grad. Darunter erscheint ein gelber Pfeil nach oben, darüber ein roter Pfeil nach unten. **LAMP TEST** prüft auch diese drei Leuchten und die Zeichen des DED.
 
 ### Nachtflug und Seitenkonsolen
 

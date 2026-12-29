@@ -43,7 +43,7 @@ Die Zylinderprojektion verwendet näherungsweise 70.000 m pro Längengrad und 11
 - `airports.ts` legt für die längste projizierte Bahn ein lokales Koordinatensystem in Metern fest. Die erste Achse zeigt vom Bahnanfang zum Ende, die zweite zum Terminal. Die Maschine startet wahlweise 70 m hinter dem Bahnanfang auf der Mittellinie oder mit Gegenkurs auf dem Vorfeld. Bei beiden Bodenstarts hält die Bremse bis zur ersten Schubeingabe.
 - `runwayLayer.ts` lädt Bahnen und Lichter im Umkreis von 22 km um die lokale Rastermitte. `apron.ts` erzeugt pro Flughafen einen schematischen Rollweg und ein Vorfeld mit drei bis neun Standplätzen. Die Gebäude und statischen Flugzeuge verwenden instanzierte Geometrie. Bei Abendrot und Nacht leuchten Fenster, Vorfeld und Bahnmarkierungen. Vom Anflug aus ist die nahe Schwelle grün, die andere rot. Die Flughafengeometrie und ihre Texturen werden beim Verlassen der Region freigegeben.
 - `airportRoutes.ts` berechnet die Positionen aus der Simulationszeit und den Bahnkoordinaten. Busse und Gepäckzüge fahren mit 5 m/s auf derselben abgerundeten Schleife, die auch als Straßenmarkierung dient. Jeder Anhänger folgt der Kurve mit festem Abstand zum Zugfahrzeug. Der Jet fliegt mit 72 m/s horizontaler Geschwindigkeit und 1.400 m Kurvenradius. An sechs Plätzen rollt er nach dem Aufsetzen auf einer zweiten Bahn bis zum erneuten Abheben. Sonst passiert er die Hauptbahn mit 340 m seitlichem Versatz.
-- `airportTraffic.ts` erzeugt die Verkehrsmodelle und positioniert die Kamera der Flugverkehrsansicht. `game.ts` bietet sie am gewählten Flughafen im Stand über das Fernglas an. Bei Schub, Bewegung, Wiedergabe oder im Headset bleibt die normale Flugsicht erhalten. Die Verkehrsteilnehmer bewegen sich unabhängig vom JSBSim-Flugmodell der F-16A und haben keine Kollisionskörper.
+- `airportTraffic.ts` erzeugt die Verkehrsmodelle und positioniert die Kamera der Flugverkehrsansicht. `game.ts` bietet sie am gewählten Flughafen im Stand über das Fernglas an. Bei Schub, Bewegung, Wiedergabe oder im Headset bleibt die normale Flugsicht erhalten. Die Verkehrsteilnehmer bewegen sich unabhängig vom JSBSim-Flugmodell der F-16C Block 50 und haben keine Kollisionskörper.
 
 Beim ersten Deutschlandstart lädt `germanyTerrain.ts` die Farbtextur, die Landnutzung und das Höhenraster. Der Worker erhält beim Reset eine Kopie des Höhenrasters und den Startpunkt. `germany.ts` interpoliert die Bodenhöhe entlang derselben Dreiecke wie das 72 × 72 km große Gitter. Der Renderer verschiebt es in 4-km-Schritten. Die Textur bleibt ortsfest. Die Trainingslandschaft und die dortigen Kollisionsobjekte sind in diesem Modus inaktiv.
 
@@ -121,6 +121,8 @@ Die Modelle werden innerhalb von 16 km aufgebaut und ab 17,5 km wieder freigegeb
 
 Der Ursprung des exportierten Jets dient als Bezugsort der Simulation. Der Augenpunkt liegt 0,94 m darüber und 3,65 m davor. Das Spiel dreht diesen Versatz mit dem Flugzeug. Cockpit und XR-Referenzraum hängen am Augenpunkt. Das Außenmodell trägt den entgegengesetzten Versatz, damit sich der Jet beim Rollen um den Bezugspunkt dreht. Die Abmessungen von 15,038 × 10,035 × 4,907 m einschließlich Messsonde, Positionslichtern und ausgefahrenem Fahrwerk sind Modellmaße.
 
+`tools/aircraft.py` modelliert die Block-50-Variante mit breitem MCID-Einlauf, vier IFF-Antennen, GPS-Verkleidung, breitem Seitenleitwerksfuß und zwölf beweglichen Außenklappen am Triebwerksauslass. Das Modell hat breitere Hauptfahrwerksreifen und gewölbte Schachtklappen. Die Scheinwerfer sitzen an der Bugradklappe. Der Leuchtschein in `src/aircraft/index.ts` ist entsprechend relativ zu `Door_N` positioniert. Die Maße der Anbauteile sind visuelle Annäherungen.
+
 Der Blender-Master ist Z-oben und enthält die einzelnen Bauteile mit drei gepackten Texturen. Der Export bündelt feste Bauteile pro Material und Sichtbarkeit. Im GLB ist Y oben. Die Gelenke bleiben eigene Elternobjekte. Der Animator setzt sie im Spiel aus dem interpolierten Flugzustand und im Hangar aus Testwerten. Die Blender-Datei und das GLB enthalten die Geometrie und Drehpunkte. Die Animation läuft in Three.js. Das interaktive Innenmodell mit HUD und Multifunktionsanzeigen entsteht getrennt im Cockpitmodul.
 
 `tools/livery.mjs` erzeugt einen Farbatlas mit 2048 × 2048 Pixeln und zwei lineare Texturen mit jeweils 1024 × 1024 Pixeln. Die Normalenkarte zeigt Blechstöße und Nieten. Die ORM-Kanäle speichern lokale Verschattung in Rot, Rauheit in Grün und Metallanteil in Blau. Die Schrift bleibt flach. Der Export enthält Tangenten. Die Materialprüfung in `tools/optimize.mjs` kontrolliert beide GLB-Versionen.
@@ -139,17 +141,19 @@ Der Hangar nutzt dasselbe GLB mit eigener Studiobeleuchtung. Die Schattenberechn
 
 `world/landscape.ts` zeichnet Äcker, Ortsstraßen, Ufer und Wasser auf eine gemeinsame Karte mit 512 × 4.096 Pixeln. Die Geländeoberfläche liest diese anhand der Weltposition. Damit folgen die Straßen dem Gelände auch bei einem Wechsel der Detailstufe. Die Brücke und die Häuser verwenden jeweils eine zusammengefasste Geometrie. Die Uferbäume halten Wasser, Brücke und Talstraße frei. Die bewaldeten Hänge und Wolken verwenden Instanzen. Für die Flugdynamik bleibt die analytische Höhenfunktion maßgeblich.
 
-`world/tour.ts` erstellt die Umgebung im Modellbetrachter erst beim ersten Aufruf des Flugplatzes. Der Bezugspunkt bleibt an der Parkposition der F-16A. Die Farbe der Schwellenlichter folgt der Kameraposition. Die Flugplatzansicht und der Simulator verwenden dieselbe Beleuchtungsfunktion in `world/lighting.ts`. Die Vorfeldkamera verwendet zusätzlich eine lokale Schattenkarte für das Flugzeug. Die freie Flugansicht benötigt diese Schattenkarte nicht.
+`world/tour.ts` erstellt die Umgebung im Modellbetrachter erst beim ersten Aufruf des Flugplatzes. Der Bezugspunkt bleibt an der Parkposition der F-16C Block 50. Die Farbe der Schwellenlichter folgt der Kameraposition. Die Flugplatzansicht und der Simulator verwenden dieselbe Beleuchtungsfunktion in `world/lighting.ts`. Die Vorfeldkamera verwendet zusätzlich eine lokale Schattenkarte für das Flugzeug. Die freie Flugansicht benötigt diese Schattenkarte nicht.
 
 ## Cockpit und Instrumente
 
 Die Geometrie in `src/cockpit/` verwendet Meter relativ zum Pilotensitz mit dem Ursprung auf Augenhöhe. `seat.ts` und `consoles.ts` übergeben statische Teile an denselben Geometriesammler. Das Spiel fasst diese Geometrie pro Material zusammen. Stick, Schubhebel und die vier unteren Schaltflächen bleiben beweglich oder einzeln beleuchtbar. Ein kleiner, deterministisch erzeugter Gewebetextur-Ausschnitt und eine gemeinsame Beschriftungstextur versorgen Sitz und Konsolen.
 
-`finish.ts` ergänzt Glanz und Kanten auf den lackierten Flächen, Displayglas und die Projektorlinse. Die Desktopkamera sitzt im Flug 56 mm höher als der nominale Augenpunkt. In WebXR bestimmt die kalibrierte Kopfpose die Höhe. Die vergrößerte HUD-Fläche in `displays.ts` projiziert die Symbole weiterhin über den Blickstrahl je Auge.
+`finish.ts` ergänzt Glanz und Kanten auf den lackierten Flächen, Displayglas und die Projektorlinse. Die Innenfläche der Haube berechnet je Auge einen Reflexionsstrahl zur Instrumententextur. Blickwinkel, Sonnenrichtung und Helligkeit beeinflussen die Reflexion. Für die Haube ist kein zweiter Szenendurchgang nötig. Die Desktopkamera sitzt im Flug 56 mm höher als der nominale Augenpunkt. In WebXR bestimmt die kalibrierte Kopfpose die Höhe. Die vergrößerte HUD-Fläche in `displays.ts` projiziert die Symbole weiterhin über den Blickstrahl je Auge.
 
 `avionics.ts` verwaltet Kartenausrichtung, Reichweite und rechte Anzeigeseite unabhängig von der Flugphysik. Das HSD skaliert auf 1.852 Meter pro Seemeile. Der Ursprung der Welt ist die Bahnmitte. Der künstliche Horizont verwendet Roll- und Nickwinkel in Radiant. Sechs unsichtbare Trefferflächen decken die Displayfelder und die unteren Rahmentasten ab. Die Strahlen von Maus und XR-Controller treffen dieselben Objekte. Das Spiel aktualisiert das Instrumentenbild mit ungefähr 10 Hz. Ein Seitenwechsel fordert die Aktualisierung beim nächsten Cockpitbild an.
 
-`inspection.ts` erzeugt den Innenraum im Hangar erst beim Öffnen. Fünf Kamerapositionen und ein lokaler Testzustand nutzen dieselbe Darstellung wie der Flug. Die Testwerte beeinflussen keine Mission. `npm run cockpit` baut eine statische Kopie mit getrennten Baugruppen, prüft das GLB und importiert es mit eingebetteten Texturen nach Blender. Der Export verzichtet auf das blickabhängige HUD-Bild und die unsichtbaren Trefferflächen. Der aktuelle Cockpit-Export umfasst 51.712 Dreiecke und sieben Texturen.
+`dataEntry.ts` zeichnet die fünf Zeilen des DED und die drei Anstellwinkellampen auf eine gemeinsame Textur. Die Anzeigen nutzen die Simulationszeit und den interpolierten Flugzustand. Die Auswahl der fünf Seiten über die ICP-Tasten bleibt unabhängig von der MFD-Auswahl. `inspection.ts` nutzt dieselben Tasten und Anzeigen mit lokalen Testwerten.
+
+`inspection.ts` erzeugt den Innenraum im Hangar erst beim Öffnen. Fünf Kamerapositionen und ein lokaler Testzustand nutzen dieselbe Darstellung wie der Flug. Die Testwerte beeinflussen keine Mission. `npm run cockpit` baut eine statische Kopie mit getrennten Baugruppen, prüft das GLB und importiert es mit eingebetteten Texturen nach Blender. Der statische Export lässt das blickabhängige HUD-Bild, die Haubenreflexion und die unsichtbaren Trefferflächen aus.
 
 ## Seitenkonsolen und Nachtflug
 
@@ -161,17 +165,17 @@ Die 22 Bedienelemente der Seitenkonsolen nutzen 26 Trefferflächen, je zwei pro 
 
 ## Flugmodell und Referenz
 
-Die F-16A-Konfiguration stammt aus JSBSim v1.2.4. Der verwendete WASM-Wrapper ist eine Betaversion. Bei unveränderten Hilfssystemen und einigen benannten Schalterwerten löste der Build eine numerische Ausnahme aus. `src/simulation/compat.mjs` lässt den Schlepper sowie die Fanghaken-Systemdatei weg und verwendet die Standardsignale für Nick- und Rollsteuerung sowie die Haubensteuerung. Die Quelldatei bleibt im Paket erhalten. Bei einem Fehler bricht die Anwendung den Start mit einer Meldung ab.
+Die Flugphysik nutzt die F-16A-Aerodynamik aus JSBSim v1.2.4. Für die Block 50 verwendet `f16.xml` eine eigene Triebwerksvariante. `F110-GE-129.xml` übernimmt die normierten Schubtabellen, die Verbrauchsparameter und das Hochlaufverhalten aus der F100-PW-229-Vorlage. Als Annäherung setzen wir 17.155 lbf Trockenschub, 29.588 lbf mit Nachbrenner und ein Nebenstromverhältnis von 0,76 an. Diese Werte sind Modellannahmen. Der verwendete WASM-Wrapper ist eine Betaversion. Bei unveränderten Hilfssystemen und einigen benannten Schalterwerten löste der Build eine numerische Ausnahme aus. `src/simulation/compat.mjs` lässt den Schlepper sowie die Fanghaken-Systemdatei weg und verwendet die Standardsignale für Nick- und Rollsteuerung sowie die Haubensteuerung. Die Quelldatei bleibt im Paket erhalten. Bei einem Fehler bricht die Anwendung den Start mit einer Meldung ab.
 
 In `simulation/model.ts` wirken bis 35 Prozent Rollausschlag die bisherige Verstärkung von 0,62 und die gewählte Querneigungshilfe. Danach steigt die Verstärkung stufenlos auf 1. Bei Vollausschlag entfällt das automatische Gegensteuern. Zwischen 60° und 90° Querneigung sinkt die Vertikalgeschwindigkeitshilfe auf null. Die Nickdämpfung bleibt bei eingeschalteter Hilfe aktiv. `tests/roll.test.ts` integriert die Rollrate um die Flugzeuglängsachse ab 205 m/s für beide Richtungen mit und ohne Hilfe. Die Messung erfasst eine volle Drehung ohne zusätzliche Nickeingabe. Die Zeit einer geflogenen Fassrolle hängt vom Manöver ab.
 
-Der Vergleich verwendet einen längs getrimmten Flug aus 10.000 ft bei 250 kt, 1.200 Schritten und laufendem Triebwerk. Der native Python-Lauf verwendet die ursprüngliche Konfiguration. Die WebAssembly-Gegenprobe nutzt dieselben Anfangswerte mit den beschriebenen Anpassungen.
+Der Vergleich verwendet einen längs getrimmten Flug aus 10.000 ft bei 250 kt, 1.200 Schritten und laufendem Triebwerk. Der native Python-Lauf verwendet die angepasste Triebwerkskonfiguration mit den ursprünglichen Hilfssystemen. Die WebAssembly-Gegenprobe nutzt dieselben Anfangswerte mit den beschriebenen Anpassungen.
 
 | Messwert nach 10 s | JSBSim Python 1.2.4 | WebAssembly |
 |---|---:|---:|
-| Höhe in ft | 10008,1821 | 10008,1821 |
-| Geschwindigkeit in ft/s | 423,2808 | 423,2808 |
-| Nickwinkel in Grad | 5,3748 | 5,3748 |
+| Höhe in ft | 10008,4384 | 10008,4384 |
+| Geschwindigkeit in ft/s | 423,3298 | 423,3298 |
+| Nickwinkel in Grad | 5,3810 | 5,3810 |
 
 Das Ergebnis belegt diesen einen Vergleichsfall. Für eine realitätsnahe Validierung über den gesamten Flugbereich fehlen Referenzflüge und Messdaten.
 

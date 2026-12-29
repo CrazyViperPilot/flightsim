@@ -6,7 +6,7 @@ export const stations = ['pilot', 'panel', 'left', 'right', 'seat']
 const views: Record<string, [number, number, number, number, number, number, number]> = {
   // Camera and focus in the same pilot-relative coordinates as the simulation.
   pilot: [0, 0, 0, 0, -0.203, -0.82, 71],
-  panel: [0, -0.245, 0.04, 0, -0.418, -0.665, 52],
+  panel: [0, -0.245, 0.04, 0, -0.365, -0.665, 52],
   left: [-0.445, 0.245, 0.22, -0.463, -0.474, 0.09, 83],
   right: [0.445, 0.245, 0.22, 0.463, -0.474, 0.09, 83],
   leftWide: [-0.328, 0.11, 0.19, -0.463, -0.474, 0.09, 70],
@@ -147,6 +147,7 @@ export function inspectCockpit(scene: T.Scene, canvas: HTMLCanvasElement, invali
     input.roll = 0.6 * Math.sin(phase)
     cabin.update(state, input, force || !test)
     force = false
+    canvas.dataset.ded = cabin.controls.ded
     canvas.dataset.mfd = cabin.controls.switches.rightMfd ? cabin.controls.page : 'off'
     canvas.dataset.hud = String(cabin.controls.switches.hud)
     canvas.dataset.flood = String(cabin.controls.dials.flood)

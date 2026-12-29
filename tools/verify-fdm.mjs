@@ -14,7 +14,7 @@ sdk.on('stderr', (x) => {
 
 for (const [file, dest] of [
   ['f16.xml', 'aircraft/f16/f16.xml'],
-  ['F100-PW-229.xml', 'engine/F100-PW-229.xml'],
+  ['F110-GE-129.xml', 'engine/F110-GE-129.xml'],
   ['direct.xml', 'engine/direct.xml'],
   ['Systems/hook.xml', 'aircraft/f16/Systems/hook.xml'],
   ['Systems/pushback.xml', 'aircraft/f16/Systems/pushback.xml'],
@@ -80,7 +80,7 @@ console.log('after 10 s', sampleForCheck)
 sdk.destroy()
 const result = sampleForCheck
 if (
-  Math.abs(result['position/h-sl-ft'] - 10008.1821) > 0.25 ||
-  Math.abs(result['velocities/vt-fps'] - 423.2808) > 0.05
+  Math.abs(result['position/h-sl-ft'] - 10008.4384) > 0.25 ||
+  Math.abs(result['velocities/vt-fps'] - 423.3298) > 0.05
 )
   throw Error('Native reference outside tolerance')

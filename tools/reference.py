@@ -11,7 +11,7 @@ compat = ROOT / '.cache' / 'native-jsbsim'
 (compat / 'aircraft' / 'f16').mkdir(parents=True, exist_ok=True)
 (compat / 'engine').mkdir(parents=True, exist_ok=True)
 (compat / 'aircraft' / 'f16' / 'Systems').mkdir(parents=True, exist_ok=True)
-for src, dst in [(DATA/'f16.xml',compat/'aircraft'/'f16'/'f16.xml'),(DATA/'F100-PW-229.xml',compat/'engine'/'F100-PW-229.xml'),(DATA/'direct.xml',compat/'engine'/'direct.xml'),(DATA/'Systems'/'hook.xml',compat/'aircraft'/'f16'/'Systems'/'hook.xml'),(DATA/'Systems'/'pushback.xml',compat/'aircraft'/'f16'/'Systems'/'pushback.xml')]:
+for src, dst in [(DATA/'f16.xml',compat/'aircraft'/'f16'/'f16.xml'),(DATA/'F110-GE-129.xml',compat/'engine'/'F110-GE-129.xml'),(DATA/'direct.xml',compat/'engine'/'direct.xml'),(DATA/'Systems'/'hook.xml',compat/'aircraft'/'f16'/'Systems'/'hook.xml'),(DATA/'Systems'/'pushback.xml',compat/'aircraft'/'f16'/'Systems'/'pushback.xml')]:
     if not dst.exists(): dst.symlink_to(src.resolve())
 fdm = jsbsim.FGFDMExec(str(compat))
 fdm.set_debug_level(0)

@@ -50,7 +50,7 @@ jobs:
           node tools/export-cockpit.mjs --airport
           node tools/export-cockpit.mjs --bridge
           mkdir -p .cache/models
-          cp public/f16.glb .cache/models/Viper-F16A.glb
+          cp public/f16.glb .cache/models/Viper-F16C-Block50.glb
           cp .cache/Viper-{Airport,Bridge,Cockpit}.glb .cache/models/
       - name: Save 3D models
         uses: actions/upload-artifact@v6

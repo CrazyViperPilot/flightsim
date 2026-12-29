@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
 <?xml-stylesheet type="text/xsl" href="http://jsbsim.sourceforge.net/JSBSim.xsl"?>
-<fdm_config name="General Dynamics F-16A" version="2.0" release="PRODUCTION"
+<fdm_config name="VIPER F-16C Block 50 (approximation)" version="2.0" release="PRODUCTION"
  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
  xsi:noNamespaceSchemaLocation="http://jsbsim.sourceforge.net/JSBSim.xsd">
 
@@ -11,7 +11,7 @@
    licenseURL="http://www.gnu.org/licenses/gpl.html"/>
   <filecreationdate>2001-12-28</filecreationdate>
   <version> $Revision: 1.95 $ </version>
-  <description> Models an F-16A Block-32 (Basic US configuration) </description>
+  <description> VIPER adaptation: JSBSim F-16A airframe with an approximate F110-GE-129 engine. </description>
   <note>
    This model was created using data that is, or has been, publically
    available by means of technical reports, textbooks, image graphs or
@@ -242,7 +242,7 @@
  </external_reactions>
 
  <propulsion>
-  <engine file="F100-PW-229">
+  <engine file="F110-GE-129">
    <feed>0</feed>
    <feed>1</feed>
    <feed>2</feed>

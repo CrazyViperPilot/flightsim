@@ -1,8 +1,9 @@
-import { coaming, enamel, hudGlass, panelFinish } from './finish'
+import { canopy, coaming, enamel, hudGlass, panelFinish } from './finish'
 import type { Point } from '../missions/valley'
 import { addSeat } from './seat'
 import { addConsoles } from './consoles'
-import { commands, gearLabel } from './avionics'
+import { instruments } from './dataEntry'
+import { dataKeys, commands, gearLabel } from './avionics'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -101,7 +102,10 @@ export function createCockpit(separateAssemblies = false) {
   if (separateAssemblies) batch('Seat and pedals')
   coaming(kit)
   const instrument = cluster()
+  const glass = canopy(instrument.tex, grain, daylight)
+  root.add(glass.mesh)
   const controls = instrument.controls
+  const updateData = instruments(kit, controls)
   const refreshConsoles = addConsoles(kit, root, buttons, controls)
   const fixedSwitches = new Set(buttons)
   if (separateAssemblies) batch('Side consoles')
@@ -181,6 +185,20 @@ export function createCockpit(separateAssemblies = false) {
   }
   for (let i = 0; i < 6; i++) keycap(720 + i * 102, 27, 90, 58)
   for (let i = 0; i < 12; i++) keycap(832 + (i % 3) * 130, 108 + Math.floor(i / 3) * 78, 119, 63)
+  // LIST, 5 CRUS, 6 TIME, 8 FIX and RCL on the raised centre keypad.
+  const keyCentres = [
+    [1071, 56],
+    [1021.5, 217.5],
+    [1151.5, 217.5],
+    [1021.5, 295.5],
+    [891.5, 373.5],
+  ]
+  dataKeys.forEach(([action, label], i) => {
+    const [x, y] = keyCentres[i]
+    const pad = mesh(new T.PlaneGeometry(i ? 0.062 : 0.047, 0.034), touch, px(x), py(y), -0.653)
+    pad.userData = { action, label }
+    buttons.push(pad)
+  })
   for (const x of [772, 1274])
     for (const y of [159, 321]) {
       const cx = px(x),
@@ -266,12 +284,18 @@ export function createCockpit(separateAssemblies = false) {
     lamps.tex.needsUpdate = true
   }
   for (const side of [-1, 1]) {
-    const left = side < 0
-    box(0.116, 0.046, 0.061, side * 0.33, -0.148, -0.75, black, 0.006)
-    const face = new T.PlaneGeometry(0.096, 0.032)
-    const uv = face.attributes.uv
-    for (let i = 0; i < 4; i++) uv.setX(i, (uv.getX(i) + (left ? 0 : 1)) * 0.5)
-    part(face, side * 0.33, -0.148, -0.719, lampMat)
+    if (side < 0) {
+      box(0.116, 0.046, 0.061, side * 0.33, -0.148, -0.75, black, 0.006)
+      const face = new T.PlaneGeometry(0.096, 0.032)
+      const uv = face.attributes.uv
+      for (let i = 0; i < 4; i++) uv.setX(i, uv.getX(i) * 0.5)
+      part(face, side * 0.33, -0.148, -0.719, lampMat)
+      const status = face.clone()
+      const attr = status.attributes.uv
+      for (let j = 0; j < attr.count; j++) attr.setX(j, attr.getX(j) + 0.5)
+      box(0.116, 0.046, 0.061, -0.451, -0.148, -0.75, black, 0.006)
+      part(status, -0.451, -0.148, -0.719, lampMat)
+    }
     for (let i = 0; i < 6; i++) {
       const x = side * (0.401 + i * 0.017)
       box(0.009, 0.004, 0.094, x, -0.175 - i * 0.0017, -0.826, black, 0.001)
@@ -424,11 +448,23 @@ export function createCockpit(separateAssemblies = false) {
       prev = s.time
       instrument.display(s, c, gate, germany)
       annunciate(s)
+      updateData(s, !!germany)
       switches.forEach((b, i) => {
         const lit = controls.switches.lampTest || [s.gear, s.airbrake, c.assist, c.brakes][i]
         ;((b as T.Mesh).material as T.MeshStandardMaterial).emissive.setHex(lit ? 0x158d47 : 0)
       })
     }
   }
-  return { root, update, stick, throttle, buttons, select, controls, setNight, reset }
+  return {
+    root,
+    update,
+    stick,
+    throttle,
+    buttons,
+    select,
+    controls,
+    setNight,
+    reset,
+    sun: glass.sun.value,
+  }
 }

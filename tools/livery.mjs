@@ -174,7 +174,7 @@ for (const start of [890, 1460]) {
   atlasGroup('</g>')
   label(rev ? 144 : 300, 269, 82, 'VP')
   label(rev ? 149 : 310, 320, 41, '016')
-  label(rev ? 143 : 305, 345, 14, 'V I P E R')
+  label(rev ? 143 : 305, 345, 14, 'F-16C  BLK 50')
   label(rev ? 161 : 314, 66, 14, 'V I P E R', '#fff1d2')
   atlasGroup('</g>')
 }

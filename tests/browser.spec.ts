@@ -100,6 +100,8 @@ test('Hangar loads, animates, changes viewpoint and returns to missions', async 
   await page.locator('#hangar').click()
   await expect(page).toHaveURL(/hangar\.html$/)
   await expect(page.locator('#status')).toBeHidden()
+  await expect(page.locator('h1')).toHaveText('F-16C')
+  await expect(page.locator('section label').first()).toContainText('Block 50')
   await page.locator('#rear').click()
   for (const name of ['gear', 'brakes', 'test']) {
     const key = page.locator('#' + name)
@@ -130,12 +132,22 @@ test('Cockpit im Hangar öffnet Anzeigen und kehrt zum Außenmodell zurück', as
   await page.locator('#panel').click()
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-range', '5')
-  // Projected softkey centres at the 16:10 panel preset.
-  await page.mouse.click(737, 366)
+  // Projected centres of the raised ICP and display keys at 16:10.
+  for (const [x, y, mode] of [
+    [500, 205, 'dedList'],
+    [479, 273, 'dedCruise'],
+    [533, 273, 'dedTime'],
+    [479, 305, 'dedFix'],
+    [426, 336, 'dedNav'],
+  ] as const) {
+    await page.mouse.click(x, y)
+    await expect(canvas).toHaveAttribute('data-ded', mode)
+  }
+  await page.mouse.click(748, 424)
   await expect(canvas).toHaveAttribute('data-mfd', 'attitude')
-  await page.mouse.click(287, 366)
+  await page.mouse.click(282, 424)
   await expect(canvas).toHaveAttribute('data-range', '10')
-  await page.mouse.click(805, 366)
+  await page.mouse.click(818, 424)
   await expect(canvas).toHaveAttribute('data-mfd', 'systems')
   await page.locator('#seat').click()
   await expect(page.locator('#seat')).toHaveAttribute('aria-pressed', 'true')
@@ -423,7 +435,7 @@ test('Deutschland · Vorfeld auswählen und in Frankfurt bei Nacht starten', asy
   await expect(page.locator('#cityView')).toHaveAccessibleName('Flugverkehr')
   await page.keyboard.press('z')
   await expect(page.locator('#goal')).toContainText('Flugverkehr · Bahn 07C')
-  await expect(page.locator('#telemetry')).toContainText('Deine F-16A')
+  await expect(page.locator('#telemetry')).toContainText('Deine F-16C Block 50')
   await page.keyboard.down('w')
   await expect(page.locator('#cityView')).toHaveAttribute('aria-pressed', 'false')
   await page.keyboard.up('w')

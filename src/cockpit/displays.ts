@@ -176,7 +176,15 @@ export function hud(controls: Avionics) {
 export function cluster() {
   const { g, tex } = surface(2048, 768)
   const base = surface(2048, 768).g
-  const rect = (c: Context, x: number, y: number, w: number, h: number, fill: string, r = 5) => {
+  const rect = (
+    c: Context,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fill: string | CanvasGradient,
+    r = 5,
+  ) => {
     c.fillStyle = fill
     c.beginPath()
     c.roundRect(x, y, w, h, r)
@@ -185,7 +193,11 @@ export function cluster() {
   const key = (x: number, y: number, w: number, h: number, label: string) => {
     rect(base, x - 3, y - 3, w + 6, h + 9, '#080e10')
     rect(base, x, y, w, h, '#67757b')
-    rect(base, x, y + 4, w, h - 4, '#303a3d')
+    const cap = base.createLinearGradient(x, y, x, y + h)
+    cap.addColorStop(0, '#475354')
+    cap.addColorStop(0.24, '#2d3638')
+    cap.addColorStop(1, '#192023')
+    rect(base, x, y + 4, w, h - 4, cap)
     text(base, label, x + w / 2, y + h / 2 + 3, Math.min(24, w * 0.25))
   }
   rect(base, 0, 0, 2048, 768, '#242f34')
@@ -235,13 +247,13 @@ export function cluster() {
     const sw = controls.switches
     g.drawImage(base.canvas, 0, 0)
     if (controls.night) {
-      g.fillStyle = 'rgba(0,7,13,0.64)'
+      g.fillStyle = 'rgba(0,7,13,0.73)'
       g.fillRect(0, 0, 2048, 768)
       if (sw.keys) {
         g.save()
         g.drawImage(base.canvas, 706, 8, 636, 440, 706, 8, 636, 440)
         g.globalCompositeOperation = 'multiply'
-        g.fillStyle = '#ffae62'
+        g.fillStyle = controls.switches.panel ? '#91ebbc' : '#425951'
         g.fillRect(706, 8, 636, 440)
         g.restore()
       }

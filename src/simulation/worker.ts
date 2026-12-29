@@ -27,7 +27,7 @@ async function start(spawn: Spawn, demo = false, germany?: GermanyFlight) {
   sdk = undefined
   const data = await Promise.all(
     files.map(async (file) => {
-      const r = await fetch(new URL('jsbsim/' + file, base))
+      const r = await fetch(new URL('jsbsim/' + file + '?v=block50', base))
       if (!r.ok) throw Error(file)
       return r.text()
     }),
@@ -45,7 +45,7 @@ async function start(spawn: Spawn, demo = false, germany?: GermanyFlight) {
   model = initialize(sdk, data, spawn, demo, germany)
   prev = performance.now()
   acc = 0
-  status('JSBSim · F-16A · 120 Hz')
+  status('JSBSim · F-16C Block 50 · 120 Hz')
   send()
 }
 const fail = (err: unknown) => {

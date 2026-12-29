@@ -53,7 +53,7 @@ function glazing() {
   return mat
 }
 
-export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb') {
+export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v=block50') {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)
   const root = new T.Group()
   root.add(scene)
@@ -105,7 +105,9 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb')
   }
   const port = halo(0xff3721, -5.015, 0.035, 1.34, 0.66)
   const starboard = halo(0x36ff99, 5.015, 0.035, 1.34, 0.66)
-  const headlight = halo(0xfff0ce, 0, -1.091, -2.765, 0.56)
+  // The lens pair moves with Door_N. Coordinates are local to its hinge.
+  const headlight = halo(0xfff0ce, 0.208, 0.004, -0.559, 0.54)
+  scene.getObjectByName('Door_N')!.add(headlight)
   function lighting(night: boolean, position: boolean, landing: boolean) {
     glass.uniforms.night.value = Number(night)
     for (const light of beacons) light.emissive.copy(light.color).multiplyScalar(position ? 1.7 : 0)

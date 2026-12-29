@@ -12,15 +12,36 @@ export function enamel(color: number, grain: T.Texture, bare: boolean) {
     metalness: bare ? 0.55 : 0.18,
   })
   mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <opaque_fragment>',
-      `
+    shader.vertexShader =
+      'varying vec3 enamelPoint,enamelNormal;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `
+      #include <begin_vertex>
+      enamelPoint=position;
+      enamelNormal=normal;
+    `,
+      )
+    shader.fragmentShader =
+      'varying vec3 enamelPoint,enamelNormal;\n' +
+      shader.fragmentShader.replace(
+        '#include <opaque_fragment>',
+        `
       vec3 reflected=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
       float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
       vec3 skylight=vec3(.39,.58,.82)*smoothstep(-.06,.7,reflected.y);
       skylight+=vec3(.76,.88,1.)*exp(-abs(reflected.y-.18)*13.);
       float stipple=texture2D(map,vMapUv*3.1).r;
-      float abrasion=smoothstep(.57,.98,stipple)*rim;
+      // Wear concentrates on rounded corners and around the hand grips.
+      vec3 bevel=abs(normalize(enamelNormal));
+      float rolled=1.-smoothstep(.78,.996,max(bevel.x,max(bevel.y,bevel.z)));
+      vec2 marks=vec2(enamelPoint.x+.34*enamelPoint.z,enamelPoint.y+.74*enamelPoint.z);
+      float chips=texture2D(map,marks*vec2(1.6,5.4)).r;
+      float abrasion=rolled*smoothstep(.893,.963,chips)*.78+.22*smoothstep(.86,.99,stipple)*rim;
+      vec2 offset=vec2(abs(enamelPoint.x)-.35,enamelPoint.y+.28);
+      float glow=exp(-19.*length(offset))+.26*exp(-16.*abs(enamelPoint.y+.19));
+      outgoingLight+=totalEmissiveRadiance*(2.45*glow-.32);
+      outgoingLight+=vec3(.002,.021,.012)*glow;
       float lightLevel=clamp(dot(ambientLightColor,vec3(.33))+.08,0.,1.);
       #if NUM_HEMI_LIGHTS > 0
         lightLevel=clamp(hemisphereLights[0].skyColor.g*.64,0.,1.);
@@ -28,7 +49,7 @@ export function enamel(color: number, grain: T.Texture, bare: boolean) {
       outgoingLight+=lightLevel*(skylight*(.014+.08*metalnessFactor+.085*rim)*stipple
                    +vec3(.16,.18,.2)*abrasion);
       #include <opaque_fragment>`,
-    )
+      )
   }
   return mat
 }
@@ -173,11 +194,11 @@ export function coaming({ box, part, black, metal, charcoal, pale }: CockpitKit)
     // Wiring looms follow the side deck into the annunciator housings.
     for (const j of [0, 1]) {
       const lead = new T.CatmullRomCurve3([
-        new T.Vector3(k * 0.508, -0.22, -0.592),
-        new T.Vector3(k * 0.491, -0.157, -0.661),
-        new T.Vector3(k * 0.46, -0.146 - j * 0.012, -0.711),
-        new T.Vector3(k * 0.409, -0.15 - j * 0.012, -0.741),
-        new T.Vector3(k * 0.371, -0.147 - j * 0.012, -0.743),
+        new T.Vector3(k * 0.528, -0.229, -0.606),
+        new T.Vector3(k * 0.519, -0.179, -0.728),
+        new T.Vector3(k * 0.496, -0.142 - j * 0.012, -0.798),
+        new T.Vector3(k * 0.435, -0.143 - j * 0.012, -0.831),
+        new T.Vector3(k * 0.371, -0.147 - j * 0.012, -0.781),
       ])
       part(new T.TubeGeometry(lead, 24, 0.0058, 8, false), 0, 0, 0, j ? charcoal : black)
       for (const t of [0.22, 0.72]) {
@@ -199,4 +220,64 @@ export function coaming({ box, part, black, metal, charcoal, pale }: CockpitKit)
       box(0.012, 0.002, 0.001, x, -0.227, -0.644, pale)
     }
   }
+}
+
+// Pilot-relative inner canopy in metres. Only the upper shell is present.
+// Reflect rays from each eye onto the actual panel atlas, so switching off
+// a screen also removes its reflection. No extra scene pass in stereo.
+export function canopy(panel: T.Texture, grain: T.Texture, day: { value: number }) {
+  const sun = { value: new T.Vector3(-0.6, 0.65, -0.5).normalize() }
+  const shell = new T.SphereGeometry(1, 64, 26, 0, Math.PI * 2, 0, Math.PI * 0.52)
+  shell.scale(0.647, 0.65, 1.66).translate(0, -0.165, -0.08)
+  const material = new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    side: T.BackSide,
+    uniforms: { panel: { value: panel }, grain: { value: grain }, day, sun },
+    vertexShader: `
+      #include <common>
+      #include <logdepthbuf_pars_vertex>
+      varying vec3 local,eye,n,axis;
+      void main(){
+        local=position;
+        n=normal;
+        eye=(inverse(modelViewMatrix)*vec4(0.,0.,0.,1.)).xyz;
+        axis=mat3(modelMatrix)*(local-eye);
+        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        #include <logdepthbuf_vertex>
+      }`,
+    fragmentShader: `
+      #include <logdepthbuf_pars_fragment>
+      varying vec3 local,eye,n,axis;
+      uniform sampler2D panel,grain;
+      uniform float day;
+      uniform vec3 sun;
+      void main(){
+        #include <logdepthbuf_fragment>
+        vec3 dir=normalize(local-eye);
+        vec3 normal=normalize(n);
+        vec3 reflected=reflect(dir,normal);
+        float rim=pow(1.-clamp(dot(dir,normal),0.,1.),2.);
+        float edge=smoothstep(.18,.79,abs(dir.x)+max(0.,dir.y)*.45);
+        float t=(-.665-local.z)/(sign(reflected.z)*max(abs(reflected.z),.001)+.0001);
+        vec2 uv=vec2(.5)+(local.xy+t*reflected.xy+vec2(0.,.415))/vec2(1.07,.401);
+        vec2 fall=smoothstep(vec2(.0),vec2(.065),min(uv,1.-uv));
+        vec3 echo=textureLod(panel,clamp(uv,.0,1.),2.6).rgb*fall.x*fall.y*step(.01,t);
+        float alignment=max(0.,dot(normalize(axis),sun));
+        float glare=pow(alignment,24.);
+        float dust=texture2D(grain,local.xy*vec2(4.,2.)+local.z*.53).r;
+        float hair=texture2D(grain,vec2(local.x+.19*local.y,local.y+local.x*local.x*.19)*vec2(.35,9.)).r;
+        float glimmer=day*glare*(.55+max(0.,dust-.87)*2.1+max(0.,hair-.87)*1.6);
+        float shield=smoothstep(.12,.34,abs(dir.x)+.9*abs(dir.y));
+        vec3 tint=mix(vec3(.46,.29,.12),vec3(.086,.237,.272),smoothstep(.0,.54,dir.y));
+        vec3 color=tint*day*.18+vec3(1.,.79,.51)*glimmer+echo*(1.1-.22*day);
+        float strength=(.022+.086*edge+.17*rim)*day+.17*glimmer+.39*length(echo);
+        gl_FragColor=vec4(color,clamp(strength*shield,0.,.26));
+        #include <colorspace_fragment>
+      }`,
+  })
+  const mesh = new T.Mesh(shell, material)
+  mesh.name = 'Cockpit canopy reflection'
+  mesh.renderOrder = 3
+  return { mesh, sun }
 }

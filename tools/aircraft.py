@@ -1,4 +1,4 @@
-"""Generate the VIPER single-seat jet. Blender axes are intentionally glTF axes.
+"""Generate the VIPER F-16C Block 50, CCIP-style single-seat jet. Blender axes are intentionally glTF axes.
 All distances in metres from the aircraft datum. +X right, +Y up, -Z forward.
 The pilot eye is (0, 0.94, -3.65). Texture coordinates match livery.mjs.
 """
@@ -196,6 +196,24 @@ for s in [-1,1]:
     rod('Fuselage strip',(s*.568,.13,-5.16),(s*.676,.163,-3.66),.016,light)
 loft('Fuselage spine',[(-2.78,.41,.26,.56),(-2.12,.496,.248,.592),(-1.31,.418,.189,.662),
                        (-.2,.357,.14,.705),(1.02,.29,.118,.709),(2.65,.235,.09,.665)],skin,24,mapping='wing')
+# CCIP identification antenna array on the sloping deck just forward
+# of the windshield. Each blade has a tapered leading edge and its own foot.
+iff=node('Fuselage IFF array',(0,0,0))
+for i in [-3,-1,1,3]:
+    x=.071*i
+    y=.425-.95*x*x
+    z=-5.784+.02*abs(i)
+    attach(iff,slab('IFF foot',[(x+dx,y+dy,z+dz) for dx,dy,dz in [
+        (-.027,-.03,-.20),(.027,-.03,-.20),(.027,.051,.23),(-.027,.051,.23)]],
+        (0,-.045,0),light))
+    attach(iff,slab('IFF blade',[(x-.009,y+dy,z+dz) for dy,dz in [
+        (-.024,-.168),(.134,-.036),(.154,.122),(.033,.162)]],(.018,0,0),nose))
+# The low GPS dome sits on the dorsal spine behind the canopy.
+egg('Fuselage GPS gasket',(0,.854,-.77),(.136,.028,.156),trim,16)
+egg('Fuselage GPS antenna',(0,.867,-.77),(.121,.042,.14),light,16)
+for s in [-1,1]:
+    loft('Fuselage eyebrow',[(-5.84,.016,.018,-.012),(-5.76,.073,.068,-.014),
+         (-5.61,.062,.054,-.02),(-5.42,.022,.02,-.025)],nose,12,s*.539)
 # Single bubble with a cut lower rim, recessed tub, a seat, helmet and visor.
 canopy_sections = [(-5.31,.06,.03,.478),(-5.07,.277,.167,.49),(-4.65,.425,.443,.51),
                    (-4.19,.505,.654,.51),(-3.74,.531,.768,.504),(-3.28,.523,.79,.505),
@@ -224,19 +242,29 @@ for s in [-1,1]:
     rod('Canopy hoop',(s*.172,1.13,-3.385),(s*.172,.865,-3.42),.016,amber)
 block('Canopy glare shield',0,.641,-4.58,.574,.182,.479,seal)
 
-# D-shaped ventral intake. A continuous rolled rim returns inside a tapered duct.
+# Wide MCID intake. The forward lip sits below the fuselage with a
+# narrow boundary layer gap, then blends into the nose wheel well.
 def mouth(z,w,h,y):
     return [(w*cos(i*tau/40), y + h*sin(i*tau/40)*(1 if i>=20 else .41),z) for i in range(40)]
 rings('Intake body',[mouth(*dims) for dims in [
-    (-3.27,.641,.563,-.485),(-3.20,.673,.602,-.482),(-2.92,.686,.623,-.462),
-    (-2.16,.71,.624,-.439),(-1.24,.76,.586,-.405),(.1,.781,.532,-.36),
+    (-3.27,.735,.458,-.679),(-3.20,.758,.479,-.67),(-2.92,.767,.556,-.58),
+    (-2.16,.762,.634,-.439),(-1.24,.76,.586,-.405),(.1,.781,.532,-.36),
     (1.13,.711,.458,-.323),(2.0,.62,.361,-.287)]],light,True)
-rings('Intake lip',[mouth(*dims) for dims in [(-3.27,.641,.563,-.485),(-3.292,.62,.542,-.485),
-    (-3.27,.593,.519,-.485),(-3.18,.582,.51,-.482)]],nose,False)
-rings('Intake tunnel',[mouth(*dims) for dims in [(-3.183,.584,.512,-.482),(-2.8,.558,.486,-.468),
-    (-2.52,.507,.456,-.45)]],seal,False,True)
-rings('Intake darkness',[mouth(-2.559,.54,.49,-.45),mouth(-2.51,.54,.49,-.45)],shadow)
-rod('Intake splitter',(0,-.264,-3.213),(0,-.992,-3.186),.018,light,8)
+intake=node('Fuselage MCID inlet',(0,0,0))
+attach(intake,rings('Intake lip',[mouth(*dims) for dims in [(-3.27,.735,.458,-.679),
+    (-3.304,.722,.448,-.679),(-3.32,.703,.422,-.679),(-3.296,.687,.406,-.679),
+    (-3.18,.679,.397,-.679)]],nose,False))
+attach(intake,rings('Intake tunnel',[mouth(*dims) for dims in [(-3.18,.679,.397,-.679),
+    (-2.95,.661,.37,-.66),(-2.81,.632,.355,-.648)]],trim,False,True))
+attach(intake,rings('Intake darkness',[mouth(-2.823,.642,.363,-.648),mouth(-2.816,.642,.363,-.648)],shadow))
+rod('Intake splitter',(0,-.50,-3.231),(0,-1.082,-3.217),.015,light,8)
+for side in [-1,1]:
+    rod('Intake vane',(side*.423,-.367,-3.05),(side*.471,-.59,-3.074),.022,trim,8)
+    block('Intake navigation fairing',side*.757,-.638,-2.945,.042,.071,.32,nose)
+    rod('Intake lens',(side*.78,-.639,-3.096),(side*.78,-.639,-2.856),.017,green if side>0 else red)
+    for i in range(8):
+        rod('Intake bleed slot',(side*(.756-i*.003),-.49,-2.49+.046*i),
+            (side*(.752-i*.003),-.415,-2.456+.046*i),.007,trim,5)
 
 # Airfoil strips run chordwise through each span station. The rounded leading
 # edge, camber and taper are geometric, so they also read at low viewing angles.
@@ -286,9 +314,19 @@ for side,tag in [(-1,'L'),(1,'R')]:
         rod('Static wick',(s*x,0,z-.023),(s*x,0,z+.171),.007,seal,5,.004)
 
 # Dorsal fairing, single swept fin and inset rudder.
-loft('Fin fillet',[(1.02,.04,.031,.789),(1.56,.156,.121,.81),(2.35,.251,.251,.823),
-                    (3.15,.252,.272,.809),(4.59,.208,.266,.673),(5.47,.138,.187,.546)],
-                    skin,24,mapping='wing')
+# Broad C-model fin root with a squared aft equipment housing.
+loft('Fin fillet',[(.88,.038,.03,.795),(1.36,.174,.138,.814),(2.2,.301,.252,.829),
+                   (3.15,.297,.274,.809),(4.59,.252,.291,.673),(5.27,.206,.224,.613)],
+                   skin,24,mapping='wing')
+housing=node('Block 50 tail base',(0,0,0))
+attach(housing,loft('Tail fairing',[(4.72,.218,.204,.65),(5.26,.205,.211,.615),
+    (5.53,.174,.163,.591),(5.57,.156,.148,.591)],light,12))
+attach(housing,loft('Tail receiver',[(5.566,.151,.142,.591),(5.61,.137,.129,.591)],nose,12))
+for side in [-1,1]:
+    attach(housing,rod('Tail light strip',(side*.286,.91,2.411),(side*.284,.894,3.396),.022,white))
+    for j in range(7):
+        attach(housing,rod('Tail vent',(side*.291,.768,3.21+.047*j),
+            (side*.288,.868,3.17+.047*j),.009,trim,6))
 def upright(name, half):
     # One closed tapered solid. Each side samples its own readable tail code.
     vertices=[(s*x,y,z) for s in (-1,1) for x,y,z in half]
@@ -313,18 +351,28 @@ for z,r in [(4.827,.628),(4.911,.63),(5.16,.644)]:
 loft('Exhaust recess',[(4.99,.53,.53,-.032),(5.46,.501,.501,-.032),(5.921,.443,.443,-.032)],
      seal,48,caps=False,inward=True)
 loft('Nozzle core',[(4.98,.54,.54,-.032),(5.04,.54,.54,-.032)],shadow,40)
-for i in range(24):
-    a=tau*i/24
-    def polar(theta,r,z):
-        return (r*cos(theta),r*sin(theta)-.032,z)
-    q=tau/24
-    for j in [0,1]:
-        t=a+j*q*.50
-        pts=[polar(t,.638,5.17),polar(t+q*.5,.638,5.17),
-             polar(t+q*.43,.48,5.899),polar(t-.07*q,.48,5.899)]
-        slab('Ceramic petals',pts,(-.035*cos(t),-.035*sin(t),0),titanium if j else petal)
-    rod('Nozzle link',polar(a,.641,5.185),polar(a,.584,5.523),.014,steel,6,.007)
-    rod('Burner vane',polar(a,.111,5.059),polar(a+.17,.481,5.05),.012,petal,5)
+# GE-style exhaust with twelve broad outer flaps and darker interleaved
+# seals. The inner edges and hinge straps use the same morph as each flap.
+def polar(theta,r,z):
+    return (r*cos(theta),r*sin(theta)-.032,z)
+q=tau/12
+for i in range(12):
+    a=q*i
+    for j in range(4):
+        t=a+(j-2)*q*.195
+        pts=[polar(t,.646,5.17),polar(t+.195*q,.646,5.17),
+             polar(t+.195*q,.487,5.899),polar(t,.487,5.899)]
+        slab('Ceramic petals',pts,(-.025*cos(t),-.025*sin(t),0),titanium)
+    slab('Ceramic petals',[polar(a+f*q,r,z) for f,r,z in [
+        (.365,.635,5.17),(.635,.635,5.17),(.615,.469,5.89),(.385,.469,5.89)]],
+        (-.019*cos(a+.5*q),-.019*sin(a+.5*q),0),petal)
+    for f in [-.322,.322]:
+        t=a+q*f
+        rod('Nozzle link',polar(t,.651,5.18),polar(t,.498,5.85),.009,petal,6,.006)
+        rod('Nozzle link',polar(t,.656,5.19),polar(t,.591,5.476),.015,steel,6,.008)
+    for f in [0,.5]:
+        t=a+f*q
+        rod('Burner vane',polar(t,.111,5.059),polar(t+.17,.481,5.05),.012,petal,5)
 for z in [5.188,5.32,5.481,5.645,5.785]:
     r=.536-(z-5)*.117
     loft('Ceramic rib',[(z,r,r,-.032),(z+.029,r,r,-.032)],petal,40,caps=False,inward=True)
@@ -408,7 +456,7 @@ for name,s,z in [('NoseGear',0,-2.61),('LeftMainGear',-1,.802),('RightMainGear',
     piston=node('Piston'+a,(x,axle,z))
     wheel=node('Wheel'+a,(x,axle,z))
     r=.337 if s else .251
-    width=.106 if s else .082
+    width=.121 if s else .082
     legTop= (x,axle+.517 if s else axle+.435,z)
     link(gear,pivot,legTop,.080,white,14)
     link(gear,legTop,(x,axle+.321,z),.075,light,14)
@@ -434,9 +482,6 @@ for name,s,z in [('NoseGear',0,-2.61),('LeftMainGear',-1,.802),('RightMainGear',
     else:
         link(gear,(0,-.619,z+.48),(0,-.878,z+.184),.043,white)
         link(gear,(0,-.878,z+.184),(0,-1.047,z),.026,steel)
-        attach(gear,block('Nose lamp housing',0,-1.091,z-.075,.193,.114,.068,trim))
-        for l in [-1,1]:
-            link(gear,(l*.046,-1.091,z-.109),(l*.046,-1.091,z-.118),.038,white,16)
     # Torus section with circumferential tread channels and bead shoulders.
     rows=[]
     for fraction,rad in [(-1,.50),(-1,.75),(-.88,.925),(-.68,.993),(-.36,1),(-.32,.972),
@@ -478,7 +523,8 @@ for name,s,z in [('NoseGear',0,-2.61),('LeftMainGear',-1,.802),('RightMainGear',
         # Inboard hinges, with narrow hinged edge strips on the outer fairing.
         door=node('Door'+a,(s*.186,-.882,bz))
         def outer(u,t):
-            return (s*(.184+.809*u),-.995+.19*t+(.12*u+.454*u*u)*(1-.31*t),bz+length*(t-.5))
+            return (s*(.184+.809*u),-.995+.19*t+(.12*u+.454*u*u)*(1-.31*t)
+                    -.093*sin(pi*u)**2*sin(pi*t)**2,bz+length*(t-.5))
         # End bulkheads close the wedge between the curved door and the
         # straight Boolean cut. Keep them just inside the bay to avoid flicker.
         for end in [0,1]:
@@ -513,13 +559,19 @@ for name,s,z in [('NoseGear',0,-2.61),('LeftMainGear',-1,.802),('RightMainGear',
             link(door,inner(chin(.04,j)),inner(chin(.96,j)),.014,white,8)
         for i in [.07,.93]:
             link(door,inner(chin(i,.01)),inner(chin(i,.99)),.018,trim,8)
+        # Block 50 landing and taxi lamps travel with the nose door.
+        for u in [.31,.66]:
+            x,y,z0=inner(chin(u,.106),.049)
+            link(door,(x,y,z0+.105),(x,y,z0),.059,trim,14)
+            link(door,(x,y,z0),(x,y,z0-.015),.051,steel,16)
+            link(door,(x,y,z0-.015),(x,y,z0-.022),.044,white,16)
         door.rotation_euler.z=-1.79
 
 # Save a native, editable Z-up master before batching for the browser.
 # Keep the hinge-local child transforms untouched when changing conventions.
 tex.image.pack()
 bpy.context.scene.unit_settings.system='METRIC'
-airframe=node('VIPER F-16A | 016',(0,0,0))
+airframe=node('VIPER F-16C Block 50 | 016',(0,0,0))
 for obj in list(collection.objects):
     if not obj.parent and obj!=airframe:
         obj.parent=airframe
@@ -536,7 +588,7 @@ for screen in bpy.data.screens:
             space.region_3d.view_location=(0,1.3,0)
             space.region_3d.view_rotation=Vector((-1,1,.54)).to_track_quat('Z','Y')
 bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('.cache/Viper-F16A.blend'),compress=True,copy=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('.cache/Viper-F16C-Block50.blend'),compress=True,copy=True)
 for obj in list(airframe.children):
     obj.parent=None
 bpy.data.objects.remove(airframe,do_unlink=True)

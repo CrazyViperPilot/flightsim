@@ -227,6 +227,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     canvas.dataset.light = mode
     cockpit.setNight(night)
     outdoorLighting(sun, ambient, mode)
+    cockpit.sun
+      .copy(sun.position)
+      .normalize()
+      .multiplyScalar(wet || mode === 'overcast' ? 0 : 1)
     el('stats').hidden = !prefs.stats
     input.assist = prefs.assist
   }
@@ -695,7 +699,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         marker.style.transform = 'translate(-50%,-50%) rotate(' + s.heading + 'rad)'
       }
       el('telemetry').textContent = [
-        traffic && tracking ? 'Deine F-16A' : '',
+        traffic && tracking ? 'Deine F-16C Block 50' : '',
         Math.round(s.speed * 1.94384) + ' kt',
         Math.round(s.y * 3.28084) + ' ft',
         'HDG ' + String(deg).padStart(3, '0') + '°',
