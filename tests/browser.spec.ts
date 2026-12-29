@@ -155,6 +155,27 @@ test('Cockpit im Hangar öffnet Anzeigen und kehrt zum Außenmodell zurück', as
   await expect(page.locator('#belly')).toBeVisible()
 })
 
+test('Direktlink zu den Rundinstrumenten im Hochformat', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (err) => errors.push(err.message))
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('./hangar.html?view=analog')
+  await expect(page.locator('#status')).toBeHidden()
+  await expect(page.locator('#analog')).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('canvas')).toHaveAttribute('data-mfd', 'engine')
+  for (const name of ['pilot', 'panel', 'analog', 'left', 'right', 'seat']) {
+    await expect(page.locator('#' + name)).toBeInViewport({ ratio: 1 })
+  }
+  await page.locator('#test').click()
+  await page.locator('#night').click()
+  await expect(page.locator('canvas')).toHaveAttribute('data-flood', '2')
+  await page.locator('#seat').click()
+  await expect(page.locator('#seat')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('#inside').click()
+  await expect(page.locator('#front')).toHaveAttribute('aria-pressed', 'true')
+  expect(errors).toEqual([])
+})
+
 test('Nacht im Hangar mit Drehreglern, Schaltern und Rückstellung', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 600 })
   await page.goto('./hangar.html')

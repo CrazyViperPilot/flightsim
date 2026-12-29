@@ -409,33 +409,12 @@ export function cluster() {
         t(val, 1816, y, 26, val === 'TRANSIT' ? amber : green)
       }
     }
-    g.lineWidth = 3
-    for (const [i, v] of [s.speed * 1.944, s.y * 3.281, s.verticalSpeed * 196.85].entries()) {
+    // Independent standby gauges sit above these three numeric windows.
+    for (const [i, v] of [s.speed * 1.943844, (s.verticalSpeed * 60) / 0.3048, s.y / 0.3048].entries()) {
       const x = 815 + 210 * i
-      oval(g, x, 580, 105, '#0c1012')
-      oval(g, x, 580, 92, '#182326')
-      g.save()
-      g.translate(x, 580)
-      g.strokeStyle = '#ddd'
-      g.lineWidth = 4
-      for (let n = 0; n < 40; n++) {
-        line(g, 0, -88, 0, n % 5 ? -80 : -73)
-        g.rotate(Math.PI / 20)
-      }
-      const angle =
-        i === 2
-          ? clamp(v / 6000, -1, 1) * 2.65 - Math.PI / 2
-          : i === 0
-            ? clamp(v / 800, 0, 1) * 5.3 - 2.65
-            : (v / 1000) * 2 * Math.PI
-      g.rotate(angle)
-      g.lineWidth = 6
-      line(g, 0, 0, 0, -72)
-      g.restore()
-      oval(g, x, 580, 9, '#b3bcb4')
-      rect(g, x - 57, 592, 114, 34, '#070909')
-      t(String(Math.round(v)), x, 610, 24, '#fff')
-      t(['TAS · KT', 'ALT · FT', 'VSI · FPM'][i], x, 704, 23, '#ddd')
+      rect(g, x - 98, 689, 196, 40, '#050807')
+      const reading = (i === 1 && Math.round(v) > 0 ? '+' : '') + Math.round(v)
+      t(reading + ' ' + ['KT', 'FPM', 'FT'][i], x, 710, reading.length > 5 ? 19 : 23, '#fff6db')
     }
     // Dim only the two phosphor areas, keeping their bezels independent.
     for (const [i, cx] of [353, 1695].entries()) {
@@ -460,11 +439,10 @@ export function cluster() {
       g.save()
       g.globalCompositeOperation = 'multiply'
       g.fillStyle = sw.gauges ? '#ffbf74' : '#494f54'
-      g.fillRect(706, 450, 636, 270)
+      g.fillRect(706, 450, 636, 286)
       g.restore()
     }
     tex.needsUpdate = true
   }
   return { tex, display, controls }
 }
-const clamp = T.MathUtils.clamp

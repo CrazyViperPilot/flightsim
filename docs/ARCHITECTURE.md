@@ -147,13 +147,17 @@ Der Hangar nutzt dasselbe GLB mit eigener Studiobeleuchtung. Die Schattenberechn
 
 Die Geometrie in `src/cockpit/` verwendet Meter relativ zum Pilotensitz mit dem Ursprung auf Augenhöhe. `seat.ts` und `consoles.ts` übergeben statische Teile an denselben Geometriesammler. Das Spiel fasst diese Geometrie pro Material zusammen. Stick, Schubhebel und die vier unteren Schaltflächen bleiben beweglich oder einzeln beleuchtbar. Ein kleiner, deterministisch erzeugter Gewebetextur-Ausschnitt und eine gemeinsame Beschriftungstextur versorgen Sitz und Konsolen.
 
+`seat.ts` baut die Rückenlehne mit Schienen und Gurten in einem gemeinsamen, um 30° geneigten Koordinatensystem auf. `hotas.ts` bündelt die Geometrie pro Material und beweglicher Baugruppe. Die begrenzte Auslenkung des Sidesticks betrifft nur seine Darstellung.
+
+`standby.ts` berechnet die Position der beiden Zeiger bei jedem Cockpitupdate. Die Skalen teilen sich eine statische Textur. Der künstliche Horizont verwendet eine eigene Textur mit 384 × 384 Pixeln. Bei veränderter Fluglage wird sie im normalen Flugbetrieb mit maximal 30 Hz aktualisiert. Die Instrumente nutzen die Flugwerte direkt und bleiben unabhängig von der MFD-Auswahl ablesbar.
+
 `finish.ts` ergänzt Glanz und Kanten auf den lackierten Flächen, Displayglas und die Projektorlinse. Die Innenfläche der Haube berechnet je Auge einen Reflexionsstrahl zur Instrumententextur. Blickwinkel, Sonnenrichtung und Helligkeit beeinflussen die Reflexion. Für die Haube ist kein zweiter Szenendurchgang nötig. Die Desktopkamera sitzt im Flug 56 mm höher als der nominale Augenpunkt. In WebXR bestimmt die kalibrierte Kopfpose die Höhe. Die vergrößerte HUD-Fläche in `displays.ts` projiziert die Symbole weiterhin über den Blickstrahl je Auge.
 
 `avionics.ts` verwaltet Kartenausrichtung, Reichweite und rechte Anzeigeseite unabhängig von der Flugphysik. Das HSD skaliert auf 1.852 Meter pro Seemeile. Der Ursprung der Welt ist die Bahnmitte. Der künstliche Horizont verwendet Roll- und Nickwinkel in Radiant. Sechs unsichtbare Trefferflächen decken die Displayfelder und die unteren Rahmentasten ab. Die Strahlen von Maus und XR-Controller treffen dieselben Objekte. Das Spiel aktualisiert das Instrumentenbild mit ungefähr 10 Hz. Ein Seitenwechsel fordert die Aktualisierung beim nächsten Cockpitbild an.
 
 `dataEntry.ts` zeichnet die fünf Zeilen des DED und die drei Anstellwinkellampen auf eine gemeinsame Textur. Die Anzeigen nutzen die Simulationszeit und den interpolierten Flugzustand. Die Auswahl der fünf Seiten über die ICP-Tasten bleibt unabhängig von der MFD-Auswahl. `inspection.ts` nutzt dieselben Tasten und Anzeigen mit lokalen Testwerten.
 
-`inspection.ts` erzeugt den Innenraum im Hangar erst beim Öffnen. Fünf Kamerapositionen und ein lokaler Testzustand nutzen dieselbe Darstellung wie der Flug. Die Testwerte beeinflussen keine Mission. `npm run cockpit` baut eine statische Kopie mit getrennten Baugruppen, prüft das GLB und importiert es mit eingebetteten Texturen nach Blender. Der statische Export lässt das blickabhängige HUD-Bild, die Haubenreflexion und die unsichtbaren Trefferflächen aus.
+`inspection.ts` erzeugt den Innenraum im Hangar erst beim Öffnen. Sechs Kamerapositionen und ein lokaler Testzustand nutzen dieselbe Darstellung wie der Flug. Die Testwerte beeinflussen keine Mission. `npm run cockpit` baut eine statische Kopie mit getrennten Baugruppen, prüft das GLB und importiert es mit eingebetteten Texturen nach Blender. Der statische Export lässt das blickabhängige HUD-Bild, die Haubenreflexion und die unsichtbaren Trefferflächen aus.
 
 ## Seitenkonsolen und Nachtflug
 

@@ -93,6 +93,28 @@ export function addConsoles(
   g.textBaseline = 'middle'
   for (const [si, side] of [-1, 1].entries()) {
     const x = side * 0.463
+    // Metal mounting channels and cam locks along the inboard edge of each shelf.
+    const rail = side * 0.396
+    box(0.019, 0.023, length, rail, -0.486, toZ(1024), charcoal, 0.003)
+    box(0.004, 0.006, length, side * 0.389, -0.475, toZ(1024), metal)
+    for (let i = 0; i < 13; i++) {
+      const z = toZ(59 + i * 159)
+      part(new T.CylinderGeometry(0.005, 0.005, 0.003, 8), rail, -0.473, z, metal)
+      box(0.006, 0.001, 0.001, rail, -0.471, z, black)
+    }
+    // Elbow support on the stick side. The opposite shelf stays clear of the lever.
+    if (si) {
+      box(0.057, 0.061, 0.282, 0.354, -0.464, 0.161, charcoal, 0.01)
+      box(0.078, 0.022, 0.283, 0.354, -0.431, 0.161, metal, 0.008)
+      box(0.081, 0.042, 0.289, 0.354, -0.407, 0.161, black, 0.017)
+      for (let j = 0; j < 7; j++) box(0.068, 0.004, 0.004, 0.354, -0.386, 0.053 + 0.036 * j, charcoal)
+    } else {
+      box(0.067, 0.009, 0.505, -0.352, -0.49, 0.195, metal, 0.004)
+      box(0.062, 0.008, 0.496, -0.352, -0.482, 0.195, black, 0.003)
+      for (let j = 0; j < 17; j++)
+        box(0.048, 0.004, 0.007, -0.352, -0.477, 0.024 + j * 0.016, charcoal, 0.001)
+      for (const z of [-0.403, -0.094]) box(0.051, 0.025, 0.013, -0.329, -0.477, z, charcoal, 0.003)
+    }
     box(0.121, 0.021, length + 0.008, x, -0.49, toZ(1024), black, 0.006)
     box(0.115, 0.006, length + 0.003, x, -0.478, toZ(1024), metal)
     const face = new T.PlaneGeometry(width, length)
@@ -109,11 +131,23 @@ export function addConsoles(
       g.fillText(str, xx, y)
     }
     const panel = (start: number, h: number) => {
-      g.fillStyle = '#222b30'
+      const coat = g.createLinearGradient(0, start, 0, start + h)
+      coat.addColorStop(0, '#3b4548')
+      coat.addColorStop(0.045, '#202829')
+      coat.addColorStop(0.94, '#171e20')
+      coat.addColorStop(1, '#080e10')
+      g.fillStyle = coat
       g.fillRect(3, start + 3, 250, h - 7)
-      g.strokeStyle = '#7d8583'
+      g.strokeStyle = '#768180'
       g.lineWidth = 2
       g.strokeRect(9, start + 10, 238, h - 21)
+      g.fillStyle = '#ced2bf'
+      g.fillRect(30, start + 59, 196, 2)
+      box(0.112, 0.003, 0.003, x, -0.473, toZ(start), black)
+      if (start >= 830) {
+        g.fillStyle = '#7e8985'
+        g.fillRect(127, start + 72, 2, 193)
+      }
       for (const dx of [-0.046, 0.046]) {
         part(new T.CylinderGeometry(0.004, 0.004, 0.003, 8), x + dx, -0.472, toZ(start + 29), metal)
         box(0.005, 0.001, 0.001, x + dx, -0.4702, toZ(start + 29), black)
@@ -132,6 +166,10 @@ export function addConsoles(
     for (let j = 0; j < 9; j++) {
       g.fillStyle = j % 2 ? '#e4ad43' : '#162025'
       g.fillRect(20 + j * 24, 37, 24, 26)
+    }
+    for (const d of [-1, 1]) {
+      box(0.009, 0.027, 0.063, x + d * 0.026, -0.461, toZ(128), black, 0.004)
+      box(0.006, 0.005, 0.061, x + d * 0.026, -0.447, toZ(128), metal, 0.001)
     }
     box(0.04, 0.012, 0.05, x, -0.466, toZ(131), black, 0.003)
     box(0.035, 0.019, 0.042, x, -0.451, toZ(128), red, 0.005)
@@ -154,6 +192,18 @@ export function addConsoles(
       title('+', 202, p + 227)
       part(new T.CylinderGeometry(0.024, 0.025, 0.009, 14), x, -0.468, z, metal)
       part(new T.CylinderGeometry(0.019, 0.022, 0.021, 12), x, -0.453, z, black)
+      for (let j = 0; j < 16; j++) {
+        const a = (j * Math.PI) / 8
+        part(
+          new T.BoxGeometry(0.003, 0.018, 0.004),
+          x + 0.02 * Math.sin(a),
+          -0.454,
+          z + 0.02 * Math.cos(a),
+          charcoal,
+          0,
+          a,
+        )
+      }
       for (const sign of [-1, 1]) {
         const symbol = sign < 0 ? '-' : '+'
         button(dial + symbol, caption + ' ' + symbol, x + sign * 0.026, z, 0.052, 0.11)
@@ -176,6 +226,7 @@ export function addConsoles(
         title('OFF', col ? 186 : 70, p + 252, 21, '#bac3b8')
         part(new T.CylinderGeometry(0.014, 0.014, 0.006, 6), xx, -0.47, z, metal)
         part(new T.CylinderGeometry(0.009, 0.011, 0.008, 10), xx, -0.464, z, black)
+        part(new T.TorusGeometry(0.012, 0.002, 5, 16), xx, -0.466, z, metal, Math.PI / 2)
         const tilt = () =>
           new T.Matrix4().makeRotationX(controls.switches[key] ? -0.56 : 0.56).setPosition(xx, -0.461, z)
         moving(new T.CylinderGeometry(0.004, 0.005, 0.024, 8).translate(0, 0.012, 0), 0xc7c8be, tilt)

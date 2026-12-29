@@ -2,17 +2,20 @@ import * as T from 'three'
 import { createCockpit } from './index'
 import { neutral, type FlightState } from '../contracts'
 
-export const stations = ['pilot', 'panel', 'left', 'right', 'seat']
+export const stations = ['pilot', 'panel', 'analog', 'left', 'right', 'seat']
 const views: Record<string, [number, number, number, number, number, number, number]> = {
   // Camera and focus in the same pilot-relative coordinates as the simulation.
   pilot: [0, 0, 0, 0, -0.203, -0.82, 71],
-  panel: [0, -0.245, 0.04, 0, -0.365, -0.665, 52],
+  panel: [0, -0.264, -0.07, 0, -0.365, -0.665, 60],
+  analog: [0, -0.478, -0.345, 0, -0.523, -0.65, 43],
   left: [-0.445, 0.245, 0.22, -0.463, -0.474, 0.09, 83],
   right: [0.445, 0.245, 0.22, 0.463, -0.474, 0.09, 83],
   leftWide: [-0.328, 0.11, 0.19, -0.463, -0.474, 0.09, 70],
   rightWide: [0.328, 0.11, 0.19, 0.463, -0.474, 0.09, 70],
-  seat: [-0.12, 0.305, -0.63, 0.02, -0.16, 0.11, 78],
+  seat: [-0.105, 0.33, -0.64, 0.015, -0.226, 0.09, 86],
 }
+
+const horizontalFit: Record<string, number> = { analog: 0.61, panel: 1.03, pilot: 0.78 }
 
 export function inspectCockpit(scene: T.Scene, canvas: HTMLCanvasElement, invalidate: () => void) {
   const cabin = createCockpit()
@@ -30,15 +33,8 @@ export function inspectCockpit(scene: T.Scene, canvas: HTMLCanvasElement, invali
     camera.rotation.order = 'YXZ'
     camera.position.set(x, y, z)
     camera.lookAt(tx, ty, tz)
-    camera.fov = Math.min(
-      128,
-      Math.max(
-        fov,
-        T.MathUtils.radToDeg(
-          2 * Math.atan((name === 'panel' ? 0.87 : name === 'pilot' ? 0.78 : 0.58) / aspect),
-        ),
-      ),
-    )
+    const fittedFov = T.MathUtils.radToDeg(2 * Math.atan((horizontalFit[name] ?? 0.58) / aspect))
+    camera.fov = T.MathUtils.clamp(fittedFov, fov, 128)
     camera.updateProjectionMatrix()
     force = true
     invalidate()
@@ -140,6 +136,7 @@ export function inspectCockpit(scene: T.Scene, canvas: HTMLCanvasElement, invali
     state.pitch = 0.056 + 0.089 * Math.sin(phase * 1.3)
     state.heading = 0.24 + 0.23 * Math.sin(phase * 0.74)
     state.verticalSpeed = 14 * Math.sin(phase * 1.3)
+    state.y = 1100 + (14 / 1.3) * (1 - Math.cos(phase * 1.3))
     state.speed = 160 + 34 * Math.sin(phase * 0.82)
     state.rpm = 0.78 + 0.17 * Math.sin(phase * 0.82)
     state.throttle = input.throttle = 0.38 + 0.31 * Math.sin(phase * 0.82)

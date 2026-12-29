@@ -329,6 +329,16 @@
           right: 2vw;
         }
       }
+      @media (max-width: 500px) {
+        #insideViews {
+          display: grid;
+          grid-template-columns: repeat(3, 1fr);
+        }
+        #insideViews button {
+          min-height: 34px;
+          padding: 5px 9px;
+        }
+      }
       @media (max-width: 420px) {
         header nav {
           gap: 3px;
@@ -492,7 +502,8 @@
     </section>
     <div id="camera">
       <nav id="insideViews" aria-label="Cockpitansicht">
-        <button id="pilot">Pilot</button><button id="panel">Panel</button><button id="left">Links</button
+        <button id="pilot">Pilot</button><button id="panel">Panel</button
+        ><button id="analog">Analog</button><button id="left">Links</button
         ><button id="right">Rechts</button><button id="seat">Sitz</button>
       </nav>
       <nav id="outsideViews" aria-label="Blickwinkel">

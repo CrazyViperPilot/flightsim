@@ -1,5 +1,7 @@
 import { canopy, coaming, enamel, hudGlass, panelFinish } from './finish'
 import type { Point } from '../missions/valley'
+import { grips } from './hotas'
+import { standby } from './standby'
 import { addSeat } from './seat'
 import { addConsoles } from './consoles'
 import { instruments } from './dataEntry'
@@ -96,6 +98,7 @@ export function createCockpit(separateAssemblies = false) {
       o.name = name + ' ' + group.children.length
     }
     parts.clear()
+    return group
   }
   const kit = { part, box, black, metal, charcoal, pale, red }
   addSeat(kit)
@@ -209,12 +212,7 @@ export function createCockpit(separateAssemblies = false) {
         box(0.026 - Math.abs(j) * 0.002, 0.0016, 0.0017, cx, cy + j * 0.0037, -0.635, black)
       box(0.003, 0.008, 0.0018, cx - 0.004, cy + 0.008, -0.634, pale, 0, 0.4)
     }
-  for (let i = 0; i < 3; i++) {
-    const x = px(815 + i * 210),
-      y = py(580)
-    part(new T.TorusGeometry(0.051, 0.004, 6, 36), x, y, -0.661, metal)
-    part(new T.TorusGeometry(0.049, 0.003, 6, 36), x, y, -0.657, black)
-  }
+  const updateStandby = standby(kit, root, controls)
   // Panel joints and recessed fasteners add scale around the instruments.
   for (const x of [-0.522, -0.18, 0.18, 0.522]) {
     box(0.0025, 0.345, 0.003, x, -0.415, -0.663, metal)
@@ -325,28 +323,6 @@ export function createCockpit(separateAssemblies = false) {
   combiner.renderOrder = 4
   const display = hud(controls)
   root.add(display.plane)
-  const stick = new T.Group(),
-    throttle = new T.Group()
-  stick.name = 'Side stick'
-  throttle.name = 'Throttle'
-  root.add(stick, throttle)
-  stick.position.set(0.352, -0.532, -0.165)
-  mesh(new T.CylinderGeometry(0.028, 0.036, 0.178, 12), charcoal, 0, 0.09, 0, stick)
-  mesh(new RoundedBoxGeometry(0.078, 0.098, 0.103, 2, 0.022), black, 0, 0.196, 0, stick)
-  mesh(new T.SphereGeometry(0.014, 12, 8), red, -0.023, 0.238, 0.028, stick)
-  mesh(new T.CylinderGeometry(0.017, 0.018, 0.021, 10), metal, 0.017, 0.25, -0.016, stick)
-  mesh(new RoundedBoxGeometry(0.13, 0.135, 0.093, 2, 0.025), charcoal, 0, 0, 0, throttle)
-  mesh(new T.CylinderGeometry(0.037, 0.037, 0.164, 16), black, 0, 0.058, 0, throttle).rotateZ(
-    Math.PI / 2,
-  )
-  mesh(new T.SphereGeometry(0.012, 10, 6), red, 0.082, 0.066, 0.017, throttle)
-  for (const [i, x] of [-0.037, 0.005, 0.043].entries()) {
-    mesh(new T.CylinderGeometry(0.011, 0.013, 0.012, 10), i ? metal : red, x, 0.094, 0, throttle)
-  }
-  mesh(new RoundedBoxGeometry(0.043, 0.024, 0.016, 1, 0.005), metal, 0.001, 0.195, 0.054, stick)
-  mesh(new T.CylinderGeometry(0.011, 0.014, 0.012, 10), black, 0.001, 0.195, 0.066, stick).rotation.x =
-    Math.PI / 2
-  mesh(new RoundedBoxGeometry(0.028, 0.039, 0.023, 1, 0.006), red, -0.008, 0.167, -0.047, stick)
   // Gated throttle track with a recessed scale and a boot under the side stick.
   box(0.064, 0.012, 0.345, -0.329, -0.494, -0.25, metal, 0.004)
   box(0.034, 0.009, 0.318, -0.329, -0.486, -0.25, black, 0.003)
@@ -396,6 +372,7 @@ export function createCockpit(separateAssemblies = false) {
   const legends = new T.MeshBasicMaterial({ map: strip.tex })
   mesh(new T.PlaneGeometry(0.6, 0.111), legends, 0, -0.649, -0.659)
   batch('Airframe and instrument panel')
+  const { stick, throttle } = grips(kit, batch)
   let prev = -1
   // Emissive spill on cockpit finishes stays local to the aircraft and avoids
   // adding dynamic point lights to the terrain and clouds.
@@ -441,8 +418,9 @@ export function createCockpit(separateAssemblies = false) {
     gate?: Point,
     germany?: HTMLImageElement,
   ) {
-    stick.rotation.set(c.pitch * 0.28, 0, -c.roll * 0.32)
-    throttle.position.set(-0.329, -0.416, -0.132 - c.throttle * 0.241)
+    stick.rotation.set(c.pitch * 0.064, 0, -c.roll * 0.064)
+    throttle.position.set(-0.329, -0.41, -0.132 - c.throttle * 0.241)
+    updateStandby(s, force)
     display.draw(s, gate)
     if (force || Math.abs(s.time - prev) > 0.095) {
       prev = s.time

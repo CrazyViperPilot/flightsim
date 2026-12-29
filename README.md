@@ -135,7 +135,15 @@ Im ZIP liegen `Modelle/Viper-Airport.blend` und `Modelle/Viper-Airport.glb`. Die
 
 ## Cockpit erkunden
 
-Im Hangar oben **Cockpit** wählen. **Pilot** zeigt den Blick aus Augenhöhe, **Panel** richtet die Kamera auf die Instrumente. **Links**, **Rechts** und **Sitz** öffnen Detailansichten. Ziehen schwenkt die Kamera, das Mausrad zoomt. Ein erneuter Klick auf die Ansicht stellt die Kamera zurück. Der Funktionstest bewegt die Instrumente und Steuergriffe mit Beispieldaten.
+Im Hangar oben **Cockpit** wählen. **Pilot** zeigt den Blick aus Augenhöhe, **Panel** richtet die Kamera auf die Instrumente. **Analog** öffnet die drei Rundinstrumente. **Links**, **Rechts** und **Sitz** öffnen weitere Detailansichten. Ziehen schwenkt die Kamera, das Mausrad zoomt. Ein erneuter Klick auf die Ansicht stellt die Kamera zurück. Der Funktionstest bewegt die Instrumente und Steuergriffe mit Beispieldaten.
+
+[Rundinstrumente im Hangar](https://crazyviperpilot.github.io/flightsim/hangar.html?view=analog) · [Schubhebel](https://crazyviperpilot.github.io/flightsim/hangar.html?view=left) · [Sidestick](https://crazyviperpilot.github.io/flightsim/hangar.html?view=right) · [Sitz](https://crazyviperpilot.github.io/flightsim/hangar.html?view=seat)
+
+![Fahrtmesser, künstlicher Horizont und Höhenmesser im Funktionstest](docs/images/block50-analog.jpg)
+
+Die drei Rundinstrumente bleiben auch bei ausgeschalteten Multifunktionsdisplays ablesbar. Der linke Zeiger zeigt die wahre Fluggeschwindigkeit in Hunderten Knoten. Am rechten Instrument entspricht eine Umdrehung 1.000 Fuß. Die vollständige Höhe steht im Fenster darunter. Der künstliche Horizont in der Mitte zeigt die Fluglage, das Fenster darunter die Steigrate in Fuß pro Minute. Mit **Nacht** und dem Schalter **INST** auf der rechten Konsole lässt sich die Instrumentenbeleuchtung prüfen.
+
+Der [Sitz im Stil des ACES II](docs/images/block50-seat.jpg) ist um 30 Grad nach hinten geneigt. Der Sidestick bewegt sich nur wenig, auch wenn du voll ausschlägst. Die Bewegungen der Griffe zeigen die Steuereingaben. Die kleinen Tasten an den Griffen sind dekorativ.
 
 Die unteren drei beschrifteten Felder pro Display sind im Hangar und im Flug bedienbar. Im Flug mit der Maus oder dem Zeiger des Quest-Controllers auswählen.
 

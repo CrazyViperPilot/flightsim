@@ -57,6 +57,8 @@ try {
           'Switches and selectors',
           'Throttle',
           'Side stick',
+          'Airspeed needle',
+          'Altimeter needle',
           'Airframe and instrument panel',
         ]
   for (const name of required) {

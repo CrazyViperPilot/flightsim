@@ -92,7 +92,7 @@ async function hangar() {
   }
   let exterior = 'front'
   const view = new URLSearchParams(location.search).get('view') ?? ''
-  let active = isTourView(view) ? view : 'front'
+  let active = isTourView(view) || stations.includes(view) ? view : 'front'
   function pose(id: string) {
     if (id !== 'alpine' && running) play(false)
     active = id
@@ -113,6 +113,8 @@ async function hangar() {
         ? 'Flugplatz'
         : 'Außenmodell'
       : 'Cockpit'
+    // Only the exterior model casts shadows on the studio floor.
+    key.castShadow = !inside
     studio.visible = orbit.enabled = !inside
     if (cabin) cabin.root.visible = inside
     if (inside) {
