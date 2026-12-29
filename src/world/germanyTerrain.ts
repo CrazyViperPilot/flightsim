@@ -1,3 +1,6 @@
+import aerialShader from './aerial.glsl?raw'
+import { terrainLight } from './terrainLight'
+import { fieldPlots } from './fieldPlots'
 import { strata } from './strata'
 import { cloudFootprints, shadeGround } from './clouds'
 import { scenicLayer } from './scenicLayer'
@@ -68,7 +71,7 @@ export async function germanyTerrain() {
   const lines = async (name: string) =>
     JSON.parse(new TextDecoder().decode(await load(name))) as number[][][]
   const loader = new T.TextureLoader()
-  const [buffer, cover, map, paths, crops, nature, rivers, grid] = await Promise.all([
+  const [buffer, cover, map, paths, crops, nature, rivers, grid, parcels] = await Promise.all([
     // Invalidate cached files when the grid layout grows.
     load(`height.bin?samples=${sampleCount}`),
     load('cover.bin'),
@@ -78,8 +81,10 @@ export async function germanyTerrain() {
     loader.loadAsync(base + 'nature.png'),
     lines('waterways.json'),
     lines('grid.json'),
+    load('plots.bin'),
   ])
   const heights = decodeHeight(buffer)
+  const plots = fieldPlots(new Uint8Array(parcels))
   map.colorSpace = T.SRGBColorSpace
   map.anisotropy = 4
   const land = countryside(paths, new Uint8Array(cover))
@@ -102,6 +107,7 @@ export async function germanyTerrain() {
       cloudShadow: { value: cloudShadow },
       natureMap: { value: nature },
       cropMap: { value: crops },
+      plotMap: { value: plots.map },
       coastMap: { value: land.coastMap },
       rasterMap: { value: land.map },
       rasterOrigin: { value: land.origin },
@@ -112,18 +118,19 @@ export async function germanyTerrain() {
       nightLevel: level,
       wetness,
     })
-    const varying = 'varying vec2 terrainProfile;\n'
+    const varying = 'varying vec2 terrainProfile,terrainExposure;\n'
     shader.vertexShader =
+      'attribute vec2 terrainLight;\n' +
       varying +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n terrainProfile = vec2(position.y, normal.y);',
+        '#include <begin_vertex>\n terrainProfile = vec2(position.y, normal.y); terrainExposure=terrainLight;',
       )
     shader.fragmentShader =
       varying +
-      'uniform sampler2D rockMap,cloudShadow,detailMap, natureMap, cropMap, rasterMap, coastMap, shadowTile;\n' +
+      'uniform sampler2D rockMap,cloudShadow,detailMap, natureMap, cropMap, plotMap, rasterMap, coastMap, shadowTile;\n' +
       'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth, flowTime, nightLevel,wetness;\n' +
-      shader.fragmentShader.replace(
+      shader.fragmentShader.replace('#include <fog_fragment>', aerialShader).replace(
         '#include <map_fragment>',
         landscapeShader +
           waterShader +
@@ -175,6 +182,17 @@ export async function germanyTerrain() {
     },
     level,
     time,
+    (x, z, plant) =>
+      plots.hedges(x, z, (px, pz) => {
+        if (
+          !land.open(px, pz) ||
+          bridges.blocked(px, pz) ||
+          forts.blocked(px, pz) ||
+          scenic.blocked(px, pz)
+        )
+          return
+        plant(px, pz)
+      }),
   )
   const runways = runwayLayer(mesh)
   const cities = cityscape(mesh, heights, nature, time, level)
@@ -187,11 +205,12 @@ export async function germanyTerrain() {
     simple = false,
     followTrain = false,
     selected?: Scenic,
+    altitude = 0,
   ) {
     time.value = seconds
     const east = Math.round(x / 4000) * 4000,
       south = Math.round(z / 4000) * 4000
-    mesh.position.set(east - x, 0, south - z)
+    mesh.position.set(east - x, -altitude, south - z)
     if (cx !== east || cz !== south) {
       runways.refresh(east, south)
       land.update(east, south)
@@ -210,7 +229,7 @@ export async function germanyTerrain() {
     const train = trains.update(x, z, seconds, simple, followTrain)
     ships.update(x, z, seconds, simple)
     traffic.update(x, z, seconds, level.value > 0, simple)
-    vegetation.update(x, z, simple)
+    vegetation.update(x, z, simple, altitude)
     const city = cities.update(x, z)
     let target:
       { x: number; z: number; aim: number; width: number; label: string; view: string } | undefined =
@@ -263,6 +282,7 @@ export async function germanyTerrain() {
       uv.setXY(i, 0.5 + wx / (halfWidth * 2), 0.5 - wz / (halfDepth * 2))
     }
     p.needsUpdate = uv.needsUpdate = true
+    terrainLight(geo)
     geo.computeVertexNormals()
     geo.computeBoundingSphere()
     return target

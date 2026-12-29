@@ -89,6 +89,13 @@ def farmland(out):
     hedge = maximum_filter((edge & ~lane).astype('f'), 3, mode='wrap') * (noise(12) > 0)
     rgb *= (1 - .41*gaussian_filter(np.roll(hedge, (2, 1), (0, 1)), 1.5, mode='wrap'))[:, :, None]
     rgb += (noise(1)*14*hedge)[:, :, None]
+    # 10 m cells, same origin as the fields texture. Store the planting
+    # angle, a parcel-specific tint and a flag for hedgerow placement. The
+    # game uses the same lookup for the crop shader and the 3D vegetation.
+    axis = np.rint((angle[2::4, 2::4] + 1.35) * (255 / 2.7)).astype('u1')
+    tint = rng.integers(128, size=(len(seeds)+1)*1024, dtype='u1')[parcel[2::4, 2::4]]
+    edge_cells = hedge.reshape(n//4, 4, n//4, 4).sum(axis=(1, 3)) >= 4
+    np.dstack((axis, tint | (edge_cells.astype('u1') << 7))).tofile(out / 'plots.bin')
     Image.fromarray(rgb.clip(0, 255).astype('u1')).save(out / 'fields.webp', quality=93)
 
 

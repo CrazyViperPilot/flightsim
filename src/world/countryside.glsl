@@ -23,24 +23,52 @@ vec3 under = diffuseColor.rgb;
 // Each district has a different rotation and strip width in the crop tile.
 // Warp at a second, larger scale so the plot edges follow the countryside.
 vec2 warp = texture2D(detailMap,km*.041).ra - .5;
-vec2 farmUV = mat2(.96,-.28,.28,.96)*(km + warp*.078)/5.12;
+// Two reversible bends match the hedgerow placement in fieldPlots.ts.
+vec2 fieldM=km*1000.;
+fieldM.x+=28.*sin(fieldM.y*.0021);
+fieldM.y+=22.*sin(fieldM.x*.0027);
+fieldM=mat2(.96,-.28,.28,.96)*fieldM;
+vec2 farmUV = fieldM/5120.;
 vec3 crop = texture2D(cropMap,farmUV).rgb;
 vec3 detail = texture2D(natureMap,km/1.024).rgb - .5;
 vec3 macro = texture2D(natureMap,mat2(.8,-.6,.6,.8)*km*.194).rgb - .5;
 // Separate fine structure from the larger groups of trees and crops.
 vec3 fleck=texture2D(natureMap,mat2(.6,.8,-.8,.6)*km*5.7).rgb-.5;
-float vigour = clamp(.48 + 1.8*macro.g + grain.a*.56,0.,1.);
-vec3 grass = mix(vec3(.082,.18,.046),vec3(.259,.335,.106),vigour);
-grass *= 1. + detail.g*.94 + grain.b*.17 + fleck.g*.86;
-crop=mix(crop,vec3(dot(crop,vec3(.26,.65,.09))),.21)*vec3(.84,.9,.98);
-crop *= 1. + detail.g*.71 + grain.b*.13 + macro.g*.42+fleck.g*.56;
-
+// Crop rows follow each parcel's planting angle. Filter against the
+// projected size of a pixel before the tracks can flicker at grazing angles.
+vec2 parcel=textureLod(plotMap,farmUV,0.).rg;
+float angle=parcel.r*2.7-1.35;
+float seed=mod(floor(parcel.g*255.+.5),128.)/127.;
+vec2 axis=vec2(cos(angle),sin(angle));
+vec2 dx=dFdx(fieldM),dy=dFdy(fieldM);
+float footprint=length(vec2(dot(dx,axis),dot(dy,axis)));
+float pixel=max(length(dx),length(dy));
+float row=dot(fieldM,axis)+seed*52.;
+float track=abs(abs(fract(row/24.)-.5)*24.-.96);
+float blurM=clamp(footprint*.57,.035,1.9);
+float ruts=(1.-smoothstep(.18-blurM,.23+blurM,track))*min(1.,.32/blurM);
+float closeField=1.-smoothstep(1.9,6.8,pixel);
+float furrow=sin(row*7.85)*(1.-smoothstep(.16,.42,footprint));
+float swath=cos(row*.785)*(1.-smoothstep(1.1,4.,footprint));
+vec3 soil=texture2D(natureMap,fieldM/62.).rgb-.5;
+float vigour=clamp(.5+1.62*macro.g+grain.a*.57+.38*warp.r,0.,1.);
+vec3 grass=mix(vec3(.067,.153,.042),vec3(.31,.36,.115),vigour);
+float mown=smoothstep(.03,.24,macro.g-.63*detail.g+warp.r*.4);
+float cut=sin(row*.57+detail.g*1.3)*(1.-smoothstep(1.,5.,footprint));
+grass=mix(grass,vec3(.285,.33,.111),mown*.54);
+grass*=1.+detail.g*.77+grain.b*.15+fleck.g*.86+soil.g*.89+mown*closeField*.115*cut;
+crop=mix(crop,vec3(dot(crop,vec3(.26,.65,.09))),.12)*vec3(.93,.92,.89);
+float amber=smoothstep(-.05,.08,crop.r-crop.g);
+crop*=mix(vec3(.86,1.,.89),vec3(1.17,1.01,.84),amber);
+crop*=1.+detail.g*.54+grain.b*.11+macro.g*.43+fleck.g*.55+soil.g*.91;
+crop*=1.+closeField*(.16*furrow+.085*swath+.24*(seed-.5)-(.29+.23*seed)*ruts);
 float road = min(min(patchData.r,patchData.g),patchData.b);
 float town = max(0.,min(patchData.r,patchData.g)-road);
 float forest = max(0., patchData.r-patchData.g);
 float meadow = max(0.,patchData.g-patchData.r);
 float deciduous = smoothstep(.66,.93,forest);
-vec3 leaves = mix(vec3(.017,.062,.032),vec3(.057,.12,.028),deciduous);
+vec3 leaves=mix(vec3(.014,.047,.029),vec3(.042,.095,.023),deciduous);
+leaves*=mix(vec3(.82,.83,.94),vec3(1.23,1.14,.86),smoothstep(-.21,.2,macro.g+grain.a*.46));
 vec2 crownUV=km/1.024;
 float crownShade=texture2D(natureMap,crownUV-vec2(.007,-.005)).r;
 leaves*=clamp(1.05+(.5-crownShade)*1.39+fleck.r*1.27,.34,1.75);
@@ -81,7 +109,11 @@ surface = mix(surface,vec3(.184,.18,.168),smoothstep(.04,.77,road));
 vec2 treeUV = ((vMapUv-.5)*vec2(800000.,-1024000.)-treeCentre)/8000.+.5;
 float canopyShade = texture2D(shadowTile,treeUV).r;
 
-diffuseColor.rgb = mix(under*(1.+grain.b*.08),surface,region);
+// Retain structure beyond the detailed vector map instead of fading to
+// a single colour per 250 m cell. Exclude the blue waterways and settlements.
+float distantFarm=smoothstep(.017,.072,under.g-under.b)*(1.-smoothstep(.14,.28,under.b));
+vec3 backdrop=mix(under,under*(.55+crop*1.91),distantFarm*.76);
+diffuseColor.rgb=mix(backdrop*(1.+grain.b*.08),surface,region);
 
 // Alpine grass above the treeline, exposed strata on steep slopes and
 // lingering snow on ledges. Surface derivatives retain crags in a smooth DEM.
@@ -116,6 +148,14 @@ diffuseColor.rgb *= 1.+.41*relief*smoothstep(.006,.1,steepness);
 float depth = max(0.,patchData.b-road);
 float sea = smoothstep(.018,.056,under.b-under.g) * (1.-smoothstep(.03,.11,under.r));
 float water = mix(sea,smoothstep(.18,.48,depth),region);
+// A ridge blocks the light once the local horizon rises above the sun.
+// Keep the diffuse sky component and soften the terminator in twilight.
+float sunSlope=lightAxis.y/max(.01,length(lightAxis.xz));
+float shadeSlope=smoothstep(sunSlope-.075,sunSlope+.082,terrainExposure.x);
+float direct=(1.-wetness*.84)*(1.-smoothstep(.49,1.,nightLevel));
+float openness=terrainExposure.y*(1.-smoothstep(6500.,11500.,length(worldDelta.xz)));
+diffuseColor.rgb*=1.-openness*vec3(.33,.278,.154);
+diffuseColor.rgb*=mix(vec3(1.),vec3(.34,.48,.68),shadeSlope*direct*fade);
 float deep = mix(.87,smoothstep(.52,.98,depth+grain.a*.22),region);
 float waveVariation = macro.b;
 // Clusters of warm points in mapped settlements outside the detailed centres.

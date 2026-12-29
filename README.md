@@ -18,12 +18,16 @@ Im **Tiefflug** startet **Demo** einen rund 79 Sekunden langen automatischen Flu
 
 [Aus dem Cockpit bei Tag](docs/images/germany-cockpit-day.jpg) · [Abendrot über Ramsau](docs/images/germany-cockpit-sunset.jpg) · [Tiefflug im Schwarzwald](docs/images/germany-black-forest.jpg) · [Tal bei Ramsau](docs/images/germany-alpine-valley.jpg)
 
+[Fahrspuren und Hecken in der Börde](docs/images/germany-boerde-fields.jpg) · [Baumkronen bei Todtnau](docs/images/germany-forest-canopy.jpg) · [Über den Wolken](docs/images/germany-cloud-height.jpg) · [Abenddunst bei Ramsau](docs/images/germany-dusk-haze.jpg)
+
 [Elbphilharmonie bei Abendrot](docs/images/germany-elbe-sunset.jpg) · [Elbe bei Nacht](docs/images/germany-elbe-night.jpg) · [Berliner Häuser im Tiefflug](docs/images/germany-berlin-facades.jpg)
 
 [Startkarte](docs/images/germany-map.jpg) · [Terminal München](docs/images/germany-terminal.jpg) · [Flughafen bei Nacht](docs/images/germany-airport-night.jpg) · [Landschaft im Vergleich](docs/images/germany-nature.jpg) · [Rheinbrücke bei Speyer](docs/images/germany-speyer.jpg) · [Zugspitze](docs/images/germany-alps.jpg) · [Bahn 08L in München](docs/images/germany-munich.jpg) · [Anflug auf Berlin](docs/images/germany.jpg) · [Stadtblick](docs/images/berlin.jpg) · [Alle 15 Stadtmodelle](docs/images/cities.jpg)
 
 Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutschlandflug](http://localhost:3000/?mission=germany). Wähle unter **Startort** ein Ziel oder klicke direkt in die Karte. Bestätige mit **Startort übernehmen** und wähle **Flug starten**. Standard ist der Anflug auf Berlin.
 
+- Für einen Blick auf die Felder wähle **Freileitung · Börde** und wechsle mit **C** in die Außenansicht. Im Anflug auf den **Todtnauer Wasserfall** siehst du die Wälder im Südschwarzwald. Mit **Ausgewogen** oder **Ultra** kommen in Bodennähe Hecken und eine zweite Schicht aus Laub- und Nadelbäumen hinzu. In WebXR und mit **Performance** entfällt diese Zusatzschicht.
+- Für längere Bergschatten wähle **Ramsau bei Berchtesgaden** und **Einstellungen → Atmosphäre → Abendrot**. Die Landschaftsbilder oben zeigen die Spielszene zum Teil aus frei gesetzten Kamerapositionen.
 - **Flughäfen** bieten einen Bodenstart an 29 Orten. In München (EDDM) stehst du auf Bahn 08L. Halte **W** für Schub, ziehe ab etwa 150 kt mit **↓** die Nase hoch und fahre nach dem Abheben mit **G** das Fahrwerk ein.
 - Für den **[Start auf dem Vorfeld](docs/images/germany-taxi.jpg)** wählst du einen Flughafen und aktivierst **Auf dem Vorfeld starten**. Tippe **W** an, um die Parkbremse zu lösen. Reduziere mit **S** den Schub, lenke mit **Q/E** und bremse mit **B**. Folge der gelben Linie geradeaus an den Gates vorbei zum parallelen Rollweg. Am Ende des Rollwegs biegst du zur Startbahn ab.
 - **[Flugverkehr beobachten](docs/images/germany-spotter.jpg)** kannst du am Startpunkt mit **Z** oder dem Fernglas, solange deine F-16A steht. Drücke erneut **Z** oder gib Schub, um zurückzukehren. In München setzt der Jet kurz nach dem Start der Simulation auf Bahn 08R auf und hebt wieder ab. Die Werte am unteren Bildrand gehören weiter zu deiner F-16A.

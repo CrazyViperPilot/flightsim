@@ -101,3 +101,34 @@ export function foliage(pine: boolean, radius: number, centreY: number) {
   }
   return { geometry, material }
 }
+
+// A second layer under the taller trees. Two intersecting branch cards and
+// a single canopy card share the full trees' atlas. Fade towards the ground
+// before the 1 km placement grid changes, even at its diagonal corners.
+export const canopyRange = 1260
+export function understory(source: T.MeshLambertMaterial, pine: boolean) {
+  const planes = [0, 1, 2].map((i) => {
+    const card = new T.PlaneGeometry(2.35, i === 2 ? 2.35 : 1)
+    const uv = card.attributes.uv
+    for (let n = 0; n < uv.count; n++) uv.setY(n, (uv.getY(n) * 0.994 + 0.003 + (i === 2 ? 1 : 0)) * 0.5)
+    if (i === 2) card.rotateX(-Math.PI / 2).translate(0, pine ? -0.065 : 0.13, 0)
+    else card.rotateY((i * Math.PI) / 2)
+    return card
+  })
+  const geometry = mergeGeometries(planes)
+  const material = source.clone()
+  material.onBeforeCompile = (shader, renderer) => {
+    source.onBeforeCompile(shader, renderer)
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `
+      #include <begin_vertex>
+      float dist=length((modelMatrix*instanceMatrix[3]).xyz);
+      float fade=smoothstep(680.,${canopyRange.toFixed(1)},dist);
+      transformed.y-=fade;
+      transformed.xz*=1.-smoothstep(.76,1.,fade);
+    `,
+    )
+  }
+  return new T.InstancedMesh(geometry, material, 48000)
+}

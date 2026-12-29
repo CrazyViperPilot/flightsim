@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { foliage } from './foliage'
+import type { PlantHedge } from './fieldPlots'
+import { canopyRange, foliage, understory } from './foliage'
 import { halfWidth, halfDepth, elevation } from './germany'
 import { cityNames, sites } from './citySites'
 import { house, villageMaterial, warehouse, storage } from './settlements'
@@ -27,6 +28,7 @@ export function regionalCover(
   extraShadows?: (stamp: (x: number, z: number, radius: number) => void) => void,
   level = { value: 0 },
   time = { value: 0 },
+  hedges?: (x: number, z: number, plant: PlantHedge) => void,
 ) {
   if (data.length !== coverBytes) throw Error('Deutschland · Bodenbedeckung unvollständig')
   const root = new T.Group()
@@ -42,7 +44,9 @@ export function regionalCover(
   const churches = new T.InstancedMesh(house(true), facade, 160)
   const halls = new T.InstancedMesh(warehouse(), material, 36 * 36 * 4)
   const tanks = new T.InstancedMesh(storage(), material, 36 * 36 * 4)
-  const meshes = [broadleaf, pine, buildings, churches, halls, tanks]
+  const saplings = understory(leafCrown.material, false)
+  const firs = understory(firCrown.material, true)
+  const meshes = [broadleaf, pine, buildings, churches, halls, tanks, saplings, firs]
   root.add(...meshes)
   const pose = new T.Object3D(),
     color = new T.Color()
@@ -67,7 +71,8 @@ export function regionalCover(
         if (darkness > 0) shade[j * dim + i] = Math.max(shade[j * dim + i], darkness * 195)
       }
   }
-  let density = 1
+  let density = 1,
+    heightBand = Infinity
   let cx = Infinity,
     cz = Infinity
   function plant(
@@ -88,12 +93,14 @@ export function regionalCover(
     mesh.setMatrixAt(mesh.count, pose.matrix)
     mesh.setColorAt(mesh.count++, color)
   }
-  function update(x: number, z: number, simple: boolean) {
+  function update(x: number, z: number, simple: boolean, altitude = 0) {
     const east = Math.round(x / 1000) * 1000,
       south = Math.round(z / 1000) * 1000
     root.position.set(east - x - parent.position.x, 0, south - z - parent.position.z)
     const rate = simple ? 0.35 : 1
-    if (east === cx && south === cz && rate === density) return
+    const band = simple ? 0 : Math.min(3500, Math.round(altitude / 500) * 500)
+    if (east === cx && south === cz && rate === density && band === heightBand) return
+    heightBand = band
     density = rate
     cx = east
     cz = south
@@ -201,6 +208,36 @@ export function regionalCover(
             }
           }
         }
+        // The extra stand has its own budget. Jitter inside 18 m cells so
+        // trees remain well distributed even on long, unbroken hillsides.
+        if (!simple && band < 3500 && dist < 2150) {
+          for (let k = 0; k < 196; k++) {
+            const a = hash(wx + k + 1281, wz + 201),
+              b = hash(wx + 317, wz - k)
+            const tx = wx + (((k % 14) + a) / 14 - 0.5) * cell
+            const tz = wz + ((Math.floor(k / 14) + b) / 14 - 0.5) * cell
+            // Reject only if invisible from every point in the current
+            // 1000 x 500 x 1000 m volume. The shader handles the exact range.
+            const dx = Math.max(0, Math.abs(tx - cx) - 500)
+            const dz = Math.max(0, Math.abs(tz - cz) - 500)
+            const d2 = dx * dx + dz * dz
+            if (d2 > canopyRange ** 2) continue
+            const kind = sample(tx, tz)
+            if (kind !== 2 && kind !== 3) continue
+            const base = elevation(heights, tx, tz)
+            if (base <= 0 || base > 1760) continue
+            const dy = Math.max(0, Math.abs(band - base) - 265)
+            if (d2 + dy * dy > canopyRange ** 2) continue
+            const tint = hash(wx + k + 71, wz - 9),
+              size = hash(wx - 801, wz + k)
+            const fir = kind === 3 ? tint > 0.07 : tint < 0.12
+            const w = fir ? 7 + size * 5 : 8 + size * 6
+            const h = fir ? 12 + size * 11 : 9 + size * 9
+            if (fir) color.setRGB(0.023 + tint * 0.017, 0.069 + tint * 0.048, 0.033 + tint * 0.027)
+            else color.setRGB(0.039 + size * 0.056, 0.105 + tint * 0.09, 0.027 + tint * 0.021)
+            plant(fir ? firs : saplings, tx, tz, base, h, w, w * 0.96, a * 3.14)
+          }
+        }
         if (dist > 3600) continue
         const count = dist < 1000 ? 96 : dist < 2000 ? 36 : dist < 2750 ? 14 : 5
         for (let k = 0; k < count * density; k++) {
@@ -224,12 +261,29 @@ export function regionalCover(
           plant(evergreen ? pine : broadleaf, px, pz, base, h, width, width * 0.92, tint * 6.28)
         }
       }
+    if (!simple)
+      hedges?.(cx, cz, (px, pz) => {
+        if (near.some((k) => Math.hypot(sites[k].x - px, sites[k].z - pz) < 2440)) return
+        const base = elevation(heights, px, pz)
+        if (base <= 0 || base > 950) return
+        const n = hash(px, pz),
+          tone = hash(pz, px + 421)
+        const tall = n > 0.86
+        const h = tall ? 8 + tone * 8 : 2.1 + n * 3.8,
+          w = tall ? 5 + tone * 3 : 3 + n * 3
+        color.setRGB(0.046 + tone * 0.061, 0.099 + n * 0.076, 0.024 + tone * 0.017)
+        plant(broadleaf, px, pz, base, h, w, w * 0.91, tone * 6.28)
+        shadow(px + h * 0.42, pz + h * 0.34, w * 1.27)
+      })
     shadows.needsUpdate = true
     for (const mesh of meshes) {
       mesh.visible = mesh.count > 0
       if (!mesh.visible) continue
-      mesh.instanceMatrix.needsUpdate = true
-      mesh.instanceColor!.needsUpdate = true
+      for (const attribute of [mesh.instanceMatrix, mesh.instanceColor!]) {
+        attribute.clearUpdateRanges()
+        attribute.addUpdateRange(0, mesh.count * attribute.itemSize)
+        attribute.needsUpdate = true
+      }
       mesh.computeBoundingSphere()
     }
   }
