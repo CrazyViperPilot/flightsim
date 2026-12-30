@@ -203,17 +203,7 @@ export function cluster() {
   rect(base, 0, 0, 2048, 768, '#242f34')
   for (const cx of [353, 1695]) {
     rect(base, cx - 339, 4, 678, 695, '#090d0d', 25)
-    rect(base, cx - 329, 13, 658, 675, '#41494b', 20)
-    rect(base, cx - 321, 21, 642, 658, '#1c2325', 16)
     rect(base, cx - 247, 97, 494, 505, '#080c0f')
-    for (const sx of [-292, 292])
-      for (const sy of [55, 639]) {
-        oval(base, cx + sx, sy, 21, '#060709')
-        oval(base, cx + sx, sy, 16, '#626b6d')
-        base.lineWidth = 5
-        base.strokeStyle = '#171d1e'
-        line(base, cx + sx - 8, sy - 8, cx + sx + 8, sy + 8)
-      }
   }
   rect(base, 706, 8, 636, 440, '#10181a', 16)
   for (const [i, t] of ['COM 1', 'COM 2', 'IFF', 'LIST', 'A-A', 'A-G'].entries())

@@ -138,9 +138,11 @@ Im ZIP liegen `Modelle/Viper-Airport.blend` und `Modelle/Viper-Airport.glb`. Die
 
 ## Cockpit erkunden
 
+![Cockpit der F-16C Block 50 im Kurvenflug bei Abendrot](docs/images/block50-dusk.jpg)
+
 Im Hangar oben **Cockpit** wählen. **Pilot** zeigt den Blick aus Augenhöhe, **Panel** richtet die Kamera auf die Instrumente. **Analog** öffnet die drei Rundinstrumente. **Links**, **Rechts** und **Sitz** öffnen weitere Detailansichten. Ziehen schwenkt die Kamera, das Mausrad zoomt. Ein erneuter Klick auf die Ansicht stellt die Kamera zurück. Der Funktionstest bewegt die Instrumente und Steuergriffe mit Beispieldaten.
 
-[Rundinstrumente im Hangar](https://crazyviperpilot.github.io/flightsim/hangar.html?view=analog) · [Schubhebel](https://crazyviperpilot.github.io/flightsim/hangar.html?view=left) · [Sidestick](https://crazyviperpilot.github.io/flightsim/hangar.html?view=right) · [Sitz](https://crazyviperpilot.github.io/flightsim/hangar.html?view=seat)
+[Instrumentenbrett im Hangar](https://crazyviperpilot.github.io/flightsim/hangar.html?view=panel) · [Rundinstrumente im Hangar](https://crazyviperpilot.github.io/flightsim/hangar.html?view=analog) · [Schubhebel](https://crazyviperpilot.github.io/flightsim/hangar.html?view=left) · [Sidestick](https://crazyviperpilot.github.io/flightsim/hangar.html?view=right) · [Sitz](https://crazyviperpilot.github.io/flightsim/hangar.html?view=seat)
 
 ![Fahrtmesser, künstlicher Horizont und Höhenmesser im Funktionstest](docs/images/block50-analog.jpg)
 
@@ -148,7 +150,7 @@ Die drei Rundinstrumente bleiben auch bei ausgeschalteten Multifunktionsdisplays
 
 Der [Sitz im Stil des ACES II](docs/images/block50-seat.jpg) ist um 30 Grad nach hinten geneigt. Der Sidestick bewegt sich nur wenig, auch wenn du voll ausschlägst. Die Bewegungen der Griffe zeigen die Steuereingaben. Die kleinen Tasten an den Griffen sind dekorativ.
 
-Die unteren drei beschrifteten Felder pro Display sind im Hangar und im Flug bedienbar. Im Flug mit der Maus oder dem Zeiger des Quest-Controllers auswählen.
+Pro Display sind die drei unteren beschrifteten Felder und die drei darunter mit einem Strich markierten Rahmentasten bedienbar. Die Markierungen erlöschen mit dem jeweiligen Display. Nachts schaltet **KEYS** ihre Beleuchtung. Im Flug mit der Maus oder dem Zeiger des Quest-Controllers auswählen.
 
 | Anzeige | Bedienung |
 |---|---|
@@ -157,7 +159,11 @@ Die unteren drei beschrifteten Felder pro Display sind im Hangar und im Flug bed
 | Rechts · ADI | Künstlicher Horizont mit Kurs, wahrer Fluggeschwindigkeit und Höhe |
 | Rechts · SYS | Fahrwerk, Luftbremse, Radbremsen, Flughilfe, Bugradlenkung und Lastvielfaches |
 
-Unter den Displays sitzen vier weitere Schalter für Fahrwerk, Luftbremse, Flughilfe und Radbremse. Die übrigen Rahmentasten und der Sitzgriff sind dekorativ.
+Unter den Rundinstrumenten sitzen der Fahrwerkshebel und drei Kippschalter für Luftbremse, Flughilfe und Radbremse. Diese Anordnung ist eine Vereinfachung für den Simulator. Die übrigen Rahmentasten und der Sitzgriff sind dekorativ.
+
+**Fahrwerk im Hangar prüfen** – Öffne [Panel](https://crazyviperpilot.github.io/flightsim/hangar.html?view=panel) und klicke auf den weißen Radgriff. Der Hebel bewegt sich sofort. Die drei Lampen zeigen gemeinsam den Fahrwerkszustand an. Beim Ein- oder Ausfahren leuchten sie rot, ab 95 % Ausfahrweg grün. Bei eingefahrenem Fahrwerk sind sie aus. Die Kontrolllampe neben **SPD BRK** bleibt an, bis die Luftbremse wieder eingefahren ist.
+
+[Linke Konsole mit Reichweitenregler](docs/images/block50-left.jpg) · [Rechte Konsole bei Nacht](docs/images/block50-right-night.jpg) · [Instrumentenbrett bei Nacht](docs/images/block50-panel-night.jpg)
 
 Das fünfzeilige **Data Entry Display (DED)** rechts neben dem HUD zeigt beim Start Kurs, Geschwindigkeit, Höhe, Tankinhalt, Fahrwerk und Flugzeit. Wähle im Hangar **Cockpit → Panel** oder nutze im Flug die mittlere Tastatur (ICP).
 

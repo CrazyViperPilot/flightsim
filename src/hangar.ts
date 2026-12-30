@@ -247,7 +247,7 @@ async function hangar() {
     inspection.intensity = night ? 0.5 : 1.95
     cabin?.setNight(night)
     if (cabin && inside) {
-      cabin.update(values.time, values.gearPosition, values.brakePosition, test)
+      cabin.update(values.time, values.gearPosition, values.brakePosition, test, gear >= 0.5, !!brakes)
       renderer.render(scene, cabin.camera)
     } else {
       const lights = cabin?.controls.switches

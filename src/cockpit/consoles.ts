@@ -1,6 +1,7 @@
 import * as T from 'three'
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
-import type { Avionics, Dial, Toggle } from './avionics'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { hardware } from './hardware'
+import { ranges, type Avionics, type Dial, type Toggle } from './avionics'
 import type { CockpitKit } from './kit'
 import { surface } from './displays'
 
@@ -73,22 +74,7 @@ export function addConsoles(
     root.add(b)
     buttons.push(b)
   }
-  // The moving parts share a single draw call. Recalculate their vertices only
-  // on a setting change. Always rotate from the original geometry.
-  const pieces: T.BufferGeometry[] = []
-  const movers: { start: number; count: number; transform: () => T.Matrix4 }[] = []
-  let cursor = 0
-  function moving(geo: T.BufferGeometry, color: number, transform: () => T.Matrix4) {
-    const g = geo.toNonIndexed(),
-      count = g.attributes.position.count
-    const rgb = new Float32Array(count * 3)
-    const ink = new T.Color(color)
-    for (let i = 0; i < count; i++) ink.toArray(rgb, i * 3)
-    g.setAttribute('color', new T.BufferAttribute(rgb, 3))
-    movers.push({ start: cursor, count, transform })
-    cursor += count
-    pieces.push(g)
-  }
+  const { moving, build } = hardware(root)
   g.textAlign = 'center'
   g.textBaseline = 'middle'
   for (const [si, side] of [-1, 1].entries()) {
@@ -101,6 +87,41 @@ export function addConsoles(
       const z = toZ(59 + i * 159)
       part(new T.CylinderGeometry(0.005, 0.005, 0.003, 8), rail, -0.473, z, metal)
       box(0.006, 0.001, 0.001, rail, -0.471, z, black)
+    }
+    // Clamped cable bundle below the sill. Keep clear of the moving levers.
+    for (let j = 0; j < 3; j++) {
+      const points = []
+      for (let i = 0; i < 13; i++) {
+        points.push(
+          new T.Vector3(
+            side * (0.502 + 0.004 * Math.cos(i * 0.72)),
+            -0.344 - 0.012 * j - 0.009 * (i % 2),
+            -0.427 + i * 0.079,
+          ),
+        )
+      }
+      const path = new T.CatmullRomCurve3(points)
+      part(new T.TubeGeometry(path, 48, 0.0055, 8, false), 0, 0, 0, j === 1 ? charcoal : black)
+      for (let i = 0; i <= 6; i++) {
+        const point = path.getPoint(i / 6)
+        const ferrule = new T.CylinderGeometry(0.0068, 0.0068, i === 0 || i === 6 ? 0.026 : 0.011, 10)
+        part(ferrule, point.x, point.y, point.z, metal, Math.PI / 2)
+      }
+    }
+    for (let i = 0; i <= 6; i++) {
+      const z = -0.427 + i * 0.158
+      box(0.024, 0.068, 0.009, side * 0.513, -0.355, z, metal, 0.003)
+      for (const y of [-0.383, -0.327])
+        part(
+          new T.CylinderGeometry(0.004, 0.004, 0.004, 6),
+          side * 0.499,
+          y,
+          z,
+          black,
+          0,
+          0,
+          Math.PI / 2,
+        )
     }
     // Elbow support on the stick side. The opposite shelf stays clear of the lever.
     if (si) {
@@ -130,6 +151,14 @@ export function addConsoles(
       g.fillStyle = ink
       g.fillText(str, xx, y)
     }
+    const shadow = (u: number, v: number, r: number) => {
+      const shade = g.createRadialGradient(u, v, r * 0.32, u, v, r)
+      shade.addColorStop(0, 'rgba(0,0,0,0.96)')
+      shade.addColorStop(0.65, 'rgba(0,0,0,0.58)')
+      shade.addColorStop(1, 'rgba(0,0,0,0)')
+      g.fillStyle = shade
+      g.fillRect(u - r, v - r, r * 2, r * 2)
+    }
     const panel = (start: number, h: number) => {
       const coat = g.createLinearGradient(0, start, 0, start + h)
       coat.addColorStop(0, '#3b4548')
@@ -138,22 +167,30 @@ export function addConsoles(
       coat.addColorStop(1, '#080e10')
       g.fillStyle = coat
       g.fillRect(3, start + 3, 250, h - 7)
-      g.strokeStyle = '#768180'
+      g.strokeStyle = '#697373'
       g.lineWidth = 2
-      g.strokeRect(9, start + 10, 238, h - 21)
+      g.beginPath()
+      g.roundRect(9, start + 10, 238, h - 21, 13)
+      g.stroke()
       g.fillStyle = '#ced2bf'
-      g.fillRect(30, start + 59, 196, 2)
-      box(0.112, 0.003, 0.003, x, -0.473, toZ(start), black)
+      if (h === 280) {
+        g.fillRect(30, start + 59, 74, 2)
+        g.fillRect(152, start + 59, 74, 2)
+      } else g.fillRect(30, start + 59, 196, 2)
+      box(0.112, 0.005, 0.004, x, -0.472, toZ(start), black, 0.001)
+      box(0.102, 0.001, 0.001, x, -0.469, toZ(start), metal)
       if (start >= 830) {
         g.fillStyle = '#7e8985'
         g.fillRect(127, start + 72, 2, 193)
       }
       for (const dx of [-0.046, 0.046]) {
-        part(new T.CylinderGeometry(0.004, 0.004, 0.003, 8), x + dx, -0.472, toZ(start + 29), metal)
+        shadow(128 + (256 * dx) / width, start + 29, 22)
+        part(new T.CylinderGeometry(0.004, 0.005, 0.003, 12), x + dx, -0.472, toZ(start + 29), metal)
         box(0.005, 0.001, 0.001, x + dx, -0.4702, toZ(start + 29), black)
       }
     }
     panel(0, 270)
+    shadow(128, 133, 98)
     title(si ? 'LAMP TEST' : 'RESET', 128, 221, 28)
     button(
       si ? 'lampTest' : 'restore',
@@ -178,24 +215,39 @@ export function addConsoles(
       const p = 270 + 280 * i
       panel(p, 280)
       const [dial, name, caption] = dials[si][i]
-      title(name, 128, p + 40)
+      title(name, 128, p + 32)
       const z = toZ(p + 157)
+      shadow(128, p + 166, 82)
+      g.strokeStyle = '#919b94'
+      g.beginPath()
+      g.arc(128, p + 157, 69, -Math.PI / 2 - 2.28, -Math.PI / 2 + 2.28)
+      g.stroke()
       for (let j = -6; j <= 6; j++) {
         g.save()
         g.translate(128, p + 157)
         g.rotate(j * 0.38)
         g.fillStyle = '#dadcd0'
-        g.fillRect(-2, -80, 4, j % 3 ? 11 : 22)
+        g.fillRect(-2, j % 3 ? -76 : -83, 4, j % 3 ? 7 : 20)
         g.restore()
+        if (j % 3 === 0) {
+          const step = j / 3 + 2
+          title(
+            String(dial === 'range' ? ranges[step] : step + 1),
+            128 + 98 * Math.sin(j * 0.38),
+            p + 157 - 94 * Math.cos(j * 0.38),
+            19,
+          )
+        }
       }
-      title('−', 54, p + 227)
-      title('+', 202, p + 227)
+      title('−', 99, p + 241)
+      title('+', 157, p + 241)
       part(new T.CylinderGeometry(0.024, 0.025, 0.009, 14), x, -0.468, z, metal)
       part(new T.CylinderGeometry(0.019, 0.022, 0.021, 12), x, -0.453, z, black)
+      part(new T.TorusGeometry(0.018, 0.0014, 6, 24), x, -0.442, z, metal, Math.PI / 2)
       for (let j = 0; j < 16; j++) {
         const a = (j * Math.PI) / 8
         part(
-          new T.BoxGeometry(0.003, 0.018, 0.004),
+          new T.BoxGeometry(0.003, 0.017, 0.004),
           x + 0.02 * Math.sin(a),
           -0.454,
           z + 0.02 * Math.cos(a),
@@ -210,56 +262,69 @@ export function addConsoles(
       }
       const swivel = () =>
         new T.Matrix4().makeRotationY((2 - controls.dials[dial]) * 1.14).setPosition(x, -0.44, z)
-      moving(new T.BoxGeometry(0.012, 0.008, 0.036), 0x434d52, swivel)
-      moving(new T.BoxGeometry(0.004, 0.002, 0.013).translate(0, 0.005, -0.011), 0xf3ebc6, swivel)
+      moving(new RoundedBoxGeometry(0.014, 0.011, 0.036, 1, 0.003), 0x4c575c, swivel)
+      for (let n = 0; n < 3; n++)
+        moving(
+          new T.BoxGeometry(0.012, 0.002, 0.0016).translate(0, 0.005, 0.003 + 0.004 * n),
+          0x191f21,
+          swivel,
+        )
+      moving(new T.BoxGeometry(0.004, 0.002, 0.013).translate(0, 0.006, -0.011), 0xf3ebc6, swivel)
     }
     for (const [row, [header, left, right]] of rows[si].entries()) {
       const p = 830 + row * 302
       panel(p, 302)
       title(header, 128, p + 37, 28)
+      // A low arched guard separates paired switches.
+      const centre = toZ(p + 171)
+      const hoop = new T.CatmullRomCurve3(
+        [
+          [-0.036, 0],
+          [-0.033, 0.018],
+          [-0.024, 0.022],
+          [0.024, 0.022],
+          [0.033, 0.018],
+          [0.036, 0],
+        ].map(([dz, h]) => new T.Vector3(x, -0.474 + h, centre + dz)),
+      )
+      part(new T.TubeGeometry(hoop, 14, 0.0022, 6, false), 0, 0, 0, metal)
       for (const [col, dx] of [-0.025, 0.025].entries()) {
         const xx = x + dx,
           z = toZ(p + 171)
         const key = col ? right : left
+        shadow(col ? 186 : 70, p + 176, 57)
         button(key, labels[key][1], xx, z, 0.05, 0.099)
         title(labels[key][0], col ? 186 : 70, p + 92, 23)
         title('OFF', col ? 186 : 70, p + 252, 21, '#bac3b8')
-        part(new T.CylinderGeometry(0.014, 0.014, 0.006, 6), xx, -0.47, z, metal)
-        part(new T.CylinderGeometry(0.009, 0.011, 0.008, 10), xx, -0.464, z, black)
-        part(new T.TorusGeometry(0.012, 0.002, 5, 16), xx, -0.466, z, metal, Math.PI / 2)
+        part(new T.CylinderGeometry(0.016, 0.017, 0.003, 20), xx, -0.472, z, black)
+        part(new T.CylinderGeometry(0.014, 0.015, 0.006, 6), xx, -0.468, z, metal)
+        part(new T.CylinderGeometry(0.008, 0.011, 0.006, 12), xx, -0.463, z, black)
+        part(new T.TorusGeometry(0.009, 0.0014, 5, 16), xx, -0.462, z, pale, Math.PI / 2)
         const tilt = () =>
           new T.Matrix4().makeRotationX(controls.switches[key] ? -0.56 : 0.56).setPosition(xx, -0.461, z)
-        moving(new T.CylinderGeometry(0.004, 0.005, 0.024, 8).translate(0, 0.012, 0), 0xc7c8be, tilt)
-        moving(
-          new T.CylinderGeometry(0.006, 0.006, 0.013, 8).translate(0, 0.027, 0),
-          row === 0 && !col ? 0xd33a23 : 0x9ca9ad,
-          tilt,
+        moving(new T.CylinderGeometry(0.0035, 0.005, 0.024, 10).translate(0, 0.012, 0), 0xc7c8be, tilt)
+        moving(new T.CylinderGeometry(0.006, 0.006, 0.003, 12).translate(0, 0.019, 0), 0x1e2529, tilt)
+        const cap = new T.LatheGeometry(
+          [
+            [0.005, 0.02],
+            [0.006, 0.023],
+            [0.007, 0.032],
+            [0.006, 0.035],
+            [0.004, 0.036],
+            [0, 0.036],
+          ].map(([r, h]) => new T.Vector2(r, h)),
+          12,
         )
+        moving(cap, row === 0 && !col ? 0xd33a23 : 0x91a1a5, tilt)
+        moving(new T.CylinderGeometry(0.0069, 0.0069, 0.0015, 12).translate(0, 0.029, 0), 0x41494b, tilt)
       }
     }
     g.restore()
   }
-  const base = mergeGeometries(pieces),
-    geo = base.clone()
-  const material = new T.MeshStandardMaterial({ vertexColors: true, metalness: 0.28, roughness: 0.58 })
-  const movingParts = new T.Mesh(geo, material)
-  movingParts.name = 'Switches and selectors'
-  root.add(movingParts)
-  const v = new T.Vector3()
+  const update = build('Switches and selectors')
   function refresh() {
-    for (const { start, count, transform } of movers) {
-      const matrix = transform()
-      for (let j = start; j < start + count; j++) {
-        v.fromBufferAttribute(base.attributes.position, j).applyMatrix4(matrix)
-        geo.attributes.position.setXYZ(j, v.x, v.y, v.z)
-        v.fromBufferAttribute(base.attributes.normal, j).transformDirection(matrix)
-        geo.attributes.normal.setXYZ(j, v.x, v.y, v.z)
-      }
-    }
-    geo.attributes.position.needsUpdate = geo.attributes.normal.needsUpdate = true
-    geo.computeBoundingSphere()
+    update(controls.night)
     faceMaterial.emissive.setHex(controls.switches.panel ? (controls.night ? 0xffab5f : 0x838579) : 0)
-    material.emissive.setHex(controls.night ? 0x352618 : 0)
   }
   return refresh
 }

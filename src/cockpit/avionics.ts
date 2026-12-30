@@ -4,7 +4,7 @@ export const commands = [
   ['rangeDown', 'orientation', 'rangeUp'],
   ['engine', 'attitude', 'systems'],
 ] as const
-const ranges = [2, 5, 10, 20, 40]
+export const ranges = [2, 5, 10, 20, 40] as const
 export type Page = (typeof commands)[1][number]
 export const dataKeys = [
   ['dedList', 'Anzeigeseiten'],

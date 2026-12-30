@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import { test, expect } from '@playwright/test'
 import { readFileSync } from 'node:fs'
 
@@ -153,6 +154,51 @@ test('Cockpit im Hangar öffnet Anzeigen und kehrt zum Außenmodell zurück', as
   await expect(page.locator('#seat')).toHaveAttribute('aria-pressed', 'true')
   await page.locator('#inside').click()
   await expect(page.locator('#belly')).toBeVisible()
+})
+
+test('Fahrwerkshebel, Kontrolllampen und Rahmentasten im Hangar', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto('./hangar.html?view=panel')
+  await expect(page.locator('#status')).toBeHidden()
+  const canvas = page.locator('canvas')
+  // Only the three telltales, excluding the handle and the printed legends.
+  const lights = async () => {
+    const pixels = await sharp(
+      await page.screenshot({ clip: { x: 494, y: 742, width: 55, height: 49 } }),
+    )
+      .removeAlpha()
+      .raw()
+      .toBuffer()
+    let red = 0,
+      green = 0
+    for (let i = 0; i < pixels.length; i += 3) {
+      const r = pixels[i],
+        g = pixels[i + 1]
+      if (r > 160 && r > g * 1.5) red++
+      if (g > 160 && g > r * 1.5) green++
+    }
+    return green > 40 ? 'green' : red > 40 ? 'red' : 'off'
+  }
+  await expect.poll(lights).toBe('green')
+  await page.mouse.click(442, 812)
+  await expect(page.locator('#gear')).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.locator('#percent')).toHaveText('0 %')
+  await expect.poll(lights).toBe('off')
+  await page.locator('#travel').fill('40')
+  await expect.poll(lights).toBe('red')
+  for (const [x, y, action] of [
+    [615, 810, 'airbrake'],
+    [780, 764, 'assist'],
+    [947, 810, 'brakes'],
+  ] as const) {
+    await page.mouse.click(x, y)
+    await expect(canvas).toHaveAttribute('data-control', action)
+  }
+  await expect(page.locator('#brakes')).toHaveAttribute('aria-pressed', 'true')
+  await page.mouse.click(423, 666)
+  await expect(canvas).toHaveAttribute('data-range', '10')
+  await page.mouse.click(1122, 666)
+  await expect(canvas).toHaveAttribute('data-mfd', 'attitude')
 })
 
 test('Direktlink zu den Rundinstrumenten im Hochformat', async ({ page }) => {

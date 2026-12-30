@@ -1,3 +1,5 @@
+import { displayFrames } from './bezels'
+import { landingPanel } from './landingPanel'
 import { canopyWeather } from '../world/rain'
 import { canopy, coaming, enamel, hudGlass, panelFinish } from './finish'
 import type { Point } from '../missions/valley'
@@ -112,45 +114,12 @@ export function createCockpit(separateAssemblies = false) {
   const controls = instrument.controls
   const updateData = instruments(kit, controls)
   const refreshConsoles = addConsoles(kit, root, buttons, controls)
-  const fixedSwitches = new Set(buttons)
   if (separateAssemblies) batch('Side consoles')
   box(1.21, 0.13, 1.76, 0, -0.86, -0.25, black)
   box(1.15, 0.59, 0.22, 0, -0.51, -0.82, charcoal, 0.042)
   box(1.1, 0.39, 0.042, 0, -0.415, -0.69, black, 0.024)
   mesh(new T.PlaneGeometry(1.07, 0.401), panelFinish(instrument.tex, daylight), 0, -0.415, -0.665)
-  // Physical MFD bezels follow the screen rectangles drawn by cluster() on the
-  // 1.07 x 0.401 m panel plane. The rails sit just ahead of the glass edges.
-  for (const cx of [-0.35, 0.35]) {
-    const w = 0.276,
-      h = 0.287,
-      z = -0.655,
-      y = -0.39
-    box(w, 0.014, 0.022, cx, y + h / 2, z, metal, 0.006)
-    box(w, 0.014, 0.022, cx, y - h / 2, z, metal, 0.006)
-    box(0.014, h, 0.022, cx - w / 2, y, z, metal, 0.006)
-    box(0.014, h, 0.022, cx + w / 2, y, z, metal, 0.006)
-    // Knurled edge screws and small tactile bezel keys, kept outside the image.
-    for (let i = 0; i < 5; i++) {
-      const xx = cx - 0.096 + i * 0.048
-      box(0.032, 0.021, 0.018, xx, y + h / 2 + 0.019, z, charcoal, 0.005)
-      box(0.032, 0.021, 0.018, xx, y - h / 2 - 0.019, z, charcoal, 0.005)
-      bolt(xx, y + h / 2, z + 0.011, 0.003)
-      bolt(xx, y - h / 2, z + 0.011, 0.003)
-    }
-    for (const side of [-1, 1])
-      for (let i = 0; i < 5; i++) {
-        const yy = y + 0.096 - i * 0.048
-        box(0.021, 0.032, 0.018, cx + side * (w / 2 + 0.019), yy, z, charcoal, 0.005)
-        part(
-          new T.CylinderGeometry(0.0035, 0.0035, 0.003, 8),
-          cx + side * (w / 2 - 0.002),
-          yy,
-          z + 0.012,
-          pale,
-          Math.PI / 2,
-        )
-      }
-  }
+  const updateMarkers = displayFrames(kit, controls)
   // The six lower softkeys accept hits on the illuminated legend and on
   // the raised bezel below it. Hit planes are not submitted for drawing.
   const pads: T.Mesh[] = []
@@ -158,11 +127,14 @@ export function createCockpit(separateAssemblies = false) {
   for (const [side, actions] of commands.entries()) {
     for (const [i, action] of actions.entries()) {
       const pad = mesh(
-        new T.PlaneGeometry(0.088, 0.064),
+        mergeGeometries([
+          new T.PlaneGeometry(0.088, 0.043).translate(0, -0.513, -0.662),
+          new T.PlaneGeometry(0.046, 0.036).translate(0, -0.552, -0.637),
+        ]),
         touch,
         (side ? 0.35 : -0.35) + (i - 1) * 0.092,
-        -0.526,
-        -0.643,
+        0,
+        0,
       )
       pad.userData.action = action
       pads.push(pad)
@@ -338,41 +310,12 @@ export function createCockpit(separateAssemblies = false) {
       -0.165,
       i % 2 ? black : charcoal,
     )
-  box(0.63, 0.128, 0.043, 0, -0.65, -0.682, charcoal, 0.012)
-  for (const x of [-0.309, 0.309]) for (const y of [-0.695, -0.617]) bolt(x, y, -0.661, 0.004)
+  const updateLanding = landingPanel(kit, root, buttons, controls)
   const stripLight = new T.MeshBasicMaterial({ color: 0x171d1f })
   for (const s of [-1, 1]) {
     box(0.022, 0.017, 0.84, 0.511 * s, -0.297, -0.016, black, 0.003)
     box(0.006, 0.007, 0.822, 0.498 * s, -0.298, -0.016, stripLight)
-    box(0.168, 0.004, 0.008, 0.359 * s, -0.234, -0.645, stripLight)
   }
-  const strip = surface(1024, 128)
-  strip.g.fillStyle = '#172228'
-  strip.g.fillRect(0, 0, 1024, 128)
-  strip.g.fillStyle = '#ede9d1'
-  strip.g.textAlign = 'center'
-  strip.g.font = 'bold 29px monospace'
-  ;['gear', 'airbrake', 'assist', 'brakes'].forEach((a, i) => {
-    const x = (i - 1.5) * 0.15
-    strip.g.fillStyle = '#080e10'
-    strip.g.fillRect(256 * i + 30, 52, 196, 63)
-    strip.g.fillStyle = '#a5afae'
-    strip.g.fillRect(256 * i + 9, 13, 2, 100)
-    strip.g.fillStyle = '#ede9d1'
-    strip.g.fillText(['GEAR', 'SPD BRK', 'ASSIST', 'BRAKES'][i], 128 + 256 * i, 27)
-    const obj = mesh(
-      new RoundedBoxGeometry(0.102, 0.041, 0.024, 1, 0.005),
-      new T.MeshStandardMaterial({ color: 0x343a3b }),
-      x,
-      -0.668,
-      -0.642,
-    )
-    obj.name = a
-    obj.userData.action = a
-    buttons.push(obj)
-  })
-  const legends = new T.MeshBasicMaterial({ map: strip.tex })
-  mesh(new T.PlaneGeometry(0.6, 0.111), legends, 0, -0.649, -0.659)
   batch('Airframe and instrument panel')
   const { stick, throttle } = grips(kit, batch)
   let prev = -1
@@ -380,7 +323,8 @@ export function createCockpit(separateAssemblies = false) {
   // adding dynamic point lights to the terrain and clouds.
   function refresh() {
     refreshConsoles()
-    const { switches: sw, dials, night } = controls
+    updateMarkers()
+    const { switches: sw, dials } = controls
     const level = dials.flood / 4
     stripLight.color.setHex(0xff9641).multiplyScalar(level * 1.35 + 0.008)
     for (const [m, w] of [
@@ -390,7 +334,6 @@ export function createCockpit(separateAssemblies = false) {
       [pale, 0.16],
     ] as const)
       m.emissive.setHex(0xff9954).multiplyScalar(w * level)
-    legends.color.setHex(!sw.panel ? 0x686b78 : night ? 0xffba78 : 0xffffff)
     for (const [i, pad] of pads.entries()) pad.layers.mask = (i < 3 ? sw.leftMfd : sw.rightMfd) ? 1 : 0
     prev = -1
   }
@@ -410,9 +353,6 @@ export function createCockpit(separateAssemblies = false) {
     refresh()
     return true
   }
-  const switches = buttons.filter(
-    (b) => !fixedSwitches.has(b) && b instanceof T.Mesh && b.material !== touch,
-  )
   let raining = false
   function update(
     s: FlightState,
@@ -425,16 +365,13 @@ export function createCockpit(separateAssemblies = false) {
     throttle.position.set(-0.329, -0.41, -0.132 - c.throttle * 0.241)
     canopyWeather(glass.weather.value, raining, s)
     updateStandby(s, force)
+    updateLanding(s, c)
     display.draw(s, gate)
     if (force || Math.abs(s.time - prev) > 0.095) {
       prev = s.time
       instrument.display(s, c, gate, germany)
       annunciate(s)
       updateData(s, !!germany)
-      switches.forEach((b, i) => {
-        const lit = controls.switches.lampTest || [s.gear, s.airbrake, c.assist, c.brakes][i]
-        ;((b as T.Mesh).material as T.MeshStandardMaterial).emissive.setHex(lit ? 0x158d47 : 0)
-      })
     }
   }
   return {

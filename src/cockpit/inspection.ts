@@ -125,9 +125,18 @@ export function inspectCockpit(scene: T.Scene, canvas: HTMLCanvasElement, invali
     },
     { passive: false },
   )
-  function update(time: number, gear: number, brake: number, test: boolean) {
+  function update(
+    time: number,
+    gear: number,
+    brake: number,
+    test: boolean,
+    gearDown: boolean,
+    airbrake: boolean,
+  ) {
     const phase = test ? time : 0
     state.time = time
+    input.gear = gearDown
+    input.airbrake = airbrake
     state.gearPosition = gear
     state.gear = gear >= 0.95
     state.brakePosition = brake

@@ -55,6 +55,7 @@ try {
           'Seat and pedals',
           'Side consoles',
           'Switches and selectors',
+          'Landing controls',
           'Throttle',
           'Side stick',
           'Airspeed needle',
