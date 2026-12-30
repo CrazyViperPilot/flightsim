@@ -1,3 +1,4 @@
+import { cloudVolume } from './cloudVolume'
 import * as T from 'three'
 import atlas from './cumulus.webp'
 import type { Quality } from '../contracts'
@@ -37,19 +38,29 @@ function formation(i: number) {
 // and switching quality do not change wind phase or the positions of banks.
 export function cloudLayout() {
   const all = Array.from({ length: cloudBudget.Ultra }, (_, i) => formation(i))
+  // Within 26 km at most two repeats along each axis can be visible.
+  const repeats = Array.from({ length: cloudBudget.Ultra }, (_, i) => formation(3 * Math.floor(i / 3)))
   const visible: typeof all = []
-  return (x: number, y: number, z: number, time: number, mode: Day, budget: number) => {
+  return (x: number, y: number, z: number, time: number, mode: Day, budget: number, volumes = false) => {
     visible.length = 0
-    for (let i = 0; i < budget; i++) {
-      const c = all[i]
-      c.dx = wrap(c.x + time * 6.4 - x)
-      c.dy = c.y - y - (mode === 'overcast' ? 820 : 0)
-      c.dz = wrap(c.z + time * 1.1 - z)
-      c.distance = Math.sqrt(c.dx * c.dx + c.dy * c.dy + c.dz * c.dz)
-      c.fade =
-        T.MathUtils.smoothstep(c.distance, c.width * 0.13, c.width * 0.42) *
-        (1 - T.MathUtils.smoothstep(c.distance, 11200, 15800))
-      if (c.fade > 0) visible.push(c)
+    for (let i = 0; i < budget; i += volumes ? 3 : 1) {
+      const centre = all[i]
+      const dx = wrap(centre.x + time * 6.4 - x)
+      const dz = wrap(centre.z + time * 1.1 - z)
+      for (let j = 0; j < (volumes ? 4 : 1); j++) {
+        const c = j === 0 ? centre : repeats[i + j - 1]
+        c.dx = dx - (j & 1 ? Math.sign(dx || 1) * period : 0)
+        c.dz = dz - (j & 2 ? Math.sign(dz || 1) * period : 0)
+        c.dy = c.y - y - (mode === 'overcast' ? 820 : 0)
+        c.distance = Math.sqrt(c.dx * c.dx + c.dy * c.dy + c.dz * c.dz)
+        // The entire volume is visible inside. Only its horizontal distance
+        // controls the blend at the horizon, even at cruise altitude.
+        c.fade = volumes
+          ? 1 - T.MathUtils.smoothstep(Math.hypot(c.dx, c.dz), 16400, 26000)
+          : T.MathUtils.smoothstep(c.distance, c.width * 0.13, c.width * 0.42) *
+            (1 - T.MathUtils.smoothstep(c.distance, 11200, 15800))
+        if (c.fade > 0) visible.push(c)
+      }
     }
     return visible.sort((a, b) => b.distance - a.distance || a.index - b.index)
   }
@@ -57,6 +68,7 @@ export function cloudLayout() {
 
 export function cloudBanks(root: T.Group, invalidate?: () => void) {
   const layout = cloudLayout()
+  const volume = cloudVolume(root, (cloudBudget.Ultra / 3) * 4, invalidate)
   const map = new T.TextureLoader().load(atlas, () => invalidate?.())
   map.colorSpace = T.SRGBColorSpace
   const geo = new T.PlaneGeometry(1, 1)
@@ -96,6 +108,7 @@ export function cloudBanks(root: T.Group, invalidate?: () => void) {
     },
     setDay(day: Day, wet = false) {
       mode = wet ? 'overcast' : day
+      volume.setDay(day, mode === 'overcast')
       material.color.setHex(
         day === 'night'
           ? 0x435477
@@ -107,13 +120,35 @@ export function cloudBanks(root: T.Group, invalidate?: () => void) {
       )
       material.opacity = day === 'night' ? 0.45 : 0.96
     },
-    update(x: number, y: number, z: number, time: number, camera?: T.Vector3) {
+    update(x: number, y: number, z: number, time: number, camera?: T.Vector3, xr = false) {
       if (camera) {
         x += camera.x
         y += camera.y
         z += camera.z
       }
-      const banks = layout(x, y, z, time, mode, budget)
+      const spatial = volume.enable(
+        !xr && budget !== cloudBudget.Performance,
+        budget === cloudBudget.Ultra,
+      )
+      mesh.visible = !spatial
+      const banks = layout(x, y, z, time, mode, budget, spatial)
+      if (spatial) {
+        for (let i = 0; i < banks.length; i++) {
+          const c = banks[i]
+          volume.place(
+            i,
+            x + c.dx,
+            y + c.dy,
+            z + c.dz,
+            c.width * 1.25,
+            c.tile,
+            c.fade,
+            mode === 'overcast',
+          )
+        }
+        volume.finish(banks.length)
+        return
+      }
       mesh.count = banks.length
       for (let i = 0; i < banks.length; i++) {
         const c = banks[i]

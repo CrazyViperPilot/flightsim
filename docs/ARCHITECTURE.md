@@ -227,7 +227,15 @@ Die Startposition auf dem Vorfeld und der Streckenverlauf liegen in `src/mission
 
 Der Modellbetrachter berechnet in `world/tour.ts` eine horizontale Kreisbahn mit 158 m/s und einer Umlaufzeit von 132 s. Die Querneigung folgt der Kurvenbeschleunigung. `alpinePose` verschiebt den Weltursprung unter dem Modell. Die Kamera kann dabei unabhängig um das Flugzeug kreisen. Die Zeitsteuerung hat keinen Zugriff auf den JSBSim-Worker oder die Bestwerte.
 
-`npm run clouds` integriert Dichte und Lichtdurchlässigkeit von vier deterministischen Wolkenvolumen in eine 896 × 448 Pixel große Textur. Zur Laufzeit zeichnet `world/clouds.ts` mehrere räumlich versetzte Flächen pro Wolkenbank. Das sind maximal 36, 90 oder 132 Instanzen je nach Profil. Beide Augen sehen dieselbe räumliche Ausrichtung. Die Entfernung steuert Überblendung und Sortierung. Ein 32 km breites wiederholtes Feld begrenzt die Kosten. Bei Bewölkung liegt die Schicht 820 m tiefer. Nah an der Kamera blenden die Flächen aus. Eine weiche Schattenkarte aus den Wolkenpositionen des Profils Balanced läuft mit demselben Wind über beide Landschaften. Die Projektion verwendet für alle Profile eine angenäherte Wolkenhöhe von 2.650 m. Ein volumetrischer Durchflug bleibt offen.
+`npm run clouds` erzeugt reproduzierbar vier räumliche Wolkenfelder mit je 160 × 60 × 100 Zellen. `cloud-volume.bin` enthält die Dichte und die damit gewichtete Lichtdurchlässigkeit für Tag, Abendrot und senkrechten Lichteinfall. Die vier Felder liegen in einer 160 × 120 × 200 großen RGBA8-Textur. Leere Randzellen trennen die Felder beim Filtern. Der Download umfasst rund 2,6 MB, die entpackte Textur 15,36 MB.
+
+Am Desktop lädt `cloudVolume.ts` die Daten für **Ausgewogen** und **Ultra** bei Bedarf. `cloudVolume.glsl` berechnet den Eintritt in jede Wolkenbank entlang des Sichtstrahls. Bei einem Flug durch die Bank beginnt die Integration am Auge. Pro Strahl und Bank werden höchstens 28 oder 46 Dichteproben ausgewertet. Für die Tiefenprüfung dient die nach Opazität gewichtete Entfernung. Die Volumen werden einzeln nach Abstand sortiert. Bei sich überschneidenden Bänken ist die Überlagerung daher angenähert.
+
+In **Performance**, in WebXR und bis zum erfolgreichen Laden der Volumendaten verwendet `clouds.ts` das 896 × 448 Pixel große Bild `cumulus.webp`. Pro Bank liegen drei Flächen räumlich versetzt. Die Profile erlauben 36, 90 oder 132 Flächen. Beide Augen sehen dieselbe Ausrichtung. Die Flächen blenden nahe der Kamera aus.
+
+Beide Verfahren nutzen dasselbe 32 km breite wiederholte Feld. Die Volumen reichen mit benachbarten Wiederholungen bis 26 km. Bei Bewölkung liegt die untere Schicht 820 m tiefer. Wind und Simulationszeit bestimmen die Position der Wolken, auch bei einer Wiederholung. Die Schattenkarte verwendet die Positionen von **Ausgewogen** und eine mittlere Projektionshöhe von 2.650 m. Die neue Darstellung ändert die Flugphysik nicht.
+
+`sky.glsl` projiziert die Eiswolken aus `cirrus.webp` auf eine Schicht bei 11 km Höhe. Beim Aufstieg verblassen sie. `aerial.glsl` nähert die Dunstverteilung entlang des Sichtstrahls mit zwei Höhenproben an. Der Übergang zur Horizontfarbe ist vor dem nächsten Rand der beweglichen Deutschlandkachel abgeschlossen.
 
 ## Dorf und HSD
 

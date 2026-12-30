@@ -22,6 +22,8 @@ import {
   type IconNode,
 } from 'lucide'
 import {
+  aboveClouds,
+  cloudApproach,
   approachCity,
   approachLandscape,
   landscapeHint,
@@ -115,7 +117,8 @@ function select(i: number) {
   el('description').textContent = missions[id].description
   el('count').innerHTML = '<b>0' + (id + 1) + '</b> / ' + String(missions.length).padStart(2, '0')
 }
-const requested = new URLSearchParams(location.search).get('mission')
+const params = new URLSearchParams(location.search)
+const requested = params.get('mission')
 const spawn =
   requested === 'germany'
     ? 'germany'
@@ -153,6 +156,12 @@ function popup(title: string, html: string, close?: () => void) {
 const close = () => modal.close()
 let departure = approachCity('Berlin')
 let city = 'Berlin'
+const startView = params.get('start')
+if (spawn === 'germany' && (startView === 'clouds' || startView === 'above')) {
+  city = startView === 'clouds' ? cloudApproach : aboveClouds
+  departure = approachLandscape(city)
+  el('pick').textContent = 'Startort · ' + city
+}
 el('pick').onclick = () => {
   popup(
     'Startort',

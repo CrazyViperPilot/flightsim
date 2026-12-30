@@ -3,7 +3,8 @@ import { createForest } from './forest'
 import { crossing } from './crossing'
 import { pavement } from './pavement'
 import { airportBuildings } from './buildings'
-import { lightDirection, skyColors } from './lighting'
+import { lightDirection } from './lighting'
+import { skyDome } from './sky'
 import * as T from 'three'
 import { valleyMap, villages, streetMap } from './landscape'
 import { terrainHeight, noise, hash } from './height'
@@ -319,16 +320,8 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
   scene.add(cloudRoot)
   const clouds = cloudBanks(cloudRoot, invalidate)
   const village = villages(root)
-  const skyGeo = new T.SphereGeometry(44000, 64, 48)
-  const skyMat = new T.MeshBasicMaterial({
-    vertexColors: true,
-    fog: false,
-    side: T.BackSide,
-    depthWrite: false,
-  })
-  const sky = new T.Mesh(skyGeo, skyMat)
-  sky.renderOrder = -10
-  scene.add(sky)
+  const sky = skyDome(invalidate)
+  scene.add(sky.mesh)
   // Camera and terrain share a shifted origin. Keeping stars and the moon at
   // fixed local directions makes them appear infinitely distant and stationary.
   const starPositions = new Float32Array(1800 * 3)
@@ -366,7 +359,7 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
   scene.add(moon)
   const sunDisc = new T.Mesh(
     new T.SphereGeometry(336, 18, 12),
-    new T.MeshBasicMaterial({ fog: false, depthWrite: false, color: 0xfff7dc }),
+    new T.MeshBasicMaterial({ fog: false, depthWrite: false, color: 0xffffff }),
   )
   sunDisc.renderOrder = -8
   scene.add(sunDisc)
@@ -375,9 +368,10 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
     showValley(visible: boolean) {
       root.visible = visible
     },
-    update(x: number, y: number, z: number, time: number, camera?: T.Vector3) {
+    update(x: number, y: number, z: number, time: number, camera?: T.Vector3, xr = false) {
+      sky.update(x, y, z, time, camera)
       cloudRoot.position.set(-x, -y, -z)
-      clouds.update(x, y, z, time, camera)
+      clouds.update(x, y, z, time, camera, xr)
       if (!root.visible) return
       const viewerZ = z + (camera?.z ?? 0)
       airfield.update(viewerZ)
@@ -405,28 +399,8 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
       const dusk = mode === 'sunset',
         grey = mode === 'overcast',
         night = mode === 'night'
-      const { upper, lower } = skyColors(mode)
-      const p = skyGeo.attributes.position,
-        c = new T.Color(),
-        v = new T.Vector3(),
-        a = new Float32Array(p.count * 3)
       const light = lightDirection(mode)
-      for (let i = 0; i < p.count; i++) {
-        v.fromBufferAttribute(p, i).normalize()
-        c.copy(lower).lerp(upper, Math.pow(Math.max(0, v.y), 0.45))
-        const alignment = Math.max(0, v.dot(light))
-        const glow = Math.pow(alignment, night ? 180 : dusk ? 17 : 10)
-        if (!grey)
-          c.lerp(
-            new T.Color(night ? 0xcbd8ff : dusk ? 0xffad5b : 0xffefd9),
-            glow * (night ? 0.38 : 0.84),
-          )
-        if (!night && !grey)
-          c.lerp(new T.Color(dusk ? 0xffe6a3 : 0xfffbef), 0.85 * Math.pow(alignment, 145))
-        c.toArray(a, i * 3)
-      }
-      skyGeo.setAttribute('color', new T.BufferAttribute(a, 3))
-      scene.fog!.color.copy(lower)
+      scene.fog!.color.copy(sky.setDay(mode, wet))
       ;(scene.fog as T.FogExp2).density = night ? 0.00012 : grey ? 0.00015 : 0.000094
       clouds.setDay(mode, wet)
       village.setDay(mode)

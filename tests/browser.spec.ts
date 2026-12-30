@@ -544,3 +544,23 @@ test('Nacht im Cockpit · Lampentest beleuchtet die Warnung und ihren Rahmen', a
   await expect.poll(() => red(129)).toBeLessThan(off + 10)
   expect(shaderErrors).toEqual([])
 })
+
+test('Deutschland · Direktlinks zum Wolkendurchflug und zum Höhenflug', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error' || message.text().includes('lightweight cloud layer'))
+      errors.push(message.text())
+  })
+  await page.goto('./?mission=germany&start=clouds')
+  await expect(page.locator('#pick')).toContainText('Wolkendurchflug')
+  await page.locator('#pick').click()
+  await expect(page.locator('#approach')).toContainText('3.250 m')
+  await page.goto('./?mission=germany&start=above')
+  await expect(page.locator('#pick')).toContainText('Über den Wolken')
+  const download = page.waitForResponse((r) => r.url().includes('cloud-volume') && r.ok())
+  await page.locator('#start').click()
+  await expect(page.locator('#telemetry')).toContainText('HDG 310°')
+  await (await download).finished()
+  await expect(page.locator('#telemetry')).toContainText(/1[67]\d{3} ft/)
+  expect(errors).toEqual([])
+})

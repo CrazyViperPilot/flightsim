@@ -37,7 +37,10 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
     if (!(o instanceof T.Mesh)) return
     const m = o.material as T.MeshStandardMaterial
     if (m.map) m.map.anisotropy = 4
-    if (m.name === 'Canopy glass') o.material = glass.material
+    if (m.name === 'Canopy glass') {
+      o.material = glass.material
+      o.renderOrder = 1
+    }
     if (m.name.endsWith('beacon')) beacons.push(m)
   })
   const { g, tex } = surface(64, 64)
@@ -58,6 +61,7 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
         transparent: true,
       }),
     )
+    glow.renderOrder = 1
     glow.scale.setScalar(size)
     glow.position.set(x, y, z)
     scene.add(glow)
@@ -84,6 +88,7 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
       side: T.DoubleSide,
     }),
   )
+  flame.renderOrder = 1
   flame.rotation.x = Math.PI / 2
   scene.add(flame)
   let exterior = true

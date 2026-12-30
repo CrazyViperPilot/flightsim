@@ -606,7 +606,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       sight.updateProjectionMatrix()
       sight.lookAt(dx, dy, dz)
     }
-    world.update(s.x, s.y, s.z, s.time)
+    world.update(s.x, s.y, s.z, s.time, undefined, isXR())
     rig.rotation.set(s.pitch, -s.heading, -s.roll, 'YXZ')
     rig.position.copy(pilotEye).applyQuaternion(rig.quaternion)
     if (!isXR()) {

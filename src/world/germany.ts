@@ -41,6 +41,10 @@ export function coordinates({ x, z }: Position) {
 export const motorwayApproach = 'A5 · Bensheim'
 export const trainApproach = 'Fernzug · Bergstraße'
 export const bridgeApproach = 'Rheinbrücke · Speyer'
+// At 205 m/s the northbound approach reaches the drifting bank after
+// about 20 seconds. The higher route points towards the evening sun.
+export const cloudApproach = 'Wolkendurchflug · Salzland'
+export const aboveClouds = 'Über den Wolken · Börde'
 export const landscapes: Record<string, [number, number]> = {
   [motorwayApproach]: [-133570, 162600],
   'Alpen · Zugspitze': [34000, 420000],
@@ -57,6 +61,8 @@ export const landscapes: Record<string, [number, number]> = {
   [bridgeApproach]: [-141864, 206733],
   'Schwarzwald · Feldberg': [-174500, 370000],
   'Windpark · Fehmarn': [42679, -365359],
+  [cloudApproach]: [76940, -74200],
+  [aboveClouds]: [76650, -84070],
 }
 const lowPasses: Record<string, { west: number; height: number; subject: string }> = {
   [motorwayApproach]: { west: 120, height: 340, subject: 'A5' },
@@ -70,6 +76,8 @@ const lowPasses: Record<string, { west: number; height: number; subject: string 
   'Windpark · Fehmarn': { west: 330, height: 390, subject: 'Windpark' },
 }
 export function landscapeHint(name: string) {
+  if (name === cloudApproach) return '3.250 m über Grund · Bei Tag geradeaus durch die Wolken fliegen.'
+  if (name === aboveClouds) return '5.100 m über Grund · Kurs 310° zum Abendrot.'
   const approach = lowPasses[name]
   if (name === trainApproach) return '3,5 km Anflug · 350 m über Grund · Z für Zugblick.'
   return approach
@@ -78,6 +86,8 @@ export function landscapeHint(name: string) {
 }
 export function approachLandscape(name: string): Departure {
   const [x, z] = landscapes[name]
+  if (name === cloudApproach) return { x, z: z + 4200, heightAGL: 3250 }
+  if (name === aboveClouds) return { x: x + 3062, z: z + 2570, heightAGL: 5100, heading: 310 }
   const approach = lowPasses[name]
   if (approach)
     return {
