@@ -1,3 +1,5 @@
+import { turbineSites } from '../src/world/wind'
+import { sites } from '../src/world/citySites'
 import { coverBytes, landClass } from '../src/world/regionalCover'
 import {
   airportCodes,
@@ -11,7 +13,14 @@ import {
   taxiOffset,
   apronOffset,
 } from '../src/world/airports'
-import { approachLandscape, landscapes, decodeHeight, bridgeApproach } from '../src/world/germany'
+import {
+  approachLandscape,
+  landscapes,
+  decodeHeight,
+  bridgeApproach,
+  lowFlights,
+  berlinPass,
+} from '../src/world/germany'
 import { readFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
 import { JSBSimSdk } from '@0x62/jsbsim-wasm'
@@ -238,6 +247,52 @@ it('holds the parked jet until throttle is applied, then taxis down the marked l
     expect(taxi.grounded && !taxi.crashed).toBe(true)
     expect(stripDistance(taxi, airports.EDDF.strips[0])).toBeCloseTo(apronOffset, 0)
     expect(taxi.z).toBeLessThan(start.z - 4)
+  } finally {
+    sdk.destroy()
+  }
+})
+
+it.each([...lowFlights])('flies %s with terrain clearance and the gear up', async (name, start) => {
+  const sdk = await JSBSimSdk.create({
+    moduleUrl: wasmModuleUrl,
+    wasmUrl: wasmBinaryUrl,
+    log: { console: false },
+  })
+  try {
+    const model = initialize(
+      sdk,
+      files.map((file) => readFileSync('public/jsbsim/' + file, 'utf8')),
+      'germany',
+      false,
+      { start, heights },
+    )
+    const s = model.read()
+    expect(s.gear).toBe(false)
+    expect(s.y - elevation(heights, s.x, s.z)).toBeCloseTo(start.heightAGL, 0)
+    const input = { ...neutral(), throttle: spawns.germany[3] }
+    const farms = turbineSites(readFileSync('public/germany/cover.bin'), heights).filter(
+      (site) => Math.hypot(site.x - start.x, site.z - start.z) < 8000,
+    )
+    let rotor = Infinity,
+      clearance = Infinity,
+      tower = Infinity
+    for (let i = 0; i < 18 * 120; i++) {
+      model.step(input)
+      if (i % 12) continue
+      const { x, y, z } = model.read()
+      clearance = Math.min(clearance, y - elevation(heights, x, z))
+      for (const site of farms) rotor = Math.min(rotor, Math.hypot(site.x - x, site.z - z))
+      tower = Math.min(tower, Math.hypot(sites.Berlin.x - x, sites.Berlin.z - z))
+    }
+    expect(model.read().crashed).toBe(false)
+    expect(clearance).toBeGreaterThan(80)
+    if (name === berlinPass) {
+      expect(tower).toBeGreaterThan(245)
+      expect(tower).toBeLessThan(330)
+    } else {
+      expect(rotor).toBeGreaterThan(220)
+      expect(rotor).toBeLessThan(1000)
+    }
   } finally {
     sdk.destroy()
   }

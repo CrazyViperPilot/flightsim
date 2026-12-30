@@ -1,3 +1,4 @@
+import { districtDetails, type ParkingSpace } from './districtDetails'
 import { blockGeometry, blockMaterial } from './districtBlocks'
 import { foliage } from './foliage'
 import { cityReflection, skylineLayer } from './reflection'
@@ -292,13 +293,15 @@ function neighbourhood(
   const { angle, x: seed } = sites[city],
     cos = Math.cos(angle),
     sin = Math.sin(angle)
+  const yards: number[] = []
+  const parking: ParkingSpace[] = []
   let count = 0
   for (let i = -20; i <= 20; i++)
     for (let j = -20; j <= 20; j++) {
       const x = (i * cos - j * sin) * 115,
         z = (i * sin + j * cos) * 115
       const radius = Math.hypot(x, z)
-      if (radius > 2330 || hash(i + seed, j) < 0.055 + Math.max(0, radius - 1550) / 1200) continue
+      if (radius > 2330 || hash(i + seed, j) < Math.max(0, radius - 1550) / 1200) continue
       if (
         !free(x, z) ||
         !free(x - 53, z - 53) ||
@@ -315,17 +318,59 @@ function neighbourhood(
       g.save()
       g.translate(x, z)
       g.rotate(angle)
-      g.fillStyle = hash(i + seed, j + 200) > 0.54 ? '#6e784d' : '#aa9f90'
+      // Keep some blocks open as pocket parks in the inner city.
+      if (radius < 1550 && hash(i + seed, j) < 0.055) {
+        g.fillStyle = '#5e7947'
+        g.fillRect(-50, -50, 100, 100)
+        g.fillStyle = '#ac9e83'
+        for (const turn of [-1, 1]) {
+          g.rotate((turn * Math.PI) / 4)
+          g.fillRect(-66, -2.5, 132, 5)
+          g.rotate((-turn * Math.PI) / 4)
+        }
+        for (const u of [-28, 0, 28])
+          for (const v of [-28, 0, 28]) {
+            yards.push(x + u * cos - v * sin, z + u * sin + v * cos)
+          }
+        g.restore()
+        continue
+      }
+      const rows = hash(i + seed, j + 310) < 0.24
+      const green = rows || hash(i + seed, j + 200) > 0.39
+      g.fillStyle = green ? '#677945' : '#a69c88'
       g.fillRect(-51, -51, 102, 102)
+      if (green) {
+        g.fillStyle = '#b4a890'
+        g.fillRect(-2, -30, 4, 60)
+        g.fillRect(-30, -2, 60, 4)
+        yards.push(x, z)
+      }
+      // Park along the southern kerb, opposite the avenue trees. Leave
+      // driveways, crossings and the water mask clear.
+      if (radius < 1710 && hash(i + seed, j + 4) > 0.32) {
+        g.fillStyle = '#575859'
+        g.fillRect(-39, 48, 78, 5)
+        for (let bay = -5; bay <= 5; bay++) {
+          if (!bay || hash(i + seed + bay * 23, j) < 0.46) continue
+          const u = bay * 6.4,
+            v = 51.6
+          const px = x + u * cos - v * sin,
+            pz = z + u * sin + v * cos
+          if (!free(px, pz)) continue
+          parking.push({ x: px, y: ground(px, pz) + 0.35, z: pz, angle })
+        }
+      }
       for (let side = 0; side < 4; side++) {
         const n = hash(seed + i * 4 + side, j + 40)
-        if (n < 0.12) continue
+        if (rows ? side % 2 !== 0 : n < 0.12) continue
         const w = (side % 2 === 0 ? 94 : 49) * (0.64 + 0.36 * n),
-          d = 15 + n * 10,
+          d = 15 + n * (side % 2 ? 8 : 6),
           h = 8 + hash(i + side * 91, j) * 16 + Math.max(0, 1 - radius / 1400) * 7
-        const a = angle + (side * Math.PI) / 2,
-          bx = x + 35 * Math.sin(a),
-          bz = z - 35 * Math.cos(a)
+        const turn = (side * Math.PI) / 2 + (rows && hash(i, j + 789) > 0.5 ? Math.PI / 2 : 0)
+        const a = angle + turn,
+          setback = rows ? 24 : 35,
+          bx = x + setback * Math.sin(a),
+          bz = z - setback * Math.cos(a)
         pose.position.set(bx, ground(bx, bz) + h / 2 - 5, bz)
         pose.scale.set(w, h + 10, d)
         pose.rotation.y = -a
@@ -336,10 +381,24 @@ function neighbourhood(
           color.setHex(roofs[Math.floor(hash(i + 3 * side, j + seed) * roofs.length)]),
         )
         g.save()
-        g.rotate((side * Math.PI) / 2)
-        g.translate(0.8 * h * Math.cos(a - 0.68), -0.8 * h * Math.sin(a - 0.68))
+        g.rotate(turn)
+        g.translate(0, -setback)
+        // Sweep one connected shadow to the south-east, including the
+        // contact area. The old offset rectangle left a bright gap.
+        const dx = 1.18 * h * Math.cos(a - 0.695),
+          dz = -1.18 * h * Math.sin(a - 0.695)
+        const u = (Math.sign(dx) * w) / 2,
+          v = (Math.sign(dz) * d) / 2
+        g.beginPath()
+        g.moveTo(-u, -v)
+        g.lineTo(u, -v)
+        g.lineTo(u + dx, -v + dz)
+        g.lineTo(u + dx, v + dz)
+        g.lineTo(-u + dx, v + dz)
+        g.lineTo(-u, v)
+        g.closePath()
         g.fillStyle = '#18202a99'
-        g.fillRect(-w / 2, -35 - d / 2, w, d)
+        g.fill()
         g.restore()
       }
       g.restore()
@@ -360,7 +419,9 @@ function neighbourhood(
     trees.setMatrixAt(planted, pose.matrix)
     trees.setColorAt(planted++, color.setHex(0x356342).lerp(new T.Color(0x919747), hash(z, x)))
     g.fillStyle = '#18261c6b'
-    g.fillRect(x + 2, z + 2, h, h)
+    g.beginPath()
+    g.ellipse(x + h * 0.55, z + h * 0.46, h * 0.64, h * 0.4, 0.695, 0, Math.PI * 2)
+    g.fill()
   }
   for (let i = 0; i < 12000; i++) {
     const x = (hash(i, seed) - 0.5) * 3000,
@@ -370,6 +431,16 @@ function neighbourhood(
       Math.hypot(x, z) > 80
     )
       plant(x, z)
+  }
+  for (let i = 0; i < yards.length; i += 2) {
+    const x = yards[i],
+      z = yards[i + 1]
+    if (x * x + z * z > 1550 ** 2) continue
+    for (const dir of [-1, 1]) {
+      const u = dir * (7 + hash(x, z) * 3),
+        v = (hash(z, x + dir) > 0.5 ? 1 : -1) * 8
+      plant(x + u * cos - v * sin, z + u * sin + v * cos)
+    }
   }
   for (let i = -12; i <= 12; i++)
     for (let j = -12; j <= 12; j++) {
@@ -421,7 +492,7 @@ function neighbourhood(
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 4
-  return { blocks, texture, trees, waterBounds }
+  return { blocks, texture, trees, waterBounds, parking }
 }
 
 function build(
@@ -438,7 +509,13 @@ function build(
   const { mesh: feature, footprints } = landmark(city)
   illuminateLandmark(feature.material, level, time)
   feature.position.y = ground(0, 0)
-  const { blocks, texture, trees, waterBounds } = neighbourhood(city, ground, footprints, level, time)
+  const { blocks, texture, trees, waterBounds, parking } = neighbourhood(
+    city,
+    ground,
+    footprints,
+    level,
+    time,
+  )
   group.add(feature, blocks, trees)
   const skylineStrength = { value: 0 }
   // Same grid origin, diagonal and heights as the main terrain. Offset in
@@ -496,6 +573,8 @@ function build(
   group.add(new T.Mesh(geo, mat))
   return {
     group,
+    blocks,
+    parking,
     waterBounds,
     skylineStrength,
     silhouettes: [feature, blocks],
@@ -521,7 +600,8 @@ export function cityscape(
   ) {
     return reflection.draw(renderer, scene, view, quality, nearest && active.get(nearest))
   }
-  function update(x: number, z: number) {
+  let details: ReturnType<typeof districtDetails> | undefined
+  function update(x: number, z: number, altitude: number, simple: boolean) {
     nearest = nearbyCity(x, z)
     for (const [city, { group }] of active) {
       if (Math.hypot(sites[city].x - x, sites[city].z - z) < 17500) continue
@@ -550,6 +630,19 @@ export function cityscape(
         else mesh.layers.disable(skylineLayer)
       }
       district.group.position.set(site.x - x - parent.position.x, 0, site.z - z - parent.position.z)
+    }
+    if (details) details.mesh.visible = false
+    const district = nearest && active.get(nearest)
+    if (!simple && nearest && district && altitude < district.elevation + 950) {
+      const dx = x - sites[nearest].x,
+        dz = z - sites[nearest].z
+      if (dx * dx + dz * dz < 3100 ** 2) {
+        details ??= districtDetails()
+        if (!details.mesh.parent) parent.add(details.mesh)
+        details.mesh.position.copy(district.group.position)
+        details.update(district.blocks, dx, altitude, dz, district.parking)
+        details.mesh.visible = details.mesh.count > 0
+      }
     }
     return nearest
   }

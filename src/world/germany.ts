@@ -37,6 +37,25 @@ export function margin({ x, z }: Position) {
 export function coordinates({ x, z }: Position) {
   return (51.2 - z / 111200).toFixed(3) + '° N · ' + (10.5 + x / 70000).toFixed(3) + '° E'
 }
+// Low passes begin within the detailed area. Follow a Berlin street on
+// the western side of the TV tower, or cross the Börde just east of the wind farm.
+const berlin = sites.Berlin
+const course = Math.round((berlin.angle * 180) / Math.PI)
+export const berlinPass = 'Tiefflug · Berlin'
+export const fieldPass = 'Tiefflug · Felder der Börde'
+export const lowFlights = new Map([
+  [
+    berlinPass,
+    {
+      x: berlin.x - 287.5 * Math.cos(berlin.angle) - 1550 * Math.sin(berlin.angle),
+      z: berlin.z - 287.5 * Math.sin(berlin.angle) + 1550 * Math.cos(berlin.angle),
+      heading: course,
+      heightAGL: 150,
+    },
+  ],
+  [fieldPass, { x: 79712, z: -81500, heading: 3, heightAGL: 125 }],
+])
+
 // Scenic targets in projected metres. Approach from the south on heading 000.
 export const motorwayApproach = 'A5 · Bensheim'
 export const trainApproach = 'Fernzug · Bergstraße'

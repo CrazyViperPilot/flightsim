@@ -242,7 +242,7 @@ export async function germanyTerrain() {
     ships.update(x, z, seconds, simple)
     traffic.update(x, z, seconds, level.value > 0, simple)
     vegetation.update(x, z, simple, altitude)
-    const city = cities.update(x, z)
+    const city = cities.update(x, z, altitude, simple)
     let target:
       { x: number; z: number; aim: number; width: number; label: string; view: string } | undefined =
       city ? { ...sites[city], label: city + ' · ' + sites[city].name, view: 'Stadtblick' } : undefined

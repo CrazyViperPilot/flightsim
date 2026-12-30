@@ -117,7 +117,8 @@ export const streetShader = `
   float dist=min(length(vec2(edges.x,bulbs.y)),length(vec2(bulbs.x,edges.y)));
   float asphalt=1.-smoothstep(.009,.051,abs(diffuseColor.r-diffuseColor.g)+abs(diffuseColor.b-diffuseColor.g));
   float visibility=1.-smoothstep(1650.,2370.,length(metres));
-  float pavement=visibility*asphalt*(1.-water);
+  float land=visibility*(1.-water);
+  float pavement=land*asphalt;
   float nearEdge=min(edges.x,edges.y);
   float along=max(edges.x,edges.y);
   float pixel=length(fwidth(street));
@@ -130,6 +131,25 @@ export const streetShader = `
   float road=1.-kerb;
   diffuseColor.rgb*=1.+pavement*(.42*walk-.39*road);
   diffuseColor.rgb+=vec3(.52,.51,.46)*paint*pavement;
+  // Local material grain uses the same fixed map projection as the rivers.
+  // Paint is depth-filtered so crossings merge smoothly on climb-out.
+  vec2 grit=texture2D(natureMap,metres/61.).rg-.5;
+  float mottling=texture2D(natureMap,street/248.).g-.5;
+  float close=1.-smoothstep(.76,3.8,pixel);
+  float green=smoothstep(.002,.032,diffuseColor.g-diffuseColor.r);
+  float verge=1.-smoothstep(.052,.13,abs(nearEdge-4.02));
+  float slabs=max(abs(fract(along*.82)-.5),abs(fract(nearEdge*1.14)-.5));
+  float joint=smoothstep(.437,.497,slabs)*(1.-smoothstep(.15,.55,pixel));
+  float gutter=1.-smoothstep(.08,.38,abs(nearEdge-3.77));
+  float wear=smoothstep(.03,.24,abs(abs(nearEdge-2.)-.87));
+  float crossing=1.-smoothstep(1.38-width,1.48+width,abs(along-7.5));
+  float zebra=.5+.5*cos(nearEdge*6.283)*(1.-smoothstep(.18,.83,pixel));
+  float stopLine=(1.-smoothstep(.11-width,.14+width,abs(along-10.4)))*min(1.,.19/width);
+  float crossroad=(crossing*zebra+stopLine)*road;
+  diffuseColor.rgb*=1.+land*(.86*grit.y+.55*mottling+.46*grit.x)
+                    +land*green*(.53*mottling+.084*cos(street.x*1.12)*close);
+  diffuseColor.rgb*=1.+pavement*close*(.16*road*(wear-.7)-.38*gutter-.36*joint*walk+.23*verge);
+  diffuseColor.rgb+=vec3(.44,.443,.39)*pavement*crossroad*close;
   float cone=.14*exp(-dist*.085)+1.55*exp(-dist*.65);
   float aa=smoothstep(3.,16.,pixel);
   totalEmissiveRadiance+=nightLevel*pavement*vec3(1.,.48,.13)*mix(cone,.105,aa);

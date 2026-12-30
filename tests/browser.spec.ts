@@ -564,3 +564,24 @@ test('Deutschland · Direktlinks zum Wolkendurchflug und zum Höhenflug', async 
   await expect(page.locator('#telemetry')).toContainText(/1[67]\d{3} ft/)
   expect(errors).toEqual([])
 })
+
+test('Deutschland · Tiefflug über Berlin und die Felder der Börde', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  await page.goto('./?mission=germany&start=fields')
+  await expect(page.locator('#pick')).toContainText('Felder der Börde')
+  await page.locator('#pick').click()
+  await expect(page.locator('#approach')).toContainText('125 m über Grund · Kurs 003°')
+  await page.locator('#city').selectOption('Tiefflug · Berlin')
+  await expect(page.locator('#approach')).toContainText('150 m über Grund · Kurs 024°')
+  await page.locator('#confirm').click()
+  await expect(page.locator('#pick')).toContainText('Tiefflug · Berlin')
+  await page.goto('./?mission=germany&start=berlin')
+  await expect(page.locator('#pick')).toContainText('Tiefflug · Berlin')
+  await page.locator('#start').click()
+  await expect(page.locator('#telemetry')).toContainText(/HDG 0?24°/)
+  await expect(page.locator('#telemetry')).toContainText('Gear ↑')
+  expect(errors).toEqual([])
+})

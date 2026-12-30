@@ -23,6 +23,9 @@ import {
 } from 'lucide'
 import {
   aboveClouds,
+  lowFlights,
+  berlinPass,
+  fieldPass,
   cloudApproach,
   approachCity,
   approachLandscape,
@@ -156,10 +159,15 @@ function popup(title: string, html: string, close?: () => void) {
 const close = () => modal.close()
 let departure = approachCity('Berlin')
 let city = 'Berlin'
-const startView = params.get('start')
-if (spawn === 'germany' && (startView === 'clouds' || startView === 'above')) {
-  city = startView === 'clouds' ? cloudApproach : aboveClouds
-  departure = approachLandscape(city)
+const directStart = new Map([
+  ['clouds', cloudApproach],
+  ['above', aboveClouds],
+  ['berlin', berlinPass],
+  ['fields', fieldPass],
+]).get(params.get('start') ?? '')
+if (spawn === 'germany' && directStart) {
+  city = directStart
+  departure = lowFlights.get(city) ?? approachLandscape(city)
   el('pick').textContent = 'Startort · ' + city
 }
 el('pick').onclick = () => {
@@ -196,7 +204,10 @@ el('pick').onclick = () => {
   const alpine = document.createElement('optgroup')
   alpine.label = 'Berge, Wasserfälle und Stauseen'
   for (const name of mountainNames) alpine.append(new Option(name, name))
-  select.append(featured, heritage, alpine, maritime, nature, fields, other)
+  const low = document.createElement('optgroup')
+  low.label = 'Tiefflüge'
+  for (const name of lowFlights.keys()) low.append(new Option(name, name))
+  select.append(featured, low, heritage, alpine, maritime, nature, fields, other)
   const apron = el('apron') as HTMLInputElement
   let point = departure
   apron.onchange = () => {
@@ -224,6 +235,14 @@ el('pick').onclick = () => {
                   : name
                     ? '9 km Anflug von Süden.'
                     : 'Freier Startpunkt.'
+    const pass = lowFlights.get(name)
+    if (pass)
+      el('approach').textContent =
+        pass.heightAGL +
+        ' m über Grund · Kurs ' +
+        String(pass.heading).padStart(3, '0') +
+        '° · ' +
+        (name === berlinPass ? 'Fernsehturm rechts.' : 'Über Äcker und Feldhecken.')
     select.value = name
     Object.assign(el('pin').style, mapPercent(p))
     el('confirm').removeAttribute('disabled')
@@ -252,7 +271,9 @@ el('pick').onclick = () => {
   select.onchange = () => {
     const field = airportCodes.find((key) => key === select.value)
     const name = select.value
-    if (field) place(depart(field, apron.checked), name)
+    const pass = lowFlights.get(name)
+    if (pass) place(pass, name)
+    else if (field) place(depart(field, apron.checked), name)
     else if (name in scenery) place(approachScenic(name as Scenic), name)
     else if (name in castles) place(approachCastle(name as Castle), name)
     else if (name in landscapes) place(approachLandscape(name), name)
