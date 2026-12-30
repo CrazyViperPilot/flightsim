@@ -1,10 +1,11 @@
+import { gardens, streetLamp } from './gardens'
 import { lightDirection } from './lighting'
 import * as T from 'three'
 import type { PlantHedge } from './fieldPlots'
 import { canopyRange, foliage, understory } from './foliage'
 import { halfWidth, halfDepth, elevation } from './germany'
 import { cityNames, sites } from './citySites'
-import { house, villageMaterial, warehouse, storage } from './settlements'
+import { house, villageMaterial, warehouse, storage, streetLights } from './settlements'
 import { hash, noise } from './height'
 
 // A byte covers four adjacent 250 m cells, from west to east. The local
@@ -47,7 +48,8 @@ export function regionalCover(
   const tanks = new T.InstancedMesh(storage(), material, 36 * 36 * 4)
   const saplings = understory(leafCrown.material, false)
   const firs = understory(firCrown.material, true)
-  const meshes = [broadleaf, pine, buildings, churches, halls, tanks, saplings, firs]
+  const lamps = streetLights(level)
+  const meshes = [broadleaf, pine, buildings, churches, halls, tanks, lamps, saplings, firs]
   root.add(...meshes)
   const pose = new T.Object3D(),
     color = new T.Color()
@@ -65,6 +67,7 @@ export function regionalCover(
   // fixed circles. Keep contact shadows at night and bound the evening reach.
   let previousLight = -1
   const projection = new T.Vector2()
+  const yards = gardens(projection)
   function shadow(x: number, z: number, r: number, height = 0) {
     const u = (x - centre.x) / step + dim / 2 - 0.5
     const v = (z - centre.y) / step + dim / 2 - 0.5
@@ -136,6 +139,7 @@ export function regionalCover(
     cz = south
     const near = cityNames.filter((k) => Math.hypot(sites[k].x - cx, sites[k].z - cz) < 8000)
     centre.set(cx, cz)
+    yards.reset(!simple && band < 3500)
     shade.fill(0)
     extraShadows?.(shadow)
     for (const mesh of meshes) mesh.count = 0
@@ -176,6 +180,25 @@ export function regionalCover(
             mesh.setColorAt(mesh.count++, color.setRGB(0.62 + 0.38 * tint, 0.71 + 0.29 * tint, 0.85))
             shadow(px, pz, 42, 16)
           }
+          // The lamp offset can cross a land-class boundary. Check the
+          // final coordinates as well as the residential cell.
+          if (!simple && dist < 1900 && band < 3500) {
+            for (let n = 0; n < 10; n++) {
+              const lamp = streetLamp(
+                Math.floor(wx / 250) * 5 + (n % 5),
+                Math.floor(wz / 250) * 2 + Math.floor(n / 5),
+              )
+              if (sample(lamp.x, lamp.z) !== 4 || lamps.count >= lamps.instanceMatrix.count) continue
+              const height = elevation(heights, lamp.x, lamp.z)
+              if (Math.abs(height - band) > 1400) continue
+              pose.position.set(lamp.x - cx, height, lamp.z - cz)
+              pose.scale.setScalar(1)
+              pose.rotation.y = lamp.side < 0 ? Math.PI : 0
+              pose.updateMatrix()
+              lamps.setMatrixAt(lamps.count, pose.matrix)
+              lamps.setColorAt(lamps.count++, color.setHex(0xffffff))
+            }
+          }
           // Four rows flanking two village streets, in the same 250 m
           // cells as the gardens in the terrain shader. Keep alternate
           // sites at a distance, always retaining the local steeple.
@@ -197,13 +220,14 @@ export function regionalCover(
             if (base <= 0) continue
             if (!steeple && hash(wx + 57, wz + k) < 0.16) {
               if (dist < 2200) {
-                color.setRGB(0.055, 0.185 + 0.1 * a, 0.048)
+                color.setRGB(0.048 + 0.049 * b, 0.13 + 0.067 * a, 0.036 + 0.01 * b)
                 for (const offset of [-9, 0, 9]) {
                   const tx = px + offset,
                     tz = pz + (offset === 0 ? 8 : -6)
                   if (sample(tx, tz) !== 4) continue
                   plant(broadleaf, tx, tz, elevation(heights, tx, tz), 12 + 6 * a, 9, 9, b * 5)
                   shadow(tx, tz, 10, 12 + 6 * a)
+                  yards.tree(tx - cx, tz - cz, 8, 12 + 6 * a)
                 }
               }
               continue
@@ -211,30 +235,57 @@ export function regionalCover(
             const mesh = steeple ? churches : buildings
             if (mesh.count >= mesh.instanceMatrix.count) continue
             pose.position.set(px - cx, base, pz - cz)
-            pose.rotation.y =
-              angle -
-              0.167 * Math.cos(px * 0.0054) +
-              (b > 0.78 ? Math.PI / 2 : 0) +
-              (k % 2 ? Math.PI : 0)
+            // Alternate north- and south-facing rows. Local +Z points
+            // out of the doorway, towards the closest curved street.
+            const south = Math.floor(k / 5) % 2 === 1
+            pose.rotation.y = angle - 0.167 * Math.cos(px * 0.0054) + (south ? 0 : Math.PI)
             if (steeple) pose.scale.setScalar(1)
             else pose.scale.set(0.84 + 0.68 * b, 0.73 + 0.56 * a, 0.85 + 0.4 * b)
             pose.updateMatrix()
             mesh.setMatrixAt(mesh.count, pose.matrix)
             color.setHex(roofs[Math.floor(a * roofs.length)])
             mesh.setColorAt(mesh.count++, color)
+            const lane = Math.round(gz / 125) * 125
+            const entry = gx + 29 * Math.sin(lane * 0.0061)
+            yards.house(pose, steeple, entry - cx, lane + 31 * Math.sin(entry * 0.0054) - cz)
             shadow(px, pz, steeple ? 20 : 13, steeple ? 12 : 8)
             if (steeple) shadow(px, pz, 7, 39)
-            const tx = px + (a > 0.6 ? 17 : -17),
-              tz = pz + (k % 2 ? 16 : -16)
-            if (
-              dist < 2200 &&
-              a > 0.32 &&
-              sample(tx, tz) === 4 &&
-              broadleaf.count < broadleaf.instanceMatrix.count
-            ) {
-              color.setRGB(0.08, 0.15 + b * 0.11, 0.033)
-              plant(broadleaf, tx, tz, elevation(heights, tx, tz), 10 + 5 * a, 6, 6, b * 5)
-              shadow(tx, tz, 8, 10 + 5 * a)
+            // Keep the gate open beside the driveway. Resolve offsets
+            // in the street grid before applying both bends and land masks.
+            if (!simple && !steeple && dist < 2150 && Math.abs(base - band) < 1600 && b > 0.21) {
+              const strip = lane + (south ? -1 : 1) * (7.8 + 1.6 * a)
+              const tone = hash(wx - k, wz + 859)
+              for (let n = -4; n <= 4; n++) {
+                if (Math.abs(n) < 2 || (n < 0 && tone < 0.32)) continue
+                const bx = gx + n * 3.74
+                if (Math.abs(bx - Math.round(bx / 250) * 250) < 8) continue
+                const tx = bx + 29 * Math.sin(strip * 0.0061)
+                const tz = strip + 31 * Math.sin(tx * 0.0054)
+                if (sample(tx, tz) !== 4) continue
+                const h = 1.5 + tone + hash(wx + k, wz + n) * 0.5
+                color.setRGB(0.037 + 0.041 * a, 0.103 + 0.055 * tone, 0.018 + 0.022 * b)
+                yards.tree(tx - cx, tz - cz, 2, h)
+                plant(
+                  saplings,
+                  tx,
+                  tz,
+                  elevation(heights, tx, tz),
+                  h,
+                  3.15,
+                  1.78,
+                  -0.167 * Math.cos(tx * 0.0054),
+                )
+              }
+            }
+            if (dist < 2200 && a > 0.23) {
+              const treeSide = hash(wx - k, wz + 48) > 0.5 ? 1 : -1
+              const tx = gx + treeSide * (14 + 3 * b) + 29 * Math.sin(gz * 0.0061)
+              const tz = gz + (south ? -1 : 1) * (11 + 7 * a) + 31 * Math.sin(tx * 0.0054)
+              if (sample(tx, tz) !== 4 || broadleaf.count >= broadleaf.instanceMatrix.count) continue
+              color.setRGB(0.07, 0.125 + b * 0.095, 0.033)
+              plant(broadleaf, tx, tz, elevation(heights, tx, tz), 8 + 7 * a, 5 + b, 5 + b, b * 5)
+              yards.tree(tx - cx, tz - cz, 5 + b, 8 + 7 * a)
+              shadow(tx, tz, 8, 8 + 7 * a)
             }
           }
         }
@@ -316,5 +367,5 @@ export function regionalCover(
       mesh.computeBoundingSphere()
     }
   }
-  return { shadows, centre, update }
+  return { shadows, centre, update, gardens: yards }
 }

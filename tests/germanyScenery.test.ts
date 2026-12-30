@@ -108,12 +108,22 @@ it('keeps the settlement layout fixed and reduces houses for performance mode', 
   const [x, z] = landscapes['Burg auf Fehmarn']
   const [trees, , homes] = root.children[0].children as T.InstancedMesh[]
   towns.update(x, z, false)
+  const lamps = root.getObjectByName('Village street lights') as T.InstancedMesh
+  const posts = lamps.count
+  expect(posts).toBeGreaterThan(0)
+  expect(towns.gardens.active.value).toBe(1)
   const n = homes.count
   const first = homes.instanceMatrix.array.slice(0, 64)
   expect(n).toBeGreaterThan(100)
   expect(trees.count).toBeGreaterThan(20)
   towns.update(x, z, true)
   expect(homes.count).toBeLessThan(n)
+  expect(lamps.count).toBe(0)
+  expect(towns.gardens.active.value).toBe(0)
   towns.update(x, z, false)
   expect(homes.instanceMatrix.array.slice(0, 64)).toEqual(first)
+  expect(lamps.count).toBe(posts)
+  towns.update(x, z, false, 4000)
+  expect(lamps.count).toBe(0)
+  expect(towns.gardens.active.value).toBe(0)
 })

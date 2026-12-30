@@ -1,3 +1,5 @@
+import localHaze from './localHaze.glsl?raw'
+import houseShader from './houses.glsl?raw'
 import * as T from 'three'
 import { model } from './model'
 import { windowShader, type NightLevel } from './cityLighting'
@@ -12,10 +14,28 @@ export function house(church = false) {
     h = church ? 12 : 7,
     d = church ? 14 : 12
   box(0, (h - 3) / 2, 0, w, h + 3, d, church ? stone : plaster)
-  const roof = new T.CylinderGeometry(1, 1, w + 1.2, 3).rotateY(-Math.PI / 2).rotateZ(-Math.PI / 2)
-  // Rotate the triangular section so its highest point is above the ridge.
-  roof.scale(1, 3.8, (d + 1.6) / Math.sqrt(3)).translate(0, h + 1.9, 0)
-  part(roof, church ? 0x494e54 : 0xa04732)
+  // Hard roof normals keep both slopes distinct, unlike a smooth cylinder.
+  // The gable is plaster, with the slates projecting over it on both ends.
+  const eave = d / 2 + 0.68,
+    ridge = h + 4.9
+  for (const sign of [-1, 1]) {
+    const pitch = Math.atan2(ridge - h, eave)
+    const plane = new T.PlaneGeometry(w + 1.3, Math.hypot(eave, ridge - h))
+    plane.rotateX(sign * pitch - Math.PI / 2).translate(0, (h + ridge) / 2, (sign * eave) / 2)
+    part(plane, church ? 0x494e54 : 0xa04732)
+    const end = new T.BufferGeometry()
+    end.setAttribute(
+      'position',
+      new T.Float32BufferAttribute(
+        [(sign * w) / 2, h, sign * eave, (sign * w) / 2, h, -sign * eave, (sign * w) / 2, ridge, 0],
+        3,
+      ),
+    )
+    end.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2))
+    end.setIndex([0, 1, 2])
+    end.computeVertexNormals()
+    part(end, church ? stone : plaster)
+  }
   if (church) {
     box(-11, 12, 0, 9, 30, 9, plaster)
     box(-11, 24, 0, 9.3, 2, 9.3, 0x443832)
@@ -56,7 +76,7 @@ export function villageMaterial(level: NightLevel, centre: T.Vector2, time = { v
     shader.uniforms.nightLevel = level
     shader.uniforms.cityTime = time
     shader.uniforms.villageCentre = { value: centre }
-    const varying = 'varying vec3 facade; varying float wall; varying float seed;\n'
+    const varying = 'varying vec3 facade,localFace; flat varying float wall,roof,seed,southFacing;\n'
     shader.vertexShader =
       'uniform vec2 villageCentre;\n' +
       varying +
@@ -65,35 +85,44 @@ export function villageMaterial(level: NightLevel, centre: T.Vector2, time = { v
         `
       #include <begin_vertex>
       facade=position;
+      localFace=normal;
+      roof=normal.y>.6 && normal.y<.96 && color.g<.09 && color.r>.3 ? 1.:0.;
+      southFacing=(mat3(instanceMatrix)*normal).z;
       wall=abs(normal.y)<.05 && color.g>.4 ? 1. : 0.;
       seed=dot(mod(floor(instanceMatrix[3].xz+villageCentre),vec2(2179.,1871.)),vec2(1.,2.));
       // Preserve light plaster while varying the tiles with the house tint.
-      vColor.rgb=color.r>.3 && color.g<.08 ? instanceColor.rgb : color;
+      vColor.rgb=roof>.5 ? instanceColor.rgb : color;
     `,
       )
     shader.fragmentShader =
       varying +
       windowShader +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-      #include <color_fragment>
-      vec2 grid=vec2((facade.x+facade.z)/3.8,facade.y/3.5);
-      float detail=1.-smoothstep(.32,1.,length(fwidth(grid)));
-      if(wall>.5 && facade.y>.6){
-        vec2 cell=abs(fract(grid)-.5);
-        float pane=1.-smoothstep(.18,.26,max(cell.x,cell.y));
-        float trim=1.-smoothstep(.27,.31,max(cell.x,cell.y));
-        float bar=1.-smoothstep(.01,.033,min(cell.x,cell.y));
-        vec3 plaster=mix(vec3(.53,.241,.124),vec3(.92,.836,.68),smoothstep(.0,.68,fract(seed*.723)));
-        vec3 frame=mix(plaster,vec3(.83,.78,.62),trim*detail);
-        vec3 glass=mix(vec3(.032,.068,.096),vec3(.2,.2,.17),bar*detail);
-        diffuseColor.rgb=mix(frame,glass,mix(.17,pane,detail));
-        diffuseColor.rgb*=.73+.27*smoothstep(.6,3.,facade.y);
-        totalEmissiveRadiance+=litWindows(grid,pane,detail,seed);
-      }
-    `,
-      )
+      shader.fragmentShader
+        .replace('#include <fog_fragment>', localHaze)
+        .replace('#include <color_fragment>', houseShader)
   }
   return mat
+}
+
+// A galvanized pole, short boom and diffuser in local metres. The warm
+// underside shares the lamp mesh with the unlit post, using vertex colour.
+export function streetLights(level: NightLevel) {
+  const { box, finish } = model()
+  box(0, 3.35, 0, 0.146, 7.1, 0.146, 0x495157)
+  box(0, 6.82, -0.66, 0.14, 0.136, 1.42, 0x59636a)
+  box(0, 6.77, -1.48, 0.5, 0.28, 0.84, 0xffddb5)
+  const material = new T.MeshLambertMaterial({ vertexColors: true })
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.streetLevel = level
+    shader.fragmentShader =
+      'uniform float streetLevel;\n' +
+      shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+      totalEmissiveRadiance+=vec3(3.1,1.68,.56)*step(.75,vColor.r)*streetLevel*streetLevel;`,
+      )
+  }
+  const lights = new T.InstancedMesh(finish(), material, 2048)
+  lights.name = 'Village street lights'
+  return lights
 }

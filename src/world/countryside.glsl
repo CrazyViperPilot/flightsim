@@ -95,20 +95,38 @@ vec4 fringe=texture2D(rasterMap,patchUV+(detail.rg+.4*macro.rg)*.074/rasterWidth
 float thicket=max(fringe.r-fringe.g,0.)*smoothstep(.02,.19,detail.r+.55*macro.g);
 forest=max(forest,thicket);
 surface = mix(surface,leaves,smoothstep(.08,.52,forest+detail.r*.18));
-// Smaller streets between the garden rows. The cell edges match regionalCover.
-vec2 plan=(km-vec2(400.,512.))*vec2(1000.,-1000.);
+// The inverse of the position warp in regionalCover. A 50 x 62.5 m lot
+// has one frontage and one rear hedge, with no hedge across its driveway.
+vec2 mapM=(km-vec2(400.,512.))*vec2(1000.,-1000.);
+vec2 plan=mapM;
 plan.y-=31.*sin(plan.x*.0054);
 plan.x-=29.*sin(plan.y*.0061);
-vec2 plot=abs(fract(plan/vec2(250.,125.)+.5)-.5)*vec2(250.,125.);
-float lane=1.-smoothstep(3.,6.,min(plot.x,plot.y));
-vec3 gardens=mix(grass*.81,vec3(.31,.245,.19),smoothstep(-.23,.22,macro.r+grain.g*.35));
+vec2 street=abs(fract(plan/vec2(250.,125.)+.5)-.5)*vec2(250.,125.);
+float kerb=min(street.x,street.y);
+float lane=1.-smoothstep(3.35,4.1,kerb);
 vec2 garden=abs(fract(plan/vec2(50.,125.)+vec2(.5,0.))-.5)*vec2(50.,125.);
-float hedge=1.-smoothstep(.7,1.9,min(garden.x,garden.y));
-float path=(1.-smoothstep(1.,2.,abs(garden.x-10.)))*(1.-smoothstep(15.,38.,plot.y));
-gardens*=1.+grain.r*.34+detail.g*.6;
-gardens=mix(gardens,vec3(.041,.096,.027),hedge*.79*smoothstep(-.23,.08,macro.g+detail.r*.16));
-gardens=mix(gardens,vec3(.36,.3,.22),path);
-vec3 village=mix(gardens,vec3(.169,.166,.151),lane);
+float hedge=1.-smoothstep(.72,1.52,min(garden.x,garden.y)+.64*fleck.g);
+vec2 lotId=floor(plan/vec2(50.,62.5));
+float yardSeed=textureLod(detailMap,(lotId+.5)/512.,0.).b;
+float mow=cos(plan.x*2.85+yardSeed*8.)*(1.-smoothstep(.35,1.8,pixel));
+vec3 lawn=mix(vec3(.065,.141,.032),vec3(.236,.265,.091),yardSeed);
+lawn*=1.+grain.r*.28+detail.g*.58+fleck.g*.63+soil.g*.76+.073*mow;
+float beds=(1.-smoothstep(5.,6.,garden.y))*smoothstep(6.,7.,garden.x)*step(.64,yardSeed);
+vec3 rows=mix(vec3(.11,.062,.032),lawn*.71,smoothstep(-.4,.4,mow*5.));
+vec3 gardens=mix(lawn,rows,beds*closeField);
+gardens=mix(gardens,vec3(.028,.069,.018),hedge*.89*smoothstep(.15,.55,yardSeed));
+float nearYard=gardenActive*(1.-smoothstep(530.,900.,length(worldDelta)));
+vec2 stamps=vec2(0.);
+if(nearYard>0. && town>.01){
+  stamps=textureLod(gardenMap,(mapM-treeCentre)/gardenSpan+.5,0.).rg*nearYard;
+}
+gardens=mix(gardens,vec3(.325,.288,.237)*(1.+soil.g),stamps.g);
+float pavement=(1.-smoothstep(5.58,5.97,kerb))*smoothstep(3.4,3.8,kerb);
+float joints=cos((street.x<street.y?plan.y:plan.x)*5.24)*(1.-smoothstep(.15,.55,pixel));
+gardens=mix(gardens,vec3(.24,.236,.214)*(1.+soil.g*.82+.105*joints),pavement);
+float gutter=smoothstep(2.84,3.38,kerb);
+vec3 tar=vec3(.086,.092,.099)*(1.+.45*soil.g+.24*fleck.g-.37*gutter);
+vec3 village=mix(gardens,tar,lane);
 surface=mix(surface,mix(village,vec3(.29,.25,.19)*(1.+grain.g),smoothstep(2450.,4400.,length(worldDelta.xz))),smoothstep(.06,.84,town));
 // BKG industrial land. Keep the loading yards free of residential gardens.
 float industry = 1.-smoothstep(.02,.13,length(patchData.rgb-vec3(125.,106.,0.)/255.));
@@ -122,6 +140,7 @@ surface = mix(surface,shore,bank*smoothstep(-.12,.1,macro.r+.5*grain.a));
 surface = mix(surface,vec3(.184,.18,.168),smoothstep(.04,.77,road));
 vec2 treeUV = ((vMapUv-.5)*vec2(800000.,-1024000.)-treeCentre)/8000.+.5;
 float canopyShade = texture2D(shadowTile,treeUV).r;
+canopyShade=max(canopyShade,stamps.r*smoothstep(.09,.64,town)*(1.-industry));
 
 // Retain structure beyond the detailed vector map instead of fading to
 // a single colour per 250 m cell. Exclude the blue waterways and settlements.
@@ -187,6 +206,14 @@ vec2 spot=abs(fract(lots)-.5);
 float glow=exp(-length(spot)*9.);
 float blur=smoothstep(.15,.82,length(fwidth(lots)));
 float buildings=smoothstep(.63,.98,town)*region*(1.-water);
-totalEmissiveRadiance+=nightLevel*buildings*vec3(1.,.53,.21)*mix(glow*step(.55,occupied),.032,blur);
+// Project local pools of light onto the road and verge, preserving the
+// lower-cost window glow for distant settlements and the headset.
+vec2 lampCell=floor((plan-vec2(10.,0.))/vec2(50.,125.)+.5);
+float side=1.-2.*mod(lampCell.x+lampCell.y,2.);
+vec2 lampDelta=plan-(lampCell*vec2(50.,125.)+vec2(10.,side*3.17));
+float pool=exp(-dot(lampDelta,lampDelta)*.0094)*.43;
+float remoteLight=mix(glow*step(.55,occupied),.032,blur);
+float lightingMix=mix(remoteLight,pool,nearYard*(1.-industry));
+totalEmissiveRadiance+=nightLevel*nightLevel*buildings*vec3(1.,.53,.21)*lightingMix;
 float sheen=1.-abs(dot(normalize(vViewPosition),mat3(viewMatrix)*vec3(0.,1.,0.)));
 diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.64+vec3(.16,.21,.23)*pow(sheen,3.),wetness*road*region);

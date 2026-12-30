@@ -30,6 +30,8 @@ Das Flugmodell kombiniert die bisherige F-16A-Aerodynamik aus JSBSim mit einer A
 
 [Aus dem Cockpit bei Tag](docs/images/germany-cockpit-day.jpg) · [Abendrot über Ramsau](docs/images/germany-cockpit-sunset.jpg) · [Tiefflug im Schwarzwald](docs/images/germany-black-forest.jpg) · [Tal bei Ramsau](docs/images/germany-alpine-valley.jpg)
 
+[Wohnstraßen auf Fehmarn](docs/images/germany-burg-street.jpg) · [Gärten bei Abendrot](docs/images/germany-burg-sunset.jpg) · [Straßenlaternen bei Nacht](docs/images/germany-burg-night.jpg)
+
 [Fahrspuren und Hecken in der Börde](docs/images/germany-boerde-fields.jpg) · [Baumkronen bei Todtnau](docs/images/germany-forest-canopy.jpg) · [Über den Wolken](docs/images/germany-cloud-height.jpg) · [Abenddunst bei Ramsau](docs/images/germany-dusk-haze.jpg)
 
 [Elbphilharmonie bei Abendrot](docs/images/germany-elbe-sunset.jpg) · [Elbe bei Nacht](docs/images/germany-elbe-night.jpg) · [Berliner Häuser im Tiefflug](docs/images/germany-berlin-facades.jpg)
@@ -38,7 +40,7 @@ Das Flugmodell kombiniert die bisherige F-16A-Aerodynamik aus JSBSim mit einer A
 
 Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutschlandflug](http://localhost:3000/?mission=germany). Wähle unter **Startort** ein Ziel oder klicke direkt in die Karte. Bestätige mit **Startort übernehmen** und wähle **Flug starten**. Standard ist der Anflug auf Berlin.
 
-- Für einen Blick auf die Felder wähle **Freileitung · Börde** und wechsle mit **C** in die Außenansicht. Im Anflug auf den **Todtnauer Wasserfall** siehst du die Wälder im Südschwarzwald. Mit **Ausgewogen** oder **Ultra** kommen in Bodennähe Hecken und eine zweite Schicht aus Laub- und Nadelbäumen hinzu. In WebXR und mit **Performance** entfällt diese Zusatzschicht.
+- Wähle **Freileitung · Börde** und wechsle mit **C** in die Außenansicht. Im Tiefflug siehst du bewachsene Feldränder und die Wendespuren an den Enden der Saatreihen. Im Anflug auf den **Todtnauer Wasserfall** siehst du die Wälder im Südschwarzwald. Mit **Ausgewogen** oder **Ultra** kommen in Bodennähe Hecken und eine zweite Schicht aus Laub- und Nadelbäumen hinzu. In WebXR und mit **Performance** entfällt diese Zusatzschicht.
 - Für längere Schatten von Bäumen, Häusern und Bergen wähle **Ramsau bei Berchtesgaden** und **Einstellungen → Atmosphäre → Abendrot**. Die Landschaftsbilder oben zeigen die Spielszene zum Teil aus frei gesetzten Kamerapositionen.
 - **Flughäfen** bieten einen Bodenstart an 29 Orten. In München (EDDM) stehst du auf Bahn 08L. Halte **W** für Schub, ziehe ab etwa 150 kt mit **↓** die Nase hoch und fahre nach dem Abheben mit **G** das Fahrwerk ein.
 - Für den **[Start auf dem Vorfeld](docs/images/germany-taxi.jpg)** wählst du einen Flughafen und aktivierst **Auf dem Vorfeld starten**. Tippe **W** an, um die Parkbremse zu lösen. Reduziere mit **S** den Schub, lenke mit **Q/E** und bremse mit **B**. Folge der gelben Linie geradeaus an den Gates vorbei zum parallelen Rollweg. Am Ende des Rollwegs biegst du zur Startbahn ab.
@@ -57,7 +59,7 @@ Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutsch
 - Bei **[Freileitung · Börde](docs/images/germany-grid.jpg)** fliegst du auf 370 m über Grund. Die Gittermasten mit den durchhängenden Leitungen liegen rechts von deinem Kurs.
 - **[Frachter · Rhein](docs/images/germany-rhine.jpg)** führt dich bei Speyer an einem Containerschiff vorbei. Über dem **[Bodensee](docs/images/germany-ferry.jpg)** bringt dich der Startort **Fähre · Bodensee** auf 320 m über Grund. Fliege bei beiden Starts geradeaus und achte rechts auf die weiße Heckwelle.
 - Bei **[Windpark · Fehmarn](docs/images/germany-wind.jpg)** und **[Nordsee · Borkum Riffgrund](docs/images/germany-offshore.jpg)** startest du 390 m über Grund. Wähle **Abendrot** für die roten Warnlichter an den Gondeln.
-- **[Burg auf Fehmarn](docs/images/germany-burg.jpg)** zeigt die kleinteiligen Wohnviertel mit Satteldächern, Hecken und Gartenbäumen. Im Hintergrund siehst du die Windräder der Insel.
+- **[Burg auf Fehmarn](docs/images/germany-burg.jpg)** zeigt Wohnviertel mit Ziegel- und Putzfassaden, Fensterläden, Dachfenstern und Solarmodulen. Die Lage der Siedlungsflächen folgt den Kartendaten. Die einzelnen Häuser, Grundstücke und Wohnstraßen sind prozedural erzeugt. In **Ausgewogen** und **Ultra** kommen in Bodennähe Gartenhecken, Zufahrten und feinere Schatten hinzu. Wähle **Nacht** für die beleuchteten Gehwege und Straßenlaternen.
 - Bei **[A5 · Bensheim](docs/images/germany-motorway.jpg)** startest du 340 m über Grund. Folge der Autobahn nach Norden. Bei Abendrot und Nacht erkennst du die Fahrtrichtung der Autos an den weißen Scheinwerfern und roten Rücklichtern.
 - Über Flüssen und Seen spiegeln sich bei **Ausgewogen** und **Ultra** auch Wolkenfelder, Uferbewuchs und umliegende Hänge. Die Silhouetten sind aus Höhen- und Landnutzungsdaten angenähert. Für einen flachen Blick über das Wasser wähle **Fähre · Bodensee** und **Abendrot**.
 - Für die Spiegelung der Elbphilharmonie wähle **Startort → Hamburg** und **Einstellungen → Atmosphäre → Abendrot**. Drücke im Anflug **Z** für den Stadtblick. Besonders gut siehst du die Fenster und die Lichter der Promenade, wenn du flach über die Elbe fliegst. Die Nahaufnahmen oben zeigen die Spielszene aus einer frei gesetzten Kamera.

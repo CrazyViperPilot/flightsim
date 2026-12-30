@@ -85,16 +85,12 @@ def farmland(out):
     crops = rng.integers(len(palette), size=(len(seeds)+1)*1024)[parcel]
     rgb = palette[crops]
     row = u % width
-    tracks = (row % 10 < 0.8) | ((row+1.6) % 10 < 0.8)
     shade = (noise(28)*4 + noise(5)*3 + noise(1)*6 + 4*np.sin(row*1.6)
-             + 4*np.sin(row*.6) - 13*tracks + 5*np.sin(v*.05))
+             + 4*np.sin(row*.6) + 5*np.sin(v*.05))
     rgb += shade[:, :, None]
     edge = maximum_filter(district, 3, mode='wrap') != minimum_filter(district, 3, mode='wrap')
-    path = (v % length < 1.3) | (row < 1.05)
-    rgb[path] = [123, 123, 66]
     lane = edge & (noise(120) < -.45)
     rgb[edge] = [65, 92, 42]
-    rgb[lane] = [184, 164, 112]
     hedge = maximum_filter((edge & ~lane).astype('f'), 3, mode='wrap') * (noise(12) > 0)
     rgb *= (1 - .41*gaussian_filter(np.roll(hedge, (2, 1), (0, 1)), 1.5, mode='wrap'))[:, :, None]
     rgb += (noise(1)*14*hedge)[:, :, None]
@@ -105,6 +101,31 @@ def farmland(out):
     tint = rng.integers(128, size=(len(seeds)+1)*1024, dtype='u1')[parcel[2::4, 2::4]]
     edge_cells = hedge.reshape(n//4, 4, n//4, 4).sum(axis=(1, 3)) >= 4
     np.dstack((axis, tint | (edge_cells.astype('u1') << 7))).tofile(out / 'plots.bin')
+    # The last 12 m are cultivated across the main runs, leaving a pair of
+    # curved wheel marks where machines turn. Use a separate random stream
+    # so the planting directions, parcel ids and hedgerow mask stay fixed.
+    field_rng = np.random.default_rng(413)
+    _, _, surface = texture(n, field_rng)
+    ends = np.minimum(v % length, length - v % length)
+    sides = np.minimum(row, width - row)
+    margin = np.minimum(sides, ends)
+    cut = np.clip((6 - ends) / 2, 0, 1)
+    headland = np.cos(ends * 2.85) * 7 - 8
+    # Each full turn joins adjacent 25 m tramlines with a rounded U.
+    arc = np.hypot(row % 10 - 5, np.maximum(0, 7 - ends))
+    wheel = np.exp(-((np.abs(arc - 5) - .45) / .42)**2)
+    boundary = np.clip(2 - margin, 0, 1)
+    texture_mix = surface(9)*5 + surface(2)*3
+    rgb += (cut*(headland + texture_mix) - 26*wheel + 8*boundary)[:, :, None]
+    # Dry grassy banks alternate with pale worn field tracks.
+    worn = surface(83)
+    dirt = np.clip(.46 + worn*.68, 0, 1)
+    verge = np.array([78, 105, 47]) + dirt[:, :, None] * [95, 46, 61]
+    verge += (surface(2)*9 + surface(14)*7)[:, :, None]
+    blend = np.clip((1.24 - margin + surface(3)*.15)*1.25, 0, 1)
+    rgb += (verge-rgb)*blend[:, :, None]
+    rgb[lane] = (np.array([179, 157, 107]) +
+                 (surface(5)*9+surface(1)*7)[lane,None])
     Image.fromarray(rgb.clip(0, 255).astype('u1')).save(out / 'fields.webp', quality=93)
 
 

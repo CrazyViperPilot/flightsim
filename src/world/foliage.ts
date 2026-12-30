@@ -1,6 +1,27 @@
+import localHaze from './localHaze.glsl?raw'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { hash, noise } from './height'
+
+// Nearest spray in a jittered lattice. Model the bulge and the shaded
+// gap between neighbours in the atlas, once at load time. Units are texels.
+function spray(u: number, v: number) {
+  const x = Math.floor(u),
+    y = Math.floor(v)
+  let distance = 2,
+    side = 0
+  for (let j = y - 1; j <= y + 1; j++)
+    for (let i = x - 1; i <= x + 1; i++) {
+      const dx = u - i - 0.12 - 0.76 * hash(i + 501, j)
+      const dy = v - j - 0.12 - 0.76 * hash(i, j + 45)
+      const d = dx * dx + dy * dy
+      if (d < distance) {
+        distance = d
+        side = 0.35 * dy - 0.18 * dx
+      }
+    }
+  return 0.27 - Math.min(0.67, distance * 1.35) + side
+}
 
 // Two views of the same tree in a linear RGBA atlas. The upper half is the
 // crown seen from above. Mipmaps filter the twigs down to a canopy at range.
@@ -15,14 +36,21 @@ function atlas(pine: boolean) {
       const a = noise(i / 21, j / 21) - 0.5
       const b = noise(i / 7, j / 6) - 0.5
       const c = hash(i, j) - 0.5
-      const tuft = a * 0.31 + b * 0.18 + c * 0.12
+      const clump = spray(i / 31 + b * 0.29, j / (pine ? 13 : 26) + a * 0.43)
+      const twig = spray(i / 9 + c * 0.21, j / 7 + b * 0.22)
+      const tuft = a * 0.28 + b * 0.15 + c * 0.164 + clump * 0.19 + twig * 0.17
       const trunk = !plan && Math.abs(x) < 0.04 - 0.029 * y && y < 0.7
       let edge: number, light: number
       if (plan) {
         const theta = Math.atan2(y * 2 - 1, x)
         const radius = Math.hypot(x, y * 2 - 1)
         edge = 0.84 + tuft - radius + (pine ? 0.081 * Math.sin(theta * 15 + radius * 7) : 0)
-        light = 0.86 - radius * 0.36 + tuft
+        light = 0.81 - radius * 0.45 + tuft * 0.4
+        if (pine) {
+          const needles = Math.sin(theta * 23 + radius * 8 + a)
+          light += 0.13 * needles
+          edge += 0.093 * needles
+        }
       } else if (pine) {
         const whorl = 12 * (y + 0.17 * Math.abs(x)) + a * 0.34
         const tips = Math.cos(2 * Math.PI * whorl)
@@ -30,18 +58,25 @@ function atlas(pine: boolean) {
           (y - 0.21) * 2.8 + 0.28 * x * x,
           (1 - y) * (1.06 + tips * 0.2) + tuft * 0.74 - Math.abs(x),
         )
-        light = 0.29 + 0.5 * y + 0.105 * tips
+        light = 0.2 + 0.6 * y + 0.164 * tips
       } else {
-        edge = 0.87 + tuft - Math.hypot(x, (y - 0.593) * 2.25)
-        light = 0.16 + 0.71 * y + 0.12 * x
+        const dy = (y - 0.606) * 2.65
+        edge = 0.86 + tuft - Math.hypot(x, dy)
+        light = 0.16 + 0.64 * y - 0.076 * x
       }
       const p = (j * size + i) * 4
-      const value = 255 * T.MathUtils.clamp(light + 0.48 * a + 0.36 * b + 0.38 * c, 0.12, 1)
+      const value = T.MathUtils.clamp(
+        light + 0.4 * a + 0.24 * b + 0.41 * c + 0.73 * clump + 0.49 * twig,
+        0.068,
+        1,
+      )
+      // Thin the outer sprays, preserving a continuous canopy at lower mips.
+      const airy = clump + twig * 0.68 + 0.44 * c < -0.38 && edge < 0.24
       const bark = trunk && edge < 0
-      pixels[p] = bark ? 103 : value
-      pixels[p + 1] = bark ? 48 : value
-      pixels[p + 2] = bark ? 32 : value
-      pixels[p + 3] = edge > 0 || trunk ? 255 : 0
+      pixels[p] = bark ? 129 : 255 * value * (0.69 + 0.31 * value)
+      pixels[p + 1] = bark ? 58 : 255 * value
+      pixels[p + 2] = bark ? 33 : 255 * value * (1 - 0.28 * value)
+      pixels[p + 3] = (edge > 0 && !airy) || trunk ? 255 : 0
     }
   const map = new T.DataTexture(pixels, size, size * 2)
   map.generateMipmaps = true
@@ -87,15 +122,21 @@ export function foliage(pine: boolean, radius: number, centreY: number) {
       '#include <beginnormal_vertex>',
       `
       #include <beginnormal_vertex>
-      objectNormal=normalize(vec3(position.x,1.3,position.z));
+      objectNormal=normalize(vec3(position.x,.83,position.z));
     `,
     )
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', localHaze).replace(
       '#include <normal_fragment_begin>',
       `
       #include <normal_fragment_begin>
       normal*=faceDirection;
-      diffuseColor.rgb*=1.27;
+      // Warm light transmitted by thin foliage near the sun. At a
+      // distance soften contrast where the canopy meets the hazy terrain.
+      diffuseColor.rgb*=1.38;
+      #if NUM_DIR_LIGHTS > 0
+        float through=max(0.,dot(-normalize(vViewPosition),directionalLights[0].direction));
+        diffuseColor.rgb*=1.+vec3(.69,.41,.13)*pow(through,5.)*smoothstep(.6,2.,directionalLights[0].color.r);
+      #endif
     `,
     )
   }

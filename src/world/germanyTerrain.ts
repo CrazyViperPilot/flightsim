@@ -1,3 +1,4 @@
+import { gardenSpan } from './gardens'
 import aerialShader from './aerial.glsl?raw'
 import { reflectionHeights, terrainLight } from './terrainLight'
 import { fieldPlots } from './fieldPlots'
@@ -120,6 +121,9 @@ export async function germanyTerrain() {
       rasterOrigin: { value: land.origin },
       rasterWidth: { value: extent / 1000 },
       shadowTile: { value: vegetation.shadows },
+      gardenMap: { value: vegetation.gardens.map },
+      gardenActive: vegetation.gardens.active,
+      gardenSpan: { value: gardenSpan },
       treeCentre: { value: vegetation.centre },
       flowTime: time,
       nightLevel: level,
@@ -135,7 +139,7 @@ export async function germanyTerrain() {
       )
     shader.fragmentShader =
       varying +
-      'uniform float detailedWater;uniform sampler2D reliefMap,rockMap,cloudShadow,detailMap, natureMap, cropMap, plotMap, rasterMap, coastMap, shadowTile;\n' +
+      'uniform float detailedWater,gardenSpan,gardenActive;uniform sampler2D gardenMap,reliefMap,rockMap,cloudShadow,detailMap, natureMap, cropMap, plotMap, rasterMap, coastMap, shadowTile;\n' +
       'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth, flowTime, nightLevel,wetness;\n' +
       shader.fragmentShader.replace('#include <fog_fragment>', aerialShader).replace(
         '#include <map_fragment>',
