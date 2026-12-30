@@ -43,3 +43,29 @@ export function terrainLight(geometry: T.PlaneGeometry) {
   }
   light.needsUpdate = true
 }
+
+// Copy the regular centre of the rendered height grid, +Z south. Two bytes
+// encode metres (high, low) so bilinear filtering works on WebGL2 without
+// a floating-point texture extension. The river shader only reads this tile.
+export function reflectionHeights(radius: number) {
+  const size = 2 * radius + 1
+  const pixels = new Uint8Array(size * size * 2)
+  const map = new T.DataTexture(pixels, size, size, T.RGFormat)
+  map.minFilter = map.magFilter = T.LinearFilter
+  function update(geometry: T.PlaneGeometry) {
+    const stride = geometry.parameters.widthSegments + 1
+    const skip = (stride - size) / 2
+    const position = geometry.getAttribute('position')
+    for (let j = 0; j < size; j++) {
+      const row = (skip + j) * stride + skip
+      for (let i = 0; i < size; i++) {
+        const h = Math.round(position.getY(row + i))
+        const k = 2 * (j * size + i)
+        pixels[k] = h >> 8
+        pixels[k + 1] = h & 255
+      }
+    }
+    map.needsUpdate = true
+  }
+  return { map, update }
+}

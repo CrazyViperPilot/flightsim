@@ -1,3 +1,4 @@
+import { canopyWeather } from '../world/rain'
 import { canopy, coaming, enamel, hudGlass, panelFinish } from './finish'
 import type { Point } from '../missions/valley'
 import { grips } from './hotas'
@@ -32,7 +33,8 @@ export function createCockpit(separateAssemblies = false) {
   grain.minFilter = T.LinearMipmapLinearFilter
   grain.needsUpdate = true
   const daylight = { value: 1 }
-  const paint = (color: number) => enamel(color, grain, color === 0x515e67)
+  const sun = { value: new T.Vector3(-0.6, 0.65, -0.5).normalize() }
+  const paint = (color: number) => enamel(color, grain, color === 0x515e67, sun)
   const black = paint(0x0d1318),
     metal = paint(0x515e67),
     charcoal = paint(0x252e34),
@@ -105,7 +107,7 @@ export function createCockpit(separateAssemblies = false) {
   if (separateAssemblies) batch('Seat and pedals')
   coaming(kit)
   const instrument = cluster()
-  const glass = canopy(instrument.tex, grain, daylight)
+  const glass = canopy(instrument.tex, grain, daylight, sun)
   root.add(glass.mesh)
   const controls = instrument.controls
   const updateData = instruments(kit, controls)
@@ -411,6 +413,7 @@ export function createCockpit(separateAssemblies = false) {
   const switches = buttons.filter(
     (b) => !fixedSwitches.has(b) && b instanceof T.Mesh && b.material !== touch,
   )
+  let raining = false
   function update(
     s: FlightState,
     c: ControlInput,
@@ -420,6 +423,7 @@ export function createCockpit(separateAssemblies = false) {
   ) {
     stick.rotation.set(c.pitch * 0.064, 0, -c.roll * 0.064)
     throttle.position.set(-0.329, -0.41, -0.132 - c.throttle * 0.241)
+    canopyWeather(glass.weather.value, raining, s)
     updateStandby(s, force)
     display.draw(s, gate)
     if (force || Math.abs(s.time - prev) > 0.095) {
@@ -443,6 +447,9 @@ export function createCockpit(separateAssemblies = false) {
     controls,
     setNight,
     reset,
-    sun: glass.sun.value,
+    sun: sun.value,
+    setRain(enabled: boolean) {
+      raining = enabled
+    },
   }
 }

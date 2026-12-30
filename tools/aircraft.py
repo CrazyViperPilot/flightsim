@@ -230,17 +230,91 @@ for j in range(len(rows)-1):
 for j in [7,10]:
     for i in range(24):
         rod('Canopy frame',rows[j][i],rows[j][i+1],.031 if j==7 else .015,trim,6)
+# The exterior pilot, restraint and cowl live in the fuselage visibility group.
+# Vertical profiles are (height, half width, half depth, longitudinal centre).
+def upright(name, profile, mat, sides=18):
+    return rings('Canopy '+name,
+                 [[(rx*cos(i*tau/sides),y,z-rz*sin(i*tau/sides)) for i in range(sides)]
+                  for y,rx,rz,z in profile],mat)
+
+olive=material('Flight suit',(.079,.103,.057),0,.87)
+web=material('Harness',(.205,.194,.126),.13,.77)
+visor=material('Visor',(.008,.025,.038),.47,.15)
 egg('Canopy tub',(0,.571,-3.39),(.49,.12,1.65),seal)
-block('Canopy seat',0,.809,-3.35,.446,.66,.23,trim)
-block('Canopy headrest',0,1.012,-3.383,.31,.327,.218,seal)
-egg('Canopy shoulder',(0,.742,-3.65),(.274,.17,.19),trim)
-egg('Canopy helmet',(0,.977,-3.691),(.146,.17,.17),white)
-egg('Canopy visor',(0,.998,-3.765),(.149,.091,.131),seal)
-egg('Canopy mask',(0,.909,-3.814),(.079,.081,.097),trim)
+# Inclined shell, headbox, and guide rails, with clearance to the bubble.
+slab('Canopy seat', [(-.22,.62,-3.57),(.22,.62,-3.57),(.22,1.096,-3.297),(-.22,1.096,-3.297)],
+     (0,-.038,.115),trim)
+upright('headrest',[(.844,.195,.112,-3.434),(.958,.206,.113,-3.387),
+        (1.13,.201,.102,-3.311),(1.166,.164,.087,-3.288)],seal,12)
+block('Canopy parachute pack',0,.812,-3.15,.348,.245,.35,seal)
 for s in [-1,1]:
-    rod('Canopy harness',(s*.181,.884,-3.56),(s*.125,.637,-3.817),.033,light)
-    rod('Canopy hoop',(s*.172,1.13,-3.385),(s*.172,.865,-3.42),.016,amber)
-block('Canopy glare shield',0,.641,-4.58,.574,.182,.479,seal)
+    rod('Canopy rail',(s*.223,.631,-3.53),(s*.223,1.073,-3.275),.025,nose,8)
+    block('Canopy guide',s*.204,1.012,-3.353,.046,.128,.121,trim)
+    rod('Canopy probe',(s*.182,1.07,-3.306),(s*.182,1.16,-3.333),.012,light,8)
+    rod('Canopy port',(s*.182,1.16,-3.33),(s*.182,1.16,-3.381),.013,steel,8)
+    for y in [.98,1.047]:
+        rod('Canopy pin',(s*.218,y,-3.35),(s*.231,y,-3.35),.009,steel,8)
+# Upper torso and collar emerging from the rim. Webbing follows the shoulders.
+upright('suit',[(.575,.21,.17,-3.72),(.731,.235,.166,-3.667),
+        (.799,.214,.124,-3.643),(.846,.159,.107,-3.625)],olive)
+upright('collar',[(.798,.159,.122,-3.642),(.847,.131,.119,-3.627),
+        (.871,.108,.103,-3.631)],seal)
+for s in [-1,1]:
+    rod('Canopy sleeve',(s*.196,.757,-3.636),(s*.278,.589,-3.753),.085,olive,14,.067)
+    egg('Canopy shoulder',(s*.191,.76,-3.639),(.087,.073,.085),olive,12)
+    rod('Canopy vest',(s*.114,.807,-3.688),(s*.075,.621,-3.842),.063,olive,12)
+    strap=[(.134,.821,-3.469),(.158,.847,-3.644),(.144,.799,-3.766),(.085,.634,-3.867)]
+    for a,b in zip(strap,strap[1:]):
+        slab('Canopy webbing',[(s*x+side*.029,y,z) for (x,y,z),side in [(a,-1),(a,1),(b,1),(b,-1)]],
+             (0,.007,-.005),web)
+    block('Canopy buckle',s*.123,.752,-3.805,.071,.047,.021,titanium)
+    block('Canopy buckle slot',s*.123,.752,-3.819,.047,.022,.008,seal)
+    block('Canopy shoulder insignia',s*.273,.746,-3.647,.008,.032,.048,light)
+    block('Canopy insignia bar',s*.278,.744,-3.647,.004,.009,.048,amber)
+# Helmet shell wraps over the ear cups. Visor is a convex, tapered shield
+# rather than a second full sphere. Eye height is close to the camera datum.
+upright('helmet',[(.858,.105,.094,-3.623),(.886,.129,.125,-3.627),
+        (.978,.142,.159,-3.646),(1.037,.134,.15,-3.642),(1.091,.108,.129,-3.63),
+        (1.124,.068,.084,-3.621),(1.137,.025,.042,-3.617)],light,24)
+upright('visor rim',[(.907,.082,.043,-3.741),(.93,.126,.071,-3.74),
+        (.989,.146,.094,-3.707),(1.032,.137,.074,-3.722),(1.057,.112,.065,-3.72)],seal,20)
+upright('visor',[(.909,.075,.045,-3.748),(.937,.123,.068,-3.748),
+        (.986,.142,.099,-3.722),(1.026,.129,.08,-3.733),
+        (1.044,.106,.056,-3.741)],visor,24)
+upright('respirator',[(.836,.046,.044,-3.749),(.856,.076,.064,-3.753),
+        (.907,.083,.061,-3.776),(.943,.047,.048,-3.768),
+        (.958,.021,.025,-3.769)],trim,14)
+for s in [-1,1]:
+    rod('Canopy headset',(s*.103,.934,-3.618),(s*.143,.934,-3.618),.063,seal,16,.059)
+    rod('Canopy ear cup',(s*.139,.939,-3.621),(s*.15,.939,-3.621),.052,nose,16,.04)
+    rod('Canopy pivot',(s*.133,.993,-3.676),(s*.15,.993,-3.676),.021,titanium,10)
+    rod('Canopy strap',(s*.071,.892,-3.787),(s*.139,.949,-3.652),.011,web,8)
+    rod('Canopy clasp',(s*.063,.901,-3.791),(s*.085,.901,-3.791),.019,seal,10)
+    rod('Canopy filter',(s*.083,.901,-3.791),(s*.09,.901,-3.791),.013,steel,10)
+rod('Canopy bayonet',(0,.876,-3.802),(0,.852,-3.856),.034,seal,14,.026)
+# Corrugated oxygen line curves across the vest.
+def hose(t):
+    return (.219*t*t,.855-.224*t,-3.846-.071*sin(t*pi)+.027*t)
+for i in range(24):
+    rod('Canopy hose',hose(i/24),hose((i+1)/24),.023 if i%2 else .025,seal if i%2 else trim,8)
+# Low instrument shroud with an inset projector and the HUD supports.
+loft('Canopy glare shield',[(-4.922,.212,.064,.638),(-4.565,.38,.131,.654),
+     (-4.362,.416,.125,.655),(-4.298,.403,.083,.653)],seal,16)
+rod('Canopy projector',(0,.764,-4.454),(0,.797,-4.454),.086,trim,16)
+rod('Canopy lens',(0,.796,-4.454),(0,.801,-4.454),.071,visor,16)
+combiner=material('Combiner',(.067,.37,.31),.31,.17)
+combiner.node_tree.nodes.get('Principled BSDF').inputs['Alpha'].default_value=.28
+combiner.surface_render_method='BLENDED'
+corners=[(-.138,.781),(.138,.781),(.137,.99),(.112,1.013),(-.112,1.013),(-.137,.99)]
+slab('Canopy combiner',[(x,y,-4.506+(y-.73)*.23) for x,y in corners],(0,0,.005),combiner)
+rod('Canopy glass edge',(-.112,1.013,-4.441),(.112,1.013,-4.441),.0025,nose,6)
+for s in [-1,1]:
+    rod('Canopy HUD arm',(s*.142,.73,-4.506),(s*.137,.99,-4.447),.014,trim,8)
+    rod('Canopy combiner rim',(s*.137,.99,-4.447),(s*.112,1.013,-4.441),.01,nose,8)
+    block('Canopy status housing',s*.236,.766,-4.439,.146,.075,.119,trim)
+    block('Canopy annunciator',s*.236,.77,-4.378,.12,.048,.009,seal)
+for j in range(6):
+    block('Canopy avionics rack',0,.745,-2.962+j*.11,.436,.136,.076,trim if j%2 else seal)
 
 # Wide MCID intake. The forward lip sits below the fuselage with a
 # narrow boundary layer gap, then blends into the nose wheel well.

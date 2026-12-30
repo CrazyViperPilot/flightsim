@@ -93,3 +93,15 @@ export function rainfall(scene: T.Scene) {
     },
   }
 }
+
+// Amount, airflow and phase for the inner glass. Avoid integrating distance
+// over frames so seeking backwards in a recording reproduces the same beads.
+export function canopyWeather(
+  out: T.Vector3,
+  wet: boolean,
+  s: Pick<FlightState, 'y' | 'speed' | 'time'>,
+) {
+  if (!wet) return out.set(0, 0, 0)
+  const wind = T.MathUtils.smoothstep(s.speed, 4, 125)
+  return out.set(rainIntensity(s.y), wind, s.time * 0.95)
+}

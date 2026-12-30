@@ -62,6 +62,20 @@ float amber=smoothstep(-.05,.08,crop.r-crop.g);
 crop*=mix(vec3(.86,1.,.89),vec3(1.17,1.01,.84),amber);
 crop*=1.+detail.g*.54+grain.b*.11+macro.g*.43+fleck.g*.55+soil.g*.91;
 crop*=1.+closeField*(.16*furrow+.085*swath+.24*(seed-.5)-(.29+.23*seed)*ruts);
+// Pick a stage of cultivation per parcel. The varying moisture and strips
+// follow the existing planting axis, keeping tracks aligned as the tile moves.
+float harvest=smoothstep(.35,.68,amber)*smoothstep(.59,.8,seed);
+float fallow=1.-smoothstep(.035,.13,seed);
+float season=clamp(.54+macro.g+detail.g*.6+grain.a*.37,.0,1.);
+float straw=cos(.49*row+detail.r*.73);
+float windrow=smoothstep(.71,.99,straw)*(1.-smoothstep(1.7,5.2,footprint));
+vec3 stubble=mix(vec3(.29,.176,.068),vec3(.69,.518,.238),season);
+stubble*=1.+grain.b*.08+soil.g*.75+.19*windrow-.23*ruts;
+vec3 earth=mix(vec3(.073,.043,.028),vec3(.28,.158,.092),season);
+earth*=1.+soil.g*.85+detail.g*.56+.24*furrow+.13*swath;
+float plotFade=1.-smoothstep(3.,11.,pixel);
+crop=mix(crop,stubble,harvest*plotFade*.79);
+crop=mix(crop,earth,fallow*plotFade*.81);
 float road = min(min(patchData.r,patchData.g),patchData.b);
 float town = max(0.,min(patchData.r,patchData.g)-road);
 float forest = max(0., patchData.r-patchData.g);
@@ -156,6 +170,12 @@ float direct=(1.-wetness*.84)*(1.-smoothstep(.49,1.,nightLevel));
 float openness=terrainExposure.y*(1.-smoothstep(6500.,11500.,length(worldDelta.xz)));
 diffuseColor.rgb*=1.-openness*vec3(.33,.278,.154);
 diffuseColor.rgb*=mix(vec3(1.),vec3(.34,.48,.68),shadeSlope*direct*fade);
+// Sunlit seed heads brighten when looking towards the low sun. The view
+// vector and crop direction are independent of screen roll and tile origin.
+float againstLight=max(0.,dot(-normalize(worldDelta),lightAxis));
+float openLand=region*(1.-smoothstep(.04,.44,forest+town+road+water))*(1.-alpine);
+float scatter=pow(againstLight,4.)*direct*openLand*(1.-shadeSlope);
+diffuseColor.rgb+=scatter*vec3(.171,.119,.039)*(.63+.53*amber+fleck.g);
 float deep = mix(.87,smoothstep(.52,.98,depth+grain.a*.22),region);
 float waveVariation = macro.b;
 // Clusters of warm points in mapped settlements outside the detailed centres.

@@ -1,10 +1,11 @@
+import canopyShader from './canopy.glsl?raw'
 import * as T from 'three'
 import { surface } from './displays'
 import type { CockpitKit } from './kit'
 
 // Sky reflected in the enamel and the bare metal on bevels. Evaluate in
 // world space so the highlights travel across the panel during a roll.
-export function enamel(color: number, grain: T.Texture, bare: boolean) {
+export function enamel(color: number, grain: T.Texture, bare: boolean, sun: { value: T.Vector3 }) {
   const mat = new T.MeshStandardMaterial({
     color,
     map: grain,
@@ -12,21 +13,34 @@ export function enamel(color: number, grain: T.Texture, bare: boolean) {
     metalness: bare ? 0.55 : 0.18,
   })
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.keyDirection = sun
     shader.vertexShader =
-      'varying vec3 enamelPoint,enamelNormal;\n' +
+      'uniform vec3 keyDirection;varying vec3 enamelPoint,enamelNormal,localLight;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `
       #include <begin_vertex>
       enamelPoint=position;
       enamelNormal=normal;
+      localLight=keyDirection*mat3(modelMatrix);
     `,
       )
     shader.fragmentShader =
-      'varying vec3 enamelPoint,enamelNormal;\n' +
+      'varying vec3 enamelPoint,enamelNormal,localLight;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `
+      // Project the curved sill and glare shield onto the recessed hardware
+      // along the local sun ray. Leave light from the instruments untouched.
+      float rise=-.185-enamelPoint.y;
+      vec2 deck=enamelPoint.xz+localLight.xz*rise/max(.04,localLight.y);
+      float sideShade=smoothstep(.486,.56,abs(deck.x));
+      float brow=(1.-smoothstep(-.69,-.61,deck.y))*(1.-smoothstep(.49,.6,abs(deck.x)));
+      float under=smoothstep(.0,.052,rise);
+      float blocked=max(sideShade,brow)*under*smoothstep(.01,.15,localLight.y);
+      float joint=under*exp(-16.*abs(enamelPoint.z+.665));
+      vec3 ambient=outgoingLight-totalEmissiveRadiance;
+      outgoingLight-=ambient*(blocked*.43+joint*.18);
       vec3 reflected=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
       float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
       vec3 skylight=vec3(.39,.58,.82)*smoothstep(-.06,.7,reflected.y);
@@ -46,7 +60,7 @@ export function enamel(color: number, grain: T.Texture, bare: boolean) {
       #if NUM_HEMI_LIGHTS > 0
         lightLevel=clamp(hemisphereLights[0].skyColor.g*.64,0.,1.);
       #endif
-      outgoingLight+=lightLevel*(skylight*(.014+.08*metalnessFactor+.085*rim)*stipple
+      outgoingLight+=lightLevel*(1.-.56*blocked-.23*joint)*(skylight*(.014+.08*metalnessFactor+.085*rim)*stipple
                    +vec3(.16,.18,.2)*abrasion);
       #include <opaque_fragment>`,
       )
@@ -225,15 +239,20 @@ export function coaming({ box, part, black, metal, charcoal, pale }: CockpitKit)
 // Pilot-relative inner canopy in metres. Only the upper shell is present.
 // Reflect rays from each eye onto the actual panel atlas, so switching off
 // a screen also removes its reflection. No extra scene pass in stereo.
-export function canopy(panel: T.Texture, grain: T.Texture, day: { value: number }) {
-  const sun = { value: new T.Vector3(-0.6, 0.65, -0.5).normalize() }
+export function canopy(
+  panel: T.Texture,
+  grain: T.Texture,
+  day: { value: number },
+  sun: { value: T.Vector3 },
+) {
+  const weather = { value: new T.Vector3() }
   const shell = new T.SphereGeometry(1, 64, 26, 0, Math.PI * 2, 0, Math.PI * 0.52)
   shell.scale(0.647, 0.65, 1.66).translate(0, -0.165, -0.08)
   const material = new T.ShaderMaterial({
     transparent: true,
     depthWrite: false,
     side: T.BackSide,
-    uniforms: { panel: { value: panel }, grain: { value: grain }, day, sun },
+    uniforms: { panel: { value: panel }, grain: { value: grain }, day, sun, weather },
     vertexShader: `
       #include <common>
       #include <logdepthbuf_pars_vertex>
@@ -246,38 +265,10 @@ export function canopy(panel: T.Texture, grain: T.Texture, day: { value: number 
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         #include <logdepthbuf_vertex>
       }`,
-    fragmentShader: `
-      #include <logdepthbuf_pars_fragment>
-      varying vec3 local,eye,n,axis;
-      uniform sampler2D panel,grain;
-      uniform float day;
-      uniform vec3 sun;
-      void main(){
-        #include <logdepthbuf_fragment>
-        vec3 dir=normalize(local-eye);
-        vec3 normal=normalize(n);
-        vec3 reflected=reflect(dir,normal);
-        float rim=pow(1.-clamp(dot(dir,normal),0.,1.),2.);
-        float edge=smoothstep(.18,.79,abs(dir.x)+max(0.,dir.y)*.45);
-        float t=(-.665-local.z)/(sign(reflected.z)*max(abs(reflected.z),.001)+.0001);
-        vec2 uv=vec2(.5)+(local.xy+t*reflected.xy+vec2(0.,.415))/vec2(1.07,.401);
-        vec2 fall=smoothstep(vec2(.0),vec2(.065),min(uv,1.-uv));
-        vec3 echo=textureLod(panel,clamp(uv,.0,1.),2.6).rgb*fall.x*fall.y*step(.01,t);
-        float alignment=max(0.,dot(normalize(axis),sun));
-        float glare=pow(alignment,24.);
-        float dust=texture2D(grain,local.xy*vec2(4.,2.)+local.z*.53).r;
-        float hair=texture2D(grain,vec2(local.x+.19*local.y,local.y+local.x*local.x*.19)*vec2(.35,9.)).r;
-        float glimmer=day*glare*(.55+max(0.,dust-.87)*2.1+max(0.,hair-.87)*1.6);
-        float shield=smoothstep(.12,.34,abs(dir.x)+.9*abs(dir.y));
-        vec3 tint=mix(vec3(.46,.29,.12),vec3(.086,.237,.272),smoothstep(.0,.54,dir.y));
-        vec3 color=tint*day*.18+vec3(1.,.79,.51)*glimmer+echo*(1.1-.22*day);
-        float strength=(.022+.086*edge+.17*rim)*day+.17*glimmer+.39*length(echo);
-        gl_FragColor=vec4(color,clamp(strength*shield,0.,.26));
-        #include <colorspace_fragment>
-      }`,
+    fragmentShader: canopyShader,
   })
   const mesh = new T.Mesh(shell, material)
   mesh.name = 'Cockpit canopy reflection'
   mesh.renderOrder = 3
-  return { mesh, sun }
+  return { mesh, weather }
 }

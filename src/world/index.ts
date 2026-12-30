@@ -3,7 +3,7 @@ import { createForest } from './forest'
 import { crossing } from './crossing'
 import { pavement } from './pavement'
 import { airportBuildings } from './buildings'
-import { lightDirection } from './lighting'
+import { lightDirection, skyColors } from './lighting'
 import * as T from 'three'
 import { valleyMap, villages, streetMap } from './landscape'
 import { terrainHeight, noise, hash } from './height'
@@ -405,8 +405,7 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
       const dusk = mode === 'sunset',
         grey = mode === 'overcast',
         night = mode === 'night'
-      const upper = new T.Color(night ? 0x070b20 : dusk ? 0x393e6d : grey ? 0x748e9e : 0x194677)
-      const lower = new T.Color(night ? 0x26324d : dusk ? 0xffbe83 : grey ? 0xb7c0c5 : 0xc4d8e6)
+      const { upper, lower } = skyColors(mode)
       const p = skyGeo.attributes.position,
         c = new T.Color(),
         v = new T.Vector3(),

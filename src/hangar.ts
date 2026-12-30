@@ -237,6 +237,8 @@ async function hangar() {
     stage.visible = !inside && camera.position.y > -0.6
     inspection.visible = !inside && !stage.visible
     const night = on('night')
+    const mode = night ? 'night' : on('dusk') ? 'sunset' : on('grey') ? 'overcast' : 'day'
+    model.setSky(mode, false, !field)
     key.intensity = night ? 0.55 : 2.77
     key.color.setHex(night ? 0x8aaeff : 0xfff3e5)
     rim.intensity = night ? 0.59 : 2.04
@@ -251,26 +253,25 @@ async function hangar() {
       const lights = cabin?.controls.switches
       if (tour && isTourView(active)) {
         const airborne = active === 'alpine'
-        model.update({
-          ...values,
-          gearPosition: airborne ? 0 : 1,
-          brakePosition: 0,
-          rpm: airborne ? 0.84 : 0,
-          throttle: airborne ? 0.67 : 0,
-        })
-        model.lighting(night, lights?.position ?? true, false)
         if (airborne) {
           if (running) seconds = (seconds + dt) % lapDuration
           lap.value = String(seconds)
           item('elapsed').textContent =
             Math.floor(seconds / 60) + ':' + String(Math.floor(seconds % 60)).padStart(2, '0')
         }
-        const origin = tour.configure(
-          night ? 'night' : on('dusk') ? 'sunset' : on('grey') ? 'overcast' : 'day',
-          active,
-          camera.position,
-          airborne ? seconds : values.time,
-        )
+        const origin = tour.configure(mode, active, camera.position, airborne ? seconds : values.time)
+        model.update({
+          ...values,
+          x: origin.x,
+          y: origin.y,
+          z: origin.z,
+          time: airborne ? seconds : values.time,
+          gearPosition: airborne ? 0 : 1,
+          brakePosition: 0,
+          rpm: airborne ? 0.84 : 0,
+          throttle: airborne ? 0.67 : 0,
+        })
+        model.lighting(night, lights?.position ?? true, false)
         if ('yaw' in origin) {
           studio.rotation.set(0.045, origin.yaw, origin.bank, 'YXZ')
           studio.position.set(0, 0, 1.35).applyQuaternion(studio.quaternion)

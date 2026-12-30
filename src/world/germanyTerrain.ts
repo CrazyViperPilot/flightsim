@@ -1,5 +1,5 @@
 import aerialShader from './aerial.glsl?raw'
-import { terrainLight } from './terrainLight'
+import { reflectionHeights, terrainLight } from './terrainLight'
 import { fieldPlots } from './fieldPlots'
 import { strata } from './strata'
 import { cloudFootprints, shadeGround } from './clouds'
@@ -76,7 +76,7 @@ export async function germanyTerrain() {
     load(`height.bin?samples=${sampleCount}`),
     load('cover.bin'),
     loader.loadAsync(base + 'land.webp'),
-    load('paths.bin'),
+    load('paths.bin?v=obersee'),
     loader.loadAsync(base + 'fields.webp'),
     loader.loadAsync(base + 'nature.png'),
     lines('waterways.json'),
@@ -99,9 +99,16 @@ export async function germanyTerrain() {
   const detail = details(),
     rockMap = strata(),
     cloudShadow = cloudFootprints()
+  const innerRadius = 12000
+  const flatHeights = reflectionHeights(innerRadius / spacing)
+  const hillHeights = reflectionHeights(innerRadius / detailSpacing)
+  const reliefMap = { value: flatHeights.map }
+  const detailedWater = { value: 1 }
   const mat = new T.MeshLambertMaterial({ map })
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
+      reliefMap,
+      detailedWater,
       detailMap: { value: detail },
       rockMap: { value: rockMap },
       cloudShadow: { value: cloudShadow },
@@ -128,7 +135,7 @@ export async function germanyTerrain() {
       )
     shader.fragmentShader =
       varying +
-      'uniform sampler2D rockMap,cloudShadow,detailMap, natureMap, cropMap, plotMap, rasterMap, coastMap, shadowTile;\n' +
+      'uniform float detailedWater;uniform sampler2D reliefMap,rockMap,cloudShadow,detailMap, natureMap, cropMap, plotMap, rasterMap, coastMap, shadowTile;\n' +
       'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth, flowTime, nightLevel,wetness;\n' +
       shader.fragmentShader.replace('#include <fog_fragment>', aerialShader).replace(
         '#include <map_fragment>',
@@ -136,7 +143,7 @@ export async function germanyTerrain() {
           waterShader +
           coastShader +
           `
-        diffuseColor.rgb *= 1. - canopyShade*.79;
+        diffuseColor.rgb *= 1. - canopyShade*(.36+.5*direct)*(1.-.52*shadeSlope);
         vec2 groundXZ=(vMapUv-.5)*vec2(800000.,-1024000.);
         float groundHeight=altitude;
         ${shadeGround}
@@ -148,7 +155,7 @@ export async function germanyTerrain() {
   const coarse = new T.PlaneGeometry(72000, 72000, segments, segments)
   // Use 125 m spacing within 12 km of the tile centre, then return to
   // 500 m out to the 36 km horizon. One connected grid avoids cracks.
-  const inner = 12000 / detailSpacing
+  const inner = innerRadius / detailSpacing
   const refined = 2 * (inner + 24000 / spacing)
   let fine: T.PlaneGeometry | undefined
   const mesh = new T.Mesh(coarse, mat)
@@ -208,6 +215,7 @@ export async function germanyTerrain() {
     altitude = 0,
   ) {
     time.value = seconds
+    detailedWater.value = Number(!simple)
     const east = Math.round(x / 4000) * 4000,
       south = Math.round(z / 4000) * 4000
     mesh.position.set(east - x, -altitude, south - z)
@@ -271,7 +279,7 @@ export async function germanyTerrain() {
       if (!detailed) return d * spacing
       return Math.abs(d) <= inner
         ? d * detailSpacing
-        : Math.sign(d) * (12000 + (Math.abs(d) - inner) * spacing)
+        : Math.sign(d) * (innerRadius + (Math.abs(d) - inner) * spacing)
     }
     for (let i = 0; i < p.count; i++) {
       const dx = axis(i % (n + 1)),
@@ -282,6 +290,9 @@ export async function germanyTerrain() {
       uv.setXY(i, 0.5 + wx / (halfWidth * 2), 0.5 - wz / (halfDepth * 2))
     }
     p.needsUpdate = uv.needsUpdate = true
+    const relief = detailed ? hillHeights : flatHeights
+    relief.update(geo)
+    reliefMap.value = relief.map
     terrainLight(geo)
     geo.computeVertexNormals()
     geo.computeBoundingSphere()

@@ -31,6 +31,15 @@ def write_paths(out, features):
                 kind = category(props)
                 if not kind or (kind == 18 and min(y for x, y in path) > 280):
                     continue
+                if name == 'seen' and props.get('id') == 'DEBKGDL100007R7J':
+                    # The pinned BKG polygon closes across the Obersee. Replace
+                    # just that seam with Natural Earth's Swiss/Austrian shore,
+                    # ordered from Konstanz towards Bregenz. Keep the German bank.
+                    shore = next(line for info, line in features('lakes')
+                                 if info.get('name') == 'Bodensee')
+                    if len(path) != 79 or len(shore) != 65:
+                        raise ValueError('Check Lake Constance shoreline endpoints')
+                    path = path[:5] + shore[27:1:-1] + path[10:]
                 points = np.rint(np.asarray(path) * 62.5).clip(0, 65535).astype('<u2')
                 record = struct.pack('<HH', kind, len(points)) + points.tobytes()
                 if kind in (17, 18):

@@ -30,6 +30,9 @@ async function verify(file) {
   for (const name of [
     'Fuselage',
     'Fuselage MCID inlet',
+    'Fuselage Canopy glass',
+    'Fuselage Flight suit',
+    'Fuselage Visor',
     'Fuselage IFF array',
     'Block 50 tail base',
     'Stabilizer_L',

@@ -1,3 +1,4 @@
+import { glazing } from './glazing'
 import { surface } from '../cockpit/displays'
 import { aperture } from './nozzle'
 import * as T from 'three'
@@ -12,48 +13,7 @@ export const pilotEye = new T.Vector3(0, 0.94, -3.65)
 type Pose = Undercarriage &
   Pick<FlightState, 'aileron' | 'elevator' | 'rudder' | 'brakePosition' | 'time' | 'rpm' | 'throttle'>
 
-// Analytic reflection of sky and ground with angle-dependent gold coating.
-// No environment capture or transmission render pass on mobile GPUs.
-function glazing() {
-  const mat = new T.ShaderMaterial({
-    uniforms: { night: { value: 0 } },
-    transparent: true,
-    depthWrite: false,
-    vertexShader: `
-    #include <common>
-    #include <logdepthbuf_pars_vertex>
-    varying vec3 vNormalWorld;
-    varying vec3 vEye;
-    void main() {
-      vec4 world = modelMatrix * vec4(position,1.);
-      vNormalWorld = mat3(modelMatrix) * normal;
-      vEye = cameraPosition - world.xyz;
-      gl_Position = projectionMatrix * viewMatrix * world;
-      #include <logdepthbuf_vertex>
-    }`,
-    fragmentShader: `
-    uniform float night;
-    #include <logdepthbuf_pars_fragment>
-    varying vec3 vNormalWorld;
-    varying vec3 vEye;
-    void main() {
-      #include <logdepthbuf_fragment>
-      vec3 n=normalize(vNormalWorld), v=normalize(vEye);
-      vec3 r=reflect(-v,n);
-      float fres=pow(1.-clamp(dot(n,v),0.,1.),3.);
-      vec3 sky=mix(vec3(.78,.74,.56),vec3(.11,.25,.39),smoothstep(.0,.83,r.y));
-      vec3 color=mix(vec3(.031,.056,.053),sky,smoothstep(-.06,.08,r.y));
-      color*=mix(vec3(.69,.54,.32),vec3(1.,.84,.63),fres);
-      color+=pow(max(0.,dot(r,normalize(vec3(-.6,.65,-.5)))),360.)*vec3(2.,1.64,.96);
-      gl_FragColor=vec4(color*mix(vec3(1.),vec3(.075,.12,.235),night),.48+.49*fres);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`,
-  })
-  return mat
-}
-
-export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v=block50') {
+export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v=block50-glass') {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)
   const root = new T.Group()
   root.add(scene)
@@ -77,7 +37,7 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
     if (!(o instanceof T.Mesh)) return
     const m = o.material as T.MeshStandardMaterial
     if (m.map) m.map.anisotropy = 4
-    if (m.name === 'Canopy glass') o.material = glass
+    if (m.name === 'Canopy glass') o.material = glass.material
     if (m.name.endsWith('beacon')) beacons.push(m)
   })
   const { g, tex } = surface(64, 64)
@@ -109,7 +69,6 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
   const headlight = halo(0xfff0ce, 0.208, 0.004, -0.559, 0.54)
   scene.getObjectByName('Door_N')!.add(headlight)
   function lighting(night: boolean, position: boolean, landing: boolean) {
-    glass.uniforms.night.value = Number(night)
     for (const light of beacons) light.emissive.copy(light.color).multiplyScalar(position ? 1.7 : 0)
     port.visible = starboard.visible = position && night
     headlight.visible = landing && exterior
@@ -128,7 +87,8 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
   flame.rotation.x = Math.PI / 2
   scene.add(flame)
   let exterior = true
-  function update(s: Pose) {
+  function update(s: Pose & Partial<Pick<FlightState, 'x' | 'y' | 'z'>>) {
+    glass.origin.set((s.x ?? 0) - s.time * 6.4, s.y ?? 0, (s.z ?? 0) - s.time * 1.1)
     if (exterior) {
       gear(s)
       const opening = aperture(s.rpm, s.throttle)
@@ -150,6 +110,7 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
     root,
     update,
     lighting,
+    setSky: glass.setSky,
     external: (ext: boolean) => {
       exterior = ext
       for (const n of interiorHide) n.visible = ext

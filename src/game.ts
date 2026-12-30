@@ -219,6 +219,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     const mode = mission.id === 5 ? 'sunset' : wet && prefs.day === 'day' ? 'overcast' : prefs.day
     world.setDay(mode, wet)
     rain.configure(wet)
+    cockpit.setRain(wet)
+    plane.setSky(mode, wet)
     country?.setRain(wet)
     canvas.dataset.rain = String(wet)
     country?.setNight(mode === 'night' || mode === 'sunset', mode === 'sunset')
@@ -250,6 +252,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     hint.visible = isXR()
     plane.external(ext)
     cockpit.root.visible = !ext
+    canvas.dataset.view = ext ? 'external' : 'cockpit'
     orbitDistance = 12.8
     lookX = ext ? -0.58 : 0
     lookY = ext ? 0.31 : 0

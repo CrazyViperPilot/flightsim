@@ -62,3 +62,30 @@ it('replays the same tree positions and shadows and trims instances for XR', () 
   expect(trees.map((mesh) => mesh.instanceMatrix.array.slice(0, 160))).toEqual(positions)
   expect(Buffer.from(land.shadows.image.data!).equals(Buffer.from(shadows))).toBe(true)
 })
+
+it('keeps the open water of the Obersee continuous across the national data boundary', () => {
+  const data = readFileSync('public/germany/paths.bin')
+  const near = pathIndex(
+    data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength) as ArrayBuffer,
+  )
+  const lakes = near(-77000, 398000).filter((path) => path.kind === 13)
+  // Trace a north-south line across the former closure near the ferry route.
+  const inside = (south: number) =>
+    lakes.some(({ points }) => {
+      const col = (400000 - 77000) / 16,
+        row = (512000 + south) / 16
+      let water = false
+      for (let i = 2; i < points.length; i += 2) {
+        const x = points[i - 2],
+          z = points[i - 1],
+          u = points[i],
+          v = points[i + 1]
+        if (x === 65535 || u === 65535) continue
+        if (x > col !== u > col && z + ((v - z) * (col - x)) / (u - x) > row) water = !water
+      }
+      return water
+    })
+  expect(inside(391000)).toBe(false)
+  for (let z = 394000; z <= 403000; z += 250) expect(inside(z)).toBe(true)
+  expect(inside(408000)).toBe(false)
+})

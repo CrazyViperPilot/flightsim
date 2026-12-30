@@ -1,3 +1,4 @@
+import { lightDirection } from './lighting'
 import * as T from 'three'
 import type { PlantHedge } from './fieldPlots'
 import { canopyRange, foliage, understory } from './foliage'
@@ -60,15 +61,32 @@ export function regionalCover(
   shadows.magFilter = T.LinearFilter
   shadows.minFilter = T.LinearMipmapLinearFilter
   shadows.generateMipmaps = true
-  function shadow(x: number, z: number, r: number) {
-    const u = (x - centre.x) / step + dim / 2 - 0.5,
-      v = (z - centre.y) / step + dim / 2 - 0.5
-    const radius = r / step
-    if (u < radius || v < radius || u + radius >= dim - 1 || v + radius >= dim - 1) return
-    for (let j = Math.ceil(v - radius); j <= v + radius; j++)
-      for (let i = Math.ceil(u - radius); i <= u + radius; i++) {
-        const darkness = 1 - ((u - i) ** 2 + (v - j) ** 2) / (radius * radius)
-        if (darkness > 0) shade[j * dim + i] = Math.max(shade[j * dim + i], darkness * 195)
+  // A soft capsule from the root to the projected crown replaces the two
+  // fixed circles. Keep contact shadows at night and bound the evening reach.
+  let previousLight = -1
+  const projection = new T.Vector2()
+  function shadow(x: number, z: number, r: number, height = 0) {
+    const u = (x - centre.x) / step + dim / 2 - 0.5
+    const v = (z - centre.y) / step + dim / 2 - 0.5
+    const dx = (projection.x * height) / step,
+      dz = (projection.y * height) / step
+    const radius = Math.max(0.82, r / step)
+    const lengthSq = dx * dx + dz * dz
+    const endU = u + dx,
+      endV = v + dz
+    const left = Math.ceil(Math.min(u, endU) - radius),
+      right = Math.floor(Math.max(u, endU) + radius)
+    const top = Math.ceil(Math.min(v, endV) - radius),
+      bottom = Math.floor(Math.max(v, endV) + radius)
+    if (left < 1 || top < 1 || right >= dim - 1 || bottom >= dim - 1) return
+    for (let j = top; j <= bottom; j++)
+      for (let i = left; i <= right; i++) {
+        const t = lengthSq === 0 ? 0 : Math.min(1, Math.max(0, ((i - u) * dx + (j - v) * dz) / lengthSq))
+        const qx = i - u - t * dx,
+          qz = j - v - t * dz
+        const darkness = 1 - (qx * qx + qz * qz) / (radius * radius)
+        if (darkness > 0)
+          shade[j * dim + i] = Math.max(shade[j * dim + i], darkness * (195 - 64 * t * t))
       }
   }
   let density = 1,
@@ -99,7 +117,19 @@ export function regionalCover(
     root.position.set(east - x - parent.position.x, 0, south - z - parent.position.z)
     const rate = simple ? 0.35 : 1
     const band = simple ? 0 : Math.min(3500, Math.round(altitude / 500) * 500)
-    if (east === cx && south === cz && rate === density && band === heightBand) return
+    if (
+      east === cx &&
+      south === cz &&
+      rate === density &&
+      band === heightBand &&
+      previousLight === level.value
+    )
+      return
+    if (previousLight !== level.value) {
+      const sun = lightDirection(level.value === 0.48 ? 'sunset' : 'day')
+      projection.set(-sun.x, -sun.z).multiplyScalar(level.value === 1 ? 0 : 1 / Math.max(0.194, sun.y))
+      previousLight = level.value
+    }
     heightBand = band
     density = rate
     cx = east
@@ -144,7 +174,7 @@ export function regionalCover(
             pose.updateMatrix()
             mesh.setMatrixAt(mesh.count, pose.matrix)
             mesh.setColorAt(mesh.count++, color.setRGB(0.62 + 0.38 * tint, 0.71 + 0.29 * tint, 0.85))
-            shadow(px + 9, pz + 9, 48)
+            shadow(px, pz, 42, 16)
           }
           // Four rows flanking two village streets, in the same 250 m
           // cells as the gardens in the terrain shader. Keep alternate
@@ -173,7 +203,7 @@ export function regionalCover(
                     tz = pz + (offset === 0 ? 8 : -6)
                   if (sample(tx, tz) !== 4) continue
                   plant(broadleaf, tx, tz, elevation(heights, tx, tz), 12 + 6 * a, 9, 9, b * 5)
-                  shadow(tx + 5, tz + 4, 11)
+                  shadow(tx, tz, 10, 12 + 6 * a)
                 }
               }
               continue
@@ -192,8 +222,8 @@ export function regionalCover(
             mesh.setMatrixAt(mesh.count, pose.matrix)
             color.setHex(roofs[Math.floor(a * roofs.length)])
             mesh.setColorAt(mesh.count++, color)
-            shadow(px + 4, pz + 4, steeple ? 24 : 16)
-            if (steeple) for (let q = 12; q < 44; q += 6) shadow(px + 0.91 * q, pz + 0.76 * q, 8)
+            shadow(px, pz, steeple ? 20 : 13, steeple ? 12 : 8)
+            if (steeple) shadow(px, pz, 7, 39)
             const tx = px + (a > 0.6 ? 17 : -17),
               tz = pz + (k % 2 ? 16 : -16)
             if (
@@ -204,7 +234,7 @@ export function regionalCover(
             ) {
               color.setRGB(0.08, 0.15 + b * 0.11, 0.033)
               plant(broadleaf, tx, tz, elevation(heights, tx, tz), 10 + 5 * a, 6, 6, b * 5)
-              shadow(tx + 4, tz + 3, 9)
+              shadow(tx, tz, 8, 10 + 5 * a)
             }
           }
         }
@@ -254,8 +284,7 @@ export function regionalCover(
           const evergreen = kind === 3 ? tint > 0.08 : kind === 2 && tint < 0.17
           const width = evergreen ? 6 + size * 5 : 8 + size * 7
           const h = evergreen ? 16 + size * 15 : 10 + size * 12
-          shadow(px, pz, width * 1.14)
-          shadow(px + h * 0.49, pz + h * 0.41, width * 1.34)
+          shadow(px, pz, width * 1.12, h * 0.83)
           if (evergreen) color.setRGB(0.026 + tint * 0.024, 0.088 + tint * 0.068, 0.044 + tint * 0.027)
           else color.setRGB(0.057 + size * 0.061, 0.144 + tint * 0.086, 0.037 + tint * 0.034)
           plant(evergreen ? pine : broadleaf, px, pz, base, h, width, width * 0.92, tint * 6.28)
@@ -273,7 +302,7 @@ export function regionalCover(
           w = tall ? 5 + tone * 3 : 3 + n * 3
         color.setRGB(0.046 + tone * 0.061, 0.099 + n * 0.076, 0.024 + tone * 0.017)
         plant(broadleaf, px, pz, base, h, w, w * 0.91, tone * 6.28)
-        shadow(px + h * 0.42, pz + h * 0.34, w * 1.27)
+        shadow(px, pz, w * 1.26, h * 0.86)
       })
     shadows.needsUpdate = true
     for (const mesh of meshes) {

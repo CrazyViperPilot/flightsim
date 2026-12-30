@@ -16,7 +16,7 @@ Das Flugmodell kombiniert die bisherige F-16A-Aerodynamik aus JSBSim mit einer A
 
 *Die Flugaufnahmen in diesem Abschnitt zeigen die Spielszene aus frei gewählten Kamerapositionen.*
 
-[Bug und Lufteinlauf](docs/images/block50-front.jpg) · [Heckansicht](docs/images/block50-rear.jpg) · [Instrumente](docs/images/block50-panel.jpg) · [Cockpit bei Abendrot](docs/images/block50-dusk.jpg)
+[Haube im Abendlicht](docs/images/block50-canopy.jpg) · [Bug und Lufteinlauf](docs/images/block50-front.jpg) · [Heckansicht](docs/images/block50-rear.jpg) · [Instrumente](docs/images/block50-panel.jpg) · [Cockpit bei Abendrot](docs/images/block50-dusk.jpg)
 
 [Geländekarte im Cockpit](docs/images/hsd.png) · [Dorf am Flugplatz](docs/images/village.png) · [Talbrücke](docs/images/bridge.png)
 
@@ -25,6 +25,8 @@ Das Flugmodell kombiniert die bisherige F-16A-Aerodynamik aus JSBSim mit einer A
 [Rolltraining ansehen](docs/images/taxi.png) · [Anflug auf Bahn 36 ansehen](docs/images/runway.png) · [GitHub Actions](https://github.com/CrazyViperPilot/flightsim/actions/workflows/viper.yml) · [Projektstatus](PROJECT_STATUS.md)
 
 ## Deutschland im Freiflug
+
+[Bodensee bei Abendrot](docs/images/obersee.jpg) · [Spiegelungen am Edersee](docs/images/edersee-reflection.jpg) · [Haube bei Regen](docs/images/block50-rain.jpg) · [Abendlicht in der Börde](docs/images/boerde-evening.jpg)
 
 [Aus dem Cockpit bei Tag](docs/images/germany-cockpit-day.jpg) · [Abendrot über Ramsau](docs/images/germany-cockpit-sunset.jpg) · [Tiefflug im Schwarzwald](docs/images/germany-black-forest.jpg) · [Tal bei Ramsau](docs/images/germany-alpine-valley.jpg)
 
@@ -37,7 +39,7 @@ Das Flugmodell kombiniert die bisherige F-16A-Aerodynamik aus JSBSim mit einer A
 Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutschlandflug](http://localhost:3000/?mission=germany). Wähle unter **Startort** ein Ziel oder klicke direkt in die Karte. Bestätige mit **Startort übernehmen** und wähle **Flug starten**. Standard ist der Anflug auf Berlin.
 
 - Für einen Blick auf die Felder wähle **Freileitung · Börde** und wechsle mit **C** in die Außenansicht. Im Anflug auf den **Todtnauer Wasserfall** siehst du die Wälder im Südschwarzwald. Mit **Ausgewogen** oder **Ultra** kommen in Bodennähe Hecken und eine zweite Schicht aus Laub- und Nadelbäumen hinzu. In WebXR und mit **Performance** entfällt diese Zusatzschicht.
-- Für längere Bergschatten wähle **Ramsau bei Berchtesgaden** und **Einstellungen → Atmosphäre → Abendrot**. Die Landschaftsbilder oben zeigen die Spielszene zum Teil aus frei gesetzten Kamerapositionen.
+- Für längere Schatten von Bäumen, Häusern und Bergen wähle **Ramsau bei Berchtesgaden** und **Einstellungen → Atmosphäre → Abendrot**. Die Landschaftsbilder oben zeigen die Spielszene zum Teil aus frei gesetzten Kamerapositionen.
 - **Flughäfen** bieten einen Bodenstart an 29 Orten. In München (EDDM) stehst du auf Bahn 08L. Halte **W** für Schub, ziehe ab etwa 150 kt mit **↓** die Nase hoch und fahre nach dem Abheben mit **G** das Fahrwerk ein.
 - Für den **[Start auf dem Vorfeld](docs/images/germany-taxi.jpg)** wählst du einen Flughafen und aktivierst **Auf dem Vorfeld starten**. Tippe **W** an, um die Parkbremse zu lösen. Reduziere mit **S** den Schub, lenke mit **Q/E** und bremse mit **B**. Folge der gelben Linie geradeaus an den Gates vorbei zum parallelen Rollweg. Am Ende des Rollwegs biegst du zur Startbahn ab.
 - **[Flugverkehr beobachten](docs/images/germany-spotter.jpg)** kannst du am Startpunkt mit **Z** oder dem Fernglas, solange deine F-16C Block 50 steht. Drücke erneut **Z** oder gib Schub, um zurückzukehren. In München setzt der Jet kurz nach dem Start der Simulation auf Bahn 08R auf und hebt wieder ab. Die Werte am unteren Bildrand gehören weiter zu deiner F-16C Block 50.
@@ -57,10 +59,11 @@ Wähle **08 · Deutschland** oder öffne nach `npm run dev` den [lokalen Deutsch
 - Bei **[Windpark · Fehmarn](docs/images/germany-wind.jpg)** und **[Nordsee · Borkum Riffgrund](docs/images/germany-offshore.jpg)** startest du 390 m über Grund. Wähle **Abendrot** für die roten Warnlichter an den Gondeln.
 - **[Burg auf Fehmarn](docs/images/germany-burg.jpg)** zeigt die kleinteiligen Wohnviertel mit Satteldächern, Hecken und Gartenbäumen. Im Hintergrund siehst du die Windräder der Insel.
 - Bei **[A5 · Bensheim](docs/images/germany-motorway.jpg)** startest du 340 m über Grund. Folge der Autobahn nach Norden. Bei Abendrot und Nacht erkennst du die Fahrtrichtung der Autos an den weißen Scheinwerfern und roten Rücklichtern.
+- Über Flüssen und Seen spiegeln sich bei **Ausgewogen** und **Ultra** auch Wolkenfelder, Uferbewuchs und umliegende Hänge. Die Silhouetten sind aus Höhen- und Landnutzungsdaten angenähert. Für einen flachen Blick über das Wasser wähle **Fähre · Bodensee** und **Abendrot**.
 - Für die Spiegelung der Elbphilharmonie wähle **Startort → Hamburg** und **Einstellungen → Atmosphäre → Abendrot**. Drücke im Anflug **Z** für den Stadtblick. Besonders gut siehst du die Fenster und die Lichter der Promenade, wenn du flach über die Elbe fliegst. Die Nahaufnahmen oben zeigen die Spielszene aus einer frei gesetzten Kamera.
 - Mit **Ausgewogen** oder **Ultra** spiegeln sich Gebäude auf städtischen Gewässern bis etwa 6 km vom Stadtzentrum. Im Profil **Performance** und in VR bleiben Wellen, Himmel und Sonnenreflexe aktiv. Die Spiegelung verwendet pro Stadt eine gemeinsame Wasserhöhe. An geneigten Ufern kann sie deshalb leicht versetzt erscheinen.
 - Wähle **Einstellungen → Atmosphäre → Nacht** für beleuchtete Fenster, Straßen und Wahrzeichen. Starte zum Beispiel in **[Berlin](docs/images/germany-berlin-night.jpg)** und drücke **Z** für den Blick auf den Fernsehturm.
-- **[Regen · Deutschland](docs/images/germany-rain.jpg)** lässt sich in den Einstellungen mit jeder Tageszeit kombinieren. Die Sichtweite sinkt, die Straßen glänzen und tagsüber zieht Bewölkung auf. Oberhalb von 1.800 m über dem Meer lässt der Regen nach. Ab 2.750 m fliegst du über dem Regen. Die Flugphysik bleibt gleich.
+- **[Regen · Deutschland](docs/images/germany-rain.jpg)** lässt sich in den Einstellungen mit jeder Tageszeit kombinieren. Die Sichtweite sinkt, die Straßen glänzen und tagsüber zieht Bewölkung auf. Wechsle mit **C** ins Cockpit. Bei höherer Geschwindigkeit ziehen die Tropfen auf der Haube längere Spuren. Die Mitte des HUD bleibt frei. Oberhalb von 1.800 m über dem Meer lässt der Regen nach. Ab 2.750 m fliegst du über dem Regen. Die Flugphysik bleibt gleich.
 - Bei **[Rheinbrücke · Speyer](docs/images/germany-speyer-flight.jpg)** startest du 3,5 km südlich und 460 m westlich der Brücke in 360 m Höhe über Grund. Halte Kurs Nord, dann siehst du die Brücke rechts neben der F-16C Block 50.
 - **Bei 15 Städten mit Wahrzeichen** startest du 6 km südlich und 440 m westlich des Motivs in 650 m Höhe über Grund. Mit Kurs Nord fliegst du daran vorbei. Die übrigen 43 Stadtanflüge beginnen 9 km südlich des Zentrums. Die Starthöhe beträgt dort wie bei freien Kartenpunkten und den sechs übrigen Landschaftsanflügen 1.450 m über Grund.
 - In der Luft schaltet **Z** oder das Fernglas im Umkreis von 16 km den Stadtblick ein und aus. Die Kamera folgt vom Flugzeug aus dem nächstgelegenen Wahrzeichen. Du steuerst die Maschine währenddessen selbst. Im Headset bleibt die normale Kopfsteuerung aktiv.

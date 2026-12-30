@@ -23,3 +23,13 @@ export function outdoorLighting(sun: T.DirectionalLight, ambient: T.HemisphereLi
   ambient.color.setHex(night ? 0x8eacf2 : dusk ? 0xe1e4ff : 0xe4f3ff)
   ambient.groundColor.setHex(night ? 0x575d86 : dusk ? 0xb58a75 : 0xaab3ad)
 }
+
+// Linear sky colours shared by the sky dome and exterior aircraft glazing.
+export function skyColors(mode: Day) {
+  const dusk = mode === 'sunset',
+    grey = mode === 'overcast',
+    night = mode === 'night'
+  const upper = new T.Color(night ? 0x070b20 : dusk ? 0x393e6d : grey ? 0x748e9e : 0x194677)
+  const lower = new T.Color(night ? 0x26324d : dusk ? 0xffbe83 : grey ? 0xb7c0c5 : 0xc4d8e6)
+  return { upper, lower }
+}
