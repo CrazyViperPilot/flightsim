@@ -126,7 +126,7 @@ export const streetShader = `
   float kerb=smoothstep(4.1-width,4.1+width,nearEdge);
   float walk=kerb*(1.-smoothstep(6.6,7.5,nearEdge));
   float lane=1.-smoothstep(.085-width,.135+width,nearEdge);
-  float stripe=step(.49,fract(along/8.))*smoothstep(5.,6.,along);
+  float stripe=step(.49,fract(along/8.))*smoothstep(10.3,11.5,along);
   float paint=lane*stripe*min(1.,.165/width)*(1.-smoothstep(.65,2.,pixel));
   float road=1.-kerb;
   diffuseColor.rgb*=1.+pavement*(.42*walk-.39*road);
@@ -145,11 +145,34 @@ export const streetShader = `
   float crossing=1.-smoothstep(1.38-width,1.48+width,abs(along-7.5));
   float zebra=.5+.5*cos(nearEdge*6.283)*(1.-smoothstep(.18,.83,pixel));
   float stopLine=(1.-smoothstep(.11-width,.14+width,abs(along-10.4)))*min(1.,.19/width);
-  float crossroad=(crossing*zebra+stopLine)*road;
+  // The axis points along each street. In right-hand traffic only the
+  // approaching half of each carriageway has a stop bar.
+  vec2 junction=(fract(street/115.)-.5)*115.;
+  vec2 laneUV=edges.x>edges.y?junction:vec2(junction.y,-junction.x);
+  float approaching=step(laneUV.x*laneUV.y,0.);
+  float crossroad=(crossing*zebra+stopLine*approaching)*road;
+  vec2 arrow=vec2(along-20.,abs(nearEdge-2.));
+  float shaft=1.-smoothstep(.085-width,.1+width,arrow.y);
+  float tip=1.-smoothstep(.54-width,.58+width,arrow.y-.38*(arrow.x+1.6));
+  float straight=max(shaft,tip*step(arrow.x,-1.6))*(1.-smoothstep(2.64-width,2.7+width,abs(arrow.x)));
+  crossroad+=straight*approaching*min(1.,.2/width)*(1.-smoothstep(.28,1.3,pixel));
   diffuseColor.rgb*=1.+land*(.86*grit.y+.55*mottling+.46*grit.x)
                     +land*green*(.53*mottling+.084*cos(street.x*1.12)*close);
   diffuseColor.rgb*=1.+pavement*close*(.16*road*(wear-.7)-.38*gutter-.36*joint*walk+.23*verge);
   diffuseColor.rgb+=vec3(.44,.443,.39)*pavement*crossroad*close;
+  // Rain-darkened asphalt, patchy sky reflection and elongated pools of
+  // sodium light along the road. Keep the waterways on their own shader.
+  float wetStreet=streetWet*pavement*road;
+  vec3 eyeStreet=normalize(vViewPosition)*mat3(viewMatrix);
+  float grazing=pow(1.-clamp(eyeStreet.y,0.,1.),3.);
+  float wetPatch=smoothstep(-.17,.23,.7*mottling+grit.y*.51+gutter*.17);
+  diffuseColor.rgb*=1.-wetStreet*.47;
+  float daylight=1.-smoothstep(.36,1.,nightLevel);
+  vec3 skyStreet=mix(vec3(.39,.5,.61),vec3(.88,.39,.19),smoothstep(.0,.48,nightLevel));
+  totalEmissiveRadiance+=skyStreet*wetStreet*daylight*(.029+grazing*.66)*(.19+.81*wetPatch);
+  float lampDist=edges.x>edges.y?bulbs.x:bulbs.y;
+  float streak=exp(-lampDist*.26-nearEdge*.51)*wetStreet*nightLevel;
+  totalEmissiveRadiance+=vec3(.83,.38,.07)*streak*(.18+wetPatch+grazing);
   float cone=.14*exp(-dist*.085)+1.55*exp(-dist*.65);
   float aa=smoothstep(3.,16.,pixel);
   totalEmissiveRadiance+=nightLevel*pavement*vec3(1.,.48,.13)*mix(cone,.105,aa);

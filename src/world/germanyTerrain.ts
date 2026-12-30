@@ -206,7 +206,7 @@ export async function germanyTerrain() {
       }),
   )
   const runways = runwayLayer(mesh)
-  const cities = cityscape(mesh, heights, nature, time, level)
+  const cities = cityscape(mesh, heights, nature, time, level, wetness)
   let cx = Infinity,
     cz = Infinity
   function update(

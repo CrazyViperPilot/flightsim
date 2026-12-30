@@ -1,3 +1,5 @@
+import { cityTraffic, streetRoutes } from './cityTraffic'
+import { cityShadows } from './cityShadows'
 import { districtDetails, type ParkingSpace } from './districtDetails'
 import { blockGeometry, blockMaterial } from './districtBlocks'
 import { foliage } from './foliage'
@@ -383,29 +385,16 @@ function neighbourhood(
         g.save()
         g.rotate(turn)
         g.translate(0, -setback)
-        // Sweep one connected shadow to the south-east, including the
-        // contact area. The old offset rectangle left a bright gap.
-        const dx = 1.18 * h * Math.cos(a - 0.695),
-          dz = -1.18 * h * Math.sin(a - 0.695)
-        const u = (Math.sign(dx) * w) / 2,
-          v = (Math.sign(dz) * d) / 2
-        g.beginPath()
-        g.moveTo(-u, -v)
-        g.lineTo(u, -v)
-        g.lineTo(u + dx, -v + dz)
-        g.lineTo(u + dx, v + dz)
-        g.lineTo(-u + dx, v + dz)
-        g.lineTo(-u, v)
-        g.closePath()
-        g.fillStyle = '#18202a99'
-        g.fill()
+        // A short, sun-independent contact edge also anchors the buildings
+        // in the cheaper profile and at night.
+        g.fillStyle = '#171d2755'
+        g.fillRect(-w / 2 - 1.6, -d / 2 - 1.6, w + 3.2, d + 3.2)
         g.restore()
       }
       g.restore()
     }
   blocks.count = count
-  // The park and street trees share a layered crown. Project the outlines
-  // of the main buildings on the map in the direction of the daytime sun.
+  // The park and street trees share a layered crown.
   const canopy = foliage(false, 1.1, 0)
   const trees = new T.InstancedMesh(canopy.geometry, canopy.material, 4500)
   let planted = 0
@@ -454,21 +443,6 @@ function neighbourhood(
       }
     }
   trees.count = planted
-  g.fillStyle = '#1b223769'
-  g.beginPath()
-  for (const { min, max } of clear) {
-    if (max.y < 10 || max.x - min.x < 5 || max.z - min.z < 5) continue
-    const x = max.y * 0.92,
-      z = max.y * 0.77
-    g.moveTo(min.x, min.z)
-    g.lineTo(min.x, max.z)
-    g.lineTo(min.x + x, max.z + z)
-    g.lineTo(max.x + x, max.z + z)
-    g.lineTo(max.x + x, min.z + z)
-    g.lineTo(max.x, min.z)
-    g.closePath()
-  }
-  g.fill()
   // Restore the original water colours under projected shadows so a dark
   // reflection cannot split a harbour into strips of apparent pavement.
   const waterBounds = new T.Box3()
@@ -492,7 +466,19 @@ function neighbourhood(
   const texture = new T.CanvasTexture(canvas)
   texture.colorSpace = T.SRGBColorSpace
   texture.anisotropy = 4
-  return { blocks, texture, trees, waterBounds, parking }
+  // The paint mask is no longer needed for texture generation. Reserve
+  // landmark footprints in it once, before sampling the street centre lines.
+  for (const { min, max } of clear) {
+    if (max.y <= 2) continue
+    const left = Math.max(0, Math.floor((min.x - 4 + extent) / 5))
+    const right = Math.min(1024, Math.ceil((max.x + 4 + extent) / 5))
+    const top = Math.max(0, Math.floor((min.z - 4 + extent) / 5))
+    const bottom = Math.min(1024, Math.ceil((max.z + 4 + extent) / 5))
+    if (right <= left) continue
+    for (let j = top; j < bottom; j++) mask.fill(0, 4 * (j * 1024 + left), 4 * (j * 1024 + right))
+  }
+  const routes = streetRoutes(angle, seed, free)
+  return { blocks, texture, trees, waterBounds, parking, routes }
 }
 
 function build(
@@ -502,6 +488,8 @@ function build(
   time: { value: number },
   level: NightLevel,
   reflection: ReturnType<typeof cityReflection>,
+  shadows: ReturnType<typeof cityShadows>,
+  wetness: { value: number },
 ) {
   const site = sites[city],
     group = new T.Group()
@@ -509,7 +497,7 @@ function build(
   const { mesh: feature, footprints } = landmark(city)
   illuminateLandmark(feature.material, level, time)
   feature.position.y = ground(0, 0)
-  const { blocks, texture, trees, waterBounds, parking } = neighbourhood(
+  const { blocks, texture, trees, waterBounds, parking, routes } = neighbourhood(
     city,
     ground,
     footprints,
@@ -551,12 +539,13 @@ function build(
       skylineUV=skylineProjection*vec4(position.x,0.,position.z,1.);
     `,
       )
+    shader.uniforms.streetWet = wetness
     shader.uniforms.streetAxis = { value: new T.Vector2(Math.cos(site.angle), Math.sin(site.angle)) }
     shader.uniforms.natureMap = { value: nature }
     shader.uniforms.flowTime = time
     shader.uniforms.cityOrigin = { value: new T.Vector2(400 + site.x / 1000, 512 - site.z / 1000) }
     shader.fragmentShader =
-      '#define CITY_WATER\nuniform sampler2D skylineMap; uniform float skylineStrength; varying vec4 skylineUV;\nuniform sampler2D natureMap; uniform float flowTime, nightLevel; uniform vec2 streetAxis; uniform vec2 cityOrigin;\n' +
+      '#define CITY_WATER\nuniform sampler2D skylineMap; uniform float skylineStrength; varying vec4 skylineUV;\nuniform sampler2D natureMap; uniform float flowTime, nightLevel, streetWet; uniform vec2 streetAxis; uniform vec2 cityOrigin;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
@@ -570,9 +559,16 @@ function build(
           streetShader,
       )
   }
+  const sunlight = { value: 0 }
+  shadows.receive(mat, sunlight, true)
+  shadows.receive(feature.material, sunlight)
+  shadows.receive(blocks.material, sunlight)
   group.add(new T.Mesh(geo, mat))
   return {
     group,
+    routes,
+    ground,
+    sunlight,
     blocks,
     parking,
     waterBounds,
@@ -588,9 +584,11 @@ export function cityscape(
   nature: T.Texture,
   time: { value: number },
   level: NightLevel,
+  wetness: { value: number },
 ) {
   const active = new Map<City, ReturnType<typeof build>>()
   const reflection = cityReflection()
+  const shadows = cityShadows()
   let nearest: City | undefined
   function reflect(
     renderer: T.WebGLRenderer,
@@ -598,8 +596,14 @@ export function cityscape(
     view: T.PerspectiveCamera,
     quality: Quality,
   ) {
-    return reflection.draw(renderer, scene, view, quality, nearest && active.get(nearest))
+    const district = nearest && active.get(nearest)
+    const capture = shadows.draw(renderer, scene, quality, district, level.value, wetness.value)
+    const mirror = reflection.draw(renderer, scene, view, quality, district)
+    if (!capture) return mirror
+    if (!mirror) return capture
+    return { calls: capture.calls + mirror.calls, triangles: capture.triangles + mirror.triangles }
   }
+  let traffic: ReturnType<typeof cityTraffic> | undefined
   let details: ReturnType<typeof districtDetails> | undefined
   function update(x: number, z: number, altitude: number, simple: boolean) {
     nearest = nearbyCity(x, z)
@@ -621,7 +625,7 @@ export function cityscape(
       let district = active.get(city)
       if (!district) {
         if (Math.hypot(site.x - x, site.z - z) > 16000) continue
-        district = build(city, heights, nature, time, level, reflection)
+        district = build(city, heights, nature, time, level, reflection, shadows, wetness)
         active.set(city, district)
         parent.add(district.group)
       }
@@ -631,6 +635,7 @@ export function cityscape(
       }
       district.group.position.set(site.x - x - parent.position.x, 0, site.z - z - parent.position.z)
     }
+    if (traffic) traffic.group.visible = false
     if (details) details.mesh.visible = false
     const district = nearest && active.get(nearest)
     if (!simple && nearest && district && altitude < district.elevation + 950) {
@@ -638,10 +643,22 @@ export function cityscape(
         dz = z - sites[nearest].z
       if (dx * dx + dz * dz < 3100 ** 2) {
         details ??= districtDetails()
-        if (!details.mesh.parent) parent.add(details.mesh)
+        if (!details.mesh.parent) {
+          shadows.receive(details.mesh.material)
+          parent.add(details.mesh)
+        }
         details.mesh.position.copy(district.group.position)
         details.update(district.blocks, dx, altitude, dz, district.parking)
         details.mesh.visible = details.mesh.count > 0
+        if (dx * dx + dz * dz < 2600 ** 2) {
+          if (!traffic) {
+            traffic = cityTraffic(level, wetness)
+            shadows.receive(traffic.cars.material)
+            parent.add(traffic.group)
+          }
+          traffic.group.position.copy(district.group.position)
+          traffic.update(district.routes, district.ground, dx, altitude, dz, time.value)
+        }
       }
     }
     return nearest
