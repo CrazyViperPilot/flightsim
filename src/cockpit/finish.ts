@@ -1,3 +1,5 @@
+import enamelShader from './enamel.glsl?raw'
+import type { PanelLighting } from './lighting'
 import canopyShader from './canopy.glsl?raw'
 import * as T from 'three'
 import { surface } from './displays'
@@ -5,7 +7,14 @@ import type { CockpitKit } from './kit'
 
 // Sky reflected in the enamel and the bare metal on bevels. Evaluate in
 // world space so the highlights travel across the panel during a roll.
-export function enamel(color: number, grain: T.Texture, bare: boolean, sun: { value: T.Vector3 }) {
+export function enamel(
+  color: number,
+  grain: T.Texture,
+  bare: boolean,
+  sun: { value: T.Vector3 },
+  wear: T.Texture,
+  lights: PanelLighting,
+) {
   const mat = new T.MeshStandardMaterial({
     color,
     map: grain,
@@ -14,6 +23,9 @@ export function enamel(color: number, grain: T.Texture, bare: boolean, sun: { va
   })
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.keyDirection = sun
+    shader.uniforms.wearMap = { value: wear }
+    shader.uniforms.sources = lights.sources
+    shader.uniforms.caution = lights.caution
     shader.vertexShader =
       'uniform vec3 keyDirection;varying vec3 enamelPoint,enamelNormal,localLight;\n' +
       shader.vertexShader.replace(
@@ -26,43 +38,10 @@ export function enamel(color: number, grain: T.Texture, bare: boolean, sun: { va
     `,
       )
     shader.fragmentShader =
-      'varying vec3 enamelPoint,enamelNormal,localLight;\n' +
+      'uniform float caution;uniform sampler2D wearMap;uniform vec4 sources;varying vec3 enamelPoint,enamelNormal,localLight;\n' +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
-        `
-      // Project the curved sill and glare shield onto the recessed hardware
-      // along the local sun ray. Leave light from the instruments untouched.
-      float rise=-.185-enamelPoint.y;
-      vec2 deck=enamelPoint.xz+localLight.xz*rise/max(.04,localLight.y);
-      float sideShade=smoothstep(.486,.56,abs(deck.x));
-      float brow=(1.-smoothstep(-.69,-.61,deck.y))*(1.-smoothstep(.49,.6,abs(deck.x)));
-      float under=smoothstep(.0,.052,rise);
-      float blocked=max(sideShade,brow)*under*smoothstep(.01,.15,localLight.y);
-      float joint=under*exp(-16.*abs(enamelPoint.z+.665));
-      vec3 ambient=outgoingLight-totalEmissiveRadiance;
-      outgoingLight-=ambient*(blocked*.43+joint*.18);
-      vec3 reflected=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
-      float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
-      vec3 skylight=vec3(.39,.58,.82)*smoothstep(-.06,.7,reflected.y);
-      skylight+=vec3(.76,.88,1.)*exp(-abs(reflected.y-.18)*13.);
-      float stipple=texture2D(map,vMapUv*3.1).r;
-      // Wear concentrates on rounded corners and around the hand grips.
-      vec3 bevel=abs(normalize(enamelNormal));
-      float rolled=1.-smoothstep(.78,.996,max(bevel.x,max(bevel.y,bevel.z)));
-      vec2 marks=vec2(enamelPoint.x+.34*enamelPoint.z,enamelPoint.y+.74*enamelPoint.z);
-      float chips=texture2D(map,marks*vec2(1.6,5.4)).r;
-      float abrasion=rolled*smoothstep(.893,.963,chips)*.78+.22*smoothstep(.86,.99,stipple)*rim;
-      vec2 offset=vec2(abs(enamelPoint.x)-.35,enamelPoint.y+.28);
-      float glow=exp(-19.*length(offset))+.26*exp(-16.*abs(enamelPoint.y+.19));
-      outgoingLight+=totalEmissiveRadiance*(2.45*glow-.32);
-      outgoingLight+=vec3(.002,.021,.012)*glow;
-      float lightLevel=clamp(dot(ambientLightColor,vec3(.33))+.08,0.,1.);
-      #if NUM_HEMI_LIGHTS > 0
-        lightLevel=clamp(hemisphereLights[0].skyColor.g*.64,0.,1.);
-      #endif
-      outgoingLight+=lightLevel*(1.-.56*blocked-.23*joint)*(skylight*(.014+.08*metalnessFactor+.085*rim)*stipple
-                   +vec3(.16,.18,.2)*abrasion);
-      #include <opaque_fragment>`,
+        enamelShader + '\n#include <opaque_fragment>',
       )
   }
   return mat
@@ -90,8 +69,11 @@ export function panelFinish(map: T.Texture, day: { value: number }) {
       float radius=max(abs(local.x),abs(local.y));
       float glass=1.-smoothstep(.48,.51,radius);
       vec3 ray=normalize(panelRay);
-      float shine=smoothstep(.22,.62,-ray.y+.14*ray.x);
-      float reflection=.004+.032*shine*shine+.018*pow(abs(ray.x),3.);
+      // Broad reflection of the illuminated sidewalls in the smoked glass.
+      vec2 aperture=ray.xy/max(.15,-ray.z);
+      float wall=smoothstep(.24,.76,abs(aperture.x));
+      float seal=exp(-40.*abs(aperture.y+.47-.12*abs(aperture.x)));
+      float reflection=.002+wall*(.018+.016*seal)+.015*pow(abs(ray.x),3.);
       diffuseColor.rgb*=(1.-.6*smoothstep(.78,.97,vMapUv.y))*mix(.71,.95,glass)*(1.-.6*glass*smoothstep(.35,.52,radius));
       diffuseColor.rgb+=glass*vec3(.53,.76,1.)*reflection*daylight;
     `,
@@ -241,6 +223,7 @@ export function coaming({ box, part, black, metal, charcoal, pale }: CockpitKit)
 // a screen also removes its reflection. No extra scene pass in stereo.
 export function canopy(
   panel: T.Texture,
+  data: T.Texture,
   grain: T.Texture,
   day: { value: number },
   sun: { value: T.Vector3 },
@@ -252,7 +235,14 @@ export function canopy(
     transparent: true,
     depthWrite: false,
     side: T.BackSide,
-    uniforms: { panel: { value: panel }, grain: { value: grain }, day, sun, weather },
+    uniforms: {
+      panel: { value: panel },
+      readout: { value: data },
+      grain: { value: grain },
+      day,
+      sun,
+      weather,
+    },
     vertexShader: `
       #include <common>
       #include <logdepthbuf_pars_vertex>

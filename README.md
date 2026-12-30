@@ -146,9 +146,13 @@ Im Hangar oben **Cockpit** wählen. **Pilot** zeigt den Blick aus Augenhöhe, **
 
 [Instrumentenbrett im Hangar](https://crazyviperpilot.github.io/flightsim/hangar.html?view=panel) · [Rundinstrumente im Hangar](https://crazyviperpilot.github.io/flightsim/hangar.html?view=analog) · [Schubhebel](https://crazyviperpilot.github.io/flightsim/hangar.html?view=left) · [Sidestick](https://crazyviperpilot.github.io/flightsim/hangar.html?view=right) · [Sitz](https://crazyviperpilot.github.io/flightsim/hangar.html?view=seat)
 
-![Fahrtmesser, künstlicher Horizont und Höhenmesser im Funktionstest](docs/images/block50-analog.jpg)
+![Fahrtmesser, künstlicher Horizont und Höhenmesser bei Tag](docs/images/block50-analog.jpg)
 
 Die drei Rundinstrumente bleiben auch bei ausgeschalteten Multifunktionsdisplays ablesbar. Der linke Zeiger zeigt die wahre Fluggeschwindigkeit in Hunderten Knoten. Am rechten Instrument entspricht eine Umdrehung 1.000 Fuß. Die vollständige Höhe steht im Fenster darunter. Der künstliche Horizont in der Mitte zeigt die Fluglage, das Fenster darunter die Steigrate in Fuß pro Minute. Mit **Nacht** und dem Schalter **INST** auf der rechten Konsole lässt sich die Instrumentenbeleuchtung prüfen.
+
+Die Zeiger werfen Schatten auf die Skalen. Beim Schwenken wandert der Lichtreflex über die gewölbten Gläser. Für die [Nachtansicht der Rundinstrumente](docs/images/block50-analog-night.jpg) wähle **Analog → Nacht → Funktionstest**. Beim Blick nach rechts siehst du im Flug die [Spiegelung der Datenanzeige in der Haube](docs/images/block50-canopy-inside.jpg).
+
+**Beleuchtung ausprobieren** – Im Hangar unter **Rechts** regelt **FLOOD** das warme Innenlicht. **MFD BRT** dimmt die beiden Displays samt ihrem Licht auf den Rahmen. Schalte **LEFT** oder **RIGHT** aus und prüfe den Unterschied unter **Panel**. Der rote Schalter **LAMP TEST** lässt auch **MASTER CAUTION** aufleuchten. Erneut drücken, um den Lampentest zu beenden.
 
 Der [Sitz im Stil des ACES II](docs/images/block50-seat.jpg) ist um 30 Grad nach hinten geneigt. Der Sidestick bewegt sich nur wenig, auch wenn du voll ausschlägst. Die Bewegungen der Griffe zeigen die Steuereingaben. Die kleinen Tasten an den Griffen sind dekorativ.
 

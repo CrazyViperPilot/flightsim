@@ -1,3 +1,5 @@
+import { annunciators } from './annunciators'
+import { panelLighting, wearTile } from './lighting'
 import { displayFrames } from './bezels'
 import { landingPanel } from './landingPanel'
 import { canopyWeather } from '../world/rain'
@@ -8,12 +10,12 @@ import { standby } from './standby'
 import { addSeat } from './seat'
 import { addConsoles } from './consoles'
 import { instruments } from './dataEntry'
-import { dataKeys, commands, gearLabel } from './avionics'
+import { dataKeys, commands } from './avionics'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { FlightState, ControlInput } from '../contracts'
-import { hud, cluster, surface } from './displays'
+import { hud, cluster } from './displays'
 
 export function createCockpit(separateAssemblies = false) {
   const root = new T.Group(),
@@ -36,7 +38,9 @@ export function createCockpit(separateAssemblies = false) {
   grain.needsUpdate = true
   const daylight = { value: 1 }
   const sun = { value: new T.Vector3(-0.6, 0.65, -0.5).normalize() }
-  const paint = (color: number) => enamel(color, grain, color === 0x515e67, sun)
+  const lights = panelLighting()
+  const wear = wearTile()
+  const paint = (color: number) => enamel(color, grain, color === 0x515e67, sun, wear, lights)
   const black = paint(0x0d1318),
     metal = paint(0x515e67),
     charcoal = paint(0x252e34),
@@ -109,10 +113,10 @@ export function createCockpit(separateAssemblies = false) {
   if (separateAssemblies) batch('Seat and pedals')
   coaming(kit)
   const instrument = cluster()
-  const glass = canopy(instrument.tex, grain, daylight, sun)
-  root.add(glass.mesh)
   const controls = instrument.controls
-  const updateData = instruments(kit, controls)
+  const data = instruments(kit, controls)
+  const glass = canopy(instrument.tex, data.tex, grain, daylight, sun)
+  root.add(glass.mesh)
   const refreshConsoles = addConsoles(kit, root, buttons, controls)
   if (separateAssemblies) batch('Side consoles')
   box(1.21, 0.13, 1.76, 0, -0.86, -0.25, black)
@@ -186,7 +190,7 @@ export function createCockpit(separateAssemblies = false) {
         box(0.026 - Math.abs(j) * 0.002, 0.0016, 0.0017, cx, cy + j * 0.0037, -0.635, black)
       box(0.003, 0.008, 0.0018, cx - 0.004, cy + 0.008, -0.634, pale, 0, 0.4)
     }
-  const updateStandby = standby(kit, root, controls)
+  const updateStandby = standby(kit, root, controls, daylight, lights)
   // Panel joints and recessed fasteners add scale around the instruments.
   for (const x of [-0.522, -0.18, 0.18, 0.522]) {
     box(0.0025, 0.345, 0.003, x, -0.415, -0.663, metal)
@@ -232,42 +236,8 @@ export function createCockpit(separateAssemblies = false) {
   box(1.12, 0.055, 0.24, 0, -0.194, -0.96, charcoal, 0.055)
   box(1.06, 0.028, 0.17, 0, -0.157, -0.984, black, 0.03)
   box(0.78, 0.012, 0.07, 0, -0.139, -0.999, charcoal, 0.005)
-  // Annunciators share one small atlas, updated only on state changes.
-  const lamps = surface(768, 128)
-  const lampMat = new T.MeshBasicMaterial({ map: lamps.tex })
-  let lastLampState = ''
-  function annunciate(s: FlightState) {
-    const test = controls.switches.lampTest
-    const caution = test || s.fuel < 0.15 || (s.aoa > 0.35 && !s.grounded) || s.crashed
-    const right = test ? 'LAMP TEST' : s.brakePosition > 0.015 ? 'SPD BRK' : gearLabel(s.gearPosition)
-    const state = Number(caution) + right
-    if (state === lastLampState) return
-    lastLampState = state
-    const g = lamps.g
-    g.textAlign = 'center'
-    g.font = 'bold 49px monospace'
-    for (const i of [0, 1]) {
-      g.fillStyle = i ? '#172f2b' : caution ? '#db550d' : '#2b2722'
-      g.fillRect(i * 384, 0, 384, 128)
-      g.fillStyle = i ? '#a8d1c3' : caution ? '#fff1be' : '#928677'
-      g.fillText(i ? 'STATUS' : 'MASTER', i * 384 + 192, 53)
-      g.fillText(i ? right : 'CAUTION', i * 384 + 192, 107)
-    }
-    lamps.tex.needsUpdate = true
-  }
+  const annunciate = annunciators(kit, controls, lights)
   for (const side of [-1, 1]) {
-    if (side < 0) {
-      box(0.116, 0.046, 0.061, side * 0.33, -0.148, -0.75, black, 0.006)
-      const face = new T.PlaneGeometry(0.096, 0.032)
-      const uv = face.attributes.uv
-      for (let i = 0; i < 4; i++) uv.setX(i, uv.getX(i) * 0.5)
-      part(face, side * 0.33, -0.148, -0.719, lampMat)
-      const status = face.clone()
-      const attr = status.attributes.uv
-      for (let j = 0; j < attr.count; j++) attr.setX(j, attr.getX(j) + 0.5)
-      box(0.116, 0.046, 0.061, -0.451, -0.148, -0.75, black, 0.006)
-      part(status, -0.451, -0.148, -0.719, lampMat)
-    }
     for (let i = 0; i < 6; i++) {
       const x = side * (0.401 + i * 0.017)
       box(0.009, 0.004, 0.094, x, -0.175 - i * 0.0017, -0.826, black, 0.001)
@@ -327,13 +297,7 @@ export function createCockpit(separateAssemblies = false) {
     const { switches: sw, dials } = controls
     const level = dials.flood / 4
     stripLight.color.setHex(0xff9641).multiplyScalar(level * 1.35 + 0.008)
-    for (const [m, w] of [
-      [black, 0.018],
-      [charcoal, 0.046],
-      [metal, 0.085],
-      [pale, 0.16],
-    ] as const)
-      m.emissive.setHex(0xff9954).multiplyScalar(w * level)
+    lights.refresh(controls)
     for (const [i, pad] of pads.entries()) pad.layers.mask = (i < 3 ? sw.leftMfd : sw.rightMfd) ? 1 : 0
     prev = -1
   }
@@ -371,7 +335,7 @@ export function createCockpit(separateAssemblies = false) {
       prev = s.time
       instrument.display(s, c, gate, germany)
       annunciate(s)
-      updateData(s, !!germany)
+      data.update(s, !!germany)
     }
   }
   return {

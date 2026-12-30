@@ -1,3 +1,4 @@
+import { mfdBrightness } from './lighting'
 import { locationHint } from '../world/germany'
 import type { Point } from '../missions/valley'
 import { paintChart, terrainChart } from './movingMap'
@@ -416,7 +417,7 @@ export function cluster() {
         g.globalCompositeOperation = 'source-over'
       }
       const powered = i ? sw.rightMfd : sw.leftMfd
-      g.globalAlpha = powered ? [0.76, 0.57, 0.34, 0.17, 0][controls.dials.mfdLevel] : 1
+      g.globalAlpha = powered ? 1 - mfdBrightness[controls.dials.mfdLevel] : 1
       g.fillStyle = '#020708'
       g.fillRect(cx - 237, 107, 474, 484)
       g.restore()

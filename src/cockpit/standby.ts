@@ -1,3 +1,5 @@
+import type { PanelLighting } from './lighting'
+import { dialCover, dialFace, dialGlass } from './dialGlass'
 import * as T from 'three'
 import type { FlightState } from '../contracts'
 import type { CockpitKit } from './kit'
@@ -11,14 +13,23 @@ export const speedAngle = (knots: number) => (T.MathUtils.clamp(knots / 800, 0, 
 export const altitudeAngle = (feet: number) => (feet / 1000) * turn
 
 // Metres from the pilot's eye. Dials sit inside the centre panel's 210 px bays.
-export function standby(kit: CockpitKit, root: T.Group, controls: Avionics) {
+export function standby(
+  kit: CockpitKit,
+  root: T.Group,
+  controls: Avionics,
+  day: { value: number },
+  lights: PanelLighting,
+) {
   const { part, box, metal, black, charcoal } = kit
   // Paint the outer scales once. Only the small attitude face is uploaded in flight.
   const scales = surface(768, 384)
   const { g, tex } = surface(384, 384)
-  const dial = new T.MeshBasicMaterial({ map: scales.tex })
+  const hands = new T.Vector4()
+  const dial = dialFace(scales.tex, hands)
+  const glass = dialGlass(day, lights)
   const attitude = new T.MeshBasicMaterial({ map: tex })
-  const ivory = new T.MeshBasicMaterial({ color: 0xfff6d5 })
+  const ivory = new T.MeshBasicMaterial()
+  const pointerColor = new T.Color(0xfff6d5)
   const ink = '#f0efdc'
   const y = -0.415 - (196 * 0.401) / 768
   const needles: T.Mesh[] = []
@@ -51,6 +62,9 @@ export function standby(kit: CockpitKit, root: T.Group, controls: Avionics) {
         part(new T.CylinderGeometry(0.004, 0.004, 0.004, 10), x + dx, y + dy, -0.653, metal, Math.PI / 2)
         box(0.005, 0.001, 0.001, x + dx, y + dy, -0.6507, black, 0, dx * 34)
       }
+    part(dialCover(), x, y, -0.646, glass)
+    // The gasket sits just outside the clear aperture.
+    part(new T.TorusGeometry(0.0447, 0.00086, 6, 56), x, y, -0.6456, metal)
     const face = new T.CircleGeometry(0.048, 56)
     if (i === 1) {
       part(face, x, y, -0.651, attitude)
@@ -61,7 +75,11 @@ export function standby(kit: CockpitKit, root: T.Group, controls: Avionics) {
     part(face, x, y, -0.651, dial)
     g.save()
     g.translate(192, 192)
-    g.fillStyle = '#0c1012'
+    const enamel = g.createRadialGradient(0, -58, 12, 0, 0, 181)
+    enamel.addColorStop(0, '#21272a')
+    enamel.addColorStop(0.72, '#11171a')
+    enamel.addColorStop(1, '#050709')
+    g.fillStyle = enamel
     g.fillRect(-192, -192, 384, 384)
     const speed = i === 0
     for (let n = 0; n <= (speed ? 80 : 49); n++) {
@@ -108,9 +126,15 @@ export function standby(kit: CockpitKit, root: T.Group, controls: Avionics) {
     g.clip()
     g.rotate(-roll)
     g.translate(0, (pitch * 5 * 180) / Math.PI)
-    g.fillStyle = '#3279a6'
+    const sky = g.createLinearGradient(0, -195, 0, 0)
+    sky.addColorStop(0, '#154068')
+    sky.addColorStop(1, '#589bc1')
+    g.fillStyle = sky
     g.fillRect(-154, -660, 308, 660)
-    g.fillStyle = '#975738'
+    const earth = g.createLinearGradient(0, 0, 0, 195)
+    earth.addColorStop(0, '#ae7046')
+    earth.addColorStop(1, '#532e1c')
+    g.fillStyle = earth
     g.fillRect(-154, 0, 308, 660)
     g.fillStyle = ink
     for (let angle = -90; angle <= 90; angle += 5) {
@@ -120,6 +144,13 @@ export function standby(kit: CockpitKit, root: T.Group, controls: Avionics) {
       if (angle && angle % 10 === 0) label(String(Math.abs(angle)), 79, yy, 21)
     }
     g.restore()
+    const inset = g.createRadialGradient(0, 6, 89, 0, 0, 150)
+    inset.addColorStop(0, 'rgba(0,0,0,0)')
+    inset.addColorStop(1, 'rgba(0,0,0,.59)')
+    g.fillStyle = inset
+    g.beginPath()
+    g.arc(0, 0, 150, 0, turn)
+    g.fill()
     for (const deg of [-90, -60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60, 90])
       tick((deg * turn) / 360, deg % 30 ? 164 : 176, deg % 30 ? 12 : 24, deg % 30 ? 4 : 6)
     g.save()
@@ -162,9 +193,12 @@ export function standby(kit: CockpitKit, root: T.Group, controls: Avionics) {
   return (s: FlightState, force: boolean) => {
     needles[0].rotation.z = -speedAngle(s.speed * 1.943844)
     needles[1].rotation.z = -altitudeAngle(s.y / 0.3048)
+    const speed = -needles[0].rotation.z,
+      alt = -needles[1].rotation.z
+    hands.set(Math.sin(speed), Math.cos(speed), Math.sin(alt), Math.cos(alt))
     const light = !controls.switches.gauges ? 0x65696b : controls.night ? 0xffbe7d : 0xffffff
     dial.color.setHex(light)
-    ivory.color.copy(dial.color)
+    ivory.color.setHex(light).multiply(pointerColor)
     attitude.color.copy(dial.color)
     if ((force || Math.abs(s.time - last) >= 1 / 30) && (s.roll !== roll || s.pitch !== pitch)) {
       last = s.time

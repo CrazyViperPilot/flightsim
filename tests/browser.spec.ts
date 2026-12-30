@@ -513,3 +513,34 @@ test('Deutschland · Vorfeld auswählen und in Frankfurt bei Nacht starten', asy
   await expect(page.locator('#goal')).toContainText('Q/E')
   await expect(page.locator('#flight')).toHaveAttribute('data-light', 'night')
 })
+
+test('Nacht im Cockpit · Lampentest beleuchtet die Warnung und ihren Rahmen', async ({ page }) => {
+  const shaderErrors: string[] = []
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /shader|webgl/i.test(m.text())) shaderErrors.push(m.text().slice(-800))
+  })
+  await page.setViewportSize({ width: 960, height: 600 })
+  await page.goto('./hangar.html?view=panel')
+  await expect(page.locator('#status')).toBeHidden()
+  await page.locator('#night').click()
+  const red = async (y: number) => {
+    const pixels = await sharp(
+      await page.screenshot({ clip: { x: 211, y, width: 36, height: 4 } }),
+    ).stats()
+    return pixels.channels[0].mean
+  }
+  const off = await red(129)
+  const surround = await red(115)
+  async function toggleTest() {
+    await page.locator('#right').click()
+    await page.mouse.click(233, 115)
+    await expect(page.locator('canvas')).toHaveAttribute('data-control', 'lampTest')
+    await page.locator('#panel').click()
+  }
+  await toggleTest()
+  await expect.poll(() => red(129)).toBeGreaterThan(off + 80)
+  await expect.poll(() => red(115)).toBeGreaterThan(surround + 16)
+  await toggleTest()
+  await expect.poll(() => red(129)).toBeLessThan(off + 10)
+  expect(shaderErrors).toEqual([])
+})

@@ -88,7 +88,7 @@ export function instruments({ box, part, black, metal, charcoal }: CockpitKit, c
   box(0.039, 0.104, 0.062, -0.265, -0.072, -0.759, black, 0.007)
   face(-0.265, -0.072, -0.727, 0.031, 0.092, 914, 1023)
   let last = ''
-  return (s: FlightState, germany: boolean) => {
+  function update(s: FlightState, germany: boolean) {
     const test = controls.switches.lampTest
     const light = approachLight(s.aoa, s.gearPosition)
     const lines = test ? Array(5).fill('88888888888888888888') : dataLines(s, controls.ded, germany)
@@ -116,4 +116,5 @@ export function instruments({ box, part, black, metal, charcoal }: CockpitKit, c
     g.shadowBlur = 0
     tex.needsUpdate = true
   }
+  return { tex, update }
 }
