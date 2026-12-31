@@ -13,7 +13,7 @@ Eine Person oder ein Hauptagent übernimmt die Integration **I**. Nach dem Festl
 | A · **integriert** (Codex) | Lack, Metall und Gebrauchsspuren | `cockpit/material` | Gemeinsame Basis |
 | B · **integriert** (Codex) | Instrumentenglas und Beleuchtung | `cockpit/licht` | Gemeinsame Basis |
 | C · **integriert** (Claude) | Kanzel innen und außen | `cockpit/kanzel` | Gemeinsame Basis |
-| I | Referenzbilder, gemeinsame Dateien, Abnahme | `cockpit/integration` | Start sofort, Endabnahme nach A–C |
+| I · **aktiv** (Codex) | Referenzbilder, gemeinsame Dateien, Abnahme | `cockpit/integration` | Start sofort, Endabnahme nach A–C |
 
 **Startauftrag zum Kopieren**
 
