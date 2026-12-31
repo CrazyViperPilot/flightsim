@@ -164,6 +164,9 @@ const directStart = new Map([
   ['above', aboveClouds],
   ['berlin', berlinPass],
   ['fields', fieldPass],
+  ['offshore', 'Nordsee · Borkum Riffgrund'],
+  ['ferry', 'Fähre · Bodensee'],
+  ['rhine', 'Frachter · Rhein'],
 ]).get(params.get('start') ?? '')
 if (spawn === 'germany' && directStart) {
   city = directStart

@@ -162,7 +162,7 @@ export const streetShader = `
   diffuseColor.rgb+=vec3(.44,.443,.39)*pavement*crossroad*close;
   // Rain-darkened asphalt, patchy sky reflection and elongated pools of
   // sodium light along the road. Keep the waterways on their own shader.
-  float wetStreet=streetWet*pavement*road;
+  float wetStreet=wetness*pavement*road;
   vec3 eyeStreet=normalize(vViewPosition)*mat3(viewMatrix);
   float grazing=pow(1.-clamp(eyeStreet.y,0.,1.),3.);
   float wetPatch=smoothstep(-.17,.23,.7*mottling+grit.y*.51+gutter*.17);

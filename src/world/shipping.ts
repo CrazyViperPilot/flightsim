@@ -1,6 +1,10 @@
 import * as T from 'three'
 import { elevation } from './germany'
 import { cityNames, sites } from './citySites'
+import { extent } from './countryside'
+import { surfaceLayer } from './reflection'
+import type { WaterUniforms } from './waves'
+import wakeShader from './wake.glsl?raw'
 import { model } from './model'
 
 // Scenic loops in projected metres, away from islands and shallow bays.
@@ -60,8 +64,9 @@ type Route = ReturnType<typeof shippingRoutes>[number]
 export function vessel(route: Route, index: number, seconds: number) {
   const { lake, count, length, point } = route
   const sign = index % 2 ? 1 : -1
+  const speed = lake ? 8 : sign > 0 ? 5.8 : 4.1
   const d = T.MathUtils.euclideanModulo(
-    ((index + 0.32) * length) / count + seconds * sign * (lake ? 8 : sign > 0 ? 5.8 : 4.1),
+    ((index + 0.32) * length) / count + seconds * sign * speed,
     length,
   )
   if (!lake && (d < 125 || d > length - 125)) return
@@ -73,7 +78,7 @@ export function vessel(route: Route, index: number, seconds: number) {
   const dx = (b.x - a.x) / l,
     dz = (b.z - a.z) / l
   const side = lake ? 54 : 26
-  return { x: p.x - side * dz, z: p.z + side * dx, dx, dz }
+  return { x: p.x - side * dz, z: p.z + side * dx, dx, dz, speed }
 }
 
 // Local +X is the bow, +Z starboard, Y=0 the waterline in metres.
@@ -103,8 +108,26 @@ function boat(ferry: boolean) {
       box(-3, 6 + i * 3.4, 0, 62.2 - i * 10, 1.7, 12.25, dark)
       box(-3, 7.4 + i * 3.4, 0, 66 - i * 10, 0.55, 13.8, white)
     }
-    box(-14, 13, 0, 5, 5, 5, 0xd54724)
-    box(-14, 15.6, 0, 5.2, 1.2, 5.2, dark)
+    // Continuous mullions, upper deck rails, lifeboats and a raked funnel.
+    for (let i = -27; i <= 21; i += 3) box(i, 7.7, 0, 0.24, 5.5, 12.42, white)
+    for (const sign of [-1, 1]) {
+      box(-3, 11.44, 6.45 * sign, 55, 0.22, 0.23, white)
+      for (let x = -30; x <= 24; x += 6) box(x, 11.24, 6.45 * sign, 0.2, 0.6, 0.23, white)
+      box(-1, 2.36, 7.65 * sign, 60, 0.55, 0.44, blue)
+      for (const x of [-21, -7]) {
+        part(
+          new T.SphereGeometry(1, 8, 4).scale(3.9, 0.88, 1.27).translate(x, 11.51, sign * 4.77),
+          0xee6329,
+        )
+        box(x, 12.18, sign * 4.77, 4.7, 0.32, 1.42, white)
+      }
+    }
+    part(new T.CylinderGeometry(2.1, 2.7, 5, 12).rotateZ(0.23).translate(-14, 13, 0), 0xd54724)
+    part(new T.CylinderGeometry(2.15, 2.27, 1.2, 12).rotateZ(0.23).translate(-14.6, 15.6, 0), dark)
+    box(9, 14.4, 0, 0.34, 7, 0.34, white)
+    box(9, 16, 0, 0.48, 0.33, 5.3, white)
+    box(9, 18, 0, 0.6, 0.48, 2.7, dark)
+    for (const z of [-2, 2]) part(new T.SphereGeometry(0.92, 8, 4).translate(1, 11.88, z), white)
     box(16, 12, 0, 9, 2, 8, blue)
     box(16, 13.3, 0, 10, 0.65, 9, white)
   } else {
@@ -126,33 +149,38 @@ function boat(ferry: boolean) {
   }
   return finish()
 }
-function wakes(capacity: number) {
+function wakes(capacity: number, waves: WaterUniforms) {
   const mat = new T.MeshBasicMaterial({
     transparent: true,
-    opacity: 0.73,
+    opacity: 0.88,
     depthWrite: false,
     color: 0xdbf8f2,
   })
   mat.defines = { USE_UV: '' }
   mat.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace(
-      '#include <color_fragment>',
-      `
-      #include <color_fragment>
-      float back=1.-vUv.x;
-      float side=abs(vUv.y-.5)*2.;
-      float bow=abs(side-(.14+back*.81));
-      float ripple=.7+.3*sin(93.*back-16.*side+sin(28.*side)*1.8);
-      float stern=(1.-smoothstep(.06,.3,side))*smoothstep(.43,.48,back);
-      diffuseColor.a*=ripple*(stern+1.-smoothstep(.016,.09,bow))*smoothstep(.0,.08,back)*(1.-smoothstep(.5,1.,back));
-    `,
-    )
+    const { flowTime, waveMap, nightLevel, rasterMap } = waves
+    Object.assign(shader.uniforms, { flowTime, waveMap, nightLevel, rasterMap })
+    const varying = 'varying float wakeSpeed; varying vec2 wakeUV;\n'
+    shader.vertexShader =
+      varying +
+      'attribute float speed;\n' +
+      shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        wakeSpeed=speed;
+        vec2 localXZ=(instanceMatrix*vec4(position,1.)).xz;
+        wakeUV=.5+localXZ*vec2(1.,-1.)/${extent.toFixed(1)};
+      `,
+      )
+    shader.fragmentShader =
+      varying +
+      'uniform sampler2D waveMap, rasterMap; uniform float flowTime, nightLevel;\n' +
+      shader.fragmentShader.replace('#include <color_fragment>', wakeShader)
   }
-  return new T.InstancedMesh(
-    new T.PlaneGeometry(178, 88).rotateX(-Math.PI / 2).translate(-48, 0.42, 0),
-    mat,
-    capacity,
-  )
+  const geo = new T.PlaneGeometry(178, 88).rotateX(-Math.PI / 2).translate(-44, 0.42, 0)
+  const speed = new T.InstancedBufferAttribute(new Float32Array(capacity), 1)
+  geo.setAttribute('speed', speed.setUsage(T.DynamicDrawUsage))
+  return { foam: new T.InstancedMesh(geo, mat, capacity), speed }
 }
 export function shipping(
   parent: T.Object3D,
@@ -160,12 +188,15 @@ export function shipping(
   rivers: number[][][],
   water: (x: number, z: number) => boolean | undefined,
   blocked: (x: number, z: number) => boolean,
+  waves: WaterUniforms,
 ) {
   const routes = shippingRoutes(rivers)
   const material = new T.MeshLambertMaterial({ vertexColors: true })
   const barge = new T.InstancedMesh(boat(false), material, 40)
   const ferry = new T.InstancedMesh(boat(true), material, 40)
-  const foam = wakes(80)
+  const { foam, speed } = wakes(80, waves)
+  const waterBounds = new T.Box3()
+  ferry.layers.enable(surfaceLayer)
   const meshes = [barge, ferry, foam]
   for (const mesh of meshes) {
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -182,6 +213,7 @@ export function shipping(
     nearby = routes.filter((r) => r.bounds.distanceToPoint(new T.Vector2(cx, cz)) < 7500)
   }
   function update(x: number, z: number, seconds: number, simple: boolean) {
+    waterBounds.makeEmpty()
     for (const mesh of meshes) mesh.count = 0
     const range = simple ? 2200 : 3600
     for (const route of nearby) {
@@ -204,13 +236,18 @@ export function shipping(
         pose.rotation.set(0, Math.atan2(-dz, dx), grade, 'YXZ')
         pose.updateMatrix()
         mesh.setMatrixAt(mesh.count++, pose.matrix)
-        if (water(px - dx * 120, pz - dz * 120)) foam.setMatrixAt(foam.count++, pose.matrix)
+        if (route.lake) waterBounds.expandByPoint(pose.position)
+        if (water(px - dx * 120, pz - dz * 120)) {
+          speed.setX(foam.count, s.speed)
+          foam.setMatrixAt(foam.count++, pose.matrix)
+        }
       }
     }
+    if (foam.count) speed.needsUpdate = true
     for (const mesh of meshes) {
       mesh.visible = mesh.count > 0
       if (mesh.visible) mesh.instanceMatrix.needsUpdate = true
     }
   }
-  return { refresh, update }
+  return { refresh, update, waterBounds }
 }

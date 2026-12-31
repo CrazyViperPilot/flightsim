@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { elevation } from './germany'
+import { surfaceLayer } from './reflection'
 import { hash } from './height'
 import { model } from './model'
 import { landClass } from './regionalCover'
@@ -74,14 +75,18 @@ export function windFarms(parent: T.Object3D, cover: Uint8Array, heights: Uint16
     new T.PointsMaterial({ color: 0xff3120, size: 2.5, sizeAttenuation: false }),
   )
   parent.add(towers, rotors, beacons)
+  const waterBounds = new T.Box3()
+  for (const part of [towers, rotors, beacons]) part.layers.enable(surfaceLayer)
   const pose = new T.Object3D()
   let visible: typeof sites = []
   function refresh(east: number, south: number) {
+    waterBounds.makeEmpty()
     visible = sites.filter((s) => Math.hypot(s.x - east, s.z - south) < 16200)
     towers.count = rotors.count = visible.length
     towers.visible = rotors.visible = visible.length > 0
     visible.forEach(({ x, y, z, scale, yaw }, i) => {
       pose.position.set(x - east, y, z - south)
+      if (y === 0) waterBounds.expandByPoint(pose.position)
       pose.rotation.set(0, yaw, 0)
       pose.scale.setScalar(scale)
       pose.updateMatrix()
@@ -116,5 +121,5 @@ export function windFarms(parent: T.Object3D, cover: Uint8Array, heights: Uint16
       for (let h = 0; h < 112; h += 4) stamp(s.x + h * s.scale * 0.92, s.z + h * s.scale * 0.77, 8)
     }
   }
-  return { refresh, update, shadows }
+  return { refresh, update, shadows, waterBounds }
 }

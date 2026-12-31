@@ -4,6 +4,9 @@ import type { Quality } from '../contracts'
 // Reserved camera layer for urban silhouettes. Keep water, the aircraft,
 // clouds and the rest of the country out of the reflection pass.
 export const skylineLayer = 4
+// Offshore turbines and lake ferries share the capture target with cities,
+// but must never enter the city shadow pass.
+export const surfaceLayer = 5
 
 // Mirror through world Y = level, then flip local X to preserve handedness
 // and front-face culling. Projective sampling below accounts for that flip.
@@ -23,8 +26,9 @@ export function reflectCamera(view: T.PerspectiveCamera, mirror: T.PerspectiveCa
 }
 const flipX = new T.Vector3(-1, 1, 1)
 
-type District = {
-  group: T.Group
+export type ReflectionSurface = {
+  layer?: number
+  group: T.Object3D
   waterBounds: T.Box3
   elevation: number
   skylineStrength: { value: number }
@@ -32,10 +36,9 @@ type District = {
 
 export function cityReflection() {
   const mirror = new T.PerspectiveCamera()
-  mirror.layers.set(skylineLayer)
   const clip = [new T.Plane(new T.Vector3(0, 1, 0))]
   const clear = new T.Color()
-  // Only allocate GPU memory when a city is near and stereo is inactive.
+  // Only allocate GPU memory when water is visible and stereo is inactive.
   const target = new T.WebGLRenderTarget(1, 1)
   const uniforms = {
     skylineMap: { value: target.texture },
@@ -43,7 +46,7 @@ export function cityReflection() {
   }
   // Several cities can be resident at once. Only one water material may
   // sample the shared target, including on the frame we change cities.
-  let previous: District['skylineStrength'] | undefined
+  let previous: ReflectionSurface['skylineStrength'] | undefined
   const pos = new T.Vector3()
   const frustum = new T.Frustum()
   const bounds = new T.Box3()
@@ -53,7 +56,7 @@ export function cityReflection() {
     scene: T.Scene,
     view: T.PerspectiveCamera,
     quality: Quality,
-    district: District | undefined,
+    district: ReflectionSurface | undefined,
   ) {
     if (previous) previous.value = 0
     previous = district?.skylineStrength
@@ -65,8 +68,18 @@ export function cityReflection() {
     )
       return
     const { group, elevation, waterBounds } = district
+    mirror.layers.set(district.layer ?? skylineLayer)
     group.getWorldPosition(pos)
-    const range = Math.hypot(pos.x, pos.z)
+    // The terrain group follows the grid origin. Measure from the nearest
+    // object bounds instead of the centre of a moving terrain tile.
+    bounds.copy(waterBounds).translate(pos)
+    const range =
+      district.layer === surfaceLayer
+        ? Math.hypot(
+            T.MathUtils.clamp(0, bounds.min.x, bounds.max.x),
+            T.MathUtils.clamp(0, bounds.min.z, bounds.max.z),
+          )
+        : Math.hypot(pos.x, pos.z)
     if (range >= 6100) return
     const level = pos.y + elevation
     reflectCamera(view, mirror, level)
@@ -75,9 +88,8 @@ export function cityReflection() {
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse),
     )
-    bounds.copy(waterBounds).translate(pos).expandByScalar(50)
-    bounds.min.y += elevation
-    bounds.max.y += elevation
+    bounds.min.y = bounds.max.y = level
+    bounds.expandByScalar(district.layer === surfaceLayer ? 240 : 50)
     if (!frustum.intersectsBox(bounds)) return
     const size = quality === 'Ultra' ? 768 : 448
     target.setSize(size, Math.max(128, Math.round(size / Math.max(1, view.aspect))))
@@ -93,7 +105,7 @@ export function cityReflection() {
       renderer.setClearColor(0, 0)
       renderer.clippingPlanes = clip
       renderer.render(scene, mirror)
-      // Project city-local metres onto an approximate, level water surface.
+      // Project group-local metres onto an approximate, level water surface.
       uniforms.skylineProjection.value
         .multiplyMatrices(mirror.projectionMatrix, mirror.matrixWorldInverse)
         .multiply(offset.makeTranslation(pos.x, level, pos.z))

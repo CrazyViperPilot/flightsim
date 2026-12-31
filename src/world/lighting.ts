@@ -1,4 +1,4 @@
-import { skylineLayer } from './reflection'
+import { skylineLayer, surfaceLayer } from './reflection'
 import * as T from 'three'
 import type { Day } from '../missions'
 
@@ -16,6 +16,8 @@ export function outdoorLighting(sun: T.DirectionalLight, ambient: T.HemisphereLi
     grey = mode === 'overcast'
   sun.layers.enable(skylineLayer)
   ambient.layers.enable(skylineLayer)
+  sun.layers.enable(surfaceLayer)
+  ambient.layers.enable(surfaceLayer)
   sun.position.copy(lightDirection(mode)).multiplyScalar(15)
   sun.color.setHex(night ? 0x9abaff : dusk ? 0xffab5b : 0xfff0d7)
   sun.intensity = night ? 0.56 : grey ? 0.85 : dusk ? 2.45 : 2.35

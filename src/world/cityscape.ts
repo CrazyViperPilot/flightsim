@@ -3,12 +3,13 @@ import { cityShadows } from './cityShadows'
 import { districtDetails, type ParkingSpace } from './districtDetails'
 import { blockGeometry, blockMaterial } from './districtBlocks'
 import { foliage } from './foliage'
-import { cityReflection, skylineLayer } from './reflection'
+import { cityReflection, skylineLayer, type ReflectionSurface } from './reflection'
 import type { Quality } from '../contracts'
 import * as T from 'three'
 import { sites, cityNames, type City, nearbyCity } from './citySites'
 import { elevation, spacing } from './germany'
 import { hash } from './height'
+import { waterDeclarations, type WaterUniforms } from './waves'
 import waterShader from './water.glsl?raw'
 import { illuminateLandmark, streetShader, type NightLevel } from './cityLighting'
 import { landmark } from './landmarks'
@@ -485,12 +486,11 @@ function build(
   city: City,
   heights: Uint16Array,
   nature: T.Texture,
-  time: { value: number },
-  level: NightLevel,
+  waves: WaterUniforms,
   reflection: ReturnType<typeof cityReflection>,
   shadows: ReturnType<typeof cityShadows>,
-  wetness: { value: number },
 ) {
+  const { flowTime: time, nightLevel: level } = waves
   const site = sites[city],
     group = new T.Group()
   const ground = (x: number, z: number) => elevation(heights, site.x + x, site.z + z)
@@ -529,8 +529,7 @@ function build(
   // The hand-drawn city plans use a distinct blue for harbours and canals.
   // Align their waves with the country shader, including at the faded edges.
   mat.onBeforeCompile = (shader) => {
-    shader.uniforms.nightLevel = level
-    Object.assign(shader.uniforms, reflection.uniforms, { skylineStrength })
+    Object.assign(shader.uniforms, waves, reflection.uniforms, { skylineStrength })
     shader.vertexShader =
       'uniform mat4 skylineProjection; varying vec4 skylineUV;\n' +
       shader.vertexShader.replace(
@@ -539,21 +538,18 @@ function build(
       skylineUV=skylineProjection*vec4(position.x,0.,position.z,1.);
     `,
       )
-    shader.uniforms.streetWet = wetness
     shader.uniforms.streetAxis = { value: new T.Vector2(Math.cos(site.angle), Math.sin(site.angle)) }
     shader.uniforms.natureMap = { value: nature }
-    shader.uniforms.flowTime = time
     shader.uniforms.cityOrigin = { value: new T.Vector2(400 + site.x / 1000, 512 - site.z / 1000) }
     shader.fragmentShader =
-      '#define CITY_WATER\nuniform sampler2D skylineMap; uniform float skylineStrength; varying vec4 skylineUV;\nuniform sampler2D natureMap; uniform float flowTime, nightLevel, streetWet; uniform vec2 streetAxis; uniform vec2 cityOrigin;\n' +
+      waterDeclarations +
+      '#define CITY_WATER\nuniform sampler2D natureMap; uniform vec2 streetAxis; uniform vec2 cityOrigin;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `
         #include <map_fragment>
         vec2 km=cityOrigin+(vMapUv-.5)*${((2 * extent) / 1000).toFixed(3)};
         float water=smoothstep(.02,.07,diffuseColor.b-diffuseColor.g);
-        float deep=.83;
-        float waveVariation=0.;
       ` +
           waterShader +
           streetShader,
@@ -582,10 +578,10 @@ export function cityscape(
   parent: T.Object3D,
   heights: Uint16Array,
   nature: T.Texture,
-  time: { value: number },
-  level: NightLevel,
-  wetness: { value: number },
+  waves: WaterUniforms,
+  surface: ReflectionSurface,
 ) {
+  const { flowTime: time, nightLevel: level, wetness } = waves
   const active = new Map<City, ReturnType<typeof build>>()
   const reflection = cityReflection()
   const shadows = cityShadows()
@@ -598,7 +594,7 @@ export function cityscape(
   ) {
     const district = nearest && active.get(nearest)
     const capture = shadows.draw(renderer, scene, quality, district, level.value, wetness.value)
-    const mirror = reflection.draw(renderer, scene, view, quality, district)
+    const mirror = reflection.draw(renderer, scene, view, quality, district ?? surface)
     if (!capture) return mirror
     if (!mirror) return capture
     return { calls: capture.calls + mirror.calls, triangles: capture.triangles + mirror.triangles }
@@ -625,7 +621,7 @@ export function cityscape(
       let district = active.get(city)
       if (!district) {
         if (Math.hypot(site.x - x, site.z - z) > 16000) continue
-        district = build(city, heights, nature, time, level, reflection, shadows, wetness)
+        district = build(city, heights, nature, waves, reflection, shadows)
         active.set(city, district)
         parent.add(district.group)
       }
@@ -663,5 +659,5 @@ export function cityscape(
     }
     return nearest
   }
-  return { update, reflect }
+  return { update, reflect, uniforms: reflection.uniforms }
 }

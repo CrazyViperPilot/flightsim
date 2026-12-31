@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { it, expect } from 'vitest'
 import { landscapes, sampleCount, elevation } from '../src/world/germany'
+import { waterUniforms } from '../src/world/waves'
 import { shipping, shippingRoutes, vessel } from '../src/world/shipping'
 import { landClass, regionalCover } from '../src/world/regionalCover'
 import { turbineSites, windFarms } from '../src/world/wind'
@@ -42,6 +43,7 @@ it('rejects boats on dry ground and at bridges, and repeats a crossing after a t
     rivers,
     () => wet,
     () => blocked,
+    waterUniforms(new T.Texture()),
   )
   const [barge, , wake] = root.children as T.InstancedMesh[]
   const [x, z] = landscapes['Frachter · Rhein']
@@ -126,4 +128,34 @@ it('keeps the settlement layout fixed and reduces houses for performance mode', 
   towns.update(x, z, false, 4000)
   expect(lamps.count).toBe(0)
   expect(towns.gardens.active.value).toBe(0)
+})
+
+it('matches ferry wake speed to the route and clears the mirror bounds away from water', () => {
+  const parent = new T.Group()
+  const ships = shipping(
+    parent,
+    heights,
+    [],
+    () => true,
+    () => false,
+    waterUniforms(new T.Texture()),
+  )
+  const [, ferry, wake] = parent.children as T.InstancedMesh[]
+  const [x, z] = landscapes['Fähre · Bodensee']
+  ships.refresh(x, z)
+  ships.update(x, z, 14, false)
+  expect(ferry.count).toBeGreaterThan(0)
+  expect(wake.count).toBe(ferry.count)
+  const pose = new T.Matrix4()
+  for (let i = 0; i < ferry.count; i++) {
+    ferry.getMatrixAt(i, pose)
+    expect(ships.waterBounds.distanceToPoint(new T.Vector3().setFromMatrixPosition(pose))).toBeLessThan(
+      0.001,
+    )
+    expect(wake.geometry.getAttribute('speed').getX(i)).toBe(8)
+  }
+  ships.refresh(0, 0)
+  ships.update(0, 0, 14, false)
+  expect(ships.waterBounds.isEmpty()).toBe(true)
+  expect(wake.visible).toBe(false)
 })

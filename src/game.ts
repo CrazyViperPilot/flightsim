@@ -221,9 +221,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     rain.configure(wet)
     cockpit.setRain(wet)
     plane.setSky(mode, wet)
-    country?.setRain(wet)
+    country?.setWeather(mode, wet)
     canvas.dataset.rain = String(wet)
-    country?.setNight(mode === 'night' || mode === 'sunset', mode === 'sunset')
     shadow.configure(mode)
     const night = mode === 'night'
     canvas.dataset.light = mode

@@ -585,3 +585,27 @@ test('Deutschland · Tiefflug über Berlin und die Felder der Börde', async ({ 
   await expect(page.locator('#telemetry')).toContainText('Gear ↑')
   expect(errors).toEqual([])
 })
+
+test('Deutschland · Direktanflüge auf Rhein, Nordsee und Bodensee', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  for (const [key, name, height] of [
+    ['rhine', 'Frachter · Rhein', '330'],
+    ['offshore', 'Nordsee · Borkum Riffgrund', '390'],
+    ['ferry', 'Fähre · Bodensee', '320'],
+  ]) {
+    await page.goto('./?mission=germany&start=' + key)
+    await expect(page.locator('#pick')).toContainText(name)
+    await page.locator('#pick').click()
+    await expect(page.locator('#city')).toHaveValue(name)
+    await expect(page.locator('#approach')).toContainText(height + ' m über Grund')
+    await page.locator('#confirm').click()
+  }
+  await page.locator('#start').click()
+  await expect(page.locator('#telemetry')).toContainText('Gear ↑')
+  await expect(page.locator('#goal')).toContainText('Bodensee')
+  expect(errors).toEqual([])
+})

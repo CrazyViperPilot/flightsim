@@ -1,6 +1,12 @@
 import { expect, test, vi } from 'vitest'
 import * as T from 'three'
-import { cityReflection, reflectCamera, skylineLayer } from '../src/world/reflection'
+import {
+  cityReflection,
+  reflectCamera,
+  skylineLayer,
+  surfaceLayer,
+  type ReflectionSurface,
+} from '../src/world/reflection'
 import { blockGeometry } from '../src/world/districtBlocks'
 
 test('reflected landmarks follow a banked cockpit through the water plane', () => {
@@ -30,7 +36,7 @@ test('reflected landmarks follow a banked cockpit through the water plane', () =
 function setup() {
   const scene = new T.Scene()
   const view = new T.PerspectiveCamera(60, 2, 0.1, 20000)
-  const district = {
+  const district: ReflectionSurface = {
     group: new T.Group(),
     elevation: 25,
     skylineStrength: { value: 0 },
@@ -124,4 +130,23 @@ test('district walls and roof triangles face outwards', () => {
     expect(p.dot(n)).toBeGreaterThan(0)
     if (i >= 24) expect(n.y).toBeGreaterThan(0)
   }
+})
+
+test('reflects lake objects on a separate layer across terrain tile changes', () => {
+  const { draw, district, renderer, uniforms } = setup()
+  district.layer = surfaceLayer
+  district.waterBounds.setFromPoints([new T.Vector3(0, 25, 0)])
+  draw()
+  expect(renderer.render.mock.calls[0][1].layers.mask).toBe(1 << surfaceLayer)
+  const before = new T.Vector3().applyMatrix4(uniforms.skylineProjection.value)
+  district.group.position.z -= 8000
+  district.waterBounds.translate(new T.Vector3(0, 0, 8000))
+  draw()
+  const after = new T.Vector3(0, 0, 8000).applyMatrix4(uniforms.skylineProjection.value)
+  expect(after.distanceTo(before)).toBeLessThan(1e-8)
+  expect(district.skylineStrength.value).toBe(1)
+  district.waterBounds.makeEmpty()
+  draw()
+  expect(district.skylineStrength.value).toBe(0)
+  expect(renderer.render).toHaveBeenCalledTimes(2)
 })

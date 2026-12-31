@@ -213,8 +213,6 @@ float againstLight=max(0.,dot(-normalize(worldDelta),lightAxis));
 float openLand=region*(1.-smoothstep(.04,.44,forest+town+road+water))*(1.-alpine);
 float scatter=pow(againstLight,4.)*direct*openLand*(1.-shadeSlope);
 diffuseColor.rgb+=scatter*vec3(.171,.119,.039)*(.63+.53*amber+fleck.g);
-float deep = mix(.87,smoothstep(.52,.98,depth+grain.a*.22),region);
-float waveVariation = macro.b;
 // Clusters of warm points in mapped settlements outside the detailed centres.
 // Sample at fixed map coordinates to avoid lights swimming as the aircraft moves.
 vec2 lots=km*22.;

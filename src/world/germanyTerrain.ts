@@ -32,6 +32,10 @@ import { cityscape } from './cityscape'
 import { regionalCover } from './regionalCover'
 import { countryside, extent } from './countryside'
 import coastShader from './coast.glsl?raw'
+import { waterUniforms, waterDeclarations } from './waves'
+import { surfaceLayer } from './reflection'
+import type { Day } from '../missions'
+import { skyColors } from './lighting'
 import waterShader from './water.glsl?raw'
 import landscapeShader from './countryside.glsl?raw'
 import { hash, noise } from './height'
@@ -94,9 +98,8 @@ export async function germanyTerrain() {
     tile.wrapS = tile.wrapT = T.RepeatWrapping
     tile.anisotropy = 4
   }
-  const time = { value: 0 },
-    level = { value: 0 },
-    wetness = { value: 0 }
+  const water = waterUniforms(land.map)
+  const { flowTime: time, nightLevel: level, wetness, detailedWater } = water
   const detail = details(),
     rockMap = strata(),
     cloudShadow = cloudFootprints()
@@ -104,12 +107,13 @@ export async function germanyTerrain() {
   const flatHeights = reflectionHeights(innerRadius / spacing)
   const hillHeights = reflectionHeights(innerRadius / detailSpacing)
   const reliefMap = { value: flatHeights.map }
-  const detailedWater = { value: 1 }
   const mat = new T.MeshLambertMaterial({ map })
   mat.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, {
       reliefMap,
-      detailedWater,
+      ...water,
+      ...cities.uniforms,
+      skylineStrength: surface.skylineStrength,
       detailMap: { value: detail },
       rockMap: { value: rockMap },
       cloudShadow: { value: cloudShadow },
@@ -117,7 +121,6 @@ export async function germanyTerrain() {
       cropMap: { value: crops },
       plotMap: { value: plots.map },
       coastMap: { value: land.coastMap },
-      rasterMap: { value: land.map },
       rasterOrigin: { value: land.origin },
       rasterWidth: { value: extent / 1000 },
       shadowTile: { value: vegetation.shadows },
@@ -125,27 +128,28 @@ export async function germanyTerrain() {
       gardenActive: vegetation.gardens.active,
       gardenSpan: { value: gardenSpan },
       treeCentre: { value: vegetation.centre },
-      flowTime: time,
-      nightLevel: level,
-      wetness,
     })
     const varying = 'varying vec2 terrainProfile,terrainExposure;\n'
     shader.vertexShader =
-      'attribute vec2 terrainLight;\n' +
+      'uniform mat4 skylineProjection; varying vec4 skylineUV; attribute vec2 terrainLight;\n' +
       varying +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n terrainProfile = vec2(position.y, normal.y); terrainExposure=terrainLight;',
+        '#include <begin_vertex>\n terrainProfile = vec2(position.y, normal.y); terrainExposure=terrainLight; skylineUV=skylineProjection*vec4(position.x,0.,position.z,1.);',
       )
     shader.fragmentShader =
       varying +
-      'uniform float detailedWater,gardenSpan,gardenActive;uniform sampler2D gardenMap,reliefMap,rockMap,cloudShadow,detailMap, natureMap, cropMap, plotMap, rasterMap, coastMap, shadowTile;\n' +
-      'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth, flowTime, nightLevel,wetness;\n' +
+      waterDeclarations +
+      `uniform float gardenSpan,gardenActive;
+       uniform sampler2D gardenMap, reliefMap, rockMap, cloudShadow, detailMap;
+       uniform sampler2D natureMap, cropMap, plotMap, rasterMap, coastMap, shadowTile;
+      ` +
+      'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth;\n' +
       shader.fragmentShader.replace('#include <fog_fragment>', aerialShader).replace(
         '#include <map_fragment>',
         landscapeShader +
-          waterShader +
           coastShader +
+          waterShader +
           `
         diffuseColor.rgb *= 1. - canopyShade*(.36+.5*direct)*(1.-.52*shadeSlope);
         vec2 groundXZ=(vMapUv-.5)*vec2(800000.,-1024000.);
@@ -165,7 +169,7 @@ export async function germanyTerrain() {
   const mesh = new T.Mesh(coarse, mat)
   const bridges = riverBridges(mesh, heights)
   const traffic = motorwayTraffic(mesh, heights, bridges.motorwayDeck, wetness)
-  const ships = shipping(mesh, heights, rivers, land.waterAt, bridges.blocked)
+  const ships = shipping(mesh, heights, rivers, land.waterAt, bridges.blocked, water)
   const wind = windFarms(mesh, new Uint8Array(cover), heights)
   const forts = castleLayer(mesh, heights, level)
   const scenic = scenicLayer(mesh, heights, level, mat)
@@ -206,7 +210,14 @@ export async function germanyTerrain() {
       }),
   )
   const runways = runwayLayer(mesh)
-  const cities = cityscape(mesh, heights, nature, time, level, wetness)
+  const surface = {
+    group: mesh,
+    layer: surfaceLayer,
+    waterBounds: wind.waterBounds,
+    elevation: 0,
+    skylineStrength: { value: 0 },
+  }
+  const cities = cityscape(mesh, heights, nature, water, surface)
   let cx = Infinity,
     cz = Infinity
   function update(
@@ -240,6 +251,8 @@ export async function germanyTerrain() {
     wind.update(seconds, level.value > 0)
     const train = trains.update(x, z, seconds, simple, followTrain)
     ships.update(x, z, seconds, simple)
+    surface.waterBounds = ships.waterBounds.isEmpty() ? wind.waterBounds : ships.waterBounds
+    surface.elevation = surface.waterBounds.isEmpty() ? 0 : surface.waterBounds.min.y
     traffic.update(x, z, seconds, level.value > 0, simple)
     vegetation.update(x, z, simple, altitude)
     const city = cities.update(x, z, altitude, simple)
@@ -306,12 +319,14 @@ export async function germanyTerrain() {
     mesh,
     update,
     reflect: cities.reflect,
-    setRain(wet: boolean) {
+    setWeather(mode: Day, wet: boolean) {
+      const sky = skyColors(mode)
+      water.waterHorizon.value.copy(sky.lower)
+      water.waterZenith.value.copy(sky.upper)
+      water.overcast.value = Number(mode === 'overcast')
       wetness.value = Number(wet)
-    },
-    setNight(lit: boolean, dusk = false) {
-      runways.setNight(lit)
-      level.value = lit ? (dusk ? 0.48 : 1) : 0
+      level.value = mode === 'night' ? 1 : mode === 'sunset' ? 0.48 : 0
+      runways.setNight(level.value > 0)
     },
     traffic: runways.traffic,
     heights,
