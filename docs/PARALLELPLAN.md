@@ -1,0 +1,135 @@
+# VIPER · Parallelplan für die F‑16C Block 50
+
+**Ziel der ersten Runde** ist ein glaubwürdigeres Cockpit bei Tag, Abendrot, Nacht und Regen. Beschriftungen, Instrumente und die Sicht nach draußen müssen beim Fliegen gut lesbar bleiben.
+
+**Startpunkt** ist der geprüfte Spielstand `e62141c` mit dem Königssee-Tiefflug. Der Plan konkretisiert [P11, P15, P18 und P22–P25](../PROJECT_STATUS.md) und ergänzt die [Projektaufträge](PROMPTS.md). Alle Aufträge sind offen. Auf dem Ausgangsstand bestanden die 23 Tests der sieben unten genannten Vitest-Dateien.
+
+## 1. Aufgaben verteilen
+
+Eine Person oder ein Hauptagent übernimmt die Integration **I**. Nach dem Festlegen des gemeinsamen Basis-Commits starten **A, B und C gleichzeitig**. I sichert währenddessen Vergleichsbilder und prüft den Ausgangsstand. Bei drei verfügbaren Agenten kann I zusätzlich A übernehmen.
+
+| Paket | Auftrag | Eigener Branch | Abhängigkeit |
+| --- | --- | --- | --- |
+| A | Lack, Metall und Gebrauchsspuren | `cockpit/material` | Gemeinsame Basis |
+| B | Instrumentenglas und Beleuchtung | `cockpit/licht` | Gemeinsame Basis |
+| C | Kanzel innen und außen | `cockpit/kanzel` | Gemeinsame Basis |
+| I | Referenzbilder, gemeinsame Dateien, Abnahme | `cockpit/integration` | Start sofort, Endabnahme nach A–C |
+
+**Startauftrag zum Kopieren**
+
+> Übernimm Paket [A, B oder C] aus `docs/PARALLELPLAN.md`. Lies `AGENTS.md`, deinen Abschnitt und die Aufrufer deiner Dateien. Arbeite vom vereinbarten Basis-Commit aus. Ändere ausschließlich die dir zugeordneten Dateien. Führe die Paketprüfungen aus und übergib deinen eigenen Commit mit dem Bericht aus Abschnitt 5. Melde nötige Änderungen an gemeinsamen Schnittstellen frühzeitig an I.
+
+### Vorbereitung durch I
+
+- [ ] Basis-Commit mit dem Plan festlegen und allen Beteiligten dieselbe vollständige Commit-ID mitteilen. Bei einer neueren Basis zuerst die unten genannten Schnittstellen vergleichen.
+- [ ] Pro Agent ein separates Arbeitsverzeichnis verwenden. Bei einem gemeinsamen lokalen Klon kann I im Repository-Stamm einmalig folgende Befehle ausführen. In getrennten Cloud-Checkouts genügt jeweils ein eigener Branch ab derselben Basis.
+
+```bash
+BASE=$(git rev-parse HEAD)
+echo "$BASE"
+git worktree add -b cockpit/material ../viper-material "$BASE"
+git worktree add -b cockpit/licht ../viper-licht "$BASE"
+git worktree add -b cockpit/kanzel ../viper-kanzel "$BASE"
+git worktree add -b cockpit/integration ../viper-integration "$BASE"
+```
+
+- [ ] In frischen Arbeitsverzeichnissen jeweils `npm ci` ausführen. Für gleichzeitige lokale Vorschauen `npm run dev -- --port 5174 --strictPort` nutzen, für B und C entsprechend 5175 und 5176.
+- [ ] Referenzen vor der ersten Zusammenführung sichern. Für jede Aufnahme Commit, Szene, Kameraposition, Auflösung, Profil, Wetter und Simulationszeit festhalten. Vergleichsbilder zunächst unter `.cache/` im jeweiligen Arbeitsverzeichnis ablegen.
+
+## 2. Gemeinsame Spielregeln
+
+- **Dateibesitz** – Nur I ändert bei Bedarf `src/cockpit/index.ts`, `src/cockpit/finish.ts`, `src/game.ts`, `src/hangar.ts`, `tests/browser.spec.ts` und die gemeinsame Dokumentation. Für weitere Dateien zuerst die Zuständigkeit klären.
+- **Schnittstellen** – `src/contracts.ts`, Augenpunkt, Bedienflächen, Flugphysik und Schalterlogik bleiben in Runde 1 stabil. Bei einer benötigten Erweiterung meldet der Agent Signatur, Einheit, Standardwert und betroffene Aufrufer. I integriert und testet die kleinste kompatible Änderung zuerst. Nur davon abhängige Arbeiten warten.
+- **Darstellung** – Bestehende eigene Materialien und Texturen weiterentwickeln. Muster mit festem Seed erzeugen, Animationen an die Simulationszeit binden. Zusätzliche Renderdurchgänge oder Texturen mit gemessenen Kosten begründen.
+- **Koordination** – I führt den Status in einer gemeinsamen Aufgabenliste. Jeder Agent meldet nur seinen Stand als `offen → aktiv → prüfbereit → integriert` oder `blockiert` mit konkretem Grund. Gemeinsame Dateien bleiben während der Parallelphase bei I.
+
+## 3. Drei unabhängige Arbeitsaufträge
+
+### A · Lack und Gebrauchsspuren
+
+**Schreibbereich** umfasst `src/cockpit/enamel.glsl`, ausschließlich `wearTile()` in `src/cockpit/lighting.ts` sowie optional die neue Datei `tests/cockpitWear.test.ts`.
+
+- [ ] Matt lackierte Flächen, blank geriebene Kanten und Metall im Streiflicht unterscheidbar machen. Kratzer auf großen Flächen zurücknehmen. Abnutzung an häufig berührten Kanten konzentrieren.
+- [ ] Die bestehende 128-mm-Kachel beibehalten. Rot enthält Kratzer, Grün Abplatzer, Blau die Körnung. `panelLighting()`, `mfdBrightness` und die Berechnung des Lichtscheins auf den Rahmen bleiben stabil.
+- [ ] Im Hangar dieselbe Konsole frontal und schräg vergleichen. Keine flimmernden Kanten, überdeckten Buchstaben oder wandernden Muster bei Kopfbewegung.
+
+**Prüfung** mit `npx vitest run tests/cockpitLighting.test.ts tests/hardware.test.ts` und `npm run build`.
+
+### B · Instrumentenglas und Beleuchtung
+
+**Schreibbereich** umfasst `src/cockpit/dialGlass.ts`, `src/cockpit/displays.ts`, `src/cockpit/annunciators.ts` und optional `tests/cockpitReadability.test.ts`.
+
+- [ ] Reflexe der Rundinstrumente blickwinkelabhängig abstimmen. Zeiger, Skalen und Warnlampen müssen auch bei Nacht und gedimmten Displays erkennbar bleiben.
+- [ ] Bestehende `PanelLighting`-Werte lesen. `sources.x/y` stehen für linkes und rechtes Display, `z` für die Tasten und `w` für das Flutlicht. Die fünf Helligkeitsstufen und die getrennten Ein-/Ausschalter der Displays erhalten.
+- [ ] Linkes und rechtes Display einzeln ausschalten, alle fünf Stufen durchgehen, Lampentest und RESET prüfen. Eine ausgeschaltete Anzeige darf keinen Restinhalt zeigen.
+
+**Prüfung** mit `npx vitest run tests/avionics.test.ts tests/standby.test.ts tests/cockpitLighting.test.ts` und `npm run build`.
+
+### C · Kanzel und Reflexionen
+
+**Schreibbereich** umfasst `src/cockpit/canopy.glsl`, `src/aircraft/glazing.ts` und optional `tests/canopyReflection.test.ts`.
+
+- [ ] Reflexionen von Himmel und Cockpit an Blickwinkel und Tageszeit anpassen. Die Sicht nach vorn und das HUD freihalten. Seitliche Reflexe bei Kopfbewegungen auf Sprünge prüfen.
+- [ ] Bestehende Shader-Eingaben aus `finish.ts`, `canopyWeather()` und `setSky(mode, wet, studio)` erhalten. Für Innen- und Außenansicht dieselbe Sonnenrichtung verwenden.
+- [ ] Trockenflug, Regen, Nacht und Rückkehr ins Hangarstudio vergleichen. Nach dem Zurückspulen müssen Tropfen bei gleichem Flugzustand wieder an denselben Stellen erscheinen.
+
+**Prüfung** mit `npx vitest run tests/atmosphere.test.ts tests/motorways.test.ts tests/block50.test.ts` und `npm run build`.
+
+Jeder Agent führt zusätzlich seine neu angelegten Testdateien aus und liefert mindestens ein vergleichbares Vorher-Nachher-Bildpaar.
+
+## 4. Integration und Abnahme durch I
+
+**Vorgeschlagene Reihenfolge** ist A → B → C. Nach A die Oberflächen prüfen, nach B das Zusammenspiel von Licht und Lack, nach C die Durchsicht bei Gegenlicht. Bei einem Fehler nur das betroffene Paket zur Korrektur zurückgeben. Unabhängige Pakete können weiterlaufen.
+
+| Vergleichsszene | Was muss erkennbar sein? |
+| --- | --- |
+| `hangar.html?view=panel` bei Tag und Nacht | Lesbare Beschriftung, abgestufte Displayhelligkeit, funktionierender RESET |
+| `hangar.html?view=analog` bei schrägem Blick | Zeiger und Skalen bleiben durch das Glas sichtbar |
+| `?mission=germany&start=koenigssee` bei Abendrot | HUD, Horizont und Ufer bleiben beim Wechsel mit **C** erkennbar |
+| Deutschlandflug ab A5 · Bensheim mit Regen, danach Freiflug | Regen endet und die Tagesbeleuchtung kehrt zurück |
+| WebXR mit IWER und anschließend auf echter Quest 3 | Sitzposition, Stereo, Neuzentrierung und beide Controller getrennt dokumentieren |
+
+**Übernahme der Ergebnisse**
+
+1. I vergleicht pro Branch die geänderten Dateien mit dem Schreibbereich, etwa mit `git diff --name-only "$BASE"...cockpit/material`. In einer neuen Shell zuerst `BASE` auf die festgehaltene Commit-ID setzen.
+2. Im Integrationsverzeichnis übernimmt I jeweils einen geprüften Branch, etwa mit `git merge --no-ff cockpit/material`. Bei getrennten Klonen können die Agenten ihre Änderungen mit `git format-patch --stdout "$BASE"..HEAD > ../paket-a.patch` übergeben. Pro Paket einen eigenen Dateinamen wählen. I prüft den Patch und wendet ihn mit `git am ../paket-a.patch` an.
+3. I wiederholt nach jeder Übernahme die Paketprüfung und schaut sich die betroffene Vergleichsszene an. Bei Konflikten den Dateibesitz klären und gemeinsam mit dem zuständigen Agenten auflösen.
+
+**Gemeinsame Prüfungen** vom Integrationsstand aus durchführen. Playwright nutzt Port 4189. Die vollständige Browsersuite einmal zentral und ohne parallele Bildaufnahmen auf derselben Maschine ausführen.
+
+```bash
+npm test
+npm run verify
+npm run validate
+VITE_BASE_PATH=/flightsim/ npm run build
+npm run hangar
+VITE_BASE_PATH=/flightsim/ npm run e2e
+git diff --check "$BASE" HEAD
+```
+
+- [ ] Alle tatsächlich ausgeführten Befehle und Ergebnisse dokumentieren.
+- [ ] Bildzeiten und Renderaufrufe vor und nach der Integration bei gleicher Szene und gleichem Profil vergleichen. Auffällige Unterschiede einem Paket zuordnen.
+- [ ] Quest-Ziel laut [Geräteabnahme](../PROJECT_STATUS.md#geräteabnahme) prüfen. Bei 72 Hz sollen mindestens 95 % der Frames innerhalb von 13,89 ms liegen. Ohne Headset bleibt die Geräteabnahme offen. Die Emulation separat ausweisen.
+- [ ] I aktualisiert nach der Abnahme die Nachweise. Nur I übernimmt die vereinbarten Änderungen nach `main` und prüft anschließend GitHub Actions und den Dateivergleich auf Pages.
+
+## 5. Übergabe pro Agent
+
+```text
+Paket und Status
+Basis-Commit / eigener Commit
+Geänderte Dateien und sichtbare Wirkung
+Schnittstellen oder benötigte Entscheidung
+Ausgeführte Prüfungen und Ergebnis
+Vergleichsbilder mit Szene, Profil und Zeit
+Messwerte, bekannte Einschränkungen und offene Geräteprüfung
+```
+
+## 6. Nächste parallele Runde
+
+Nach der Cockpit-Integration gemeinsam eine neue Basis festlegen. Diese Folgeaufträge sind Vorschläge und können separat priorisiert werden.
+
+| Paket | Eigener Bereich | Erstes überprüfbares Ergebnis |
+| --- | --- | --- |
+| D · Deutschlandkarte | `src/world/countryside.glsl`, `src/world/regionalCover.ts` | Bei gleicher Flugroute über Königssee und Schwarzwald Waldkanten und sichtbare Übergänge vergleichen |
+| E · Rollverhalten | `tests/roll.test.ts`, zunächst nur Messungen | Rollrate und Zeit für 360° bei 205 m/s links und rechts mit und ohne Assistenz dokumentieren. Eine Fassrolle getrennt von einer axialen Rolle beurteilen |
+| F · Quest 3 | Geräteprotokoll in `docs/quest-check.md` | 30-Minuten-Lauf mit Profil, Browser, Build und Bildzeiten dokumentieren oder fehlendes Gerät ausdrücklich festhalten |
