@@ -166,13 +166,17 @@ const directStart = new Map([
   ['berlin', berlinPass],
   ['fields', fieldPass],
   ['forest', forestPass],
+  ['zugspitze', 'Gipfelstation · Zugspitze'],
+  ['roethbach', 'Röthbachfall'],
+  ['todtnau', 'Todtnauer Wasserfall'],
   ['offshore', 'Nordsee · Borkum Riffgrund'],
   ['ferry', 'Fähre · Bodensee'],
   ['rhine', 'Frachter · Rhein'],
 ]).get(params.get('start') ?? '')
 if (spawn === 'germany' && directStart) {
   city = directStart
-  departure = lowFlights.get(city) ?? approachLandscape(city)
+  departure =
+    lowFlights.get(city) ?? (city in scenery ? approachScenic(city as Scenic) : approachLandscape(city))
   el('pick').textContent = 'Startort · ' + city
 }
 el('pick').onclick = () => {

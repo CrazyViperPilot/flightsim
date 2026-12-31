@@ -100,3 +100,44 @@ it('uses warehouses on industrial land and keeps them clear of the reserved stri
     expect(Math.abs(pose.elements[12])).toBeGreaterThanOrEqual(350)
   }
 })
+
+it.each(['Röthbachfall', 'Todtnauer Wasserfall'] as const)(
+  '%s keeps the accelerating flow, spray and level pool together across tile changes',
+  (name) => {
+    const scene = new T.Group()
+    const layer = scenicLayer(scene, heights, { value: 0 })
+    const { x, z } = mountains[name]
+    layer.refresh(x, z)
+    const pool = scene.getObjectByName('Plunge pool') as T.Mesh
+    const flow = scene.getObjectByName('Cascades') as T.Mesh
+    const spray = scene.getObjectByName('Impact spray') as T.InstancedMesh
+    const basin = pool.geometry.attributes.position
+    const centre = new T.Vector3().fromBufferAttribute(basin, 0)
+    const drops = flow.geometry.attributes.position
+    const arrivals = flow.geometry.attributes.uv
+    const times = new Map<number, number>()
+    let nearest = Infinity
+    for (let i = 0; i < basin.count; i++) expect(basin.getY(i)).toBe(centre.y)
+    for (let i = 0; i < drops.count; i++) {
+      const y = drops.getY(i)
+      if (!times.has(y)) times.set(y, arrivals.getY(i))
+      if (y === centre.y)
+        nearest = Math.min(nearest, Math.hypot(drops.getX(i) - centre.x, drops.getZ(i) - centre.z))
+    }
+    expect(nearest).toBeLessThan(3)
+    const travel = [...times.values()]
+    expect(travel.every((t, i) => !i || t > travel[i - 1])).toBe(true)
+    expect(travel[1] - travel[0]).toBeGreaterThan(travel[2] - travel[1])
+    const pose = new T.Matrix4()
+    spray.getMatrixAt(spray.count - 1, pose)
+    expect(new T.Vector3().setFromMatrixPosition(pose).distanceTo(centre)).toBeLessThan(0.001)
+    const before = pool.localToWorld(centre.clone())
+    layer.refresh(x + 4000, z)
+    expect(
+      pool
+        .localToWorld(centre)
+        .add(new T.Vector3(4000, 0, 0))
+        .distanceTo(before),
+    ).toBeLessThan(0.001)
+  },
+)

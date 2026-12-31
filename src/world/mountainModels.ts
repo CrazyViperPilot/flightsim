@@ -1,7 +1,8 @@
 import { scenicFirs, type FirSite } from './foliage'
 import * as T from 'three'
 import { elevation } from './germany'
-import { hash } from './height'
+import { alpineRock } from './alpineRock'
+import { hash, noise } from './height'
 import { dams } from './highlands.json'
 import { model } from './model'
 import { mountains, type Mountain } from './mountainSites'
@@ -116,48 +117,59 @@ export function mountainModel(
       if (Math.abs(x) > 150 || Math.abs(z) > 106) fir(x, z, 14 + hash(i, 55) * 13)
     }
   } else if (site.view === 'Gipfelblick') {
-    // Angular summit ridge below the viewing terrace and cableway station.
-    const ridge = new T.PlaneGeometry(330, 226, 40, 28)
+    // Taper the station ridge into the DEM along broken spurs. Keep the
+    // terrace level and give the cross its own rocky outcrop to the east.
+    const ridge = new T.PlaneGeometry(502, 382, 124, 96)
     const p = ridge.attributes.position
     for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i),
-        z = -p.getY(i)
-      const steep = Math.hypot((x + 9) / 155, z / 109)
-      const t = T.MathUtils.smoothstep(steep, 0.32, 0.96)
-      const rugged = hash(i, 29) - 0.5
-      const top = -4 - 0.34 * Math.max(0, Math.abs(x) - 58) - 0.6 * Math.max(0, Math.abs(z) - 15)
-      const y = T.MathUtils.lerp(top, ground(x, z) - 12, t) + rugged * (6 + 56 * t * (1 - t))
-      p.setXYZ(i, x + 3 * hash(i, 5), y, z + 3 * hash(i, 6))
+      const x = p.getX(i) + hash(i, 5) * 1.5,
+        z = -p.getY(i) + hash(i, 6) * 1.5
+      const ribs = noise(x * 0.042 + z * 0.016, z * 0.017) - 0.5
+      const slope = Math.hypot((x + 12) / 232, z / 177)
+      const t = T.MathUtils.smoothstep(slope + ribs * 0.17, 0.26, 1)
+      const top = -4 - 0.66 * Math.max(0, Math.abs(x + 12) - 62) - 1.15 * Math.max(0, Math.abs(z) - 17)
+      const crag = 8 - Math.hypot((x - 57) * 1.45, z * 1.81)
+      const relief =
+        (ribs * 86 + (noise(x * 0.11, z * 0.08) - 0.5) * 12 + hash(i, 29) * 4) *
+        T.MathUtils.smoothstep(Math.max(Math.abs(x + 12) - 65, Math.abs(z) - 15), 0, 49)
+      const y = T.MathUtils.lerp(Math.max(crag, top) + relief, ground(x, z) - 14, t)
+      p.setXYZ(i, x, y, z)
     }
-    const rock = ridge.toNonIndexed()
-    rock.computeVertexNormals()
-    rock.setIndex(Array.from({ length: rock.attributes.position.count }, (_, i) => i))
-    part(rock, 0x8e8d8c)
-    const shade = rock.attributes.color
-    for (let i = 0; i < shade.count; i += 3) {
-      const snow = rock.attributes.normal.getY(i) > 0.69 + hash(i, 31) * 0.17
-      const color = new T.Color(snow ? 0xe7eeef : 0x8c867e).multiplyScalar(0.7 + hash(i, 54) * 0.59)
-      for (let j = 0; j < 3; j++) shade.setXYZ(i + j, color.r, color.g, color.b)
-    }
-    ridge.dispose()
+    ridge.computeVertexNormals()
+    extras.push(new T.Mesh(ridge, alpineRock(true)))
     box(-16, -7, 0, 115, 16, 36, 0x96948f)
     box(-16, 1, 0, 118, 2, 39, 0xd1dadc)
+    // Cable-car hall, recessed observation windows and snow-covered parapets.
+    for (let i = 0; i < 13; i++) {
+      const x = -68 + i * 8.6
+      box(x, -2, 18.05, 7.74, 2.52, 0.23, glass)
+      box(x, -4, 18.31, 8.48, 0.46, 0.74, slate)
+    }
     for (const x of [-55, -22, 15]) {
       box(x, 7, 0, 29, 12, 27, plaster)
       box(x, 9, 0, 29.4, 6, 27.5, glass)
       box(x, 13, 0, 31, 1.8, 29, slate)
-      for (let j = -4; j <= 4; j++) box(x + j * 3, 9, 13.8, 0.4, 6, 0.38, trim)
+      box(x, 13.97, 0, 30.5, 0.28, 28.5, 0xe5edee)
+      for (const side of [-1, 1]) {
+        for (let j = -4; j <= 4; j++) {
+          box(x + j * 3, 9, side * 13.8, 0.29, 6, 0.38, trim)
+          box(x + side * 14.75, 9, j * 2.85, 0.29, 6, 0.29, trim)
+        }
+        box(x, 10.6, side * 13.85, 29, 0.18, 0.2, trim)
+        box(x, 5.7, side * 13.83, 30, 0.46, 1.58, slate)
+      }
     }
     box(-53, 16, -3, 15, 7, 19, slate)
     column(-54, 19, -2, 0.68, 19, trim)
     for (let k = 0; k < 4; k++) box(-54, 24 + k * 3, -2, 6, 0.32, 0.5, slate)
     part(new T.SphereGeometry(4.4, 12, 10).translate(-30, 18, 0), 0xf0f0ef)
     box(43, 3, 1, 18, 1, 9, slate)
-    column(57, -37, 0, 17, 42, 0x8b847b, 6, 7)
-    column(57, 5, 0, 0.52, 11, 0xf0ab1d)
+    for (const z of [-18.8, 18.8]) {
+      for (let i = -18; i <= 18; i++) box(i * 3.2 - 16, 2.77, z, 0.105, 1.55, 0.105, slate)
+      for (const y of [2.4, 2.91, 3.54]) box(-16, y, z, 116, 0.105, 0.105, slate)
+    }
+    column(57, -3, 0, 0.52, 19, 0xf0ab1d)
     box(57, 13, 0, 6, 0.87, 0.92, 0xffcb29)
-    for (let j = -5; j <= 5; j++) box(j * 11 - 16, 3, 19, 0.38, 2, 0.38, slate)
-    box(-16, 4, 19, 116, 0.31, 0.32, slate)
   } else if (name in dams) {
     const { span, drop } = dams[name as keyof typeof dams]
     const half = span / 2
@@ -218,7 +230,7 @@ export function mountainModel(
   } else {
     extras.push(waterfall(parts, ground, name === 'Röthbachfall' ? 292 : 92, time, fir))
   }
-  const mesh = new T.Mesh(finish(), material)
+  const mesh = new T.Mesh(finish(), site.view === 'Wasserfallblick' ? alpineRock(false) : material)
   if (firs.length) mesh.add(scenicFirs(firs))
   for (const extra of extras) mesh.add(extra)
   return mesh

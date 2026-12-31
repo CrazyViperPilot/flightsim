@@ -401,9 +401,10 @@ test('Deutschland: Startort wählen, fliegen und ins Tal zurückkehren', async (
   expect(errors).toEqual([])
 })
 
-for (const [destination, view] of [
-  ['Gipfelstation · Zugspitze', 'Gipfelblick'],
-  ['Röthbachfall', 'Wasserfallblick'],
+for (const [destination, view, start] of [
+  ['Gipfelstation · Zugspitze', 'Gipfelblick', 'zugspitze'],
+  ['Röthbachfall', 'Wasserfallblick', 'roethbach'],
+  ['Todtnauer Wasserfall', 'Wasserfallblick', 'todtnau'],
   ['Ramsau bei Berchtesgaden', 'Dorfblick'],
   ['Edersee', 'Staumauerblick'],
   ['Burchardkai · Hamburg', 'Hafenblick'],
@@ -412,13 +413,15 @@ for (const [destination, view] of [
   ['Schloss Neuschwanstein', 'Burgblick'],
   ['Fernzug · Bergstraße', 'Zugblick'],
 ]) {
-  test('Deutschland · ' + view + ' öffnen und wieder verlassen', async ({ page }) => {
+  test('Deutschland · ' + view + ' öffnen und wieder verlassen · ' + destination, async ({ page }) => {
     const errors: string[] = []
     page.on('console', (message) => {
       if (message.type() === 'error') errors.push(message.text())
     })
-    await page.goto('./?mission=germany')
+    await page.goto('./?mission=germany' + (start ? '&start=' + start : ''))
+    if (start) await expect(page.locator('#pick')).toContainText(destination)
     await page.locator('#pick').click()
+    if (start) await expect(page.locator('#city')).toHaveValue(destination)
     await page.locator('#city').selectOption(destination)
     await expect(page.locator('#approach')).toContainText('Z für ' + view)
     await page.locator('#confirm').click()

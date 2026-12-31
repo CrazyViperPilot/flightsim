@@ -129,13 +129,13 @@ export async function germanyTerrain() {
       gardenSpan: { value: gardenSpan },
       treeCentre: { value: vegetation.centre },
     })
-    const varying = 'varying vec2 terrainProfile,terrainExposure;\n'
+    const varying = 'varying vec4 terrainProfile; varying vec2 terrainExposure;\n'
     shader.vertexShader =
       'uniform mat4 skylineProjection; varying vec4 skylineUV; attribute vec2 terrainLight;\n' +
       varying +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
-        '#include <begin_vertex>\n terrainProfile = vec2(position.y, normal.y); terrainExposure=terrainLight; skylineUV=skylineProjection*vec4(position.x,0.,position.z,1.);',
+        '#include <begin_vertex>\n terrainProfile = vec4(position.y, normal); terrainExposure=terrainLight; skylineUV=skylineProjection*vec4(position.x,0.,position.z,1.);',
       )
     shader.fragmentShader =
       varying +

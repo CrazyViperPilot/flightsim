@@ -17,7 +17,7 @@ vec3 worldDelta = vViewPosition * mat3(viewMatrix);
 float fade = 1.-smoothstep(6000.,10300.,length(worldDelta.xz));
 float region = fade * patchData.a;
 float altitude = terrainProfile.x;
-float slope = max(0.,1. - terrainProfile.y);
+float slope = max(0.,1. - terrainProfile.z);
 vec3 under = diffuseColor.rgb;
 
 // Each district has a different rotation and strip width in the crop tile.
@@ -191,33 +191,40 @@ float distantFarm=smoothstep(.017,.072,under.g-under.b)*(1.-smoothstep(.14,.28,u
 vec3 backdrop=mix(under,under*(.55+crop*1.91),distantFarm*.76);
 diffuseColor.rgb=mix(backdrop*(1.+grain.b*.08),surface,region);
 
-// Alpine grass above the treeline, exposed strata on steep slopes and
-// lingering snow on ledges. Surface derivatives retain crags in a smooth DEM.
-vec3 face = normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition))) * mat3(viewMatrix);
-float steepness = max(slope, (1.-abs(face.y))*.84);
-float upland = smoothstep(770.,1320.,altitude+steepness*1000.);
-float heath = upland*(1.-smoothstep(.05,.46,town+road+forest));
-diffuseColor.rgb = mix(diffuseColor.rgb,grass*vec3(.82,.92,1.14),heath*.91);
-float alpine = smoothstep(1520.,2050.,altitude + steepness*2570. + macro.g*268.);
-// Two projections at different scales. Include elevation in the second
-// projection to avoid stretching along near-vertical walls.
-vec2 rockUV=mat2(.8,.6,-.6,.8)*km;
-vec3 ridge=texture2D(rockMap,rockUV*.51).rgb-.5;
-vec3 chip=texture2D(rockMap,km*1.72+vec2(.00039,-.0017)*altitude).rgb-.5;
-float grainRock=ridge.r*.86+chip.r*.51+grain.a*.29+fleck.g*.27;
-vec3 stone=mix(vec3(.052,.058,.068),vec3(.39,.357,.319),smoothstep(-.4,.46,grainRock));
+// Use the interpolated slope for snow lines and exposed rock. A smaller
+// contribution from the actual facet keeps the ridges legible against the sun.
+vec3 face=normalize(terrainProfile.yzw);
+float steepness=max(slope,1.-face.y);
+float upland=smoothstep(770.,1320.,altitude+steepness*1000.);
+float heath=upland*(1.-smoothstep(.05,.46,town+road+forest));
+diffuseColor.rgb=mix(diffuseColor.rgb,grass*vec3(.82,.92,1.14),heath*.91);
 vec3 lightAxis=normalize(vec3(-.6,.65,-.5));
 #if NUM_DIR_LIGHTS > 0
   lightAxis=directionalLights[0].direction*mat3(viewMatrix);
 #endif
-float relief=clamp(dot(face,lightAxis)-lightAxis.y,-.6,.38);
-vec2 lighting=mat2(.8,.6,-.6,.8)*vec2(lightAxis.x,-lightAxis.z);
-float facet=dot(ridge.gb+chip.gb*.54,-lighting);
-stone*=clamp(.94+.77*relief+facet+.13*grain.b,.3,1.62);
-float snow = smoothstep(1980.,2420.,altitude - steepness*1350. + grainRock*680.);
-vec3 rock = mix(stone,vec3(.86,.91,.98)*(1.+facet*.45),snow);
-diffuseColor.rgb = mix(diffuseColor.rgb,rock,alpine);
-diffuseColor.rgb *= 1.+.41*relief*smoothstep(.006,.1,steepness);
+float alpine=smoothstep(1430.,2010.,altitude+steepness*2830.+macro.g*290.+detail.r*160.);
+{
+  vec2 rockUV=mat2(.8,.6,-.6,.8)*km;
+  vec3 ridge=texture2D(rockMap,rockUV*.51).rgb-.5;
+  // Dipping beds break across gullies. Use metres of height to keep the
+  // bedding aligned on opposite sides of a valley and across tile changes.
+  vec2 beds=vec2(rockUV.x*1.94,altitude*.0048+rockUV.y*.94+ridge.r*.24);
+  vec3 chip=texture2D(rockMap,beds).rgb-.5;
+  float grainRock=ridge.r*.76+chip.r*.53+grain.a*.29+fleck.g*.27;
+  vec3 stone=mix(vec3(.045,.054,.066),vec3(.41,.389,.348),smoothstep(-.4,.48,grainRock));
+  vec3 facetNormal=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)))*mat3(viewMatrix);
+  float relief=clamp(dot(mix(face,facetNormal,.2),lightAxis)-lightAxis.y,-.6,.38);
+  vec2 lighting=mat2(.8,.6,-.6,.8)*vec2(lightAxis.x,-lightAxis.z);
+  float facet=dot(ridge.gb,-lighting)-dot(chip.gb,vec2(lighting.x,lightAxis.y))*.68;
+  stone*=clamp(.97+.69*relief+facet+.13*grain.b,.33,1.65);
+  // North-facing hollows retain snow, wind-scoured rock breaks through.
+  float drift=terrainExposure.y*184.-face.z*142.-steepness*1780.;
+  float snow=smoothstep(2030.,2340.,altitude+drift-grainRock*544.+detail.b*155.-120.);
+  vec3 ice=mix(vec3(.42,.55,.72),vec3(.87,.916,.98),smoothstep(-.62,.12,relief));
+  vec3 rock=mix(stone,ice*(1.+facet*.27+grainRock*.12),snow);
+  diffuseColor.rgb=mix(diffuseColor.rgb,rock,alpine);
+  diffuseColor.rgb*=1.+.41*relief*smoothstep(.006,.1,steepness);
+}
 
 // Soft shallows surround the darker centre. Draw the water in the terrain
 // material so rivers follow the valley without coplanar surfaces or gaps.

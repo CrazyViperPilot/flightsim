@@ -3,7 +3,9 @@ import { hash } from './height'
 
 // Seamless ridged relief. Red is rock height, green/blue are signed slopes
 // packed about 0.5. Generated once, filtered with mipmaps at long range.
+let shared: T.DataTexture | undefined
 export function strata() {
+  if (shared) return shared
   const n = 512,
     relief = new Float32Array(n * n)
   const smooth = (x: number) => x * x * (3 - 2 * x)
@@ -51,5 +53,6 @@ export function strata() {
   map.minFilter = T.LinearMipmapLinearFilter
   map.generateMipmaps = true
   map.needsUpdate = true
+  shared = map
   return map
 }

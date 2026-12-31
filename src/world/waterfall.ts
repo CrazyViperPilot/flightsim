@@ -1,9 +1,11 @@
 import * as T from 'three'
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
+import { fallingWater, impactSpray } from './fallingWater'
 import { hash, noise } from './height'
 import type { model } from './model'
 
-// Local +Z points out of the cliff. All lengths are fractions of the drop
-// in metres. Shared profile keeps the ribbons attached to the ledges.
+// Local +Z points downhill. The normalised ledges give horizontal position,
+// fraction of the total drop and advance from the lip, in that order.
 export function waterfall(
   parts: ReturnType<typeof model>,
   ground: (x: number, z: number) => number,
@@ -14,122 +16,193 @@ export function waterfall(
   const { part } = parts
   const group = new T.Group()
   const tall = h > 150
-  const advance = (t: number) =>
-    h *
-    (-0.17 +
-      t * (tall ? 0.22 : 0.45) +
-      (tall
-        ? 0.11 * T.MathUtils.smoothstep(t, 0.42, 0.49)
-        : 0.21 * T.MathUtils.smoothstep(t, 0.22, 0.39)) +
-      0.11 * T.MathUtils.smoothstep(t, 0.75, 0.9))
-  const centre = (t: number) =>
-    h * (tall ? Math.sin(t * 7) * 0.034 + 0.058 * t : Math.cos(t * 9) * 0.064 - 0.15 * t)
-  const poolZ = advance(1)
-  const poolY = ground(centre(1), poolZ) + h * 0.033
-  const cliff = new T.PlaneGeometry(1, 1, 52, 32)
-  const p = cliff.attributes.position
-  for (let j = 0; j <= 32; j++)
-    for (let i = 0; i <= 52; i++) {
-      const k = i + j * 53
-      const u = (i - 26) / 26,
-        t = (j - 7) / 23
-      const x = h * u * (tall ? 1.31 : 1.26)
-      const gap = T.MathUtils.smoothstep(Math.abs(x - centre(t)) / h, 0.146, 0.38)
-      const rough = noise(i * 0.31 + (tall ? 0 : 17), j * 0.22) - 0.5
-      const side = T.MathUtils.smoothstep(Math.abs(u), 0.28, 1)
-      let z = advance(Math.max(0, t)) + h * (gap * (0.06 + 0.31 * rough + 0.27 * u * u) - 0.028)
-      if (t < 0) z += t * h * 3.35
-      const y = h * (1 - t) + t * poolY + h * gap * (0.092 * rough + hash(i, j) * 0.045)
-      const edge = Math.max(
-        side,
-        T.MathUtils.smoothstep(-t, 0.05, 0.3),
-        T.MathUtils.smoothstep(t, 0.91, 1.02),
-      )
-      p.setXYZ(k, x, T.MathUtils.lerp(y, ground(x, z) - h * 0.22, edge), z)
+  const ledges = tall
+    ? [
+        [0, 0, -0.17],
+        [0.019, 0.48, -0.042],
+        [0.054, 0.62, 0.053],
+        [0.068, 1, 0.265],
+      ]
+    : [
+        [0.05, 0, -0.17],
+        [-0.086, 0.26, -0.012],
+        [-0.116, 0.44, 0.177],
+        [-0.067, 0.65, 0.3],
+        [-0.18, 1, 0.6],
+      ]
+  const [endX, , endZ] = ledges[ledges.length - 1]
+  const poolY = ground(endX * h, endZ * h) + 0.024 * h
+  // Solve s = v0*t + g*t²/2 with an initial vertical speed of 2 m/s.
+  const duration = (drop: number) => (Math.sqrt(4 + 19.62 * (h - poolY) * drop) - 2) / 9.81
+  const at = (t: number) => {
+    let seconds = 0
+    for (let i = 1; i < ledges.length; i++) {
+      const [x0, t0, z0] = ledges[i - 1],
+        [x1, t1, z1] = ledges[i]
+      const segment = duration(t1 - t0)
+      if (t <= t1) {
+        const dt = duration(t - t0)
+        const f = dt / segment
+        const point = new T.Vector3(
+          h * T.MathUtils.lerp(x0, x1, f),
+          h * (1 - t) + poolY * t,
+          h * T.MathUtils.lerp(z0, z1, f),
+        )
+        return { point, seconds: seconds + dt, arc: f * (1 - f) }
+      }
+      seconds += segment
     }
-  const flat = cliff.toNonIndexed()
-  flat.computeVertexNormals()
-  flat.setIndex(Array.from({ length: flat.attributes.position.count }, (_, i) => i))
-  part(flat, 0x897e70)
-  const rgb = flat.attributes.color
-  const point = flat.attributes.position
-  for (let i = 0; i < rgb.count; i += 3) {
-    const x = point.getX(i) / h,
-      y = point.getY(i) / h
-    const band = 0.7 + 0.15 * Math.sin(42 * y + 8 * x) + hash(i, 8) * 0.46
-    const moss = noise(x * 6, y * 6) > 0.53 && flat.attributes.normal.getY(i) > 0.35
-    const shade = new T.Color(moss ? 0x587043 : tall ? 0x89857e : 0x74675b).multiplyScalar(band)
-    for (let j = i; j < i + 3; j++) rgb.setXYZ(j, shade.r, shade.g, shade.b)
+    throw new RangeError('Outside waterfall profile')
   }
-  // Place firs on the exposed ledges and blend the cliff into the surrounding forest.
-  const rock = new T.Mesh(cliff, new T.MeshBasicMaterial({ side: T.DoubleSide }))
-  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0))
-  for (let i = 0; i < (tall ? 480 : 190); i++) {
-    const x = (hash(i, 325) - 0.5) * h * 2.35
-    const z = (hash(i, 726) - 0.5) * h * 1.65 + poolZ * 0.42
-    if (Math.abs(x) < h * (tall ? 0.21 : 0.35)) continue
-    ray.ray.origin.set(x, 2 * h, z)
-    const hit = ray.intersectObject(rock, false)[0]
-    const bed = ground(x, z)
-    if (hit && hit.point.y > bed && Math.abs(hit.face!.normal.y) < 0.48) continue
-    fir(x, z, 8 + hash(i, 57) * 14, Math.max(bed, hit?.point.y ?? bed))
-  }
-  rock.material.dispose()
-  cliff.dispose()
-  // Pool and boulders at its rim.
-  part(
-    new T.CylinderGeometry(1, 1.2, h * 0.155, 25)
-      .scale(0.16 * h, 1, 0.12 * h)
-      .translate(centre(1), poolY - h * 0.0775, poolZ),
-    0x35828d,
-  )
-  for (let i = 0; i < 32; i++) {
-    const a = i * 2.4,
-      r = h * (0.012 + 0.021 * hash(i, 61))
-    const x = centre(1) + Math.sin(a) * h * 0.158,
-      z = poolZ + Math.cos(a) * h * 0.115
-    part(
-      new T.SphereGeometry(r, 6, 4).scale(1, 0.82, 1).translate(x, poolY - r * 0.24, z),
-      i % 2 ? 0x776b5d : 0x948979,
-    )
-  }
-  const water = new T.MeshLambertMaterial({ transparent: true, side: T.DoubleSide, depthWrite: false })
-  water.onBeforeCompile = (shader) => {
-    shader.uniforms.seconds = time
-    shader.vertexShader =
-      'varying vec2 streamUV;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nstreamUV=uv;')
-    shader.fragmentShader =
-      'varying vec2 streamUV;uniform float seconds;\n' +
-      shader.fragmentShader.replace(
-        '#include <color_fragment>',
-        `
-     float t=1.-streamUV.y;
-     float along=sqrt(t+.01)*91.-seconds*16.;
-     float line=streamUV.x*24.+sin(along*.33)*.84;
-     float froth=.35+.26*sin(along*.6+sin(line))+.16*cos(along*1.72+sin(line*1.3))+.19*sin(line*2.);
-     diffuseColor.rgb=mix(vec3(.26,.64,.76),vec3(.98,1.,1.),froth+.25);
-     diffuseColor.a=(1.-smoothstep(.23,.5,abs(streamUV.x-.5)))*(.61+froth*.46);
-    `,
+
+  // Cut the channel into tilted, fractured beds. Fan the bottom out onto
+  // the terrain, leaving the plunge pool clear between the two banks.
+  const columns = 112,
+    rows = 80
+  const cliff = new T.PlaneGeometry(1, 1, columns, rows)
+  const p = cliff.attributes.position
+  for (let j = 0; j <= rows; j++) {
+    const t = (j - 14) / 60
+    const { point, arc } = at(T.MathUtils.clamp(t, 0, 1))
+    for (let i = 0; i <= columns; i++) {
+      const k = i + j * (columns + 1)
+      const u = (2 * i) / columns - 1
+      const x = h * (u * 1.54 + (hash(k, 541) - 0.5) * 0.014)
+      const gap = Math.abs(x - point.x) / h
+      const flank = T.MathUtils.smoothstep(gap, 0.03, 0.27)
+      const tilt = t + (x / h) * 0.23
+      const ribs = noise(u * 13 + t * 2, t * 3) - 0.5
+      const seams = noise(u * 7, tilt * 24) - 0.5
+      const grit = hash(i, j) - 0.5
+      const fissure = Math.abs(noise(u * 26 - t * 2, t * 6) - 0.46)
+      const rough = 0.31 * ribs + 0.14 * seams + 0.036 * grit - fissure * 0.17
+      const wing = T.MathUtils.smoothstep(Math.abs(u), 0.14, 1)
+      const foot = T.MathUtils.smoothstep(t, 0.77, 1.1)
+      const z =
+        point.z +
+        h *
+          (flank * (0.112 + rough + 0.31 * wing + 0.08 * foot) -
+            0.003 -
+            arc * 0.061 +
+            0.011 * grit +
+            Math.min(0, t) * 5 +
+            Math.max(0, t - 1) * 1.8)
+      const y =
+        point.y +
+        h *
+          (flank * (rough * 0.49 + 0.105 - 0.24 * wing - foot * 0.13) +
+            0.014 * grit +
+            Math.min(0, -t) * 0.004)
+      const edge = Math.max(
+        wing,
+        T.MathUtils.smoothstep(-t, 0.035, 0.23),
+        T.MathUtils.smoothstep(t, 0.964 - flank * 0.21, 1.08 - flank * 0.093),
       )
+      p.setXYZ(k, x, T.MathUtils.lerp(y, ground(x, z) - h * 0.105, edge), z)
+      cliff.attributes.uv.setX(k, 1 - T.MathUtils.smoothstep(gap, 0.035, 0.15))
+    }
   }
-  for (const side of [-1, 0, 1]) {
-    const sheet = new T.PlaneGeometry(1, 1, 8, 90)
+  cliff.computeVertexNormals()
+  part(cliff, tall ? 0x88877f : 0x706558)
+  // Seed the firs directly on upward-facing vertices; no per-tree raycasts.
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i),
+      z = p.getZ(i),
+      y = p.getY(i)
+    if (Math.abs(x) < h * (tall ? 0.14 : 0.285) || cliff.attributes.normal.getY(i) < 0.52) continue
+    if (hash(i, 325) > (tall ? 0.146 : 0.085) || y < ground(x, z)) continue
+    fir(x, z, 5 + hash(i, 57) * 14, y)
+  }
+
+  // Blend the foot of the cliff into the valley, keeping an open line of
+  // sight along the outflow. These trees use the valley floor as their base.
+  for (let i = 0; i < (tall ? 480 : 145); i++) {
+    const x = (hash(i, 377) - 0.5) * h * 2.7
+    const z = h * (endZ - 0.23 + hash(i, 944) * 0.85)
+    if (Math.abs(x / h - endX) < (tall ? 0.145 : 0.245)) continue
+    fir(x, z, 6 + hash(i, 389) * 13, ground(x, z))
+  }
+
+  const impacts = ledges.slice(1).map(([, t]) => at(t).point)
+  const pool = impacts[impacts.length - 1]
+  const radius = h * (tall ? 0.129 : 0.17)
+  const rim = (angle: number) =>
+    1 + 0.17 * Math.sin(angle * 3) + 0.09 * Math.cos(angle * 5) + 0.047 * Math.sin(angle * 13)
+  // One level water surface. The irregular gravel bank runs from below
+  // water level through the shoreline and back under the sloping DEM.
+  const basin = new T.CircleGeometry(1, 64)
+  const bank = new T.RingGeometry(1, 2, 64, 4)
+  for (const geo of [basin, bank]) {
+    const pos = geo.attributes.position
+    for (let i = 0; i < pos.count; i++) {
+      const a = Math.atan2(pos.getY(i), pos.getX(i))
+      const ring = Math.round(Math.hypot(pos.getX(i), pos.getY(i)) * 4) - 4
+      const r =
+        radius * rim(a) * (geo === basin ? (i === 0 ? 0 : 1) : [0.8, 0.93, 1.13, 1.56, 2.1][ring])
+      const x = pool.x + Math.cos(a) * r,
+        z = pool.z + 0.81 * Math.sin(a) * r
+      const y =
+        geo === basin
+          ? pool.y
+          : [
+              pool.y - radius * 0.12,
+              pool.y + radius * 0.035,
+              pool.y + radius * (0.034 + 0.11 * noise(x * 0.28, z * 0.21)),
+              ground(x, z),
+              ground(x, z) - radius * 0.27,
+            ][ring]
+      pos.setXYZ(i, x, y, z)
+      if (geo === basin) geo.attributes.uv.setXY(i, (x - pool.x) / radius, (z - pool.z) / radius)
+      else geo.attributes.uv.setX(i, Math.max(0, 1 - ring * 0.4))
+    }
+    geo.computeVertexNormals()
+  }
+  part(bank, 0x897f70)
+  const surface = new T.Mesh(basin, fallingWater(time, true))
+  surface.name = 'Plunge pool'
+  group.add(surface)
+  for (let i = 0; i < 48; i++) {
+    const a = hash(i, 7) * Math.PI * 2
+    const r = radius * (0.037 + 0.23 * hash(i, 61) ** 2)
+    const d = radius * rim(a) * (0.79 + 0.39 * hash(i, 23))
+    const boulder = new T.DodecahedronGeometry(r)
+    boulder.setIndex(Array.from({ length: boulder.attributes.position.count }, (_, k) => k))
+    boulder.rotateY(i).scale(1, 0.54 + hash(i, 8) * 0.46, 0.86)
+    boulder.translate(pool.x + Math.cos(a) * d, pool.y, pool.z + 0.81 * Math.sin(a) * d)
+    for (let k = 0; k < boulder.attributes.uv.count; k++) boulder.attributes.uv.setX(k, 0.32)
+    part(boulder, i % 2 ? 0x746e64 : 0x928e84)
+  }
+
+  // Split the flow around projections. Merge the ribbons into a single draw.
+  const sheets = []
+  for (let side = -2; side <= 2; side++) {
+    const sheet = new T.PlaneGeometry(1, 1, 8, 200)
     const q = sheet.attributes.position
-    for (let i = 0; i < q.count; i++) {
-      const t = 0.5 - q.getY(i),
-        x = q.getX(i)
-      const width = (side === 0 ? 0.077 : 0.042) * h * (0.76 + 0.45 * t + noise(t * 12, side) * 0.46)
-      const offset = side * h * (0.041 + 0.042 * Math.sin(t * (tall ? 6 : 11)) ** 2)
-      q.setXYZ(
-        i,
-        centre(t) + x * width + offset,
-        h * (1 - t) + t * poolY,
-        advance(t) + h * (0.009 + 0.01 * Math.sin(4 * x + t * 30) + 0.012 * side),
-      )
+    for (let j = 0; j <= 200; j++) {
+      const t = j / 200
+      const { point, seconds, arc } = at(t)
+      const spread = (tall ? 0.48 : 0.69) + t * 0.34 + 0.14 * noise(t * 9, side + 11)
+      const width = h * (side === 0 ? 0.078 : 0.043) * spread * (0.52 + 0.91 * noise(t * 23, side))
+      const offset = side * h * spread * (0.012 + 0.023 * noise(t * 6, side + 20))
+      for (let i = 0; i <= 8; i++) {
+        const k = i + j * 9,
+          u = i / 8 - 0.5
+        const ripple = noise(i * 0.74, t * 14 + side) - 0.5
+        q.setXYZ(
+          k,
+          point.x + offset + width * (u + 0.34 * ripple),
+          point.y,
+          point.z + h * (0.006 + 0.012 * ripple + arc * (0.029 - 0.017 * Math.abs(side))),
+        )
+        sheet.attributes.uv.setXY(k, u + 0.5, seconds + side * 2.7)
+      }
     }
     sheet.computeVertexNormals()
-    group.add(new T.Mesh(sheet, water))
+    sheets.push(sheet)
   }
+  const flow = new T.Mesh(mergeGeometries(sheets)!, fallingWater(time))
+  flow.name = 'Cascades'
+  group.add(flow)
+  group.add(impactSpray(impacts, h * 0.055, time))
   return group
 }

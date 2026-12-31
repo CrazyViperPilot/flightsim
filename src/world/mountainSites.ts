@@ -20,8 +20,8 @@ function dam(key: keyof typeof dams, heading: number) {
 }
 export const mountains = {
   'Gipfelstation · Zugspitze': site(34000, 420000, -3.04, 175, 2450, 9, 314, 'Gipfelblick'),
-  Röthbachfall: site(175250, 411125, -2.41, 138, 1690, 134, 608, 'Wasserfallblick'),
-  'Todtnauer Wasserfall': site(-179480, 373298, -0.14, 8, 970, 36, 265, 'Wasserfallblick'),
+  Röthbachfall: site(175250, 411125, -2.41, 138, 1690, 138, 696, 'Wasserfallblick'),
+  'Todtnauer Wasserfall': site(-179480, 373298, -0.14, 8, 970, 36, 279, 'Wasserfallblick'),
   'Ramsau bei Berchtesgaden': site(167825, 399497, -1.36, 78, 540, 20, 395, 'Dorfblick'),
   Mittenwald: site(53270, 417890, -3.07, 176, 710, 18, 454, 'Dorfblick'),
   Edersee: dam('Edersee', 284),
@@ -58,6 +58,15 @@ export function paintMountains(g: CanvasRenderingContext2D, east: number, south:
       g.moveTo(0, 151)
       g.quadraticCurveTo(8, 269, -91, 405)
       g.stroke()
+    } else if (name === 'Todtnauer Wasserfall') {
+      // The narrow wooded ravine is smaller than the regional land-cover cells.
+      g.fillStyle = '#980000'
+      g.beginPath()
+      g.moveTo(-182, -71)
+      g.bezierCurveTo(-200, -194, 62, -257, 183, -116)
+      g.bezierCurveTo(322, 39, 85, 96, 59, 126)
+      g.bezierCurveTo(-105, 190, -160, 22, -182, -71)
+      g.fill()
     } else if (site.view === 'Dorfblick') {
       g.fillStyle = '#00ff00'
       g.beginPath()
