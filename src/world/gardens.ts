@@ -96,8 +96,7 @@ export function gardens(projection: T.Vector2) {
     )
     stamp(doorX + sx * 2, doorZ + cz * 2, angle, 3.8, 3, 0, true)
   }
-  // Only village trees need this finer contact patch. The woodland layer
-  // uses the much cheaper shared canopy map instead.
+  // Fine contact shadows for gardens, hedgerows and nearby woodland.
   function tree(x: number, z: number, radius: number, height: number) {
     if (!active.value || Math.max(Math.abs(x), Math.abs(z)) > gardenSpan / 2 + 80) return
     const dx = projection.x * height * 0.4,

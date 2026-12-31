@@ -1,3 +1,4 @@
+import { scenicFirs, type FirSite } from './foliage'
 import * as T from 'three'
 import { castles, castleNames, type Castle } from './castleSites'
 import type { NightLevel } from './cityLighting'
@@ -7,7 +8,7 @@ import { elevation } from './germany'
 
 // Hand-built silhouettes in metres, origin at the courtyard, +Y up, +Z
 // towards the main facade. The tapered rock extends down into the slope.
-export function castleGeometry(name: Castle, heights: Uint16Array) {
+export function castleGeometry(name: Castle, heights: Uint16Array, firs: FirSite[] = []) {
   const { part, box, finish } = model()
   const chalk = 0xefe9d9,
     sand = 0xc6aa87,
@@ -64,9 +65,7 @@ export function castleGeometry(name: Castle, heights: Uint16Array) {
       }
       if (y < ground(x, z)) continue
       const h = 9 + hash(i, 101) * 18
-      cylinder(x, y - 4, z, 0.94, 9, wood, 0.62, 5)
-      cylinder(x, y + 2, z, h * 0.32, h, hash(i, 92) < 0.5 ? 0x385637 : 0x274938, 0.14, 7)
-      cylinder(x, y + h * 0.54, z, h * 0.235, h * 0.67, 0x3e613e, 0.09, 7)
+      firs.push({ x, y, z, h })
     }
     part(
       new T.CylinderGeometry(1, 1.07, 8, 18).scale(w * 0.54, 1, d * 0.56).translate(0, -4, 0),
@@ -283,7 +282,9 @@ export function castleLayer(parent: T.Object3D, heights: Uint16Array, level: Nig
     for (const name of local) {
       let mesh = meshes.get(name)
       if (!mesh) {
-        mesh = new T.Mesh(castleGeometry(name, heights), material)
+        const firs: FirSite[] = []
+        mesh = new T.Mesh(castleGeometry(name, heights, firs), material)
+        if (firs.length) mesh.add(scenicFirs(firs))
         meshes.set(name, mesh)
         parent.add(mesh)
       }

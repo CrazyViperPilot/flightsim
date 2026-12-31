@@ -1,7 +1,9 @@
+import { strawBales } from './bales'
+import { closeBranches } from './branches'
 import { gardens, streetLamp } from './gardens'
 import { lightDirection } from './lighting'
 import * as T from 'three'
-import type { PlantHedge } from './fieldPlots'
+import type { PlantHedge, BaleSite } from './fieldPlots'
 import { canopyRange, foliage, understory } from './foliage'
 import { halfWidth, halfDepth, elevation } from './germany'
 import { cityNames, sites } from './citySites'
@@ -31,6 +33,7 @@ export function regionalCover(
   level = { value: 0 },
   time = { value: 0 },
   hedges?: (x: number, z: number, plant: PlantHedge) => void,
+  bales?: (x: number, z: number, plant: BaleSite) => void,
 ) {
   if (data.length !== coverBytes) throw Error('Deutschland · Bodenbedeckung unvollständig')
   const root = new T.Group()
@@ -49,8 +52,13 @@ export function regionalCover(
   const saplings = understory(leafCrown.material, false)
   const firs = understory(firCrown.material, true)
   const lamps = streetLights(level)
-  const meshes = [broadleaf, pine, buildings, churches, halls, tanks, lamps, saplings, firs]
-  root.add(...meshes)
+  const main = [broadleaf, pine, buildings, churches, halls, tanks, lamps]
+  const meshes = [...main, saplings, firs]
+  const oakBranches = closeBranches(false, [broadleaf, saplings], time)
+  const firBranches = closeBranches(true, [pine, firs], time)
+  const projection = new T.Vector2()
+  const harvest = strawBales(heights, projection)
+  root.add(...main, harvest.mesh, oakBranches.mesh, firBranches.mesh, saplings, firs)
   const pose = new T.Object3D(),
     color = new T.Color()
   const roofs = [0xa04930, 0xb4643d, 0x79432e, 0x595557, 0x84331e, 0x484c52]
@@ -66,7 +74,6 @@ export function regionalCover(
   // A soft capsule from the root to the projected crown replaces the two
   // fixed circles. Keep contact shadows at night and bound the evening reach.
   let previousLight = -1
-  const projection = new T.Vector2()
   const yards = gardens(projection)
   function shadow(x: number, z: number, r: number, height = 0) {
     const u = (x - centre.x) / step + dim / 2 - 0.5
@@ -120,6 +127,10 @@ export function regionalCover(
     root.position.set(east - x - parent.position.x, 0, south - z - parent.position.z)
     const rate = simple ? 0.35 : 1
     const band = simple ? 0 : Math.min(3500, Math.round(altitude / 500) * 500)
+    function detail(rebuild: boolean) {
+      oakBranches.update(x - east, z - south, altitude, simple, rebuild)
+      firBranches.update(x - east, z - south, altitude, simple, rebuild)
+    }
     if (
       east === cx &&
       south === cz &&
@@ -127,7 +138,7 @@ export function regionalCover(
       band === heightBand &&
       previousLight === level.value
     )
-      return
+      return detail(false)
     if (previousLight !== level.value) {
       const sun = lightDirection(level.value === 0.48 ? 'sunset' : 'day')
       projection.set(-sun.x, -sun.z).multiplyScalar(level.value === 1 ? 0 : 1 / Math.max(0.194, sun.y))
@@ -140,6 +151,7 @@ export function regionalCover(
     const near = cityNames.filter((k) => Math.hypot(sites[k].x - cx, sites[k].z - cz) < 8000)
     centre.set(cx, cz)
     yards.reset(!simple && band < 3500)
+    harvest.update(cx, cz, !simple && band <= 1500 ? bales : undefined)
     shade.fill(0)
     extraShadows?.(shadow)
     for (const mesh of meshes) mesh.count = 0
@@ -316,6 +328,7 @@ export function regionalCover(
             const h = fir ? 12 + size * 11 : 9 + size * 9
             if (fir) color.setRGB(0.023 + tint * 0.017, 0.069 + tint * 0.048, 0.033 + tint * 0.027)
             else color.setRGB(0.039 + size * 0.056, 0.105 + tint * 0.09, 0.027 + tint * 0.021)
+            if (d2 + dy * dy < 950 ** 2) yards.tree(tx - cx, tz - cz, w * 0.66, h * 0.72)
             plant(fir ? firs : saplings, tx, tz, base, h, w, w * 0.96, a * 3.14)
           }
         }
@@ -354,6 +367,7 @@ export function regionalCover(
         color.setRGB(0.046 + tone * 0.061, 0.099 + n * 0.076, 0.024 + tone * 0.017)
         plant(broadleaf, px, pz, base, h, w, w * 0.91, tone * 6.28)
         shadow(px, pz, w * 1.26, h * 0.86)
+        yards.tree(px - cx, pz - cz, w * 0.86, h)
       })
     shadows.needsUpdate = true
     for (const mesh of meshes) {
@@ -366,6 +380,7 @@ export function regionalCover(
       }
       mesh.computeBoundingSphere()
     }
+    detail(true)
   }
   return { shadows, centre, update, gardens: yards }
 }

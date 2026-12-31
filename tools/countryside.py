@@ -98,7 +98,8 @@ def farmland(out):
     # angle, a parcel-specific tint and a flag for hedgerow placement. The
     # game uses the same lookup for the crop shader and the 3D vegetation.
     axis = np.rint((angle[2::4, 2::4] + 1.35) * (255 / 2.7)).astype('u1')
-    tint = rng.integers(128, size=(len(seeds)+1)*1024, dtype='u1')[parcel[2::4, 2::4]]
+    stage = rng.integers(128, size=(len(seeds)+1)*1024, dtype='u1')[parcel]
+    tint = stage[2::4, 2::4]
     edge_cells = hedge.reshape(n//4, 4, n//4, 4).sum(axis=(1, 3)) >= 4
     np.dstack((axis, tint | (edge_cells.astype('u1') << 7))).tofile(out / 'plots.bin')
     # The last 12 m are cultivated across the main runs, leaving a pair of
@@ -117,6 +118,20 @@ def farmland(out):
     boundary = np.clip(2 - margin, 0, 1)
     texture_mix = surface(9)*5 + surface(2)*3
     rgb += (cut*(headland + texture_mix) - 26*wheel + 8*boundary)[:, :, None]
+    # Ground colour beneath the shader's sowing rows. Keep ripening patches
+    # inside parcels and break up the grass at their margins. Stages 114-127
+    # are baled stubble, shared with the CPU placement in fieldPlots.ts.
+    moisture = surface(48)*.41 + surface(15)*.27 + surface(5)*.11
+    golden = np.clip(.3 + moisture + np.sin(v*.04)*.11, 0, 1)
+    ripe = (stage >= 88) & (stage < 114) & ~edge
+    baled = (stage >= 114) & ~edge
+    rgb[ripe] += golden[ripe, None]*[33, 16, -5]
+    straw = np.array([188, 152, 86]) + golden[:, :, None]*[34, 34, 19]
+    straw += (texture_mix + 8*np.cos(u*1.23) - cut*18 - wheel*30)[:, :, None]
+    rgb[baled] = straw[baled]
+    # Wheel turns and changes in soil moisture stay visible above the
+    # distance where sub-metre tramlines are filtered away.
+    rgb *= (1 + moisture*.095 - .14*wheel - .04*cut)[:, :, None]
     # Dry grassy banks alternate with pale worn field tracks.
     worn = surface(83)
     dirt = np.clip(.46 + worn*.68, 0, 1)

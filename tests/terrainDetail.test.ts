@@ -88,3 +88,80 @@ it.each([125, 500])(
     expect(p.array).toEqual(before)
   },
 )
+
+it('snaps round bales to windrows inside harvested fields across tile changes', () => {
+  const data = new Uint8Array(readFileSync('public/germany/plots.bin'))
+  const plots = fieldPlots(data)
+  function visible(origin: number) {
+    const points = new Set<string>()
+    plots.bales(origin, -82000, (x, z, yaw) => {
+      if (Math.hypot(x - 79500, z + 82000) > 730) return
+      const east = x + halfWidth + 28 * Math.sin((halfDepth - z) * 0.0021)
+      const north = halfDepth - z + 22 * Math.sin(east * 0.0027)
+      const u = 0.96 * east + 0.28 * north,
+        v = 0.96 * north - 0.28 * east
+      const cell = 2 * ((511 - (Math.floor(v / 10) & 511)) * 512 + (Math.floor(u / 10) & 511))
+      const code = data[cell + 1],
+        angle = (data[cell] * 2.7) / 255 - 1.35
+      expect(code).toBeGreaterThanOrEqual(114)
+      expect(code).toBeLessThan(128)
+      const row = u * Math.cos(angle) + v * Math.sin(angle) + (code * 52) / 127
+      expect(Math.cos(0.49 * row)).toBeCloseTo(1, 6)
+      const id = [x, z, yaw].join('/')
+      expect(points.has(id)).toBe(false)
+      points.add(id)
+    })
+    return points
+  }
+  const west = visible(79000)
+  expect(west.size).toBeGreaterThan(30)
+  expect(visible(80000)).toEqual(west)
+})
+
+it('keeps added boughs attached to existing trees and skips the detail meshes in Performance', () => {
+  const parent = new T.Group()
+  const trees = regionalCover(
+    parent,
+    new Uint8Array(coverBytes),
+    new Uint16Array(sampleCount).fill(60),
+    (x, z) => (Math.abs(z) < 120 ? (x > 500 ? 2 : 3) : 0),
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    (_x, _z, plant) => plant(546, -240, 0.23),
+  )
+  const [leaves, firs, bales] = ['Leaf clusters', 'Fir branches', 'Straw bales'].map(
+    (name) => parent.getObjectByName(name) as T.InstancedMesh,
+  )
+  function snapshot(x: number) {
+    trees.update(x, 0, false, 130)
+    const result: number[] = []
+    for (const mesh of [leaves, firs, bales]) {
+      expect(mesh.visible).toBe(true)
+      expect(mesh.count).toBeLessThan(mesh.instanceMatrix.count)
+      expect(mesh.geometry.index!.count / 3).toBeLessThanOrEqual(130)
+      const data = mesh.instanceMatrix.array
+      for (let i = 0; i < mesh.count; i++) {
+        const east = data[16 * i + 12] + trees.centre.x
+        const south = data[16 * i + 14] + trees.centre.y
+        if (Math.hypot(east - 500, south) < 260) result.push(east, south)
+      }
+    }
+    return result
+  }
+  const left = snapshot(499),
+    right = snapshot(501)
+  expect(left.length).toBeGreaterThan(400)
+  expect(right.length).toBe(left.length)
+  expect(left.every((x, i) => Math.abs(x - right[i]) < 0.0001)).toBe(true)
+  expect(bales.count).toBe(1)
+  expect((bales.children[0] as T.InstancedMesh).instanceMatrix).toBe(bales.instanceMatrix)
+  trees.update(501, 0, true, 130)
+  for (const mesh of [leaves, firs, bales]) {
+    expect(mesh.visible).toBe(false)
+    expect(mesh.count).toBe(0)
+  }
+  trees.update(501, 0, false, 3800)
+  expect([leaves, firs, bales].every((m) => m.count === 0)).toBe(true)
+})

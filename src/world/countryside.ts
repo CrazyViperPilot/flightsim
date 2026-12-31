@@ -135,6 +135,12 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     const k = pixelIndex(x, z)
     return k >= 0 && pixels[k] < 70 && pixels[k + 2] < 30 && (pixels[k + 1] < 60 || pixels[k + 1] > 230)
   }
+  // The unpainted black cells are arable. Exclude grass, paved surfaces,
+  // woodland, water and the clear zones around runways.
+  function arable(x: number, z: number) {
+    const k = pixelIndex(x, z)
+    return k >= 0 && pixels[k] + pixels[k + 1] + pixels[k + 2] === 0
+  }
   function waterAt(x: number, z: number) {
     const k = pixelIndex(x, z)
     if (k < 0) return
@@ -273,5 +279,5 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     }
     map.needsUpdate = true
   }
-  return { map, coastMap, origin, update, sample, spans, roads, rails, paved, open, waterAt }
+  return { map, coastMap, origin, update, sample, spans, roads, rails, paved, open, arable, waterAt }
 }

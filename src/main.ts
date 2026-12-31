@@ -26,6 +26,7 @@ import {
   lowFlights,
   berlinPass,
   fieldPass,
+  forestPass,
   cloudApproach,
   approachCity,
   approachLandscape,
@@ -164,6 +165,7 @@ const directStart = new Map([
   ['above', aboveClouds],
   ['berlin', berlinPass],
   ['fields', fieldPass],
+  ['forest', forestPass],
   ['offshore', 'Nordsee · Borkum Riffgrund'],
   ['ferry', 'Fähre · Bodensee'],
   ['rhine', 'Frachter · Rhein'],
@@ -245,7 +247,11 @@ el('pick').onclick = () => {
         ' m über Grund · Kurs ' +
         String(pass.heading).padStart(3, '0') +
         '° · ' +
-        (name === berlinPass ? 'Fernsehturm rechts.' : 'Über Äcker und Feldhecken.')
+        (name === berlinPass
+          ? 'Fernsehturm rechts.'
+          : name === forestPass
+            ? 'Über die Baumwipfel bei Todtnau.'
+            : 'Über Äcker und Feldhecken.')
     select.value = name
     Object.assign(el('pin').style, mapPercent(p))
     el('confirm').removeAttribute('disabled')

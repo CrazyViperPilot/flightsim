@@ -20,6 +20,7 @@ import {
   bridgeApproach,
   lowFlights,
   berlinPass,
+  forestPass,
 } from '../src/world/germany'
 import { readFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
@@ -289,6 +290,15 @@ it.each([...lowFlights])('flies %s with terrain clearance and the gear up', asyn
     if (name === berlinPass) {
       expect(tower).toBeGreaterThan(245)
       expect(tower).toBeLessThan(330)
+    } else if (name === forestPass) {
+      expect(rotor).toBeGreaterThan(220)
+      const cover = readFileSync('public/germany/cover.bin')
+      const a = (start.heading * Math.PI) / 180
+      let stands = 0
+      for (let d = 0; d < 3200; d += 100) {
+        if (landClass(cover, start.x + d * Math.sin(a), start.z - d * Math.cos(a)) === 1) stands++
+      }
+      expect(stands).toBeGreaterThan(24)
     } else {
       expect(rotor).toBeGreaterThan(220)
       expect(rotor).toBeLessThan(1000)

@@ -82,7 +82,7 @@ export async function germanyTerrain() {
     load('cover.bin'),
     loader.loadAsync(base + 'land.webp'),
     load('paths.bin?v=obersee'),
-    loader.loadAsync(base + 'fields.webp'),
+    loader.loadAsync(base + 'fields.webp?v=straw'),
     loader.loadAsync(base + 'nature.png'),
     lines('waterways.json'),
     lines('grid.json'),
@@ -180,13 +180,15 @@ export async function germanyTerrain() {
     heights,
     (x, z) => land.open(x, z) && !forts.blocked(x, z) && !scenic.blocked(x, z),
   )
+  const reserved = (x: number, z: number) =>
+    bridges.blocked(x, z) || forts.blocked(x, z) || scenic.blocked(x, z)
   const vegetation = regionalCover(
     mesh,
     new Uint8Array(cover),
     heights,
     (x, z) => {
       const kind = land.sample(x, z)
-      return kind && (bridges.blocked(x, z) || forts.blocked(x, z) || scenic.blocked(x, z)) ? 0 : kind
+      return kind && reserved(x, z) ? 0 : kind
     },
     (stamp) => {
       bridges.shadows(stamp)
@@ -199,14 +201,13 @@ export async function germanyTerrain() {
     time,
     (x, z, plant) =>
       plots.hedges(x, z, (px, pz) => {
-        if (
-          !land.open(px, pz) ||
-          bridges.blocked(px, pz) ||
-          forts.blocked(px, pz) ||
-          scenic.blocked(px, pz)
-        )
-          return
-        plant(px, pz)
+        if (land.open(px, pz) && !reserved(px, pz)) plant(px, pz)
+      }),
+    (x, z, plant) =>
+      plots.bales(x, z, (px, pz, yaw) => {
+        if (reserved(px, pz) || !land.arable(px, pz)) return
+        for (const dx of [-8, 8]) for (const dz of [-8, 8]) if (!land.arable(px + dx, pz + dz)) return
+        plant(px, pz, yaw)
       }),
   )
   const runways = runwayLayer(mesh)

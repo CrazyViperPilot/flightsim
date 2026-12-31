@@ -1,3 +1,4 @@
+import { scenicFirs, type FirSite } from './foliage'
 import * as T from 'three'
 import { elevation } from './germany'
 import { hash } from './height'
@@ -44,10 +45,9 @@ export function mountainModel(
     const geo = new T.CylinderGeometry(1, 1, w, 3).rotateY(-Math.PI / 2).rotateZ(-Math.PI / 2)
     part(geo.scale(1, rise / 1.5, d / Math.sqrt(3)).translate(x, y + rise / 3, z), color)
   }
+  const firs: FirSite[] = []
   function fir(x: number, z: number, h: number, y = ground(x, z)) {
-    column(x, y - 2, z, 0.49, 6, wood, 0.33, 5)
-    column(x, y + 2, z, h * 0.23, h * 0.72, 0x214637, 0.01, 7)
-    column(x, y + h * 0.4, z, h * 0.17, h * 0.65, 0x30573e, 0.01, 7)
+    firs.push({ x, y, z, h })
   }
   function chalet(x: number, z: number, i: number) {
     const y = ground(x, z),
@@ -219,6 +219,7 @@ export function mountainModel(
     extras.push(waterfall(parts, ground, name === 'Röthbachfall' ? 292 : 92, time, fir))
   }
   const mesh = new T.Mesh(finish(), material)
+  if (firs.length) mesh.add(scenicFirs(firs))
   for (const extra of extras) mesh.add(extra)
   return mesh
 }

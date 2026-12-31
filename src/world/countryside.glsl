@@ -64,13 +64,14 @@ crop*=1.+detail.g*.54+grain.b*.11+macro.g*.43+fleck.g*.55+soil.g*.91;
 crop*=1.+closeField*(.16*furrow+.085*swath+.24*(seed-.5)-(.29+.23*seed)*ruts);
 // Pick a stage of cultivation per parcel. The varying moisture and strips
 // follow the existing planting axis, keeping tracks aligned as the tile moves.
+float baled=step(113.5/127.,seed);
 float harvest=smoothstep(.35,.68,amber)*smoothstep(.59,.8,seed);
 float fallow=1.-smoothstep(.035,.13,seed);
 float season=clamp(.54+macro.g+detail.g*.6+grain.a*.37,.0,1.);
-float straw=cos(.49*row+detail.r*.73);
+float straw=cos(.49*row+detail.r*.73*(1.-baled));
 float windrow=smoothstep(.71,.99,straw)*(1.-smoothstep(1.7,5.2,footprint));
 vec3 stubble=mix(vec3(.29,.176,.068),vec3(.69,.518,.238),season);
-stubble*=1.+grain.b*.08+soil.g*.75+.19*windrow-.23*ruts;
+stubble*=1.+grain.b*.08+soil.g*.75+.21*windrow*(1.-baled)-.23*ruts;
 vec3 earth=mix(vec3(.073,.043,.028),vec3(.28,.158,.092),season);
 earth*=1.+soil.g*.85+detail.g*.56+.24*furrow+.13*swath;
 float plotFade=1.-smoothstep(3.,11.,pixel);
@@ -90,7 +91,31 @@ float wheelShadow=cos(row*7.85+.9)*(1.-smoothstep(.14,.34,footprint));
 float strength=plotFade*(1.-.7*fallow);
 crop*=1.+strength*(.77*fibres.g+.28*fibres.r+.093*wheelShadow+.085*lay);
 crop+=vec3(.139,.061,.014)*drying*strength;
-crop*=1.+harvest*closeField*(.24*windrow-.26*stacks);
+crop*=1.+harvest*closeField*(.24*windrow-.26*stacks)*(1.-baled);
+// Low strips of standing grain and the shaded side of each furrow. Read
+// the fine fibres in planting coordinates, independent of the pilot's roll.
+if(gardenActive>.5 && pixel<2.8){
+  vec2 scale=vec2(2.7,6.3);
+  vec3 heads=textureGrad(natureMap,runUV*scale,runDx*scale,runDy*scale).rgb-.5;
+  float nearCrop=1.-smoothstep(.38,2.8,pixel);
+  float sheaves=sin(row*7.85+heads.b*.78+fibres.g*.52);
+  float crossLight=1.;
+  #if NUM_DIR_LIGHTS > 0
+    vec3 light=directionalLights[0].direction*mat3(viewMatrix);
+    crossLight=dot(vec2(.96*light.x-.28*light.z,-.28*light.x-.96*light.z),axis);
+  #endif
+  float furrowLight=crossLight*sheaves*(1.-smoothstep(.14,.46,footprint));
+  // Preserve short, broken stubble at grazing angles without continuing
+  // the fine rows past the pixel footprint.
+  float bits=textureGrad(detailMap,runUV*vec2(1.7,3.8),runDx*vec2(1.7,3.8),runDy*vec2(1.7,3.8)).b-.5;
+  float stalks=.42*heads.r+.76*heads.g+.55*heads.b+.8*bits;
+  crop*=1.-.37*baled*nearCrop*smoothstep(.04,.31,heads.g+.49*bits-.13*sheaves);
+  crop*=1.+nearCrop*(stalks+.29*furrowLight-.21*abs(heads.b))*(1.-.6*fallow);
+  grass*=1.+nearCrop*(.42*heads.r+.68*heads.g+.32*heads.b);
+  // Patches of flower heads along the unmown margins.
+  float bloom=smoothstep(.18,.4,heads.b+heads.r*.63)*smoothstep(.04,.21,fleck.g+soil.r*.5);
+  grass+=vec3(.39,.23,.047)*nearCrop*bloom*(1.-mown);
+}
 float swale=smoothstep(.045,.23,detail.g*.56+macro.g*.79+fleck.g*.24);
 grass*=1.+plotFade*(.32*soil.r+.37*fleck.g+.14*lay*mown-.22*swale);
 grass+=plotFade*vec3(.095,.037,.006)*drying;
@@ -135,7 +160,7 @@ vec3 gardens=mix(lawn,rows,beds*closeField);
 gardens=mix(gardens,vec3(.028,.069,.018),hedge*.89*smoothstep(.15,.55,yardSeed));
 float nearYard=gardenActive*(1.-smoothstep(530.,900.,length(worldDelta)));
 vec2 stamps=vec2(0.);
-if(nearYard>0. && town>.01){
+if(nearYard>0.){
   stamps=textureLod(gardenMap,(mapM-treeCentre)/gardenSpan+.5,0.).rg*nearYard;
 }
 gardens=mix(gardens,vec3(.325,.288,.237)*(1.+soil.g),stamps.g);
@@ -158,7 +183,7 @@ surface = mix(surface,shore,bank*smoothstep(-.12,.1,macro.r+.5*grain.a));
 surface = mix(surface,vec3(.156,.154,.147)*(1.+.69*soil.g+.35*fleck.g),smoothstep(.04,.77,road));
 vec2 treeUV = ((vMapUv-.5)*vec2(800000.,-1024000.)-treeCentre)/8000.+.5;
 float canopyShade = texture2D(shadowTile,treeUV).r;
-canopyShade=max(canopyShade,stamps.r*smoothstep(.09,.64,town)*(1.-industry));
+canopyShade=max(canopyShade,stamps.r*(1.-industry));
 
 // Retain structure beyond the detailed vector map instead of fading to
 // a single colour per 250 m cell. Exclude the blue waterways and settlements.

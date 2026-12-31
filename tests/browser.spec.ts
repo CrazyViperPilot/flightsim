@@ -609,3 +609,31 @@ test('Deutschland · Direktanflüge auf Rhein, Nordsee und Bodensee', async ({ p
   await expect(page.locator('#goal')).toContainText('Bodensee')
   expect(errors).toEqual([])
 })
+
+for (const [start, place, height, course] of [
+  ['forest', 'Schwarzwald', 135, 224],
+  ['fields', 'Felder der Börde', 125, 3],
+] as const) {
+  test('Deutschland · Tiefflug starten · ' + place, async ({ page }) => {
+    const errors: string[] = []
+    page.on('pageerror', (error) => errors.push(error.message))
+    page.on('console', (message) => {
+      if (message.type() === 'error' || message.text().includes('INVALID_OPERATION'))
+        errors.push(message.text())
+    })
+    await page.goto('./?mission=germany&start=' + start)
+    await expect(page.locator('#pick')).toContainText('Tiefflug · ' + place)
+    await page.locator('#pick').click()
+    await expect(page.locator('#city')).toHaveValue('Tiefflug · ' + place)
+    await expect(page.locator('#approach')).toContainText(
+      height + ' m über Grund · Kurs ' + String(course).padStart(3, '0') + '°',
+    )
+    await page.locator('#confirm').click()
+    await page.locator('#start').click()
+    await expect(page.locator('#telemetry')).toContainText(
+      'HDG ' + String(course).padStart(3, '0') + '°',
+    )
+    await expect(page.locator('#telemetry')).toContainText('Gear ↑')
+    expect(errors).toEqual([])
+  })
+}

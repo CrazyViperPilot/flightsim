@@ -173,3 +173,25 @@ export function understory(source: T.MeshLambertMaterial, pine: boolean) {
   }
   return new T.InstancedMesh(geometry, material, 48000)
 }
+
+// Local metres on cliff ledges, castle rocks and in mountain villages.
+// All sites reuse one geometry and material, keeping each site's own bounds.
+export type FirSite = { x: number; y: number; z: number; h: number }
+let scenicCrown: ReturnType<typeof foliage> | undefined
+export function scenicFirs(sites: FirSite[]) {
+  scenicCrown ??= foliage(true, 0.37, 0.5)
+  const trees = new T.InstancedMesh(scenicCrown.geometry, scenicCrown.material, sites.length)
+  trees.name = 'Hillside firs'
+  const pose = new T.Object3D(),
+    tint = new T.Color()
+  sites.forEach(({ x, y, z, h }, i) => {
+    const tone = hash(x + 31, z)
+    pose.position.set(x, y - 1.6, z)
+    pose.rotation.y = hash(z, i) * Math.PI * 2
+    pose.scale.set(h * (0.84 + 0.26 * tone), h + 1.6, h * 0.92)
+    pose.updateMatrix()
+    trees.setMatrixAt(i, pose.matrix)
+    trees.setColorAt(i, tint.setRGB(0.026 + 0.024 * tone, 0.085 + 0.07 * tone, 0.038 + 0.026 * tone))
+  })
+  return trees
+}
