@@ -1,9 +1,28 @@
 import * as T from 'three'
 
-// The sun and moon share the same NW bearing in lighting.ts. Sample the
-// existing mesh along that bearing on tile updates, never per frame. Store
-// horizon slope and local shelter, independent of the selected time of day.
-const samples = [1, 2, 4, 8, 16, 24]
+// Distances west in metres. The sun and moon share the same NW bearing.
+// Measure in world space even where the 125 m grid joins the 500 m grid.
+const near = [125, 250, 375, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000, 6500, 8000]
+const far = [500, 1000, 1500, 2000, 3000, 4000, 6000, 8000, 12000]
+
+// Map a fixed displacement to cell indices and fractions along one axis.
+// The square terrain grid uses the same spacing on X and Z.
+function shifted(axis: Float32Array, distance: number) {
+  const cell = new Int32Array(axis.length)
+  const fraction = new Float32Array(axis.length)
+  let j = 0
+  for (let i = 0; i < axis.length; i++) {
+    const at = axis[i] - distance
+    if (at < axis[0]) {
+      cell[i] = -1
+      continue
+    }
+    while (axis[j + 1] < at) j++
+    cell[i] = j
+    fraction[i] = (at - axis[j]) / (axis[j + 1] - axis[j])
+  }
+  return { cell, fraction }
+}
 export function terrainLight(geometry: T.PlaneGeometry) {
   const size = geometry.parameters.widthSegments + 1
   const p = geometry.getAttribute('position')
@@ -12,34 +31,62 @@ export function terrainLight(geometry: T.PlaneGeometry) {
     light = new T.BufferAttribute(new Float32Array(p.count * 2), 2)
     geometry.setAttribute('terrainLight', light)
   }
+  const axis = Float32Array.from({ length: size }, (_, i) => p.getX(i))
+  const centre = Math.floor(size / 2)
+  const steps = axis[centre] - axis[centre - 1] < 500 ? near : far
+  // Beyond the 16.7 km shadow fade plus the 2 km origin shift per axis,
+  // keep only the local shelter term used by the snow distribution.
+  let start = 0,
+    end = size
+  while (axis[start] < -19500) start++
+  while (axis[end - 1] > 19500) end--
+  const slopes = new Float32Array(p.count)
+  const heights = new Float32Array(p.count)
+  for (let i = 0; i < p.count; i++) heights[i] = p.getY(i)
+  for (const distance of steps) {
+    const west = shifted(axis, distance)
+    const north = shifted(axis, (distance * 5) / 6)
+    const span = Math.hypot(distance, (distance * 5) / 6)
+    for (let z = start; z < end; z++) {
+      const row = north.cell[z]
+      if (row < 0) continue
+      const b = north.fraction[z]
+      for (let x = start; x < end; x++) {
+        if (west.cell[x] < 0) continue
+        const a = west.fraction[x]
+        const i = z * size + x,
+          j = row * size + west.cell[x]
+        // Same SW-NE diagonal as the rendered faces and ground contact.
+        // Most samples are exactly on a column. Only the transition to
+        // the wider cells requires interpolation in both dimensions.
+        const altitude =
+          a === 1
+            ? heights[j + 1] * (1 - b) + heights[j + size + 1] * b
+            : a + b <= 1
+              ? (1 - a - b) * heights[j] + a * heights[j + 1] + b * heights[j + size]
+              : (a + b - 1) * heights[j + size + 1] +
+                (1 - b) * heights[j + 1] +
+                (1 - a) * heights[j + size]
+        slopes[i] = Math.max(slopes[i], (altitude - heights[i]) / span)
+      }
+    }
+  }
   for (let i = 0; i < p.count; i++) {
     const x = i % size,
       z = Math.floor(i / size)
     const height = p.getY(i)
-    let horizon = 0
-    for (const k of samples) {
-      if (k > x || k > z) break
-      const north = (k * 5) / 6
-      const j = i - k - Math.floor(north) * size
-      const f = north - Math.floor(north)
-      const rise = p.getY(j) * (1 - f) + p.getY(j - size) * f - height
-      if (rise <= 0) continue
-      const dx = p.getX(i) - p.getX(j)
-      const dz = p.getZ(i) - (p.getZ(j) * (1 - f) + p.getZ(j - size) * f)
-      horizon = Math.max(horizon, rise / Math.sqrt(dx * dx + dz * dz))
-    }
-    // Concave valleys receive less skylight than exposed ridges. Use
-    // actual metre spacing on both the 125 m and the 500 m grids.
+    // Difference of opposing slopes, so even an unevenly sampled plane
+    // receives no false occlusion at the change in resolution.
     const r = Math.min(x, z, size - 1 - x, size - 1 - z, 4)
     let shelter = 0
     if (r > 0) {
-      const width = p.getX(i + r) - p.getX(i - r)
-      const length = p.getZ(i + r * size) - p.getZ(i - r * size)
-      const east = (p.getY(i + r) + p.getY(i - r) - 2 * height) / width
-      const south = (p.getY(i + r * size) + p.getY(i - r * size) - 2 * height) / length
-      shelter = T.MathUtils.clamp((east + south) * 2.1, -0.55, 1)
+      const east = (p.getY(i + r) - height) / (axis[x + r] - axis[x])
+      const west = (p.getY(i - r) - height) / (axis[x] - axis[x - r])
+      const north = (p.getY(i - r * size) - height) / (axis[z] - axis[z - r])
+      const south = (p.getY(i + r * size) - height) / (axis[z + r] - axis[z])
+      shelter = T.MathUtils.clamp((east + west + north + south) * 1.05, -0.55, 1)
     }
-    light.setXY(i, horizon, shelter)
+    light.setXY(i, slopes[i], shelter)
   }
   light.needsUpdate = true
 }

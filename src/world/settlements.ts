@@ -1,3 +1,4 @@
+import { aerial, type Air } from './aerial'
 import localHaze from './localHaze.glsl?raw'
 import houseShader from './houses.glsl?raw'
 import * as T from 'three'
@@ -70,12 +71,14 @@ export function storage() {
   }
   return finish()
 }
-export function villageMaterial(level: NightLevel, centre: T.Vector2, time = { value: 0 }) {
+export function villageMaterial(level: NightLevel, centre: T.Vector2, time = { value: 0 }, air?: Air) {
   const mat = new T.MeshLambertMaterial({ vertexColors: true })
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.nightLevel = level
     shader.uniforms.cityTime = time
     shader.uniforms.villageCentre = { value: centre }
+    if (air) aerial(shader, air)
+    else shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', localHaze)
     const varying = 'varying vec3 facade,localFace; flat varying float wall,roof,seed,southFacing;\n'
     shader.vertexShader =
       'uniform vec2 villageCentre;\n' +
@@ -95,11 +98,7 @@ export function villageMaterial(level: NightLevel, centre: T.Vector2, time = { v
     `,
       )
     shader.fragmentShader =
-      varying +
-      windowShader +
-      shader.fragmentShader
-        .replace('#include <fog_fragment>', localHaze)
-        .replace('#include <color_fragment>', houseShader)
+      varying + windowShader + shader.fragmentShader.replace('#include <color_fragment>', houseShader)
   }
   return mat
 }

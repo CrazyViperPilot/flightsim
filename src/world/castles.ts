@@ -1,3 +1,4 @@
+import { aerial, type Air } from './aerial'
 import { scenicFirs, type FirSite } from './foliage'
 import * as T from 'three'
 import { castles, castleNames, type Castle } from './castleSites'
@@ -255,9 +256,10 @@ export function castleGeometry(name: Castle, heights: Uint16Array, firs: FirSite
   }
   return finish()
 }
-export function castleLayer(parent: T.Object3D, heights: Uint16Array, level: NightLevel) {
+export function castleLayer(parent: T.Object3D, heights: Uint16Array, level: NightLevel, air?: Air) {
   const material = new T.MeshLambertMaterial({ vertexColors: true })
   material.onBeforeCompile = (shader) => {
+    if (air) aerial(shader, air)
     shader.uniforms.nightLevel = level
     shader.fragmentShader =
       'uniform float nightLevel;\n' +
@@ -284,7 +286,7 @@ export function castleLayer(parent: T.Object3D, heights: Uint16Array, level: Nig
       if (!mesh) {
         const firs: FirSite[] = []
         mesh = new T.Mesh(castleGeometry(name, heights, firs), material)
-        if (firs.length) mesh.add(scenicFirs(firs))
+        if (firs.length) mesh.add(scenicFirs(firs, air))
         meshes.set(name, mesh)
         parent.add(mesh)
       }

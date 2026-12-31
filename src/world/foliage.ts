@@ -1,3 +1,4 @@
+import { aerial, type Air } from './aerial'
 import localHaze from './localHaze.glsl?raw'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
@@ -88,7 +89,7 @@ function atlas(pine: boolean) {
 
 // +Y up, root at zero, unit height. Intersecting branch planes and sloped
 // crown facets maintain coverage when looking straight down or banking.
-export function foliage(pine: boolean, radius: number, centreY: number) {
+export function foliage(pine: boolean, radius: number, centreY: number, air?: Air) {
   const cards: T.BufferGeometry[] = []
   for (let i = 0; i < 5; i++) {
     const cap = i >= 3
@@ -115,6 +116,8 @@ export function foliage(pine: boolean, radius: number, centreY: number) {
     alphaTest: 0.32,
     alphaToCoverage: true,
   })
+  // The valley and city use the lighter local fog program.
+  if (air) material.defines = { ...material.defines, COUNTRY_AIR: 1 }
   // Leaves scatter light to both sides, so shade the canopy as a volume
   // instead of lighting the three vertical planes separately.
   material.onBeforeCompile = (shader) => {
@@ -125,7 +128,9 @@ export function foliage(pine: boolean, radius: number, centreY: number) {
       objectNormal=normalize(vec3(position.x,.83,position.z));
     `,
     )
-    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', localHaze).replace(
+    if (air) aerial(shader, air)
+    else shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', localHaze)
+    shader.fragmentShader = shader.fragmentShader.replace(
       '#include <normal_fragment_begin>',
       `
       #include <normal_fragment_begin>
@@ -177,9 +182,13 @@ export function understory(source: T.MeshLambertMaterial, pine: boolean) {
 // Local metres on cliff ledges, castle rocks and in mountain villages.
 // All sites reuse one geometry and material, keeping each site's own bounds.
 export type FirSite = { x: number; y: number; z: number; h: number }
-let scenicCrown: ReturnType<typeof foliage> | undefined
-export function scenicFirs(sites: FirSite[]) {
-  scenicCrown ??= foliage(true, 0.37, 0.5)
+const crowns = new WeakMap<Air, ReturnType<typeof foliage>>()
+export function scenicFirs(sites: FirSite[], air?: Air) {
+  let scenicCrown = air && crowns.get(air)
+  if (!scenicCrown) {
+    scenicCrown = foliage(true, 0.37, 0.5, air)
+    if (air) crowns.set(air, scenicCrown)
+  }
   const trees = new T.InstancedMesh(scenicCrown.geometry, scenicCrown.material, sites.length)
   trees.name = 'Hillside firs'
   const pose = new T.Object3D(),

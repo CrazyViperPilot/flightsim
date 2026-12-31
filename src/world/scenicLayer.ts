@@ -1,3 +1,4 @@
+import { aerial, type Air } from './aerial'
 import { mountains, type Mountain } from './mountainSites'
 import { mountainModel } from './mountainModels'
 import * as T from 'three'
@@ -37,10 +38,12 @@ export function scenicLayer(
   heights: Uint16Array,
   level: NightLevel,
   terrain?: T.Material,
+  air?: Air,
 ) {
   const time = { value: 0 }
   const material = new T.MeshLambertMaterial({ vertexColors: true })
   material.onBeforeCompile = (shader) => {
+    if (air) aerial(shader, air)
     shader.uniforms.nightLevel = level
     shader.fragmentShader =
       'uniform float nightLevel;\n' +
@@ -67,7 +70,7 @@ export function scenicLayer(
       if (!mesh) {
         mesh =
           key in mountains
-            ? mountainModel(key as Mountain, heights, material, time, terrain)
+            ? mountainModel(key as Mountain, heights, material, time, terrain, air)
             : new T.Mesh(scenicGeometry(key), material)
         if (site.view === 'Leuchtturmblick') {
           const beam = beacon(site.aim * 2 - 4)

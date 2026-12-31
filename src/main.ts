@@ -27,6 +27,7 @@ import {
   berlinPass,
   fieldPass,
   forestPass,
+  lakePass,
   cloudApproach,
   approachCity,
   approachLandscape,
@@ -166,6 +167,7 @@ const directStart = new Map([
   ['berlin', berlinPass],
   ['fields', fieldPass],
   ['forest', forestPass],
+  ['koenigssee', lakePass],
   ['zugspitze', 'Gipfelstation · Zugspitze'],
   ['roethbach', 'Röthbachfall'],
   ['todtnau', 'Todtnauer Wasserfall'],
@@ -255,7 +257,9 @@ el('pick').onclick = () => {
           ? 'Fernsehturm rechts.'
           : name === forestPass
             ? 'Über die Baumwipfel bei Todtnau.'
-            : 'Über Äcker und Feldhecken.')
+            : name === lakePass
+              ? 'Vom Südufer über den See nach Norden.'
+              : 'Über Äcker und Feldhecken.')
     select.value = name
     Object.assign(el('pin').style, mapPercent(p))
     el('confirm').removeAttribute('disabled')

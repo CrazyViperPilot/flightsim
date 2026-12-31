@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import * as T from 'three'
 import { expect, it } from 'vitest'
 import { fieldPlots } from '../src/world/fieldPlots'
-import { halfDepth, halfWidth, sampleCount } from '../src/world/germany'
-import { coverBytes, regionalCover } from '../src/world/regionalCover'
+import { halfDepth, halfWidth, sampleCount, spacing } from '../src/world/germany'
+import { coverBytes, regionalCover, treeScale } from '../src/world/regionalCover'
 import { terrainLight } from '../src/world/terrainLight'
 
 it('matches planted hedgerows to the crop shader across plot and world tile boundaries', () => {
@@ -164,4 +164,39 @@ it('keeps added boughs attached to existing trees and skips the detail meshes in
   }
   trees.update(501, 0, false, 3800)
   expect([leaves, firs, bales].every((m) => m.count === 0)).toBe(true)
+})
+
+it('keeps sunlight on the NW bearing across a 125 to 500 m transition', () => {
+  const geometry = new T.PlaneGeometry(1, 1, 16, 16)
+  const p = geometry.getAttribute('position')
+  const axis = (i: number) => (i < 4 ? (i - 4) * 500 : (i - 4) * 125)
+  for (let i = 0; i < p.count; i++) {
+    const x = axis(i % 17),
+      z = axis(Math.floor(i / 17))
+    p.setXYZ(i, x, 1340 - 0.36 * x + 0.12 * z, z)
+  }
+  terrainLight(geometry)
+  const light = geometry.getAttribute('terrainLight')
+  // An inclined plane has a constant horizon slope and no concavities.
+  const projected = (0.36 - (0.12 * 5) / 6) / Math.hypot(1, 5 / 6)
+  for (const z of [3, 4, 7, 10])
+    for (const x of [3, 4, 7, 10]) {
+      expect(light.getX(x + z * 17)).toBeCloseTo(projected, 5)
+      expect(light.getY(x + z * 17)).toBeCloseTo(0, 5)
+    }
+})
+
+it('rejects cliff faces and thins the forest deterministically near the tree line', () => {
+  const heights = new Uint16Array(sampleCount).fill(700)
+  expect(treeScale(heights, 0, 0, 700)).toBe(1)
+  const east = (halfDepth / spacing) * ((2 * halfWidth) / spacing + 1) + halfWidth / spacing + 1
+  heights[east] = 1400
+  expect(treeScale(heights, 0, 0, 700)).toBe(0)
+  heights.fill(1560)
+  const transect = () => Array.from({ length: 100 }, (_, i) => treeScale(heights, 10 * i, 0, 1560))
+  const trees = transect()
+  expect(transect()).toEqual(trees)
+  expect(trees).toContain(0)
+  expect(trees.some((scale) => scale > 0 && scale < 1)).toBe(true)
+  expect(treeScale(heights, 0, 0, 1760)).toBe(0)
 })
