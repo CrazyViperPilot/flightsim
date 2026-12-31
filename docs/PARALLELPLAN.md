@@ -10,7 +10,7 @@ Eine Person oder ein Hauptagent übernimmt die Integration **I**. Nach dem Festl
 
 | Paket | Auftrag | Eigener Branch | Abhängigkeit |
 | --- | --- | --- | --- |
-| A · **aktiv** (Codex) | Lack, Metall und Gebrauchsspuren | `cockpit/material` | Gemeinsame Basis |
+| A · **integriert** (Codex) | Lack, Metall und Gebrauchsspuren | `cockpit/material` | Gemeinsame Basis |
 | B | Instrumentenglas und Beleuchtung | `cockpit/licht` | Gemeinsame Basis |
 | C | Kanzel innen und außen | `cockpit/kanzel` | Gemeinsame Basis |
 | I | Referenzbilder, gemeinsame Dateien, Abnahme | `cockpit/integration` | Start sofort, Endabnahme nach A–C |
@@ -49,11 +49,17 @@ git worktree add -b cockpit/integration ../viper-integration "$BASE"
 
 **Schreibbereich** umfasst `src/cockpit/enamel.glsl`, ausschließlich `wearTile()` in `src/cockpit/lighting.ts` sowie optional die neue Datei `tests/cockpitWear.test.ts`.
 
-- [ ] Matt lackierte Flächen, blank geriebene Kanten und Metall im Streiflicht unterscheidbar machen. Kratzer auf großen Flächen zurücknehmen. Abnutzung an häufig berührten Kanten konzentrieren.
-- [ ] Die bestehende 128-mm-Kachel beibehalten. Rot enthält Kratzer, Grün Abplatzer, Blau die Körnung. `panelLighting()`, `mfdBrightness` und die Berechnung des Lichtscheins auf den Rahmen bleiben stabil.
-- [ ] Im Hangar dieselbe Konsole frontal und schräg vergleichen. Keine flimmernden Kanten, überdeckten Buchstaben oder wandernden Muster bei Kopfbewegung.
+- [x] Matt lackierte Flächen, blank geriebene Kanten und Metall im Streiflicht unterscheidbar machen. Kratzer auf großen Flächen zurücknehmen. Abnutzung an häufig berührten Kanten konzentrieren.
+- [x] Die bestehende 128-mm-Kachel beibehalten. Rot enthält Kratzer, Grün Abplatzer, Blau die Körnung. `panelLighting()`, `mfdBrightness` und die Berechnung des Lichtscheins auf den Rahmen bleiben stabil.
+- [x] Im Hangar dieselbe Konsole frontal und schräg vergleichen. Keine flimmernden Kanten, überdeckten Buchstaben oder wandernden Muster bei Kopfbewegung.
 
 **Prüfung** mit `npx vitest run tests/cockpitLighting.test.ts tests/hardware.test.ts` und `npm run build`.
+
+**Abschluss A · Codex** hat den Stand `11b15f8` mit der überarbeiteten Oberfläche verglichen. Der [Code und die Tests](https://github.com/CrazyViperPilot/flightsim/commit/ae5fef99dc5b81a43b004153705f9b78020fc0b1) basieren nach dem Abgleich mit den parallelen Geländetests auf `aa8c505`. Der Lack reflektiert das Licht breiter als Metall. Kratzer laufen fein aus, kleine Abplatzer häufen sich an Griffen, Tasten und den Innenkanten der Seitenkonsolen. Die Schnittstellen bleiben unverändert.
+
+- [Bildvergleich am rechten Display](images/block50-lack.webp) mit dem alten Stand links und dem neuen rechts. Oben ist die Frontalansicht, unten der schräge Blick. Hangar bei Tag in Chromium mit SwiftShader, 1440 × 960 Pixel, 0 s, 56° vertikales Sichtfeld. Kamerapositionen in Metern `(0.35, -0.396, -0.27)` und `(0.07, -0.265, -0.36)`, Blickziel `(0.35, -0.396, -0.65)`.
+- Im Playwright-Vergleich blieben die Bilddaten der Frontalansicht nach der Rückkehr zur selben Kameraposition identisch. Zusätzlich wurden die Seitenkonsole und das Instrumentenbrett bei Nacht geprüft. Die Nahaufnahmen benötigen weiterhin 28 bzw. 27 Renderaufrufe und 14 Texturen. Die Bildzeiten des Software-Renderers schwankten unter paralleler Last. Die Messung auf der Quest 3 bleibt Teil der Geräteabnahme.
+- `npx vitest run tests/cockpitLighting.test.ts tests/hardware.test.ts tests/cockpitWear.test.ts` bestand mit 8 Tests, `npm test` mit 208 Tests. `npm run build` und `git diff --check` waren erfolgreich.
 
 ### B · Instrumentenglas und Beleuchtung
 
