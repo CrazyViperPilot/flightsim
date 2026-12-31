@@ -90,12 +90,12 @@ git worktree add -b cockpit/integration ../viper-integration "$BASE"
 
 **Abschluss C · Claude** hat den Stand `01679c2` mit der überarbeiteten Haube verglichen. [Code und Tests](https://github.com/CrazyViperPilot/flightsim/commit/5f43ea6bb3ff7c4889752746e33f87d2634788a4) liegen im vereinbarten Schreibbereich, die Schnittstellen bleiben unverändert.
 
-- **Innen** spiegelt das Glas tagsüber einen blassen Dunst, unter Wolken ein neutrales Grau und bei Abendrot warme Farben auf der sonnenabgewandten Seite. Zuvor war der Farbton immer braun. Die HUD-Scheibe bleibt auch bei seitlich verschobenem Kopf frei. Das Spiegelbild des Blendschutzes läuft weich aus. Nachts fangen die Regentropfen das Licht der Displays ein.
+- **Innen** spiegelt das Glas tagsüber einen blassen Dunst, unter Wolken ein neutrales Grau und bei Abendrot warme Farben auf der sonnenabgewandten Seite. Zuvor war der Farbton immer braun. Die HUD-Scheibe bleibt frei, bei 6 cm seitlich verschobenem Kopf maß der Test höchstens 2 von 255 Helligkeitsstufen. Das Spiegelbild des Blendschutzes läuft weich aus. Nachts fangen die Regentropfen das Licht der Displays ein.
 - **Außen** ist die Haube bei direktem Blick klarer und spiegelt zum Rand hin stärker. Bei Regen im Abendrot reflektiert sie den grauen Himmel und kehrt danach zu den Abendfarben zurück.
 - [Bildvergleich](images/block50-kanzel.webp) mit dem alten Stand links und dem neuen rechts. Von oben nach unten Bewölkung, Abendrot, Regen bei Nacht und Außenansicht bei Regen im Abendrot. Testaufbau mit Cockpit, Flugzeug und Talregion aus dem Spielcode in Chromium mit SwiftShader, 960 × 600 Pixel, 64° vertikales Sichtfeld, Position `(0, 1500, 9000)` m, Kurs 0°. Simulationszeit 0 s, beim Nachtregen 12 s.
 - Im Pixelvergleich stimmten die Tropfen nach dem Rücksprung von 30 s auf 12 s exakt überein. Beim Schwenk in Schritten von 5,7° und bei seitlichen Kopfbewegungen von 5 mm traten keine Sprünge auf. Die Zahl der Renderaufrufe blieb in allen verglichenen Szenen gleich. Bei Regen kommt ein Texturzugriff im Haubenshader hinzu.
-- @@CHECKS@@
-- Offen bleiben die Messung auf der Quest 3 und die gemeinsame Abnahme mit Paket B.
+- Nach dem Zusammenführen mit Paket B bestanden `npm test` mit 217 Tests, `npm run verify`, `npm run validate`, `npm run build` und `npm run hangar`. Die Browsersuite bestand mit 35 Tests in Chromium mit SwiftShader, aufgeteilt auf zwei gleichzeitige Läufe. Die Paketprüfung samt `tests/canopyReflection.test.ts` bestand mit 17 Tests.
+- Offen bleiben die Messung auf der Quest 3 und die übrigen Vergleichsszenen der Abnahme in Abschnitt 4.
 
 Jeder Agent führt zusätzlich seine neu angelegten Testdateien aus und liefert mindestens ein vergleichbares Vorher-Nachher-Bildpaar.
 
