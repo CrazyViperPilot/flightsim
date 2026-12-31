@@ -11,7 +11,7 @@ Eine Person oder ein Hauptagent übernimmt die Integration **I**. Nach dem Festl
 | Paket | Auftrag | Eigener Branch | Abhängigkeit |
 | --- | --- | --- | --- |
 | A · **integriert** (Codex) | Lack, Metall und Gebrauchsspuren | `cockpit/material` | Gemeinsame Basis |
-| B | Instrumentenglas und Beleuchtung | `cockpit/licht` | Gemeinsame Basis |
+| B · **aktiv** (Codex) | Instrumentenglas und Beleuchtung | `cockpit/licht` | Gemeinsame Basis |
 | C | Kanzel innen und außen | `cockpit/kanzel` | Gemeinsame Basis |
 | I | Referenzbilder, gemeinsame Dateien, Abnahme | `cockpit/integration` | Start sofort, Endabnahme nach A–C |
 
