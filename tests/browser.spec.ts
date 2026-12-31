@@ -65,7 +65,7 @@ test('Desktopflug, Schub, Pause, Replay, Neustart und Menü', async ({ page }) =
   await page.locator('#trace').click()
   expect((await download).suggestedFilename()).toBe('viper-telemetrie.json')
 })
-test('Quest 3 mit IWER · XR-Sitzung betreten und beenden', async ({ page }) => {
+test('Quest 3 mit IWER · Neuzentrierung und beide Controller', async ({ page }) => {
   await page.addInitScript({
     content:
       readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
@@ -90,6 +90,23 @@ test('Quest 3 mit IWER · XR-Sitzung betreten und beenden', async ({ page }) => 
     (window as any).testDevice.controllers.left.updateButtonValue('thumbstick', 1),
   )
   await expect(page.locator('#flight')).toHaveAttribute('data-paused', 'true')
+  // Move beyond the half-width of the pause menu. The right ray can only
+  // reach "Weiterfliegen" once Y has centered the rig on the new head pose.
+  await page.evaluate(async () => {
+    const { testDevice: device, testSession: session } = window as any
+    const { left, right } = device.controllers
+    device.position.x += 0.45
+    right.position.set(device.position.x, device.position.y + 0.16, device.position.z - 0.3)
+    left.updateButtonValue('thumbstick', 0)
+    left.updateButtonValue('y-button', 1)
+    // The press requests calibration for the following XR frame.
+    const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
+    await frame()
+    await frame()
+    left.updateButtonValue('y-button', 0)
+    right.updateButtonValue('trigger', 1)
+  })
+  await expect(page.locator('#flight')).toHaveAttribute('data-paused', 'false')
   await page.evaluate(() => (window as any).testSession.end())
   await expect(page.locator('#menu')).toBeVisible()
 })
@@ -285,6 +302,33 @@ test('Nacht im Hangar mit Drehreglern, Schaltern und Rückstellung', async ({ pa
   await expect(canvas).toHaveAttribute('data-hud', 'true')
   await expect(canvas).toHaveAttribute('data-flood', '2')
   await expect(canvas).toHaveAttribute('data-range', '5')
+})
+
+test('MFD BRT · fünf sichtbare Stufen und RESET auf die Nachtstufe', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 600 })
+  await page.goto('./hangar.html?view=panel')
+  await expect(page.locator('#status')).toBeHidden()
+  await page.locator('#night').click()
+  // Sample the RPM and fuel bars, excluding the illuminated bezel.
+  async function brightness() {
+    await page.locator('#panel').click()
+    const clip = { x: 685, y: 265, width: 118, height: 52 }
+    const { channels } = await sharp(await page.screenshot({ clip })).stats()
+    return channels[1].mean
+  }
+  await page.locator('#right').click()
+  await page.mouse.click(290, 178)
+  await page.mouse.click(290, 178)
+  const levels = [await brightness()]
+  for (let i = 1; i < 5; i++) {
+    await page.locator('#right').click()
+    await page.mouse.click(315, 152)
+    levels.push(await brightness())
+    expect(levels[i]).toBeGreaterThan(levels[i - 1])
+  }
+  await page.locator('#left').click()
+  await page.mouse.click(727, 115)
+  expect(Math.abs((await brightness()) - levels[2])).toBeLessThan(1)
 })
 
 test('Flugplatz, Lichtwechsel und Rückkehr ins Studio', async ({ page }) => {
@@ -663,6 +707,11 @@ for (const [start, place, height, course] of [
         errors.push(message.text())
     })
     await page.goto('./?mission=germany&start=' + start)
+    if (start === 'koenigssee') {
+      await page.locator('#settings').click()
+      await page.locator('#day').selectOption('sunset')
+      await page.locator('#ok').click()
+    }
     await expect(page.locator('#pick')).toContainText('Tiefflug · ' + place)
     await page.locator('#pick').click()
     await expect(page.locator('#city')).toHaveValue('Tiefflug · ' + place)
@@ -675,6 +724,15 @@ for (const [start, place, height, course] of [
       'HDG ' + String(course).padStart(3, '0') + '°',
     )
     await expect(page.locator('#telemetry')).toContainText('Gear ↑')
+    if (start === 'koenigssee') {
+      const flight = page.locator('#flight')
+      await expect(flight).toHaveAttribute('data-view', 'external')
+      for (const view of ['cockpit', 'external']) {
+        await page.keyboard.press('c')
+        await expect(flight).toHaveAttribute('data-view', view)
+        await expect(flight).toHaveAttribute('data-light', 'sunset')
+      }
+    }
     expect(errors).toEqual([])
   })
 }
