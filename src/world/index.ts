@@ -345,7 +345,8 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
       depthWrite: false,
     }),
   )
-  stars.renderOrder = -9
+  // After the sky, which follows all solid objects.
+  stars.renderOrder = 11
   stars.visible = false
   scene.add(stars)
   const moonDirection = new T.Vector3(-0.6, 0.55, -0.5).normalize()
@@ -354,14 +355,14 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
     new T.MeshBasicMaterial({ color: 0xe0e7ff, fog: false, depthWrite: false }),
   )
   moon.position.copy(moonDirection).multiplyScalar(42600)
-  moon.renderOrder = -8
+  moon.renderOrder = 12
   moon.visible = false
   scene.add(moon)
   const sunDisc = new T.Mesh(
     new T.SphereGeometry(336, 18, 12),
     new T.MeshBasicMaterial({ fog: false, depthWrite: false, color: 0xffffff }),
   )
-  sunDisc.renderOrder = -8
+  sunDisc.renderOrder = 12
   scene.add(sunDisc)
   scene.fog = new T.FogExp2(0xc3d7df, 0.000083)
   return {

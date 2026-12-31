@@ -1,8 +1,9 @@
 import * as T from 'three'
 
-// The logarithmic depth buffer writes depth in the fragment shader, which
-// switches off early depth rejection on the GPU. Without help, the expensive
-// ground, city and cloud shaders also run for every pixel behind the panel.
+// The logarithmic depth buffer (see render/depth.ts) writes depth in the
+// fragment shader, which switches off early depth rejection on the GPU.
+// Without help, the expensive ground, city and cloud shaders also run for
+// every pixel behind the panel. The reversed buffer still saves the vertices.
 // The upper rim of the cockpit tub, in metres relative to the pilot eye, tells
 // which rows of the picture show nothing but the cockpit.
 const rim: T.Vector3[] = []

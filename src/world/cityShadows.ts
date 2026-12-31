@@ -2,6 +2,7 @@ import * as T from 'three'
 import type { Quality } from '../contracts'
 import { lightDirection } from './lighting'
 import { skylineLayer } from './reflection'
+import { isReversed, plainProjection } from '../render/depth'
 
 type Receiver = { value: number }
 type District = { group: T.Group; elevation: number; sunlight: Receiver }
@@ -17,7 +18,6 @@ export function cityShadows() {
     depthTexture: new T.DepthTexture(1, 1),
   })
   const depth = target.depthTexture!
-  depth.compareFunction = T.LessEqualCompare
   depth.magFilter = depth.minFilter = T.LinearFilter
   const caster = new T.MeshDepthMaterial({ side: T.DoubleSide, colorWrite: false })
   caster.onBeforeCompile = (shader) => {
@@ -71,7 +71,8 @@ export function cityShadows() {
       camera.position.copy(sun).multiplyScalar(4200)
       camera.lookAt(0, 0, 0)
       camera.updateMatrixWorld()
-      projection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+      plainProjection(camera, projection).multiply(camera.matrixWorldInverse)
+      depth.compareFunction = isReversed(renderer) ? T.GreaterEqualCompare : T.LessEqualCompare
       camera.position.add(centre)
       camera.updateMatrixWorld()
       target.setSize(size, Math.ceil((size * camera.top) / 2550))
@@ -129,6 +130,9 @@ export function cityShadows() {
           if(citySun>0.){
             vec3 uvCity=shadowCoordCity;
             uvCity.z-=.00016;
+            #ifdef USE_REVERSED_DEPTH_BUFFER
+              uvCity.z=1.-uvCity.z;
+            #endif
             float shadeCity=citySun*(1.-texture(cityDepth,uvCity))${ground ? '*(1.-water)' : ''};
             reflectedLight.directDiffuse*=1.-shadeCity;
             reflectedLight.indirectDiffuse*=1.-shadeCity*vec3(.29,.215,.125);

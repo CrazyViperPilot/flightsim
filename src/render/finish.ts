@@ -24,7 +24,8 @@ export function finishing(renderer: T.WebGLRenderer) {
   stage.add(quad)
   const pass = (fragmentShader: string, uniforms: Record<string, T.IUniform>) =>
     new T.ShaderMaterial({ vertexShader, fragmentShader, uniforms, depthTest: false, depthWrite: false })
-  const picture = { value: null as T.FramebufferTexture | null }
+  let copy: T.FramebufferTexture | undefined
+  const picture = { value: null as T.Texture | null }
   const source = { value: null as T.Texture | null }
   const texel = { value: new T.Vector2() }
   const bright = pass(
@@ -118,6 +119,8 @@ export function finishing(renderer: T.WebGLRenderer) {
   const small = () => new T.WebGLRenderTarget(1, 1, { depthBuffer: false })
   let targets: T.WebGLRenderTarget[] | undefined
   const size = new T.Vector2()
+  let width = 0,
+    height = 0
   function run(material: T.ShaderMaterial, target: T.WebGLRenderTarget | null) {
     quad.material = material
     renderer.setRenderTarget(target)
@@ -146,23 +149,24 @@ export function finishing(renderer: T.WebGLRenderer) {
       const distance = Math.max(1, axis.distanceTo(start)),
         far = Math.max(1, axis.distanceTo(end))
       const scale = 0.5 * view.projectionMatrix.elements[5]
+      // Both ends have to be in front of the camera.
+      axis.copy(start).applyMatrix4(view.matrixWorldInverse)
+      if (axis.z > -view.near) return
+      axis.copy(end).applyMatrix4(view.matrixWorldInverse)
+      if (axis.z > -view.near) return
       start.project(view)
       end.project(view)
-      // Both ends have to be in front of the camera.
-      if (Math.abs(start.z) > 1 || Math.abs(end.z) > 1) return
       uniforms.jet.value.set(start.x, start.y, end.x, end.y).multiplyScalar(0.5).addScalar(0.5)
       uniforms.heat.value.set((0.75 * scale) / distance, (1.7 * scale) / far, 0.13 * strength)
     },
-    draw(time: number) {
+    /** Reads the canvas, or the given picture of the same size, and draws to the canvas. */
+    draw(time: number, drawn?: T.Texture) {
       renderer.getDrawingBufferSize(size)
-      if (
-        !picture.value ||
-        picture.value.image.width !== size.x ||
-        picture.value.image.height !== size.y
-      ) {
-        picture.value?.dispose()
-        picture.value = new T.FramebufferTexture(size.x, size.y)
-        picture.value.minFilter = picture.value.magFilter = T.LinearFilter
+      if (!targets || width !== size.x || height !== size.y) {
+        width = size.x
+        height = size.y
+        copy?.dispose()
+        copy = undefined
         targets ??= [small(), small(), small(), small()]
         const w = Math.max(1, size.x >> 2),
           h = Math.max(1, size.y >> 2)
@@ -171,7 +175,14 @@ export function finishing(renderer: T.WebGLRenderer) {
         targets[2].setSize(Math.max(1, w >> 2), Math.max(1, h >> 2))
         targets[3].setSize(Math.max(1, w >> 2), Math.max(1, h >> 2))
       }
-      renderer.copyFramebufferToTexture(picture.value)
+      if (!drawn) {
+        if (!copy) {
+          copy = new T.FramebufferTexture(size.x, size.y)
+          copy.minFilter = copy.magFilter = T.LinearFilter
+        }
+        renderer.copyFramebufferToTexture(copy)
+      }
+      picture.value = drawn ?? copy!
       const [a, b, c, d] = targets!
       const clear = renderer.autoClear
       renderer.autoClear = false

@@ -1,4 +1,7 @@
 #include <logdepthbuf_pars_fragment>
+#ifdef USE_REVERSED_DEPTH_BUFFER
+  flat varying vec2 depthRange;
+#endif
 uniform highp sampler3D volume,grain;
 uniform vec3 sun, horizon, weather;
 uniform float resolution;
@@ -67,6 +70,9 @@ void main() {
   // Test at the effective scattering depth, not the back of the box.
   #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
     gl_FragDepth=log2(1.+(vFragDepth-1.)*metres/farM)*logDepthBufFC*.5;
+  #endif
+  #ifdef USE_REVERSED_DEPTH_BUFFER
+    gl_FragDepth=depthRange.y*gl_FragCoord.w*farM/metres-depthRange.x;
   #endif
   gl_FragColor=vec4(color,alpha*layer.y);
   #include <colorspace_fragment>

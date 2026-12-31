@@ -60,6 +60,9 @@ export function cloudVolume(root: T.Group, capacity: number, invalidate?: () => 
       attribute vec2 bank;
       varying vec3 ray, localEye, scaleM;
       flat varying vec2 layer;
+      #ifdef USE_REVERSED_DEPTH_BUFFER
+        flat varying vec2 depthRange;
+      #endif
       void main(){
         vec4 centre=modelMatrix*instanceMatrix[3];
         scaleM=vec3(instanceMatrix[0].x,instanceMatrix[1].y,instanceMatrix[2].z);
@@ -68,6 +71,9 @@ export function cloudVolume(root: T.Group, capacity: number, invalidate?: () => 
         layer=bank;
         gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+ray,1.);
         #include <logdepthbuf_vertex>
+        #ifdef USE_REVERSED_DEPTH_BUFFER
+          depthRange=vec2(projectionMatrix[2][2],projectionMatrix[3][2]);
+        #endif
       }`,
     fragmentShader: integrate,
   })

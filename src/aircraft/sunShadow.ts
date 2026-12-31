@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { isReversed, plainProjection } from '../render/depth'
 
 // Camera layers reserved for shadow casters. Layers 4 and 5 belong to the
 // water reflection and the city shadows in world/reflection.ts.
@@ -62,7 +63,7 @@ export function sunShadow({ layer, centre, radius, size, gain = 0 }: Fit) {
     if (moving || !uniforms.sunDepth.value || direction.dot(previous) < 0.99999) {
       if (!target) {
         const depth = new T.DepthTexture(size, size)
-        depth.compareFunction = T.LessEqualCompare
+        depth.compareFunction = isReversed(renderer) ? T.GreaterEqualCompare : T.LessEqualCompare
         depth.magFilter = depth.minFilter = T.LinearFilter
         target = new T.WebGLRenderTarget(size, size, { format: T.RedFormat, depthTexture: depth })
       }
@@ -93,9 +94,7 @@ export function sunShadow({ layer, centre, radius, size, gain = 0 }: Fit) {
         scene.background = background
       }
       uniforms.sunDepth.value = target.depthTexture
-      captured
-        .multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
-        .multiply(frame.matrixWorld)
+      plainProjection(camera, captured).multiply(camera.matrixWorldInverse).multiply(frame.matrixWorld)
     }
     uniforms.sunMatrix.value.multiplyMatrices(captured, inverse)
     return stats
@@ -123,6 +122,9 @@ export function sunShadow({ layer, centre, radius, size, gain = 0 }: Fit) {
         float sunBlocked(){
           if(sunShade<=0.||any(greaterThan(abs(sunCoord-.5),vec3(.499)))) return 0.;
           vec3 p=sunCoord; p.z-=.0009;
+          #ifdef USE_REVERSED_DEPTH_BUFFER
+            p.z=1.-p.z;
+          #endif
           vec2 t=1./vec2(textureSize(sunDepth,0));
           float lit=texture(sunDepth,p+vec3(vec2(.6,1.4)*t,0.))+texture(sunDepth,p+vec3(vec2(-1.4,.6)*t,0.))
             +texture(sunDepth,p+vec3(vec2(-.6,-1.4)*t,0.))+texture(sunDepth,p+vec3(vec2(1.4,-.6)*t,0.));

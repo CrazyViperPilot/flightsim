@@ -128,10 +128,20 @@ export async function germanyTerrain() {
     shader.vertexShader =
       'uniform mat4 skylineProjection; varying vec4 skylineUV; attribute vec2 terrainLight;\n' +
       varying +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\n terrainProfile = vec4(position.y, normal); terrainExposure=terrainLight; skylineUV=skylineProjection*vec4(position.x,0.,position.z,1.);',
-      )
+      shader.vertexShader
+        .replace(
+          '#include <begin_vertex>',
+          '#include <begin_vertex>\n terrainProfile = vec4(position.y, normal); terrainExposure=terrainLight; skylineUV=skylineProjection*vec4(position.x,0.,position.z,1.);',
+        )
+        .replace(
+          '#include <project_vertex>',
+          `#include <project_vertex>
+        // Keeps the coarse ground just behind pavement and roads on long
+        // approaches, by 0.3 % of the distance. Leaves early depth tests on.
+        #ifdef USE_REVERSED_DEPTH_BUFFER
+          gl_Position.z*=.9971;
+        #endif`,
+        )
     shader.fragmentShader =
       varying +
       waterDeclarations +
@@ -156,6 +166,8 @@ export async function germanyTerrain() {
   // Re-centre a small grid in whole km increments. UVs stay fixed to the country.
   const grids = tileGrids(heights)
   const mesh = new T.Mesh(grids.initial, mat)
+  // Costly to shade. Whatever stands in front of it goes first.
+  mesh.renderOrder = 5
   const bridges = riverBridges(mesh, heights)
   const traffic = motorwayTraffic(mesh, heights, bridges.motorwayDeck, wetness)
   const ships = shipping(mesh, heights, rivers, land.waterAt, bridges.blocked, water)

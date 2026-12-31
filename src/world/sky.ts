@@ -29,11 +29,20 @@ export function skyDome(invalidate?: () => void) {
         direction=position;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         #include <logdepthbuf_vertex>
+        // The far limit itself. Drawn after the ground, it only fills the gaps.
+        #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
+          vFragDepth=1e9;
+        #endif
+        #ifdef USE_REVERSED_DEPTH_BUFFER
+          gl_Position.z=0.;
+        #else
+          gl_Position.z=gl_Position.w;
+        #endif
       }`,
     fragmentShader,
   })
   const mesh = new T.Mesh(new T.SphereGeometry(44000, 48, 32), material)
-  mesh.renderOrder = -10
+  mesh.renderOrder = 10
   return {
     mesh,
     setDay(mode: Day, wet: boolean) {

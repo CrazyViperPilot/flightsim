@@ -1,4 +1,5 @@
 import type { FlightState, Quality } from './contracts'
+import type { DepthMode } from './render/depth'
 
 // Store one bounded trace locally. Browser storage may be disabled in private mode.
 export interface Trace {
@@ -6,6 +7,7 @@ export interface Trace {
   model: string
   quality: Quality
   xr: boolean
+  depth: DepthMode
   frames: FlightState[]
   metrics: Sample[]
 }
@@ -67,11 +69,17 @@ export class Recorder {
   resetInterval() {
     this.since = this.count = this.slow = 0
   }
-  save(mission: string, model: string, quality: Quality, xr: boolean) {
+  save(mission: string, model: string, quality: Quality, xr: boolean, depth: DepthMode) {
     if (this.frames.length < 2) return
-    void access({ frames: this.frames, metrics: this.metrics, mission, model, quality, xr }).catch(
-      () => {},
-    )
+    void access({
+      frames: this.frames,
+      metrics: this.metrics,
+      mission,
+      model,
+      quality,
+      xr,
+      depth,
+    }).catch(() => {})
   }
 }
 export async function exportTrace() {

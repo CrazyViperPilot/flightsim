@@ -1,6 +1,7 @@
 import { airportHint, fieldHeight } from './world/airports'
 import { coverBudget } from './world/regionalCover'
 import { rainfall } from './world/rain'
+import { canvasTarget, depthMode, isReversed, reverseCamera } from './render/depth'
 import { germanyTerrain } from './world/germanyTerrain'
 import {
   approachCity,
@@ -77,15 +78,19 @@ export function mix(a: FlightState, b: FlightState, f: number) {
 }
 export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const canvas = el('flight') as HTMLCanvasElement
+  const depth = await depthMode()
   const renderer = new T.WebGLRenderer({
     canvas,
+    // A headset takes its sample count from here, even if the canvas needs none.
     antialias: true,
-    logarithmicDepthBuffer: true,
+    reversedDepthBuffer: depth === 'reversed',
+    logarithmicDepthBuffer: depth === 'logarithmic',
     powerPreference: 'high-performance',
   })
   const scene = new T.Scene(),
     rig = new T.Group(),
     camera = new T.PerspectiveCamera(64, 1, 0.05, 60000)
+  const picture = isReversed(renderer) ? canvasTarget(renderer) : undefined
   const sun = new T.DirectionalLight(0xffefd7, 2.4),
     ambient = new T.HemisphereLight(0xe4f3ff, 0xaab3ad, 1.5)
   sun.position.set(-0.6, 0.65, -0.5)
@@ -203,7 +208,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   )
   function saveFlight() {
     if (demo) return
-    recorder.save(missions[mission.id].name, status, prefs.quality, wasXR)
+    recorder.save(missions[mission.id].name, status, prefs.quality, wasXR, depth)
   }
   function resize() {
     if (isXR()) return
@@ -249,6 +254,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   // A separate lens follows landmarks or local air traffic without changing
   // the pilot's controls, head pose, or the normal camera's zoom and rotation.
   const sight = new T.PerspectiveCamera(20, 1, 16, 60000)
+  if (picture) [camera, sight].forEach(reverseCamera)
   const cityButton = el('cityView')
   let tracking = false,
     viewTitle = 'Stadtblick'
@@ -809,6 +815,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     rain.update(s, tracking ? sight : camera, isXR() || prefs.quality === 'Performance', night)
     const viewCamera = tracking ? sight : camera
+    picture?.begin()
     germany?.send(renderer, scene, viewCamera)
     const reflection = germany?.reflect(renderer, scene, viewCamera, prefs.quality)
     const detailed = !isXR() && prefs.quality !== 'Performance'
@@ -816,8 +823,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     draw(viewCamera, passes)
     if (detailed) {
       finish.jet(viewCamera, ext ? plane.model : undefined, nozzleExit, clamp(s.rpm * 1.6 - 0.75, 0, 1))
-      finish.draw(s.time)
-    }
+      finish.draw(s.time, picture?.texture)
+    } else picture?.present()
     frames++
     if (!isXR() && resolution.sample(interval)) resize()
     if (paused) return
@@ -839,7 +846,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         mark.triangles +
         ' Dreiecke · ' +
         mark.overBudget +
-        ' Frames > 13,89 ms'
+        ' Frames > 13,89 ms · Tiefe ' +
+        (picture ? 'umgekehrt' : 'logarithmisch')
       lateSeconds = mark.fps < 67 ? lateSeconds + 1 : 0
       if (isXR() && lateSeconds === 3) world.thin()
     }

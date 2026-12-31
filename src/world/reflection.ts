@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Quality } from '../contracts'
+import { copyProjection, isReversed } from '../render/depth'
 
 // Reserved camera layer for urban silhouettes. Keep water, the aircraft,
 // clouds and the rest of the country out of the reflection pass.
@@ -19,10 +20,7 @@ export function reflectCamera(view: T.PerspectiveCamera, mirror: T.PerspectiveCa
     .multiply(view.matrixWorld)
     .scale(flipX)
   mirror.updateMatrixWorld(true)
-  mirror.projectionMatrix.copy(view.projectionMatrix)
-  mirror.projectionMatrixInverse.copy(view.projectionMatrixInverse)
-  mirror.near = view.near
-  mirror.far = view.far
+  copyProjection(view, mirror)
 }
 const flipX = new T.Vector3(-1, 1, 1)
 
@@ -87,11 +85,14 @@ export function cityReflection() {
     // Use the district's actual river/harbour extent and allow for relief.
     frustum.setFromProjectionMatrix(
       projection.multiplyMatrices(view.projectionMatrix, view.matrixWorldInverse),
+      view.coordinateSystem,
+      view.reversedDepth,
     )
     bounds.min.y = bounds.max.y = level
     bounds.expandByScalar(district.layer === surfaceLayer ? 240 : 50)
     if (!frustum.intersectsBox(bounds)) return
     const size = quality === 'Ultra' ? 768 : 448
+    if (isReversed(renderer)) target.depthTexture ??= new T.DepthTexture(1, 1, T.FloatType)
     target.setSize(size, Math.max(128, Math.round(size / Math.max(1, view.aspect))))
     clip[0].constant = -level
     const oldTarget = renderer.getRenderTarget(),

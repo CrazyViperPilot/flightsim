@@ -53,6 +53,7 @@ function setup() {
     info: { render: { calls: 2, triangles: 42 } },
     clippingPlanes: [],
     getRenderTarget: () => null,
+    capabilities: { reversedDepthBuffer: false },
     getClearAlpha: () => 1,
     getClearColor: (c: T.Color) => c.set(0x334455),
     setClearColor: vi.fn(),

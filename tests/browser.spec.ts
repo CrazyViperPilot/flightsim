@@ -82,6 +82,8 @@ test('Quest 3 mit IWER · XR-Sitzung betreten und beenden', async ({ page }) => 
   await expect(page.locator('#modal')).not.toBeVisible()
   await expect(page.locator('#gui')).not.toBeVisible()
   await expect(page.locator('#stats')).toContainText('JSBSim')
+  // No layers API here, so the headset keeps its fixed-point depth buffer.
+  await expect(page.locator('#stats')).toContainText('Tiefe logarithmisch')
   await page.evaluate(() => (window as any).testDevice.controllers.left.updateAxes('thumbstick', 0, -1))
   await expect(page.locator('#flight')).not.toHaveAttribute('data-power', '28')
   await page.evaluate(() =>
@@ -90,6 +92,41 @@ test('Quest 3 mit IWER · XR-Sitzung betreten und beenden', async ({ page }) => 
   await expect(page.locator('#flight')).toHaveAttribute('data-paused', 'true')
   await page.evaluate(() => (window as any).testSession.end())
   await expect(page.locator('#menu')).toBeVisible()
+})
+
+test('Quest 3 mit Projektionsschicht · umgekehrter Tiefenpuffer ohne WebGL-Fehler', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (m) => {
+    if (m.type() === 'error' || /GL_INVALID|THREE/.test(m.text())) errors.push(m.text())
+  })
+  await page.addInitScript({
+    content:
+      readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
+      `new IWER.XRDevice(IWER.metaQuest3).installRuntime({forceInstall:true});` +
+      readFileSync('tests/support/projectionLayers.js', 'utf8'),
+  })
+  await page.goto('./')
+  await page.locator('#vr').click()
+  await expect(page.locator('#flight')).toBeVisible()
+  await expect(page.locator('#stats')).toContainText('Tiefe umgekehrt')
+  expect(await page.evaluate(() => (window as any).testLayer.depthFormat)).toBe(0)
+  // Sky above and dark panel below, for each eye. A wrong depth range leaves one of them out.
+  const [sky, panel] = await page.evaluate(async () => {
+    const { width, height, pixels } = await new Promise<any>(
+      (done) => ((window as any).testPicture = done),
+    )
+    const mean = (row: number, eye: number) => {
+      let sum = 0
+      for (let x = 0; x < width / 2; x++) sum += pixels[(row * width + eye * (width / 2) + x) * 4 + 2]
+      return sum / (width / 2)
+    }
+    return [0.9, 0.12].map((at) => [0, 1].map((eye) => mean(Math.floor(at * height), eye)))
+  })
+  for (const eye of [0, 1]) {
+    expect(sky[eye]).toBeGreaterThan(90)
+    expect(panel[eye]).toBeLessThan(60)
+  }
+  expect(errors).toEqual([])
 })
 
 test('Hangar loads, animates, changes viewpoint and returns to missions', async ({ page }) => {

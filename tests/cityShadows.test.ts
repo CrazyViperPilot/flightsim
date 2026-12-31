@@ -12,6 +12,7 @@ function setup() {
     xr: { isPresenting: false },
     render,
     getRenderTarget: () => null,
+    capabilities: { reversedDepthBuffer: false },
     setRenderTarget: vi.fn(),
     info: { render: { calls: 2, triangles: 27000 } },
   }
