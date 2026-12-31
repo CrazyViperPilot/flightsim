@@ -24,6 +24,13 @@ export function landClass(data: Uint8Array, x: number, z: number) {
   return (data[i >> 2] >> ((i & 3) * 2)) & 3
 }
 
+// Main-thread time in ms that one update may spend on preparing the next
+// kilometre tile. The game sets a finite value. With the default, updates are
+// complete when they return, which keeps tests and exports deterministic.
+export const coverBudget = { ms: Infinity }
+// Start preparing a neighbouring tile this far (m) from the current centre.
+const lead = 350
+
 export function regionalCover(
   parent: T.Object3D,
   data: Uint8Array,
@@ -54,6 +61,11 @@ export function regionalCover(
   const lamps = streetLights(level)
   const main = [broadleaf, pine, buildings, churches, halls, tanks, lamps]
   const meshes = [...main, saplings, firs]
+  // Build the next tile off screen and swap the arrays when it is complete.
+  // The same instances are written whether or not the work spans frames.
+  const blank = new T.BufferGeometry()
+  const drafts = meshes.map((mesh) => new T.InstancedMesh(blank, undefined, mesh.instanceMatrix.count))
+  const draftCentre = new T.Vector2()
   const oakBranches = closeBranches(false, [broadleaf, saplings], time)
   const firBranches = closeBranches(true, [pine, firs], time)
   const projection = new T.Vector2()
@@ -66,8 +78,9 @@ export function regionalCover(
   // Darken the actual slope instead of projecting a separate plane per tree.
   const dim = 1024,
     step = 8000 / dim
-  const shade = new Uint8Array(dim * dim)
-  const shadows = new T.DataTexture(shade, dim, dim, T.RedFormat)
+  let shade = new Uint8Array(dim * dim),
+    spare = new Uint8Array(dim * dim)
+  const shadows = new T.DataTexture(spare, dim, dim, T.RedFormat)
   shadows.magFilter = T.LinearFilter
   shadows.minFilter = T.LinearMipmapLinearFilter
   shadows.generateMipmaps = true
@@ -76,8 +89,8 @@ export function regionalCover(
   let previousLight = -1
   const yards = gardens(projection)
   function shadow(x: number, z: number, r: number, height = 0) {
-    const u = (x - centre.x) / step + dim / 2 - 0.5
-    const v = (z - centre.y) / step + dim / 2 - 0.5
+    const u = (x - draftCentre.x) / step + dim / 2 - 0.5
+    const v = (z - draftCentre.y) / step + dim / 2 - 0.5
     const dx = (projection.x * height) / step,
       dz = (projection.y * height) / step
     const radius = Math.max(0.82, r / step)
@@ -100,6 +113,7 @@ export function regionalCover(
       }
   }
   let density = 1,
+    builtRate = -1,
     heightBand = Infinity
   let cx = Infinity,
     cz = Infinity
@@ -114,47 +128,22 @@ export function regionalCover(
     angle: number,
   ) {
     if (mesh.count >= mesh.instanceMatrix.count) return
-    pose.position.set(x - cx, base + h * 0.5 - 2, z - cz)
+    pose.position.set(x - draftCentre.x, base + h * 0.5 - 2, z - draftCentre.y)
     pose.rotation.y = angle
     pose.scale.set(w, h + 4, d)
     pose.updateMatrix()
     mesh.setMatrixAt(mesh.count, pose.matrix)
     mesh.setColorAt(mesh.count++, color)
   }
-  function update(x: number, z: number, simple: boolean, altitude = 0) {
-    const east = Math.round(x / 1000) * 1000,
-      south = Math.round(z / 1000) * 1000
-    root.position.set(east - x - parent.position.x, 0, south - z - parent.position.z)
-    const rate = simple ? 0.35 : 1
-    const band = simple ? 0 : Math.min(3500, Math.round(altitude / 500) * 500)
-    function detail(rebuild: boolean) {
-      oakBranches.update(x - east, z - south, altitude, simple, rebuild)
-      firBranches.update(x - east, z - south, altitude, simple, rebuild)
-    }
-    if (
-      east === cx &&
-      south === cz &&
-      rate === density &&
-      band === heightBand &&
-      previousLight === level.value
-    )
-      return detail(false)
-    if (previousLight !== level.value) {
-      const sun = lightDirection(level.value === 0.48 ? 'sunset' : 'day')
-      projection.set(-sun.x, -sun.z).multiplyScalar(level.value === 1 ? 0 : 1 / Math.max(0.194, sun.y))
-      previousLight = level.value
-    }
-    heightBand = band
-    density = rate
-    cx = east
-    cz = south
+  function* build(cx: number, cz: number, simple: boolean, rate: number, band: number) {
+    const [broadleaf, pine, buildings, churches, halls, tanks, lamps, saplings, firs] = drafts
     const near = cityNames.filter((k) => Math.hypot(sites[k].x - cx, sites[k].z - cz) < 8000)
-    centre.set(cx, cz)
-    yards.reset(!simple && band < 3500)
-    harvest.update(cx, cz, !simple && band <= 1500 ? bales : undefined)
+    draftCentre.set(cx, cz)
+    yards.begin(!simple && band < 3500)
     shade.fill(0)
     extraShadows?.(shadow)
-    for (const mesh of meshes) mesh.count = 0
+    for (const mesh of drafts) mesh.count = 0
+    yield
     // Keep the first trees of each seeded sequence as distance increases.
     // The full-resolution ground texture continues beyond the 3D crowns.
     for (let j = -18; j < 18; j++)
@@ -164,6 +153,7 @@ export function regionalCover(
         const dist = Math.hypot(wx - cx, wz - cz)
         if (dist > 4500 || near.some((k) => Math.hypot(sites[k].x - wx, sites[k].z - wz) < 2440))
           continue
+        yield
         if (landClass(data, wx, wz) === 2) {
           // Keep the whole footprint away from roads, water and landmarks.
           for (let k = 0; k < 4; k++) {
@@ -334,7 +324,7 @@ export function regionalCover(
         }
         if (dist > 3600) continue
         const count = dist < 1000 ? 96 : dist < 2000 ? 36 : dist < 2750 ? 14 : 5
-        for (let k = 0; k < count * density; k++) {
+        for (let k = 0; k < count * rate; k++) {
           const px = wx + (hash(wx + k, wz) - 0.5) * cell,
             pz = wz + (hash(wx, wz + k + 8) - 0.5) * cell
           const kind = sample(px, pz)
@@ -354,6 +344,7 @@ export function regionalCover(
           plant(evergreen ? pine : broadleaf, px, pz, base, h, width, width * 0.92, tint * 6.28)
         }
       }
+    yield
     if (!simple)
       hedges?.(cx, cz, (px, pz) => {
         if (near.some((k) => Math.hypot(sites[k].x - px, sites[k].z - pz) < 2440)) return
@@ -369,18 +360,92 @@ export function regionalCover(
         shadow(px, pz, w * 1.26, h * 0.86)
         yards.tree(px - cx, pz - cz, w * 0.86, h)
       })
+  }
+  type Job = { x: number; z: number; band: number; steps: Generator<void>; done: boolean }
+  let job: Job | undefined
+  function advance(task: Job, ms: number) {
+    const end = ms === Infinity ? Infinity : performance.now() + ms
+    while (!task.done) {
+      task.done = !!task.steps.next().done
+      if (end !== Infinity && performance.now() >= end) break
+    }
+    return task.done
+  }
+  // Everything addressed relative to the tile centre changes in one frame.
+  function commit(task: Job, simple: boolean) {
+    cx = task.x
+    cz = task.z
+    heightBand = task.band
+    job = undefined
+    centre.set(cx, cz)
+    yards.commit()
+    harvest.update(cx, cz, !simple && heightBand <= 1500 ? bales : undefined)
+    shadows.image.data = shade
+    ;[shade, spare] = [spare, shade]
     shadows.needsUpdate = true
-    for (const mesh of meshes) {
+    meshes.forEach((mesh, i) => {
+      const draft = drafts[i]
+      mesh.count = draft.count
       mesh.visible = mesh.count > 0
-      if (!mesh.visible) continue
-      for (const attribute of [mesh.instanceMatrix, mesh.instanceColor!]) {
+      if (!mesh.visible) return
+      mesh.instanceColor ??= new T.InstancedBufferAttribute(
+        new Float32Array(mesh.instanceMatrix.count * 3),
+        3,
+      )
+      for (const [attribute, next] of [
+        [mesh.instanceMatrix, draft.instanceMatrix],
+        [mesh.instanceColor, draft.instanceColor!],
+      ]) {
+        ;[attribute.array, next.array] = [next.array, attribute.array]
         attribute.clearUpdateRanges()
         attribute.addUpdateRange(0, mesh.count * attribute.itemSize)
         attribute.needsUpdate = true
       }
       mesh.computeBoundingSphere()
+    })
+  }
+  function update(x: number, z: number, simple: boolean, altitude = 0) {
+    const east = Math.round(x / 1000) * 1000,
+      south = Math.round(z / 1000) * 1000
+    const rate = simple ? 0.35 : 1
+    const band = simple ? 0 : Math.min(3500, Math.round(altitude / 500) * 500)
+    const relight = previousLight !== level.value
+    if (relight) {
+      const sun = lightDirection(level.value === 0.48 ? 'sunset' : 'day')
+      projection.set(-sun.x, -sun.z).multiplyScalar(level.value === 1 ? 0 : 1 / Math.max(0.194, sun.y))
+      previousLight = level.value
     }
-    detail(true)
+    // Starts, settings and long jumps need the new tile before the next frame.
+    const immediate =
+      coverBudget.ms === Infinity ||
+      relight ||
+      rate !== density ||
+      Math.abs(band - heightBand) > 500 ||
+      Math.max(Math.abs(x - cx), Math.abs(z - cz)) > 800
+    density = rate
+    const current = east === cx && south === cz && band === heightBand && !relight
+    let tx = east,
+      tz = south
+    if (current && !immediate) {
+      const dx = x - cx,
+        dz = z - cz
+      if (Math.abs(dx) >= Math.abs(dz)) tx += Math.abs(dx) > lead ? Math.sign(dx) * 1000 : 0
+      else tz += Math.abs(dz) > lead ? Math.sign(dz) * 1000 : 0
+    }
+    let rebuilt = false
+    if (immediate ? !current || relight || rate !== builtRate : tx !== cx || tz !== cz || !current) {
+      if (relight || rate !== builtRate || job?.x !== tx || job.z !== tz || job.band !== band)
+        job = { x: tx, z: tz, band, steps: build(tx, tz, simple, rate, band), done: false }
+      builtRate = rate
+      const ready = advance(job, immediate ? Infinity : coverBudget.ms)
+      if (ready && tx === east && tz === south) {
+        commit(job, simple)
+        rebuilt = true
+      }
+    }
+    root.position.set(cx - x - parent.position.x, 0, cz - z - parent.position.z)
+    oakBranches.update(x - cx, z - cz, altitude, simple, rebuilt)
+    firBranches.update(x - cx, z - cz, altitude, simple, rebuilt)
   }
   return { shadows, centre, update, gardens: yards }
 }

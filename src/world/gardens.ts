@@ -7,17 +7,35 @@ export const gardenSpan = 3000
 const size = 1500,
   step = gardenSpan / size
 export function gardens(projection: T.Vector2) {
-  const pixels = new Uint8Array(size * size * 2)
+  let pixels = new Uint8Array(size * size * 2)
+  let spare: Uint8Array<ArrayBuffer> | undefined
+  let drafting = false
   const map = new T.DataTexture(pixels, size, size, T.RGFormat)
   map.magFilter = T.LinearFilter
   map.minFilter = T.LinearFilter
   const active = { value: 0 }
-  function reset(enabled: boolean) {
-    active.value = Number(enabled)
-    if (enabled) {
-      pixels.fill(0)
-      map.needsUpdate = true
+  // Draw the next tile into a second buffer while the current one is visible.
+  function begin(enabled: boolean) {
+    drafting = enabled
+    if (!enabled) return
+    if (pixels === map.image.data) {
+      const next = spare ?? new Uint8Array(pixels.length)
+      spare = pixels
+      pixels = next
     }
+    pixels.fill(0)
+  }
+  function commit() {
+    active.value = Number(drafting)
+    if (!drafting) return
+    map.image.data = pixels
+    map.needsUpdate = true
+  }
+  // Clear the visible map in place and keep drawing into it.
+  function reset(enabled: boolean) {
+    drafting = enabled
+    if (enabled) pixels.fill(0)
+    commit()
   }
 
   // A rectangle swept along the projected light ray. Its three pairs of
@@ -69,7 +87,7 @@ export function gardens(projection: T.Vector2) {
 
   function house(pose: T.Object3D, church: boolean, roadX: number, roadZ: number) {
     const { x, z } = pose.position
-    if (!active.value || Math.max(Math.abs(x), Math.abs(z)) > gardenSpan / 2 + 80) return
+    if (!drafting || Math.max(Math.abs(x), Math.abs(z)) > gardenSpan / 2 + 80) return
     const angle = pose.rotation.y,
       scale = pose.scale
     if (church) {
@@ -98,7 +116,7 @@ export function gardens(projection: T.Vector2) {
   }
   // Fine contact shadows for gardens, hedgerows and nearby woodland.
   function tree(x: number, z: number, radius: number, height: number) {
-    if (!active.value || Math.max(Math.abs(x), Math.abs(z)) > gardenSpan / 2 + 80) return
+    if (!drafting || Math.max(Math.abs(x), Math.abs(z)) > gardenSpan / 2 + 80) return
     const dx = projection.x * height * 0.4,
       dz = projection.y * height * 0.4
     const reach = radius + step
@@ -117,7 +135,7 @@ export function gardens(projection: T.Vector2) {
         if (shade > pixels[k]) pixels[k] = shade
       }
   }
-  return { map, reset, house, tree, active }
+  return { map, begin, commit, reset, house, tree, active }
 }
 
 // One pole per 50 m frontage, alternate pavements. The inverse warp and

@@ -1,4 +1,5 @@
 import { annunciators } from './annunciators'
+import { cockpitLayer, sunShadow } from '../aircraft/sunShadow'
 import { panelLighting, wearTile } from './lighting'
 import { displayFrames } from './bezels'
 import { landingPanel } from './landingPanel'
@@ -317,6 +318,32 @@ export function createCockpit(separateAssemblies = false) {
     refresh()
     return true
   }
+  // Real shadows of the sills, glare shield and HUD frame that sweep across
+  // the panels in a turn. Flight only, see aircraft/sunShadow.ts.
+  function outdoors(renderer: T.WebGLRenderer) {
+    const shadow = sunShadow({
+      layer: cockpitLayer,
+      centre: new T.Vector3(0, -0.36, -0.2),
+      radius: 1.18,
+      size: 1536,
+      gain: 1.6,
+    })
+    const finishes = new Set<T.MeshStandardMaterial>()
+    root.traverse((o) => {
+      if (o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial) finishes.add(o.material)
+    })
+    for (const material of finishes) if (!material.transparent) shadow.receive(material)
+    shadow.cast(root)
+    return (scene: T.Scene, enabled: boolean) =>
+      shadow.draw(
+        renderer,
+        scene,
+        root,
+        sun.value,
+        enabled && sun.value.lengthSq() > 0 ? 0.92 : 0,
+        false,
+      )
+  }
   let raining = false
   function update(
     s: FlightState,
@@ -348,6 +375,7 @@ export function createCockpit(separateAssemblies = false) {
     controls,
     setNight,
     reset,
+    outdoors,
     sun: sun.value,
     setRain(enabled: boolean) {
       raining = enabled

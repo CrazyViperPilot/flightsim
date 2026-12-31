@@ -1,4 +1,5 @@
 import { airportHint, fieldHeight } from './world/airports'
+import { coverBudget } from './world/regionalCover'
 import { rainfall } from './world/rain'
 import { germanyTerrain } from './world/germanyTerrain'
 import {
@@ -12,6 +13,10 @@ import {
 import { demoControls } from './simulation/demo'
 import { outdoorLighting } from './world/lighting'
 import * as T from 'three'
+import { finishing } from './render/finish'
+import { adaptiveResolution } from './render/resolution'
+import { coveredRows } from './cockpit/occlusion'
+import { nozzleExit } from './aircraft/exhaust'
 import { groundShadow } from './aircraft/groundShadow'
 import { landingLight } from './aircraft/landingLight'
 import { Recorder } from './recording'
@@ -95,6 +100,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const route = taxiRoute()
   scene.add(route)
   const illuminate = landingLight(scene)
+  const outside = plane.outdoors(renderer),
+    shadePanels = cockpit.outdoors(renderer)
+  const finish = finishing(renderer),
+    resolution = adaptiveResolution()
   const shadow = groundShadow(scene)
   const input = neutral()
   const xr = makeXR(renderer, rig, cockpit, prefs, act)
@@ -202,7 +211,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       Math.min(
         window.devicePixelRatio,
         prefs.quality === 'Ultra' ? 2 : prefs.quality === 'Balanced' ? 1.4 : 1,
-      ),
+      ) * resolution.scale,
     )
     renderer.setSize(innerWidth, innerHeight, false)
     camera.aspect = innerWidth / innerHeight
@@ -213,6 +222,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     if (quality !== prefs.quality) {
       world.quality(prefs.quality)
       quality = prefs.quality
+      resolution.reset()
       resize()
     }
     const wet = !!country?.mesh.visible && prefs.rain
@@ -220,7 +230,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     world.setDay(mode, wet)
     rain.configure(wet)
     cockpit.setRain(wet)
-    plane.setSky(mode, wet)
+    outside.setSky(mode, wet)
+    finish.configure(mode, prefs.quality)
     country?.setWeather(mode, wet)
     canvas.dataset.rain = String(wet)
     shadow.configure(mode)
@@ -536,6 +547,51 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     replayStart = -1
     ui.endReplay()
   }
+  type Pass = { calls: number; triangles: number } | undefined
+  const count = () => ({
+    calls: renderer.info.render.calls,
+    triangles: renderer.info.render.triangles,
+  })
+  const outsideWorld: T.Object3D[] = []
+  // From the seat, draw the world only above the rim of the cockpit and then
+  // the cockpit over it. See cockpit/occlusion.ts for the reason.
+  function draw(view: T.PerspectiveCamera, passes: Pass[]) {
+    let covered = 0
+    if (view === camera && !ext && !isXR()) {
+      scene.updateMatrixWorld()
+      covered = coveredRows(camera, cockpit.root)
+    }
+    if (covered < 0.02) {
+      renderer.render(scene, view)
+      passes.push(count())
+      return
+    }
+    renderer.autoClear = false
+    renderer.clear()
+    if (covered < 1) {
+      const rows = Math.floor(covered * innerHeight)
+      cockpit.root.visible = false
+      renderer.setScissorTest(true)
+      renderer.setScissor(0, rows, innerWidth, innerHeight - rows)
+      renderer.render(scene, view)
+      passes.push(count())
+      renderer.setScissorTest(false)
+      cockpit.root.visible = true
+    }
+    // Keep the lights, or the finishes would need a second set of shaders.
+    outsideWorld.length = 0
+    for (const o of [...scene.children, ...rig.children])
+      if (o.visible && o !== rig && o !== cockpit.root && !(o instanceof T.Light)) {
+        o.visible = false
+        outsideWorld.push(o)
+      }
+    scene.matrixWorldAutoUpdate = false
+    renderer.render(scene, view)
+    passes.push(count())
+    scene.matrixWorldAutoUpdate = true
+    for (const o of outsideWorld) o.visible = true
+    renderer.autoClear = true
+  }
   let last = 0,
     lastHud = -1,
     frames = 0,
@@ -546,6 +602,9 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       interval = (now - last) / 1000,
       dt = clamp(interval, 0, 0.1)
     last = now
+    // Spread the vegetation of the next kilometre over the preceding frames,
+    // in proportion to the frame time so slow devices finish in time as well.
+    coverBudget.ms = clamp(dt * 120, 1.5, 12)
     controls(dt, frame)
     let s = latest
     if (replayStart >= 0) {
@@ -751,16 +810,22 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     rain.update(s, tracking ? sight : camera, isXR() || prefs.quality === 'Performance', night)
     const viewCamera = tracking ? sight : camera
     const reflection = germany?.reflect(renderer, scene, viewCamera, prefs.quality)
-    renderer.render(scene, viewCamera)
+    const detailed = !isXR() && prefs.quality !== 'Performance'
+    const passes = [reflection, outside.draw(scene, detailed), shadePanels(scene, detailed && !ext)]
+    draw(viewCamera, passes)
+    if (detailed) {
+      finish.jet(viewCamera, ext ? plane.model : undefined, nozzleExit, clamp(s.rpm * 1.6 - 0.75, 0, 1))
+      finish.draw(s.time)
+    }
     frames++
+    if (!isXR() && resolution.sample(interval)) resize()
     if (paused) return
-    const info = renderer.info.render
     const mark = recorder.sample(
       now,
       interval,
       s.time,
-      info.calls + (reflection?.calls ?? 0),
-      info.triangles + (reflection?.triangles ?? 0),
+      passes.reduce((n, pass) => n + (pass?.calls ?? 0), 0),
+      passes.reduce((n, pass) => n + (pass?.triangles ?? 0), 0),
     )
     if (mark) {
       el('stats').textContent =

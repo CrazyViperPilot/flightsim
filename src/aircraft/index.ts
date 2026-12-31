@@ -2,6 +2,11 @@ import { glazing } from './glazing'
 import { surface } from '../cockpit/displays'
 import { aperture } from './nozzle'
 import * as T from 'three'
+import { burner, condensation, exhaust, vapour } from './exhaust'
+import { airframeLayer, sunShadow } from './sunShadow'
+import { reflectSky, skyReflection } from './skyReflection'
+import type { Day } from '../missions'
+import { lightDirection, skyColors } from '../world/lighting'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import { bindGear, type Undercarriage } from './gear'
@@ -77,22 +82,11 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
     port.visible = starboard.visible = position && night
     headlight.visible = landing && exterior
   }
-  const flame = new T.Mesh(
-    new T.ConeGeometry(0.43, 2.4, 24, 1, true),
-    new T.MeshBasicMaterial({
-      color: 0xffae5f,
-      transparent: true,
-      opacity: 0.58,
-      blending: T.AdditiveBlending,
-      depthWrite: false,
-      side: T.DoubleSide,
-    }),
-  )
-  flame.renderOrder = 1
-  flame.rotation.x = Math.PI / 2
-  scene.add(flame)
+  const plume = exhaust(),
+    vapor = vapour()
+  scene.add(plume.group, vapor.group)
   let exterior = true
-  function update(s: Pose & Partial<Pick<FlightState, 'x' | 'y' | 'z'>>) {
+  function update(s: Pose & Partial<Pick<FlightState, 'x' | 'y' | 'z' | 'g' | 'speed'>>) {
     glass.origin.set((s.x ?? 0) - s.time * 6.4, s.y ?? 0, (s.z ?? 0) - s.time * 1.1)
     if (exterior) {
       gear(s)
@@ -107,14 +101,60 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
     }
     rudder.rotation.y = -s.rudder
     for (const b of brakes) b.rotation.x = (b.name.startsWith('Lower') ? 1 : -1) * s.brakePosition * 1.04
-    flame.visible = exterior && s.throttle > 0.85 && s.rpm > 0.9
-    flame.scale.y = 0.35 + (s.throttle - 0.85) * 5 + 0.06 * Math.sin(s.time * 47)
-    flame.position.set(0, -0.032, 5.84 + flame.scale.y * 1.2)
+    plume.update(s.time, exterior ? burner(s.throttle, s.rpm) : 0)
+    vapor.update(s.time, exterior ? condensation(s.g, s.speed, s.y) : 0)
+  }
+  // Flight only. The hangar brings its own studio lights and shadow map.
+  function outdoors(renderer: T.WebGLRenderer) {
+    const shadow = sunShadow({
+      layer: airframeLayer,
+      centre: new T.Vector3(0, 0.6, -1.1),
+      radius: 9.2,
+      size: 1536,
+    })
+    const reflection = skyReflection(renderer)
+    const skin = new Set<T.MeshStandardMaterial>()
+    scene.traverse((o) => {
+      if (o instanceof T.Mesh && o.material instanceof T.MeshStandardMaterial && !o.material.transparent)
+        skin.add(o.material)
+    })
+    for (const material of skin) {
+      shadow.receive(material)
+      reflectSky(material)
+      if (material.map) material.map.anisotropy = 8
+    }
+    shadow.cast(scene)
+    const sun = new T.Vector3()
+    let strength = 0
+    return {
+      setSky(mode: Day, wet: boolean) {
+        glass.setSky(mode, wet)
+        plume.setNight(mode === 'night')
+        const { upper, lower } = skyColors(mode)
+        vapor.setTint(
+          lower
+            .clone()
+            .lerp(upper, 0.12)
+            .multiplyScalar(mode === 'night' ? 0.5 : 1.12),
+        )
+        sun.copy(lightDirection(mode))
+        strength = wet || mode === 'overcast' || mode === 'night' ? 0 : 0.94
+        const environment = reflection(mode, wet)
+        for (const material of skin) {
+          material.envMap = environment
+          material.envMapIntensity = mode === 'night' ? 0.8 : 0.95
+        }
+      },
+      draw: (target: T.Scene, enabled: boolean) =>
+        shadow.draw(renderer, target, scene, sun, enabled && exterior ? strength : 0, true),
+    }
   }
   return {
     root,
+    model: scene,
     update,
     lighting,
+    outdoors,
     setSky: glass.setSky,
     external: (ext: boolean) => {
       exterior = ext
