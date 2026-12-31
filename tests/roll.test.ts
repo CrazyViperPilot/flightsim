@@ -3,11 +3,19 @@ import { readFile } from 'node:fs/promises'
 import { JSBSimSdk } from '@0x62/jsbsim-wasm'
 import { wasmBinaryUrl, wasmModuleUrl } from '@0x62/jsbsim-wasm/wasm'
 import { initialize, files, stepTime } from '../src/simulation/model'
-import { neutral, type ControlInput } from '../src/contracts'
+import { neutral, type ControlInput, type FlightState } from '../src/contracts'
 import { sampleCount } from '../src/world/germany'
 
 const data = Promise.all(files.map((file) => readFile('public/jsbsim/' + file, 'utf8')))
-async function fly(input: Partial<ControlInput>, check: (tick: () => number, c: ControlInput) => void) {
+
+interface Flight {
+  controls: ControlInput
+  tick: () => number
+  read: () => FlightState
+  rollRate: () => number
+}
+
+async function fly(input: Partial<ControlInput>, check: (flight: Flight) => void) {
   const sdk = await JSBSimSdk.create({
     moduleUrl: wasmModuleUrl,
     wasmUrl: wasmBinaryUrl,
@@ -19,41 +27,89 @@ async function fly(input: Partial<ControlInput>, check: (tick: () => number, c: 
       heights: new Uint16Array(sampleCount).fill(100),
     })
     const controls = { ...neutral(), throttle: 0.42, ...input }
-    check(() => {
+    const rollRate = () => sdk.getPropertyValue('velocities/p-rad_sec')
+    const tick = () => {
       model.step(controls)
-      return sdk.getPropertyValue('velocities/p-rad_sec') * stepTime
-    }, controls)
+      return rollRate()
+    }
+    expect(model.read().speed).toBeCloseTo(205, 2)
+    check({ controls, tick, read: model.read, rollRate })
     expect(model.read().crashed).toBe(false)
   } finally {
     sdk.destroy()
   }
 }
 
-// Integrate body-axis roll rate, not the Euler angle that wraps at ±pi.
+// Integrate signed body rate p with the trapezoid rule. Euler bank wraps at ±π
+// and includes pitch/yaw coupling. Interpolate only the final crossing time.
+function measureTurn({ controls, tick, read, rollRate }: Flight, timeout: number) {
+  const direction = Math.sign(controls.roll)
+  const quarters: FlightState[] = []
+  let previous = direction * rollRate()
+  let angle = 0
+  let peak = 0
+  for (let step = 1; step <= timeout / stepTime; step++) {
+    const rate = direction * tick()
+    peak = Math.max(peak, rate)
+    const delta = ((previous + rate) / 2) * stepTime
+    previous = rate
+    angle += delta
+    if (angle < (quarters.length + 1) * (Math.PI / 2)) continue
+    quarters.push(read())
+    if (quarters.length === 4) {
+      const seconds = (step - (angle - 2 * Math.PI) / delta) * stepTime
+      return { seconds, meanDegSec: 360 / seconds, peakDegSec: (peak * 180) / Math.PI, quarters }
+    }
+  }
+  throw Error('Incomplete rotation after ' + timeout + ' s')
+}
+
 for (const assist of [true, false])
   for (const roll of [-1, 1]) {
     it('completes a full axial rotation at 205 m/s, stick ' + roll + ', assist ' + assist, async () => {
-      await fly({ assist, roll }, (tick) => {
-        let angle = 0,
-          steps = 0
-        while (angle < 2 * Math.PI && steps < 480) {
-          angle += tick() * roll
-          steps++
-        }
-        expect(angle).toBeGreaterThanOrEqual(2 * Math.PI)
-        expect(steps * stepTime).toBeGreaterThan(2)
-        expect(steps * stepTime).toBeLessThan(3.5)
+      await fly({ assist, roll }, (flight) => {
+        const start = flight.read()
+        const { seconds, meanDegSec, peakDegSec, quarters } = measureTurn(flight, 4)
+        const end = quarters[3]
+        console.info({ seconds, meanDegSec, peakDegSec, endSpeed: end.speed, deltaY: end.y - start.y })
+        expect(seconds).toBeGreaterThan(2)
+        expect(seconds).toBeLessThan(3.5)
+        expect(peakDegSec).toBeGreaterThan(meanDegSec)
+        expect(Math.abs(quarters[1].roll)).toBeGreaterThan(2.9)
+        expect(Math.abs(end.roll)).toBeLessThan(0.1)
       })
     })
   }
+
+it('climbs, crosses inverted and descends in a separate barrel roll at 205 m/s', async () => {
+  await fly({ assist: false, pitch: 0.65 }, (flight) => {
+    const start = flight.read()
+    for (let i = 0; i < Math.round(0.85 / stepTime); i++) flight.tick()
+    flight.controls.roll = 0.6
+    const { seconds, quarters } = measureTurn(flight, 8)
+    const [first, inverted, third, end] = quarters
+    console.info({
+      seconds,
+      path: quarters.map(({ x, y }) => ({ deltaX: x - start.x, deltaY: y - start.y })),
+    })
+    // The trajectory must arc up and across, then return near entry altitude.
+    expect(first.y - start.y).toBeGreaterThan(25)
+    expect(inverted.y - Math.max(first.y, third.y)).toBeGreaterThan(10)
+    expect(Math.abs(inverted.roll)).toBeGreaterThan(2.9)
+    expect(third.x - first.x).toBeGreaterThan(60)
+    expect(third.verticalSpeed).toBeLessThan(0)
+    expect(Math.abs(end.y - start.y)).toBeLessThan(10)
+  })
+})
+
 it('keeps fine assisted corrections gentle and levels after release', async () => {
-  await fly({ roll: 0.3 }, (tick, c) => {
+  await fly({ roll: 0.3 }, ({ tick, controls }) => {
     let angle = 0
-    for (let i = 0; i < 240; i++) angle += tick()
+    for (let i = 0; i < 240; i++) angle += tick() * stepTime
     expect(angle).toBeGreaterThan(0.3)
     expect(angle).toBeLessThan(0.45)
-    c.roll = 0
-    for (let i = 0; i < 480; i++) angle += tick()
+    controls.roll = 0
+    for (let i = 0; i < 480; i++) angle += tick() * stepTime
     expect(Math.abs(angle)).toBeLessThan(0.08)
   })
 })
