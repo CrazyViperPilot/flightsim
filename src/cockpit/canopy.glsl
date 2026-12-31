@@ -27,6 +27,28 @@ vec2 beads(vec2 coord, float wind, float clock) {
   return vec2(body+.42*thread,gleam+.22*thread)*strength*smoothstep(.22,.6,seed.z);
 }
 
+// Scalar helpers. tests/canopyReflection.test.ts runs them from this source,
+// so keep them to floats and plain built-ins.
+// Where the sight line crosses the combiner plane, in metres. Zero on the
+// pane of hudGlass(), full reflections from 13 cm beside it.
+float hudClearance(float x,float y){
+  float dx=max(abs(x)-.23,0.);
+  float dy=max(abs(y-.031)-.203,0.);
+  return smoothstep(0.,.13,sqrt(dx*dx+dy*dy));
+}
+// Height and length of the sun vector. The game clears the vector under cloud.
+float duskAmount(float height,float lit){
+  return step(.01,lit)*(1.-smoothstep(.16,.42,height));
+}
+// Signed distance in metres to the outline of the reflected glare shield.
+float cowlCover(float boundary){
+  return 1.-smoothstep(-.055,.055,boundary);
+}
+// Beads catch daylight and, in the dark, the glow of the displays.
+float beadGleam(float daylight,float glow){
+  return min(1.,daylight+(1.-daylight)*min(.6,glow*4.));
+}
+
 void main(){
   #include <logdepthbuf_fragment>
   vec3 dir=normalize(local-eye);
@@ -40,7 +62,7 @@ void main(){
   vec2 panelPoint=local.xy+(local.z+.665)*slope.xy;
   vec2 uv=vec2(.5)+(panelPoint+vec2(0.,.415))/vec2(1.07,.401);
   vec2 fall=smoothstep(vec2(.0),vec2(.04),min(uv,1.-uv));
-  float lod=clamp(log2(max(1.,length(fwidth(panelPoint))*1400.)),1.6,4.5);
+  float lod=clamp(log2(max(1.,length(fwidth(panelPoint))*1900.))+.7,2.1,5.5);
   vec3 echo=textureLod(panel,clamp(uv,.0,1.),lod).rgb*fall.x*fall.y;
   vec2 dataPoint=local.xy+(local.z+.674)*slope.xy;
   vec2 ded=.5+(dataPoint-vec2(.385,-.132))/vec2(.206,.068);
@@ -56,8 +78,8 @@ void main(){
   vec2 deck=local.xz+hit*reflected.xz;
   vec2 d=abs(deck-vec2(0.,-.848))-vec2(.477,.148);
   float boundary=length(max(d,0.))+min(max(d.x,d.y),0.)-.067;
-  float cowl=(1.-smoothstep(-.012,.012,boundary))*smoothstep(.0,.13,-reflected.y)*step(0.,hit);
-  float trim=1.-smoothstep(.002,.016,abs(boundary+.018));
+  float cowl=cowlCover(boundary)*smoothstep(.0,.13,-reflected.y)*step(0.,hit);
+  float trim=1.-smoothstep(.0,.05,abs(boundary+.05));
   float vents=smoothstep(.0,.024,min(.079-abs(deck.y+.82),.068-abs(abs(deck.x)-.427)));
   float slots=.5+.5*cos(deck.x*365.);
   float alignment=clamp(dot(normalize(axis),sun),0.,1.);
@@ -65,11 +87,25 @@ void main(){
   float dust=texture2D(grain,local.xy*vec2(4.,2.)+local.z*.53).r;
   float hair=texture2D(grain,vec2(local.x+.19*local.y,local.y+local.x*local.x*.19)*vec2(.35,9.)).r;
   float glimmer=day*glare*(.55+max(0.,dust-.87)*2.1+max(0.,hair-.87)*1.6);
-  float shield=smoothstep(.12,.34,abs(dir.x)+.9*abs(dir.y));
-  vec3 tint=mix(vec3(.52,.32,.11),vec3(.086,.237,.272),smoothstep(.0,.54,dir.y));
-  vec3 color=tint*day*.18+vec3(1.,.79,.51)*glimmer+echo*(1.5-.72*day);
+  // The combiner stays clear from every seat position. Behind the eye the
+  // sight line never meets its plane.
+  vec2 pane=eye.xy+dir.xy*(eye.z+.814)/max(.001,-dir.z);
+  float shield=smoothstep(.12,.42,abs(dir.x)+.9*abs(dir.y));
+  shield*=mix(hudClearance(pane.x,pane.y),1.,step(0.,dir.z));
+  // Pale haze by day, neutral under cloud. At dusk the glass opposite the sun
+  // mirrors the bright horizon, the glass towards it the violet sky behind.
+  float lit=length(sun);
+  float dusk=duskAmount(sun.y,lit);
+  float lift=smoothstep(.0,.54,dir.y);
+  vec3 tint=mix(vec3(.27,.33,.36),vec3(.086,.237,.272),lift);
+  tint=mix(vec3(.25,.29,.31),tint,step(.01,lit));
+  float opposite=.5-.5*dot(normalize(axis),sun);
+  vec3 evening=mix(vec3(.21,.17,.25),vec3(.66,.34,.13),opposite*(1.-.6*lift));
+  tint=mix(tint,evening,dusk);
+  vec3 glareTint=mix(vec3(1.,.91,.76),vec3(1.,.63,.31),dusk);
+  vec3 color=tint*day*.18+glareTint*glimmer+echo*(1.5-.72*day);
   float strength=(.022+.086*edge+.17*rim)*day+.17*glimmer+phosphor*(.25-.15*day);
-  color+=cowl*day*(trim*.047+vents*slots*.041)*vec3(.8,.87,1.);
+  color+=cowl*day*(trim*.031+vents*slots*.041)*mix(vec3(.8,.87,1.),vec3(1.,.73,.5),dusk);
   strength+=day*cowl*(.073+.07*rim+.053*vents*slots);
   float alpha=clamp(strength*shield,0.,.27);
   if(weather.x>0.){
@@ -80,7 +116,11 @@ void main(){
              +.65*beads(polar*vec2(39.,24.)+1.79,wind,weather.z*.84);
     wet*=weather.x*shield*(1.-smoothstep(.12,.35,-dir.y));
     float opacity=min(.52,wet.x*.46);
-    color=mix(color,vec3(.012,.029,.045)+vec3(.69,.86,1.)*wet.y*day,opacity/max(.001,alpha+opacity));
+    // Average glow of the nearer half of the panel. Dims with its display.
+    vec3 glow=textureLod(panel,vec2(clamp(.5+.6*local.x,.18,.82),.5),7.).rgb;
+    float level=max(glow.r,max(glow.g,glow.b));
+    vec3 light=mix(glow/max(.001,level),vec3(.69,.86,1.),day);
+    color=mix(color,vec3(.012,.029,.045)+light*wet.y*beadGleam(day,level),opacity/max(.001,alpha+opacity));
     alpha+=opacity*(1.-alpha);
   }
   gl_FragColor=vec4(color,alpha);

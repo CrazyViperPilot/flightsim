@@ -30,6 +30,13 @@ export function glazing() {
     uniforms.lightTint.value.setHex(
       mode === 'sunset' ? 0xffa646 : mode === 'night' ? 0x566785 : 0xfff0d7,
     )
+    if (wet && mode !== 'night') {
+      // Rain covers the evening sky as well. Keep only a trace of its colour.
+      const grey = skyColors('overcast')
+      uniforms.skyTop.value.lerp(grey.upper, 0.8)
+      uniforms.skyline.value.lerp(grey.lower, 0.8)
+      uniforms.lightTint.value.lerp(grey.lower, 0.8)
+    }
     uniforms.overcast.value = Number(wet || mode === 'overcast')
     uniforms.night.value = Number(mode === 'night')
     uniforms.studio.value = Number(studio)
@@ -56,12 +63,16 @@ export function glazing() {
     uniform sampler2D banks;
     #include <logdepthbuf_pars_fragment>
     varying vec3 vNormalWorld,vEye;
+    // Opacity by viewing angle. The pilot stays visible through glass seen
+    // face-on, a grazing view mirrors the sky.
+    float glassCover(float rim) {
+      return .2+.12*rim+.64*pow(rim,3.);
+    }
     void main() {
       #include <logdepthbuf_fragment>
       vec3 n=normalize(vNormalWorld), v=normalize(vEye);
       vec3 r=reflect(-v,n);
       float rim=1.-clamp(dot(n,v),0.,1.);
-      float fres=pow(rim,3.);
       vec3 sky=mix(skyline,skyTop,pow(max(r.y,0.),.45));
       float alignment=clamp(dot(r,sunAxis),0.,1.);
       float clearSun=(1.-overcast)*(1.-studio);
@@ -83,7 +94,7 @@ export function glazing() {
       vec3 coating=mix(vec3(.76,.61,.33),vec3(.82,.93,1.),rim);
       color*=coating;
       color+=clearSun*lightTint*(.34*pow(alignment,75.)+2.6*pow(alignment,720.));
-      gl_FragColor=vec4(color,.34+.61*fres+.087*rim);
+      gl_FragColor=vec4(color,glassCover(rim));
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,
