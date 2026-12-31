@@ -53,17 +53,28 @@ export function dialGlass(day: { value: number }, lights: PanelLighting) {
         float r=length(disc);
         vec2 xy=disc*slope;
         vec3 n=vec3(xy,sqrt(1.-dot(xy,xy)));
-        vec3 bounce=reflect(normalize(ray),n);
-        float sky=smoothstep(.15,.43,bounce.y);
-        float horizon=dot(up,bounce);
-        float line=exp(-55.*abs(bounce.y-.26+.135*bounce.x));
-        float glare=sky*(.46+.54*smoothstep(-.05,.75,horizon));
-        float rim=smoothstep(.87,.99,r);
-        float seal=exp(-110.*abs(r-.962));
-        float amber=(gauges+.36*sources.w)*(.11*rim+.25*seal+.04*exp(-14.*abs(bounce.y+.1)));
-        float cool=day*(.079*glare+.095*line+.19*seal+.06*rim);
-        vec3 color=vec3(.5,.71,.94)*cool+vec3(1.,.37,.084)*amber;
-        float a=cool+amber+.18*rim;
+        vec3 incident=normalize(ray);
+        vec3 bounce=reflect(incident,n);
+        float grazing=1.-clamp(-dot(incident,n),0.,1.);
+        float fresnel=.035+.965*pow(grazing,5.);
+
+        // A broad opening above the sill and its narrow, curved lower edge.
+        // Fade the reflection over the pointer hub, retaining it at the rim.
+        float sill=bounce.y+.055+.12*bounce.x-.18*bounce.x*bounce.x;
+        float sky=smoothstep(-.075,.15,sill)*(.48+.52*smoothstep(-.2,.65,dot(up,bounce)));
+        float glint=1.-smoothstep(.0,.042+fwidth(sill),abs(sill));
+        float rim=smoothstep(.78,.995,r);
+        float seal=1.-smoothstep(.0,.026+fwidth(r),abs(r-.962));
+        float clearZone=mix(.28,1.,smoothstep(.22,.88,r));
+        float cool=day*(min(.24,fresnel*(2.45*sky+3.1*glint))*clearZone+.21*seal+.04*rim);
+
+        // Keep the scale lighting independent of the display dimmers. Each
+        // screen contributes only on the side facing its reflected direction.
+        vec2 lateral=smoothstep(vec2(.26),vec2(.88),vec2(-bounce.x,bounce.x));
+        float green=(dot(lateral,sources.xy)*.058+sources.z*.026*smoothstep(.1,.45,bounce.y))*rim;
+        float amber=gauges*(.089*rim+.24*seal)+sources.w*(.065*rim+.035*clearZone);
+        vec3 color=vec3(.55,.76,1.)*cool+vec3(1.,.4,.095)*amber+vec3(.15,1.,.57)*green;
+        float a=cool+amber+green+.14*rim;
         gl_FragColor=vec4(color/max(a,.001),min(.45,a));
         #include <colorspace_fragment>
       }`,

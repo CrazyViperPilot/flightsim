@@ -49,8 +49,11 @@ export function annunciators(
     for (const i of [0, 1]) {
       const x = i * 384 + 192
       const face = g.createRadialGradient(x, 56, 18, x, 66, 201)
-      face.addColorStop(0, i ? '#1c3932' : caution ? '#ff8b16' : night ? '#131315' : '#382c22')
-      face.addColorStop(1, i ? '#081612' : caution ? '#972604' : '#0a0b0c')
+      // Keep the centre darker than the lit lettering, even during lamp test.
+      const amber = night ? '#a44709' : '#c85809'
+      face.addColorStop(0, i ? '#19332e' : caution ? amber : night ? '#131315' : '#382c22')
+      if (!i && caution) face.addColorStop(0.78, night ? '#ba4c06' : '#dc6508')
+      face.addColorStop(1, i ? '#081612' : caution ? '#682104' : '#0a0b0c')
       g.fillStyle = face
       g.fillRect(x - 192, 0, 384, 128)
       g.fillStyle = i
@@ -63,7 +66,13 @@ export function annunciators(
             ? '#655449'
             : '#a0937f'
       g.shadowColor = i ? '#6dffc6' : '#ffe089'
-      g.shadowBlur = i || caution ? 6 : 0
+      g.shadowBlur = i || caution ? (night ? 2 : 4) : 0
+      if (!i && caution) {
+        g.strokeStyle = '#53210b'
+        g.lineWidth = 3
+        g.strokeText('MASTER', x, 53)
+        g.strokeText('CAUTION', x, 107)
+      }
       g.fillText(i ? 'STATUS' : 'MASTER', x, 53)
       g.fillText(i ? status : 'CAUTION', x, 107)
       g.shadowBlur = 0
