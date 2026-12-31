@@ -1,3 +1,4 @@
+import type { Air } from './aerial'
 import { strawBales } from './bales'
 import { closeBranches } from './branches'
 import { gardens, streetLamp } from './gardens'
@@ -24,6 +25,23 @@ export function landClass(data: Uint8Array, x: number, z: number) {
   return (data[i >> 2] >> ((i & 3) * 2)) & 3
 }
 
+// Thin both stands on exposed slopes. Sample the same height field used for
+// contact, in world metres, so the tree line survives shifts of the tile origin.
+export function treeScale(heights: Uint16Array, x: number, z: number, base: number) {
+  if (base <= 0 || base >= 1760) return 0
+  if (base < 480) return 1
+  const dx = elevation(heights, x + 32, z) - base
+  const dz = elevation(heights, x, z + 32) - base
+  const grade = Math.sqrt(dx * dx + dz * dz) / 32
+  const edge = Math.max(
+    T.MathUtils.smoothstep(base, 1360, 1760),
+    T.MathUtils.smoothstep(grade, 0.53, 1.08),
+  )
+  if (edge <= 0) return 1
+  if (hash(x + 751, z - 72) < edge) return 0
+  return 1 - 0.55 * edge
+}
+
 export function regionalCover(
   parent: T.Object3D,
   data: Uint8Array,
@@ -34,17 +52,18 @@ export function regionalCover(
   time = { value: 0 },
   hedges?: (x: number, z: number, plant: PlantHedge) => void,
   bales?: (x: number, z: number, plant: BaleSite) => void,
+  air?: Air,
 ) {
   if (data.length !== coverBytes) throw Error('Deutschland · Bodenbedeckung unvollständig')
   const root = new T.Group()
   parent.add(root)
   const material = new T.MeshLambertMaterial({ vertexColors: true })
-  const leafCrown = foliage(false, 1.12, 0),
-    firCrown = foliage(true, 1.24, 0)
+  const leafCrown = foliage(false, 1.12, 0, air),
+    firCrown = foliage(true, 1.24, 0, air)
   const broadleaf = new T.InstancedMesh(leafCrown.geometry, leafCrown.material, 16000)
   const pine = new T.InstancedMesh(firCrown.geometry, firCrown.material, 16000)
   const centre = new T.Vector2()
-  const facade = villageMaterial(level, centre, time)
+  const facade = villageMaterial(level, centre, time, air)
   const buildings = new T.InstancedMesh(house(), facade, 36 * 36 * 20)
   const churches = new T.InstancedMesh(house(true), facade, 160)
   const halls = new T.InstancedMesh(warehouse(), material, 36 * 36 * 4)
@@ -318,14 +337,15 @@ export function regionalCover(
             const kind = sample(tx, tz)
             if (kind !== 2 && kind !== 3) continue
             const base = elevation(heights, tx, tz)
-            if (base <= 0 || base > 1760) continue
+            const scale = treeScale(heights, tx, tz, base)
+            if (!scale) continue
             const dy = Math.max(0, Math.abs(band - base) - 265)
             if (d2 + dy * dy > canopyRange ** 2) continue
             const tint = hash(wx + k + 71, wz - 9),
               size = hash(wx - 801, wz + k)
             const fir = kind === 3 ? tint > 0.07 : tint < 0.12
-            const w = fir ? 7 + size * 5 : 8 + size * 6
-            const h = fir ? 12 + size * 11 : 9 + size * 9
+            const w = scale * (fir ? 7 + size * 5 : 8 + size * 6)
+            const h = scale * (fir ? 12 + size * 11 : 9 + size * 9)
             if (fir) color.setRGB(0.023 + tint * 0.017, 0.069 + tint * 0.048, 0.033 + tint * 0.027)
             else color.setRGB(0.039 + size * 0.056, 0.105 + tint * 0.09, 0.027 + tint * 0.021)
             if (d2 + dy * dy < 950 ** 2) yards.tree(tx - cx, tz - cz, w * 0.66, h * 0.72)
@@ -343,11 +363,12 @@ export function regionalCover(
           // Small groups of trees along meadow edges, leaving open grassland.
           if (kind === 1 && (tint < 0.78 || noise(px / 95, pz / 95) < 0.72)) continue
           const base = elevation(heights, px, pz)
-          if (base <= 0 || base > 1760) continue
+          const scale = treeScale(heights, px, pz, base)
+          if (!scale) continue
           const size = hash(wx + k + 485, wz + 381)
           const evergreen = kind === 3 ? tint > 0.08 : kind === 2 && tint < 0.17
-          const width = evergreen ? 6 + size * 5 : 8 + size * 7
-          const h = evergreen ? 16 + size * 15 : 10 + size * 12
+          const width = scale * (evergreen ? 6 + size * 5 : 8 + size * 7)
+          const h = scale * (evergreen ? 16 + size * 15 : 10 + size * 12)
           shadow(px, pz, width * 1.12, h * 0.83)
           if (evergreen) color.setRGB(0.026 + tint * 0.024, 0.088 + tint * 0.068, 0.044 + tint * 0.027)
           else color.setRGB(0.057 + size * 0.061, 0.144 + tint * 0.086, 0.037 + tint * 0.034)

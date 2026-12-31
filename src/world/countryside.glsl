@@ -196,13 +196,28 @@ diffuseColor.rgb=mix(backdrop*(1.+grain.b*.08),surface,region);
 vec3 face=normalize(terrainProfile.yzw);
 float steepness=max(slope,1.-face.y);
 float upland=smoothstep(770.,1320.,altitude+steepness*1000.);
-float heath=upland*(1.-smoothstep(.05,.46,town+road+forest));
+// Let mapped stands extend up the sheltered gullies and break into
+// patches of scrub and scree, with smaller trees at the exposed margin.
+float edgeHeight=altitude+macro.g*175.+detail.r*137.+fleck.b*57.;
+float timber=(1.-smoothstep(1350.,1775.,edgeHeight))*
+             (1.-smoothstep(.114,.334,steepness+detail.r*.066));
+// Smooth the coarse mapped forest margin only in the uplands. Preserve
+// the untouched raster for road, shoreline and settlement masks.
+vec2 grove=textureLod(rasterMap,patchUV+macro.rg*.115/rasterWidth,3.8).rg;
+float stands=mix(forest,max(0.,grove.r-grove.g),upland*.89);
+float stand=region*smoothstep(.016,.54,stands+upland*(detail.r*.31+macro.g*.28))*timber;
+float heath=upland*(1.-smoothstep(.05,.46,(town+road)*region));
+diffuseColor.rgb=mix(diffuseColor.rgb,leaves,heath*stand);
+heath*=1.-stand;
 diffuseColor.rgb=mix(diffuseColor.rgb,grass*vec3(.82,.92,1.14),heath*.91);
 vec3 lightAxis=normalize(vec3(-.6,.65,-.5));
 #if NUM_DIR_LIGHTS > 0
   lightAxis=directionalLights[0].direction*mat3(viewMatrix);
 #endif
-float alpine=smoothstep(1430.,2010.,altitude+steepness*2830.+macro.g*290.+detail.r*160.);
+float exposed=edgeHeight+steepness*2490.+grain.a*122.-stand*525.;
+float alpine=smoothstep(1470.,1960.,exposed);
+float rubble=smoothstep(1330.,1820.,exposed+fleck.g*170.)*(1.-alpine);
+diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.183,.16,.122)*(1.+grain.r+fleck.g),rubble*.63);
 {
   vec2 rockUV=mat2(.8,.6,-.6,.8)*km;
   vec3 ridge=texture2D(rockMap,rockUV*.51).rgb-.5;
@@ -217,6 +232,23 @@ float alpine=smoothstep(1430.,2010.,altitude+steepness*2830.+macro.g*290.+detail
   vec2 lighting=mat2(.8,.6,-.6,.8)*vec2(lightAxis.x,-lightAxis.z);
   float facet=dot(ridge.gb,-lighting)-dot(chip.gb,vec2(lighting.x,lightAxis.y))*.68;
   stone*=clamp(.97+.69*relief+facet+.13*grain.b,.33,1.65);
+  // The valley walls use metre-scale joints, with one projection for
+  // each cliff orientation. Filter before branching at the tree line.
+  vec3 wallM=vec3(km.x*1000.,altitude,km.y*1000.);
+  wallM.y+=dot(wallM.xz,vec2(.13,.21))+ridge.r*13.;
+  vec3 uvw=wallM/vec3(139.,61.,139.);
+  vec3 wallDx=dFdx(uvw),wallDy=dFdy(uvw);
+  float outcrop=smoothstep(.04,.31,steepness)*alpine*(1.-smoothstep(2200.,6800.,length(worldDelta)));
+  if(rockDetail>.5 && outcrop>.0){
+    vec3 profileX=textureGrad(rockMap,uvw.zy,wallDx.zy,wallDy.zy).rgb;
+    vec3 profileZ=textureGrad(rockMap,uvw.xy,wallDx.xy,wallDy.xy).rgb;
+    float across=face.x*face.x/max(.001,dot(face.xz,face.xz));
+    vec3 cracks=mix(profileZ,profileX,across)-.5;
+    float ridges=cracks.r*1.36+cracks.b*.51+cracks.g*.27;
+    float fissure=smoothstep(.18,.4,-cracks.r-chip.r*.36);
+    stone*=1.+outcrop*clamp(ridges,-.6,.72);
+    stone=mix(stone,vec3(.019,.028,.039),fissure*.69*outcrop);
+  }
   // North-facing hollows retain snow, wind-scoured rock breaks through.
   float drift=terrainExposure.y*184.-face.z*142.-steepness*1780.;
   float snow=smoothstep(2030.,2340.,altitude+drift-grainRock*544.+detail.b*155.-120.);
@@ -234,11 +266,17 @@ float water = mix(sea,smoothstep(.18,.48,depth),region);
 // A ridge blocks the light once the local horizon rises above the sun.
 // Keep the diffuse sky component and soften the terminator in twilight.
 float sunSlope=lightAxis.y/max(.01,length(lightAxis.xz));
-float shadeSlope=smoothstep(sunSlope-.075,sunSlope+.082,terrainExposure.x);
-float direct=(1.-wetness*.84)*(1.-smoothstep(.49,1.,nightLevel));
-float openness=terrainExposure.y*(1.-smoothstep(6500.,11500.,length(worldDelta.xz)));
+float shadeSlope=smoothstep(sunSlope-.056,sunSlope+.082,terrainExposure.x);
+float shadowRange=1.-smoothstep(9300.,16700.,length(worldDelta.xz));
+float direct=(1.-max(wetness,overcast)*.84)*(1.-smoothstep(.49,1.,nightLevel));
+float openness=terrainExposure.y*shadowRange;
 diffuseColor.rgb*=1.-openness*vec3(.33,.278,.154);
-diffuseColor.rgb*=mix(vec3(1.),vec3(.34,.48,.68),shadeSlope*direct*fade);
+// Blue skylight illuminates the lee side while shallow sun catches crests.
+float lee=(1.-smoothstep(-.19,.28,dot(face,lightAxis)))*smoothstep(.003,.084,steepness);
+float sheltered=max(lee*.66,shadeSlope)*direct*shadowRange;
+diffuseColor.rgb*=mix(vec3(1.),vec3(.38,.57,.84),sheltered);
+float ridgeLight=max(0.,-openness)*max(0.,dot(face,lightAxis))*(1.-shadeSlope);
+diffuseColor.rgb*=1.+vec3(.54,.28,.11)*ridgeLight*direct;
 // Sunlit seed heads brighten when looking towards the low sun. The view
 // vector and crop direction are independent of screen roll and tile origin.
 float againstLight=max(0.,dot(-normalize(worldDelta),lightAxis));

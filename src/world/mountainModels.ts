@@ -1,3 +1,4 @@
+import type { Air } from './aerial'
 import { scenicFirs, type FirSite } from './foliage'
 import * as T from 'three'
 import { elevation } from './germany'
@@ -20,6 +21,7 @@ export function mountainModel(
   material: T.MeshLambertMaterial,
   time: { value: number },
   terrain?: T.Material,
+  air?: Air,
 ) {
   const site = mountains[name],
     c = Math.cos(site.angle),
@@ -136,7 +138,7 @@ export function mountainModel(
       p.setXYZ(i, x, y, z)
     }
     ridge.computeVertexNormals()
-    extras.push(new T.Mesh(ridge, alpineRock(true)))
+    extras.push(new T.Mesh(ridge, alpineRock(true, air)))
     box(-16, -7, 0, 115, 16, 36, 0x96948f)
     box(-16, 1, 0, 118, 2, 39, 0xd1dadc)
     // Cable-car hall, recessed observation windows and snow-covered parapets.
@@ -228,10 +230,10 @@ export function mountainModel(
       extras.push(new T.Mesh(shelf, terrain))
     } else part(shelf, 0x36758b)
   } else {
-    extras.push(waterfall(parts, ground, name === 'Röthbachfall' ? 292 : 92, time, fir))
+    extras.push(waterfall(parts, ground, name === 'Röthbachfall' ? 292 : 92, time, fir, air))
   }
-  const mesh = new T.Mesh(finish(), site.view === 'Wasserfallblick' ? alpineRock(false) : material)
-  if (firs.length) mesh.add(scenicFirs(firs))
+  const mesh = new T.Mesh(finish(), site.view === 'Wasserfallblick' ? alpineRock(false, air) : material)
+  if (firs.length) mesh.add(scenicFirs(firs, air))
   for (const extra of extras) mesh.add(extra)
   return mesh
 }

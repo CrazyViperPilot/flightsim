@@ -21,6 +21,7 @@ import {
   lowFlights,
   berlinPass,
   forestPass,
+  lakePass,
 } from '../src/world/germany'
 import { readFileSync } from 'node:fs'
 import { it, expect } from 'vitest'
@@ -277,7 +278,8 @@ it.each([...lowFlights])('flies %s with terrain clearance and the gear up', asyn
     let rotor = Infinity,
       clearance = Infinity,
       tower = Infinity
-    for (let i = 0; i < 18 * 120; i++) {
+    const seconds = name === lakePass ? 35 : 18
+    for (let i = 0; i < seconds * 120; i++) {
       model.step(input)
       if (i % 12) continue
       const { x, y, z } = model.read()
@@ -290,6 +292,16 @@ it.each([...lowFlights])('flies %s with terrain clearance and the gear up', asyn
     if (name === berlinPass) {
       expect(tower).toBeGreaterThan(245)
       expect(tower).toBeLessThan(330)
+    } else if (name === lakePass) {
+      expect(rotor).toBeGreaterThan(220)
+      const a = (start.heading * Math.PI) / 180
+      let overLake = 0
+      for (let d = 0; d < 12000; d += 50) {
+        const y = elevation(heights, start.x + d * Math.sin(a), start.z - d * Math.cos(a))
+        if (d < 7600 && Math.abs(y - 603) < 0.01) overLake++
+        expect(s.y - y).toBeGreaterThan(135)
+      }
+      expect(overLake).toBeGreaterThan(145)
     } else if (name === forestPass) {
       expect(rotor).toBeGreaterThan(220)
       const cover = readFileSync('public/germany/cover.bin')

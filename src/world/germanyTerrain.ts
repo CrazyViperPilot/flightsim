@@ -1,5 +1,5 @@
 import { gardenSpan } from './gardens'
-import aerialShader from './aerial.glsl?raw'
+import { aerial } from './aerial'
 import { reflectionHeights, terrainLight } from './terrainLight'
 import { fieldPlots } from './fieldPlots'
 import { strata } from './strata'
@@ -100,6 +100,7 @@ export async function germanyTerrain() {
   }
   const water = waterUniforms(land.map)
   const { flowTime: time, nightLevel: level, wetness, detailedWater } = water
+  const air = { originY: { value: 0 }, nightLevel: level, wetness }
   const detail = details(),
     rockMap = strata(),
     cloudShadow = cloudFootprints()
@@ -109,6 +110,7 @@ export async function germanyTerrain() {
   const reliefMap = { value: flatHeights.map }
   const mat = new T.MeshLambertMaterial({ map })
   mat.onBeforeCompile = (shader) => {
+    aerial(shader, air)
     Object.assign(shader.uniforms, {
       reliefMap,
       ...water,
@@ -116,6 +118,7 @@ export async function germanyTerrain() {
       skylineStrength: surface.skylineStrength,
       detailMap: { value: detail },
       rockMap: { value: rockMap },
+      rockDetail: detailedWater,
       cloudShadow: { value: cloudShadow },
       natureMap: { value: nature },
       cropMap: { value: crops },
@@ -140,12 +143,12 @@ export async function germanyTerrain() {
     shader.fragmentShader =
       varying +
       waterDeclarations +
-      `uniform float gardenSpan,gardenActive;
+      `uniform float gardenSpan,gardenActive,rockDetail;
        uniform sampler2D gardenMap, reliefMap, rockMap, cloudShadow, detailMap;
        uniform sampler2D natureMap, cropMap, plotMap, rasterMap, coastMap, shadowTile;
       ` +
       'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth;\n' +
-      shader.fragmentShader.replace('#include <fog_fragment>', aerialShader).replace(
+      shader.fragmentShader.replace(
         '#include <map_fragment>',
         landscapeShader +
           coastShader +
@@ -171,8 +174,8 @@ export async function germanyTerrain() {
   const traffic = motorwayTraffic(mesh, heights, bridges.motorwayDeck, wetness)
   const ships = shipping(mesh, heights, rivers, land.waterAt, bridges.blocked, water)
   const wind = windFarms(mesh, new Uint8Array(cover), heights)
-  const forts = castleLayer(mesh, heights, level)
-  const scenic = scenicLayer(mesh, heights, level, mat)
+  const forts = castleLayer(mesh, heights, level, air)
+  const scenic = scenicLayer(mesh, heights, level, mat, air)
   const trains = railway(mesh, heights, bridges.railwayDeck, land.paved)
   const power = powerLines(
     mesh,
@@ -209,6 +212,7 @@ export async function germanyTerrain() {
         for (const dx of [-8, 8]) for (const dz of [-8, 8]) if (!land.arable(px + dx, pz + dz)) return
         plant(px, pz, yaw)
       }),
+    air,
   )
   const runways = runwayLayer(mesh)
   const surface = {
@@ -230,6 +234,7 @@ export async function germanyTerrain() {
     selected?: Scenic,
     altitude = 0,
   ) {
+    air.originY.value = altitude
     time.value = seconds
     detailedWater.value = Number(!simple)
     const east = Math.round(x / 4000) * 4000,

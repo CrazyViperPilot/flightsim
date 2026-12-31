@@ -1,9 +1,10 @@
+import { aerial, type Air } from './aerial'
 import * as T from 'three'
 import { strata } from './strata'
 
 // 'uv' is cross-stream position and accumulated travel time on the falls,
 // normalised horizontal position about the impact point on the pool.
-export function fallingWater(time: { value: number }, pool = false) {
+export function fallingWater(time: { value: number }, pool = false, air?: Air) {
   const material = new T.MeshLambertMaterial({
     transparent: !pool,
     depthWrite: pool,
@@ -11,6 +12,7 @@ export function fallingWater(time: { value: number }, pool = false) {
   })
   material.forceSinglePass = true
   material.onBeforeCompile = (shader) => {
+    if (air) aerial(shader, air)
     shader.uniforms.seconds = time
     shader.uniforms.sprayMap = { value: strata() }
     shader.uniforms.pool = { value: pool }
@@ -50,9 +52,10 @@ export function fallingWater(time: { value: number }, pool = false) {
 
 // One batch for all impacts. Project expanding quads in view space, preserving
 // size in metres for both eyes. Each particle fades before the phase wraps.
-export function impactSpray(impacts: T.Vector3[], size: number, time: { value: number }) {
+export function impactSpray(impacts: T.Vector3[], size: number, time: { value: number }, air?: Air) {
   const material = new T.MeshLambertMaterial({ transparent: true, depthWrite: false })
   material.onBeforeCompile = (shader) => {
+    if (air) aerial(shader, air)
     shader.uniforms.seconds = time
     shader.uniforms.sprayMap = { value: strata() }
     const varying = 'varying vec3 puff; varying float density;\n'

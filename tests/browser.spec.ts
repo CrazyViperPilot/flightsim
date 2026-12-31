@@ -615,6 +615,7 @@ test('Deutschland · Direktanflüge auf Rhein, Nordsee und Bodensee', async ({ p
 
 for (const [start, place, height, course] of [
   ['forest', 'Schwarzwald', 135, 224],
+  ['koenigssee', 'Königssee', 190, 8],
   ['fields', 'Felder der Börde', 125, 3],
 ] as const) {
   test('Deutschland · Tiefflug starten · ' + place, async ({ page }) => {

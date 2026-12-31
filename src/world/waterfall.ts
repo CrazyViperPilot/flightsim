@@ -1,3 +1,4 @@
+import type { Air } from './aerial'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { fallingWater, impactSpray } from './fallingWater'
@@ -12,6 +13,7 @@ export function waterfall(
   h: number,
   time: { value: number },
   fir: (x: number, z: number, h: number, y: number) => void,
+  air?: Air,
 ) {
   const { part } = parts
   const group = new T.Group()
@@ -158,7 +160,7 @@ export function waterfall(
     geo.computeVertexNormals()
   }
   part(bank, 0x897f70)
-  const surface = new T.Mesh(basin, fallingWater(time, true))
+  const surface = new T.Mesh(basin, fallingWater(time, true, air))
   surface.name = 'Plunge pool'
   group.add(surface)
   for (let i = 0; i < 48; i++) {
@@ -200,9 +202,9 @@ export function waterfall(
     sheet.computeVertexNormals()
     sheets.push(sheet)
   }
-  const flow = new T.Mesh(mergeGeometries(sheets)!, fallingWater(time))
+  const flow = new T.Mesh(mergeGeometries(sheets)!, fallingWater(time, false, air))
   flow.name = 'Cascades'
   group.add(flow)
-  group.add(impactSpray(impacts, h * 0.055, time))
+  group.add(impactSpray(impacts, h * 0.055, time, air))
   return group
 }

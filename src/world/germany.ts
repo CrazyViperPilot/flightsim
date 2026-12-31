@@ -37,13 +37,14 @@ export function margin({ x, z }: Position) {
 export function coordinates({ x, z }: Position) {
   return (51.2 - z / 111200).toFixed(3) + '° N · ' + (10.5 + x / 70000).toFixed(3) + '° E'
 }
-// Low passes from the Berlin TV tower, across the Börde and over the
-// wooded ridge east of Todtnau. Headings are clockwise from north.
+// Low passes over Berlin, the Börde, the Black Forest and Königssee.
+// Headings are clockwise from north.
 const berlin = sites.Berlin
 const course = Math.round((berlin.angle * 180) / Math.PI)
 export const berlinPass = 'Tiefflug · Berlin'
 export const fieldPass = 'Tiefflug · Felder der Börde'
 export const forestPass = 'Tiefflug · Schwarzwald'
+export const lakePass = 'Tiefflug · Königssee'
 export const lowFlights = new Map([
   [
     berlinPass,
@@ -56,6 +57,7 @@ export const lowFlights = new Map([
   ],
   [fieldPass, { x: 79712, z: -81500, heading: 3, heightAGL: 125 }],
   [forestPass, { x: -174600, z: 375120, heading: 224, heightAGL: 135 }],
+  [lakePass, { x: 173000, z: 409300, heading: 8, heightAGL: 190 }],
 ])
 
 // Scenic targets in projected metres. Approach from the south on heading 000.
