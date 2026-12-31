@@ -161,7 +161,23 @@ Der Blender-Master ist Z-oben und enthält die einzelnen Bauteile mit drei gepac
 
 Für die Düse steuert `src/aircraft/nozzle.ts` den Formschlüssel `Aperture` aus N2 und Schubhebelstellung. Die Basis der Lamellen bleibt dabei fixiert. Der verwendete Triebwerksdatensatz liefert keinen eigenen Düsenwinkel. Im Cockpit blendet das Spiel Fahrwerk und Düse aus und spart die Aktualisierung dieser Bauteile.
 
-Der Hangar nutzt dasselbe GLB mit eigener Studiobeleuchtung. Die Schattenberechnung bleibt auf die Modellansicht begrenzt. Die Haube in `aircraft/glazing.ts` verwendet dieselben Himmelsfarben, dieselbe Lichtrichtung und dieselbe Wolkenprojektion wie die Landschaft. Die Reflexion nähert die Wolken als Schicht an. Im Studio spiegeln sich zwei Lichtflächen. Das äußere Modell enthält einen vereinfachten Piloten mit Helm, Visier, Maske und Gurten. Die fiktive Kennung VP 016 und die zweifarbige Lackierung entstehen im Skript `tools/livery.mjs`. Die Instrumentenbeschriftung im Cockpit ist teilweise dekorativ. Die Warnlampe berücksichtigt niedrigen Tankinhalt, hohen Anstellwinkel im Flug sowie Abstürze. Sie bildet eine vereinfachte Warnlogik ab.
+Der Hangar nutzt dasselbe GLB mit eigener Studiobeleuchtung und eigener Schattenberechnung. Die Haube in `aircraft/glazing.ts` verwendet dieselben Himmelsfarben, dieselbe Lichtrichtung und dieselbe Wolkenprojektion wie die Landschaft. Die Reflexion nähert die Wolken als Schicht an. Im Studio spiegeln sich zwei Lichtflächen. Das äußere Modell enthält einen vereinfachten Piloten mit Helm, Visier, Maske und Gurten. Die fiktive Kennung VP 016 und die zweifarbige Lackierung entstehen im Skript `tools/livery.mjs`. Die Instrumentenbeschriftung im Cockpit ist teilweise dekorativ. Die Warnlampe berücksichtigt niedrigen Tankinhalt, hohen Anstellwinkel im Flug sowie Abstürze. Sie bildet eine vereinfachte Warnlogik ab.
+
+### Licht und Triebwerk im Flug
+
+`src/aircraft/sunShadow.ts` rendert am Desktop eine Tiefenkarte mit 1536 × 1536 Pixeln aus Richtung der Sonne für jeweils ein Objekt. In der Außenansicht ist das der Rumpf (Ebene 6), im Cockpit die Innenausstattung (Ebene 7). Nur die übergebenen Materialien lesen die Karte. Landschaft und Städte behalten ihre eigenen Schattenverfahren. Im Cockpit verstärkt der Shader zusätzlich das direkte Sonnenlicht auf den dunklen Oberflächen. `skyReflection.ts` filtert pro Lichtstimmung ein vereinfachtes Bild von Himmel und Boden vor. Lack und Düse verwenden davon nur den Glanzanteil.
+
+`exhaust.ts` zeichnet den Nachbrenner aus einer Hülle für den Blick von der Seite und mehreren Querschnitten für den Blick von hinten. Die Leistung folgt Schubhebel und N2. Über den Flügelwurzeln entsteht bei hoher Last in dichter Luft Kondensation, an den Flügelspitzen ein Wirbelkern. Das Flackern hängt von der Simulationszeit ab und wiederholt sich in Replays. Diese Effekte sind visuell angenähert und beeinflussen die Physik nicht.
+
+### Bildaufbau und Nachbearbeitung
+
+Die Szenenshader schreiben Displayfarben und mischen den Dunst in diesem Farbraum. `src/render/finish.ts` arbeitet deshalb auf dem fertigen, geglätteten Bild. Die Stufe ergänzt Lichthöfe, Hitzeflimmern hinter der Düse, leichte Schärfung, eine gemeinsame Tonkurve, Vignette und Dithering. **Performance** und WebXR überspringen sie, ebenso Eigenschatten und Cockpitschatten.
+
+Der logarithmische Tiefenpuffer schreibt die Tiefe im Fragmentshader. Die GPU kann verdeckte Pixel dann nicht vorab verwerfen. `src/cockpit/occlusion.ts` bestimmt aus der Oberkante der Cockpitwanne die Bildzeilen, die vollständig vom Cockpit bedeckt sind. Für diese Zeilen entfällt der Landschaftsdurchgang. Ändert sich die Oberkante in `cockpit/index.ts`, müssen die Maße in `occlusion.ts` folgen.
+
+`src/render/resolution.ts` senkt am Desktop die Auflösung in Stufen bis auf 66 Prozent, wenn die mittlere Bildzeit über 20 ms liegt. Bringt eine Stufe weniger als 6 Prozent, liegt der Engpass nicht an der Pixelzahl. Die Stufe wird dann zurückgenommen.
+
+`regionalCover.ts` bereitet die nächste 1-km-Kachel mit Bäumen, Häusern und Gärten ab 350 m Abstand vom Kachelmittelpunkt in einem zweiten Puffer vor. `coverBudget.ms` begrenzt die Rechenzeit pro Bild. Der Austausch erfolgt in einem einzigen Bild. Ohne gesetztes Budget, etwa in Tests, läuft der Aufbau vollständig synchron. Der Wechsel der 4-km-Geländekachel in `germanyTerrain.ts` ist davon nicht erfasst.
 
 ## Flugplatz und Landschaft
 

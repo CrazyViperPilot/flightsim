@@ -236,6 +236,8 @@ Das ZIP enthält unter `Modelle/` zusätzlich **Viper-Cockpit.glb** und **Viper-
 | Außenansicht / Neustart | C / R | Neustart im VR-Pausenmenü |
 | Hilfe / Leistungsdaten | H / T | Optionen vor dem Einstieg |
 
+Schiebe den Schub am Desktop ganz nach vorn und wechsle mit **C** in die Außenansicht. Dann siehst du den **Nachbrenner**. In engen Kurven bei hohem Tempo und geringer Höhe bildet sich Kondensation über den Flügelwurzeln. Lichthöfe, Hitzeflimmern und Schatten im Cockpit zeigen **Ausgewogen** und **Ultra**.
+
 Für eine **Rolle** im Freiflug bei der Standardempfindlichkeit **A** oder **D** gedrückt halten oder den rechten Stick ganz zur Seite bewegen. Die Flughilfe nimmt die automatische Ausrichtung bei stärkerem Ausschlag zurück und richtet die Tragflächen nach dem Loslassen wieder waagerecht aus. Der Jet kann während der Rolle Höhe verlieren. Bei der Empfindlichkeit unter 1 erreicht die Steuerung nur einen Teil des maximalen Ausschlags.
 
 Bei **Greifsteuerung** die rechte Grifftaste halten und die Hand seitlich oder vor und zurück bewegen. Links den Schub mit der Grifftaste verschieben. Die Handposition beim Greifen ist der jeweilige Bezugspunkt. Loslassen zentriert den Stick und behält die Schubstellung bei.
