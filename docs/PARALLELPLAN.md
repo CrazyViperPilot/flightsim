@@ -12,7 +12,7 @@ Eine Person oder ein Hauptagent übernimmt die Integration **I**. Nach dem Festl
 | --- | --- | --- | --- |
 | A · **integriert** (Codex) | Lack, Metall und Gebrauchsspuren | `cockpit/material` | Gemeinsame Basis |
 | B · **aktiv** (Codex) | Instrumentenglas und Beleuchtung | `cockpit/licht` | Gemeinsame Basis |
-| C · **aktiv** (Claude) | Kanzel innen und außen | `cockpit/kanzel` | Gemeinsame Basis |
+| C · **integriert** (Claude) | Kanzel innen und außen | `cockpit/kanzel` | Gemeinsame Basis |
 | I | Referenzbilder, gemeinsame Dateien, Abnahme | `cockpit/integration` | Start sofort, Endabnahme nach A–C |
 
 **Startauftrag zum Kopieren**
@@ -75,11 +75,20 @@ git worktree add -b cockpit/integration ../viper-integration "$BASE"
 
 **Schreibbereich** umfasst `src/cockpit/canopy.glsl`, `src/aircraft/glazing.ts` und optional `tests/canopyReflection.test.ts`.
 
-- [ ] Reflexionen von Himmel und Cockpit an Blickwinkel und Tageszeit anpassen. Die Sicht nach vorn und das HUD freihalten. Seitliche Reflexe bei Kopfbewegungen auf Sprünge prüfen.
-- [ ] Bestehende Shader-Eingaben aus `finish.ts`, `canopyWeather()` und `setSky(mode, wet, studio)` erhalten. Für Innen- und Außenansicht dieselbe Sonnenrichtung verwenden.
-- [ ] Trockenflug, Regen, Nacht und Rückkehr ins Hangarstudio vergleichen. Nach dem Zurückspulen müssen Tropfen bei gleichem Flugzustand wieder an denselben Stellen erscheinen.
+- [x] Reflexionen von Himmel und Cockpit an Blickwinkel und Tageszeit anpassen. Die Sicht nach vorn und das HUD freihalten. Seitliche Reflexe bei Kopfbewegungen auf Sprünge prüfen.
+- [x] Bestehende Shader-Eingaben aus `finish.ts`, `canopyWeather()` und `setSky(mode, wet, studio)` erhalten. Für Innen- und Außenansicht dieselbe Sonnenrichtung verwenden.
+- [x] Trockenflug, Regen, Nacht und Rückkehr ins Hangarstudio vergleichen. Nach dem Zurückspulen müssen Tropfen bei gleichem Flugzustand wieder an denselben Stellen erscheinen.
 
 **Prüfung** mit `npx vitest run tests/atmosphere.test.ts tests/motorways.test.ts tests/block50.test.ts` und `npm run build`.
+
+**Abschluss C · Claude** hat den Stand `01679c2` mit der überarbeiteten Haube verglichen. [Code und Tests](https://github.com/CrazyViperPilot/flightsim/commit/5f43ea6bb3ff7c4889752746e33f87d2634788a4) liegen im vereinbarten Schreibbereich, die Schnittstellen bleiben unverändert.
+
+- **Innen** spiegelt das Glas tagsüber einen blassen Dunst, unter Wolken ein neutrales Grau und bei Abendrot warme Farben auf der sonnenabgewandten Seite. Zuvor war der Farbton immer braun. Die HUD-Scheibe bleibt auch bei seitlich verschobenem Kopf frei. Das Spiegelbild des Blendschutzes läuft weich aus. Nachts fangen die Regentropfen das Licht der Displays ein.
+- **Außen** ist die Haube bei direktem Blick klarer und spiegelt zum Rand hin stärker. Bei Regen im Abendrot reflektiert sie den grauen Himmel und kehrt danach zu den Abendfarben zurück.
+- [Bildvergleich](images/block50-kanzel.webp) mit dem alten Stand links und dem neuen rechts. Von oben nach unten Bewölkung, Abendrot, Regen bei Nacht und Außenansicht bei Regen im Abendrot. Testaufbau mit Cockpit, Flugzeug und Talregion aus dem Spielcode in Chromium mit SwiftShader, 960 × 600 Pixel, 64° vertikales Sichtfeld, Position `(0, 1500, 9000)` m, Kurs 0°. Simulationszeit 0 s, beim Nachtregen 12 s.
+- Im Pixelvergleich stimmten die Tropfen nach dem Rücksprung von 30 s auf 12 s exakt überein. Beim Schwenk in Schritten von 5,7° und bei seitlichen Kopfbewegungen von 5 mm traten keine Sprünge auf. Die Zahl der Renderaufrufe blieb in allen verglichenen Szenen gleich. Bei Regen kommt ein Texturzugriff im Haubenshader hinzu.
+- @@CHECKS@@
+- Offen bleiben die Messung auf der Quest 3 und die gemeinsame Abnahme mit Paket B.
 
 Jeder Agent führt zusätzlich seine neu angelegten Testdateien aus und liefert mindestens ein vergleichbares Vorher-Nachher-Bildpaar.
 
