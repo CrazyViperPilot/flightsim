@@ -54,7 +54,8 @@ function paint({ low, high, width }: Strip, length: number) {
   return map
 }
 
-function buildStrip(code: AirportCode, strip: Strip) {
+// Pauses between surface, traffic and apron, each worth a frame of its own.
+function* buildStrip(code: AirportCode, strip: Strip) {
   const { length, heading, dx, dz } = axis(strip)
   const { width, start } = strip
   const group = new T.Group()
@@ -66,6 +67,7 @@ function buildStrip(code: AirportCode, strip: Strip) {
   const surface = new T.Mesh(geometry, new T.MeshLambertMaterial({ map: paint(strip, length) }))
   surface.position.set(length / 2, 0.075 + index * 0.008, 0)
   group.add(surface)
+  yield true
   const coords: number[] = [],
     rgb: number[] = []
   function lamp(u: number, y: number, v: number, color: number) {
@@ -73,6 +75,7 @@ function buildStrip(code: AirportCode, strip: Strip) {
     new T.Color(color).toArray(rgb, rgb.length)
   }
   const airTraffic = addAirTraffic(group, code, strip)
+  yield true
   let drive: ReturnType<typeof groundTraffic> | undefined
   let apronLights: ReturnType<typeof addApron> | undefined
   if (index === 0) {
@@ -80,7 +83,9 @@ function buildStrip(code: AirportCode, strip: Strip) {
     apron.scale.z = apronPlan(code).side
     group.add(apron)
     drive = groundTraffic(apron, code)
+    yield true
     apronLights = addApron(apron, code, (u, y, v, c) => lamp(u, y, v * apron.scale.z, c))
+    yield true
   }
   const warm = 0xfff3d9
   for (let u = 30; u < length - 15; u += 30) {
@@ -167,10 +172,38 @@ function buildStrip(code: AirportCode, strip: Strip) {
   }
 }
 
+type StripModel = ReturnType<typeof buildStrip> extends Generator<unknown, infer M> ? M : never
+
 export function runwayLayer(parent: T.Object3D) {
-  const active = new Map<Strip, ReturnType<typeof buildStrip>>()
+  const active = new Map<Strip, StripModel>()
   let night = false
+  const near = ({ start, finish }: Strip, east: number, south: number) =>
+    Math.hypot((start[0] + finish[0]) / 2 - east, (start[1] + finish[1]) / 2 - south) <= 22000
+  function* build(code: AirportCode, strip: Strip) {
+    const entry = yield* buildStrip(code, strip)
+    entry.setNight(night)
+    entry.group.visible = false
+    parent.add(entry.group)
+    active.set(strip, entry)
+    return entry
+  }
+  function complete(code: AirportCode, strip: Strip) {
+    const steps = build(code, strip)
+    for (;;) {
+      const step = steps.next()
+      if (step.done) return step.value
+    }
+  }
   return {
+    // Builds the runways of a coming tile, hidden and spread over frames.
+    *prepare(east: number, south: number) {
+      for (const code of airportCodes)
+        for (const strip of airports[code].strips)
+          if (near(strip, east, south) && !active.has(strip)) {
+            yield* build(code, strip)
+            yield true
+          }
+    },
     traffic(code: AirportCode) {
       for (const strip of airports[code].strips) {
         const traffic = active.get(strip)?.airTraffic
@@ -188,21 +221,14 @@ export function runwayLayer(parent: T.Object3D) {
       for (const code of airportCodes) {
         const field = airports[code]
         for (const strip of field.strips) {
-          const { start, finish } = strip
-          const x = (start[0] + finish[0]) / 2 - east,
-            z = (start[1] + finish[1]) / 2 - south
-          let entry = active.get(strip)
-          if (x * x + z * z > 22000 ** 2) {
-            entry?.dispose()
+          const { start } = strip
+          if (!near(strip, east, south)) {
+            active.get(strip)?.dispose()
             active.delete(strip)
             continue
           }
-          if (!entry) {
-            entry = buildStrip(code, strip)
-            entry.setNight(night)
-            parent.add(entry.group)
-            active.set(strip, entry)
-          }
+          const entry = active.get(strip) ?? complete(code, strip)
+          entry.group.visible = true
           entry.group.position.set(start[0] - east, field.height, start[1] - south)
         }
       }

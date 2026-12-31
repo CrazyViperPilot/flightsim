@@ -1,23 +1,15 @@
 import { gardenSpan } from './gardens'
 import { aerial } from './aerial'
-import { reflectionHeights, terrainLight } from './terrainLight'
+import { reflectionHeights } from './terrainLight'
+import { innerRadius, tileGrids } from './tileGrid'
+import { due, nextTile, outside, tileStep, type Centre } from './tileAhead'
 import { fieldPlots } from './fieldPlots'
 import { strata } from './strata'
 import { cloudFootprints, shadeGround } from './clouds'
 import { scenicLayer } from './scenicLayer'
 import type { Scenic } from './scenicSites'
 import * as T from 'three'
-import {
-  elevation,
-  halfDepth,
-  halfWidth,
-  spacing,
-  detailSpacing,
-  nearHighlands,
-  decodeHeight,
-  sampleCount,
-  trainApproach,
-} from './germany'
+import { elevation, spacing, detailSpacing, decodeHeight, sampleCount, trainApproach } from './germany'
 import { railway } from './railway'
 import { powerLines } from './powerLines'
 import { castleLayer } from './castles'
@@ -29,7 +21,7 @@ import { motorwayTraffic } from './motorways'
 import { riverBridges } from './riverBridges'
 import { runwayLayer } from './runwayLayer'
 import { cityscape } from './cityscape'
-import { regionalCover } from './regionalCover'
+import { coverBudget, regionalCover } from './regionalCover'
 import { countryside, extent } from './countryside'
 import coastShader from './coast.glsl?raw'
 import { waterUniforms, waterDeclarations } from './waves'
@@ -98,13 +90,12 @@ export async function germanyTerrain() {
     tile.wrapS = tile.wrapT = T.RepeatWrapping
     tile.anisotropy = 4
   }
-  const water = waterUniforms(land.map)
+  const water = { ...waterUniforms(land.map.value), rasterMap: land.map }
   const { flowTime: time, nightLevel: level, wetness, detailedWater } = water
   const air = { originY: { value: 0 }, nightLevel: level, wetness }
   const detail = details(),
     rockMap = strata(),
     cloudShadow = cloudFootprints()
-  const innerRadius = 12000
   const flatHeights = reflectionHeights(innerRadius / spacing)
   const hillHeights = reflectionHeights(innerRadius / detailSpacing)
   const reliefMap = { value: flatHeights.map }
@@ -123,7 +114,7 @@ export async function germanyTerrain() {
       natureMap: { value: nature },
       cropMap: { value: crops },
       plotMap: { value: plots.map },
-      coastMap: { value: land.coastMap },
+      coastMap: land.coastMap,
       rasterOrigin: { value: land.origin },
       rasterWidth: { value: extent / 1000 },
       shadowTile: { value: vegetation.shadows },
@@ -162,14 +153,9 @@ export async function germanyTerrain() {
       )
   }
   // Re-centre a small grid in whole km increments. UVs stay fixed to the country.
-  const segments = 72000 / spacing
-  const coarse = new T.PlaneGeometry(72000, 72000, segments, segments)
-  // Use 125 m spacing within 12 km of the tile centre, then return to
-  // 500 m out to the 36 km horizon. One connected grid avoids cracks.
-  const inner = innerRadius / detailSpacing
-  const refined = 2 * (inner + 24000 / spacing)
-  let fine: T.PlaneGeometry | undefined
-  const mesh = new T.Mesh(coarse, mat)
+  const grids = tileGrids(heights)
+  const mesh = new T.Mesh(grids.initial, mat)
+  mesh.onBeforeRender = (renderer) => land.upload(renderer)
   const bridges = riverBridges(mesh, heights)
   const traffic = motorwayTraffic(mesh, heights, bridges.motorwayDeck, wetness)
   const ships = shipping(mesh, heights, rivers, land.waterAt, bridges.blocked, water)
@@ -223,8 +209,70 @@ export async function germanyTerrain() {
     skylineStrength: { value: 0 },
   }
   const cities = cityscape(mesh, heights, nature, water, surface)
-  let cx = Infinity,
-    cz = Infinity
+  // Prepares everything expensive for a tile and returns the exchange, which
+  // moves the ground and all layers on it to the new centre in one frame.
+  function* prepare(east: number, south: number): Generator<boolean | void, () => void> {
+    // New landmarks are modelled once per flight, each in its own frame.
+    for (const layer of [runways, forts, scenic]) yield* layer.prepare(east, south)
+    const showLand = yield* land.prepare(east, south)
+    const { geometry, detailed } = yield* grids.build(east, south, mesh.geometry)
+    return () => {
+      showLand()
+      const { spans, rails, roads } = land.routes
+      runways.refresh(east, south)
+      bridges.refresh(spans, east, south)
+      wind.refresh(east, south)
+      forts.refresh(east, south)
+      scenic.refresh(east, south)
+      trains.refresh(rails, east, south)
+      power.refresh(east, south)
+      ships.refresh(east, south)
+      traffic.refresh(roads, east, south, land.paved)
+      mesh.geometry = geometry
+      const relief = detailed ? hillHeights : flatHeights
+      relief.update(geometry)
+      reliefMap.value = relief.map
+      centre = { x: east, z: south }
+    }
+  }
+  type Job = Centre & { steps: ReturnType<typeof prepare>; show?: () => void }
+  let centre: Centre | undefined, job: Job | undefined
+  let before: Centre = { x: Infinity, z: Infinity }
+  const plan = ({ x, z }: Centre): Job => ({ x, z, steps: prepare(x, z) })
+  function work(task: Job, ms: number) {
+    const end = performance.now() + ms
+    while (!task.show) {
+      const step = task.steps.next()
+      if (step.done) task.show = step.value
+      // A step that already moved much data asks for the next frame.
+      else if (ms !== Infinity && (step.value || performance.now() >= end)) return
+    }
+  }
+  function follow(at: Centre) {
+    // Starts, long jumps and a missed tile need the new one before drawing.
+    if (!centre || outside(centre, at) || coverBudget.ms === Infinity) {
+      const x = Math.round(at.x / tileStep) * tileStep,
+        z = Math.round(at.z / tileStep) * tileStep
+      if (x !== centre?.x || z !== centre.z) {
+        if (job?.x !== x || job.z !== z) job = plan({ x, z })
+        work(job, Infinity)
+        job.show!()
+        job = undefined
+      }
+    } else {
+      const next = nextTile(centre, at, before, job)
+      if (next) {
+        if (job?.x !== next.x || job.z !== next.z) job = plan(next)
+        work(job, coverBudget.ms)
+        if (job.show && due(centre, at, next)) {
+          job.show()
+          job = undefined
+        }
+      }
+    }
+    before = at
+    return centre!
+  }
   function update(
     x: number,
     z: number,
@@ -237,21 +285,8 @@ export async function germanyTerrain() {
     air.originY.value = altitude
     time.value = seconds
     detailedWater.value = Number(!simple)
-    const east = Math.round(x / 4000) * 4000,
-      south = Math.round(z / 4000) * 4000
-    mesh.position.set(east - x, -altitude, south - z)
-    if (cx !== east || cz !== south) {
-      runways.refresh(east, south)
-      land.update(east, south)
-      bridges.refresh(land.spans, east, south)
-      wind.refresh(east, south)
-      forts.refresh(east, south)
-      scenic.refresh(east, south)
-      trains.refresh(land.rails, east, south)
-      power.refresh(east, south)
-      ships.refresh(east, south)
-      traffic.refresh(land.roads, east, south, land.paved)
-    }
+    const tile = follow({ x, z })
+    mesh.position.set(tile.x - x, -altitude, tile.z - z)
     runways.update(x, z, seconds)
     bridges.update(x, z, seconds, true)
     wind.update(seconds, level.value > 0)
@@ -288,37 +323,6 @@ export async function germanyTerrain() {
         label: trainApproach,
         view: 'Zugblick',
       }
-    if (cx === east && cz === south) return target
-    cx = east
-    cz = south
-    const detailed = nearHighlands(cx, cz)
-    if (detailed) fine ??= new T.PlaneGeometry(72000, 72000, refined, refined)
-    const geo = (mesh.geometry = detailed ? fine! : coarse)
-    const n = detailed ? refined : segments
-    const p = geo.attributes.position,
-      uv = geo.attributes.uv
-    const axis = (index: number) => {
-      const d = index - n / 2
-      if (!detailed) return d * spacing
-      return Math.abs(d) <= inner
-        ? d * detailSpacing
-        : Math.sign(d) * (innerRadius + (Math.abs(d) - inner) * spacing)
-    }
-    for (let i = 0; i < p.count; i++) {
-      const dx = axis(i % (n + 1)),
-        dz = axis(Math.floor(i / (n + 1)))
-      const wx = cx + dx,
-        wz = cz + dz
-      p.setXYZ(i, dx, elevation(heights, wx, wz), dz)
-      uv.setXY(i, 0.5 + wx / (halfWidth * 2), 0.5 - wz / (halfDepth * 2))
-    }
-    p.needsUpdate = uv.needsUpdate = true
-    const relief = detailed ? hillHeights : flatHeights
-    relief.update(geo)
-    reliefMap.value = relief.map
-    terrainLight(geo)
-    geo.computeVertexNormals()
-    geo.computeBoundingSphere()
     return target
   }
   return {

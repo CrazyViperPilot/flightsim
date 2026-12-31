@@ -4,6 +4,7 @@ import * as T from 'three'
 import { halfDepth, halfWidth } from './germany'
 import { crossings, roadLine, type Crossing } from './crossings'
 import type { RouteLine } from './routeSections'
+import { tileRaster } from './tileRaster'
 import { landClass } from './regionalCover'
 import { airportCodes, airports, apronPlan, taxiOffset } from './airports'
 
@@ -100,20 +101,20 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
   // One texel per 25 m. Additive channels keep intertidal flats even where
   // they overlap open sea. Only redraw when crossing a coastal tile.
   const coast = canvas(resolution / 2)
-  const coastMap = new T.CanvasTexture(coast.canvas)
-  let coastal = false
-  const map = new T.CanvasTexture(g.canvas)
-  map.anisotropy = 4
+  const coastMap = tileRaster(resolution / 2)
+  const map = tileRaster(resolution)
   const centre = new T.Vector2()
   const origin = new T.Vector2()
   const sampleSize = 1080
-  let pixels: Uint8ClampedArray
-  function pixelIndex(x: number, z: number) {
-    const i = Math.floor((x - centre.x) / metres + sampleSize / 2)
-    const j = Math.floor((z - centre.y) / metres + sampleSize / 2)
+  let pixels = new Uint8Array()
+  // The raster is stored south to north, positions count from the NW corner.
+  const inset = (resolution - sampleSize) / 2
+  function pixelIndex(x: number, z: number, data = pixels, east = centre.x, south = centre.y) {
+    const i = Math.floor((x - east) / metres + sampleSize / 2)
+    const j = Math.floor((z - south) / metres + sampleSize / 2)
     if (i < 0 || j < 0 || i >= sampleSize || j >= sampleSize) return -1
-    const k = 4 * (i + j * sampleSize)
-    return pixels[k + 3] < 160 ? -1 : k
+    const k = 4 * (inset + i + (resolution - 1 - inset - j) * resolution)
+    return data[k + 3] < 160 ? -1 : k
   }
   const sample = (x: number, z: number) => {
     const k = pixelIndex(x, z)
@@ -124,9 +125,9 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     if (pixels[k + 1] > 130) return pixels[k] > 175 ? 4 : 1
     return pixels[k] > 200 ? 2 : pixels[k] > 115 ? 3 : 0
   }
-  const spans: Crossing[] = []
-  const roads: RouteLine[] = [],
-    rails: RouteLine[] = []
+  const isWater = (data: Uint8Array, k: number) => data[k + 2] - Math.min(data[k], data[k + 1]) > 90
+  type Routes = { spans: Crossing[]; roads: RouteLine[]; rails: RouteLine[] }
+  let routes: Routes = { spans: [], roads: [], rails: [] }
   function paved(x: number, z: number) {
     const k = pixelIndex(x, z)
     return k >= 0 && Math.min(pixels[k], pixels[k + 1], pixels[k + 2]) > 100
@@ -143,12 +144,21 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
   }
   function waterAt(x: number, z: number) {
     const k = pixelIndex(x, z)
-    if (k < 0) return
-    return pixels[k + 2] - Math.min(pixels[k], pixels[k + 1]) > 90
+    if (k >= 0) return isWater(pixels, k)
   }
-  function update(east: number, south: number) {
-    centre.set(east, south)
-    origin.set(0.5 + east / (2 * halfWidth), 0.5 - south / (2 * halfDepth))
+  // Canvas commands are only recorded until something reads the pixels. Read
+  // one regularly, or the first strip would pay for the entire drawing.
+  let load = 0
+  function* flush(context: CanvasRenderingContext2D, points: number): Generator<void> {
+    load += points
+    if (load < 1200) return
+    load = 0
+    context.getImageData(0, 0, 1, 1)
+    yield
+  }
+  // Paints a tile next to the visible one. The caller runs the steps over
+  // several frames and then calls the returned function to show the result.
+  function* prepare(east: number, south: number): Generator<boolean | void, () => void> {
     const left = east - extent / 2,
       top = south - extent / 2
     g.resetTransform()
@@ -164,21 +174,31 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
         background.data[offset + 3] = 255
       }
     base.putImageData(background, 0, 0)
-    g.drawImage(base.canvas, 0, 0, resolution, resolution)
+    yield
+    // Enlarging the coarse map is one slow command. Clip it into bands.
+    for (let y = 0; y < resolution; y += 250) {
+      g.save()
+      g.beginPath()
+      g.rect(0, y, resolution, 250)
+      g.clip()
+      g.drawImage(base.canvas, 0, 0, resolution, resolution)
+      g.restore()
+      yield* flush(g, Infinity)
+    }
     g.setTransform(1 / metres, 0, 0, 1 / metres, -left / metres, -top / metres)
     g.lineJoin = g.lineCap = 'round'
     const fills = ['#000', '#00ff00', '#ff0000', '#980000', '#ffff00']
-    const water: { shape: Path2D; width: number; sea?: boolean }[] = []
+    const water: { shape: Path2D; width: number; points: number; sea?: boolean }[] = []
     const paths = nearby(east, south)
+    yield
     const drawCoast = paths.some(({ kind }) => kind >= 16 && kind <= 18)
-    if (drawCoast || coastal) {
+    if (drawCoast) {
       coast.resetTransform()
       coast.clearRect(0, 0, resolution / 2, resolution / 2)
       coast.globalCompositeOperation = 'lighter'
       coast.setTransform(0.5 / metres, 0, 0, 0.5 / metres, -left / (2 * metres), -top / (2 * metres))
-      coastMap.needsUpdate = true
     }
-    coastal = drawCoast
+    yield
     for (const { kind, points } of paths) {
       const shape = new Path2D()
       if (kind === 13 || (kind >= 16 && kind <= 18)) {
@@ -191,7 +211,8 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
             g.fill(shape, 'evenodd')
           }
         }
-        if (kind <= 16) water.push({ shape, width: 0, sea: kind === 16 })
+        if (kind <= 16) water.push({ shape, width: 0, sea: kind === 16, points: points.length })
+        yield* flush(kind >= 16 ? coast : g, points.length)
         continue
       }
       const polygon = kind <= 4 || kind === 14 || kind === 19
@@ -220,8 +241,9 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
         g.lineWidth = widths[kind]
         g.stroke(shape)
       } else {
-        water.push({ shape, width: widths[kind] })
+        water.push({ shape, width: widths[kind], points: points.length })
       }
+      yield* flush(g, points.length)
     }
     // Draw the same pass for every path before the next colour, keeping
     // confluences open. Blue intensity encodes the shallow shelf at each bank.
@@ -231,7 +253,7 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
       ['#0000ff', 0],
     ] as const) {
       g.strokeStyle = g.fillStyle = color
-      for (const { shape, width, sea } of water) {
+      for (const { shape, width, sea, points } of water) {
         // The ocean shelf has its own sand and spray. Suppress the red
         // riparian scrub stroke that otherwise seeds trees in the surf.
         if (padding === 78) g.strokeStyle = sea ? '#000' : color
@@ -240,6 +262,7 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
           g.lineWidth = width + (width && width < 50 ? padding * 0.36 : padding)
           g.stroke(shape)
         }
+        yield* flush(g, points)
       }
     }
     paintBerths(g, east, south)
@@ -267,17 +290,48 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
         g.stroke()
       }
     }
-    const offset = (resolution - sampleSize) / 2
-    pixels = g.getImageData(offset, offset, sampleSize, sampleSize).data
-    spans.length = roads.length = rails.length = 0
+    yield
+    yield* map.read(g)
+    if (drawCoast) yield* coastMap.read(coast)
+    const draft = map.draft!
+    const next: Routes = { spans: [], roads: [], rails: [] }
+    const wet = (x: number, z: number) => {
+      const k = pixelIndex(x, z, draft, east, south)
+      if (k >= 0) return isWater(draft, k)
+    }
     for (const { kind, points, order } of paths) {
       if (kind !== 15 && (kind < 5 || kind > 7)) continue
       const line = roadLine(points)
-      if (kind === 7) roads.push({ id: order, line })
-      if (kind === 15) rails.push({ id: order, line })
-      spans.push(...crossings(line, widths[kind], { x: east, z: south }, waterAt))
+      if (kind === 7) next.roads.push({ id: order, line })
+      if (kind === 15) next.rails.push({ id: order, line })
+      next.spans.push(...crossings(line, widths[kind], { x: east, z: south }, wet))
+      yield
     }
-    map.needsUpdate = true
+    return () => {
+      centre.set(east, south)
+      origin.set(0.5 + east / (2 * halfWidth), 0.5 - south / (2 * halfDepth))
+      map.swap()
+      coastMap.swap(drawCoast)
+      pixels = map.data!
+      routes = next
+    }
   }
-  return { map, coastMap, origin, update, sample, spans, roads, rails, paved, open, arable, waterAt }
+  return {
+    map: map.uniform,
+    coastMap: coastMap.uniform,
+    origin,
+    prepare,
+    upload(renderer: T.WebGLRenderer) {
+      map.upload(renderer)
+      coastMap.upload(renderer)
+    },
+    get routes() {
+      return routes
+    },
+    sample,
+    paved,
+    open,
+    arable,
+    waterAt,
+  }
 }

@@ -276,20 +276,30 @@ export function castleLayer(parent: T.Object3D, heights: Uint16Array, level: Nig
   }
   const meshes = new Map<Castle, T.Mesh>()
   let local: Castle[] = []
+  const around = (east: number, south: number) =>
+    castleNames.filter((name) => Math.hypot(castles[name].x - east, castles[name].z - south) < 15500)
+  function model(name: Castle) {
+    const firs: FirSite[] = []
+    const mesh = new T.Mesh(castleGeometry(name, heights, firs), material)
+    if (firs.length) mesh.add(scenicFirs(firs, air))
+    mesh.visible = false
+    meshes.set(name, mesh)
+    parent.add(mesh)
+    return mesh
+  }
+  // Models the castles of a coming tile, hidden and one per frame.
+  function* prepare(east: number, south: number) {
+    for (const name of around(east, south))
+      if (!meshes.has(name)) {
+        model(name)
+        yield true
+      }
+  }
   function refresh(east: number, south: number) {
-    local = castleNames.filter(
-      (name) => Math.hypot(castles[name].x - east, castles[name].z - south) < 15500,
-    )
+    local = around(east, south)
     for (const [name, mesh] of meshes) mesh.visible = local.includes(name)
     for (const name of local) {
-      let mesh = meshes.get(name)
-      if (!mesh) {
-        const firs: FirSite[] = []
-        mesh = new T.Mesh(castleGeometry(name, heights, firs), material)
-        if (firs.length) mesh.add(scenicFirs(firs, air))
-        meshes.set(name, mesh)
-        parent.add(mesh)
-      }
+      const mesh = meshes.get(name) ?? model(name)
       const site = castles[name]
       mesh.visible = true
       mesh.position.set(site.x - east, elevation(heights, site.x, site.z) + site.base, site.z - south)
@@ -309,5 +319,5 @@ export function castleLayer(parent: T.Object3D, heights: Uint16Array, level: Nig
         stamp(x + u * Math.cos(angle) + base * 0.56, z - u * Math.sin(angle) + base * 0.49, 53)
     }
   }
-  return { refresh, blocked, shadows }
+  return { prepare, refresh, blocked, shadows }
 }

@@ -61,26 +61,39 @@ export function scenicLayer(
   const meshes = new Map<Scenic, T.Mesh>()
   const beams = new Map<Scenic, ReturnType<typeof beacon>>()
   let local: Scenic[] = []
+  const around = (east: number, south: number) =>
+    scenicNames.filter((k) => Math.hypot(scenery[k].x - east, scenery[k].z - south) < 14500)
+  function model(key: Scenic) {
+    const site = scenery[key]
+    const mesh =
+      key in mountains
+        ? mountainModel(key as Mountain, heights, material, time, terrain, air)
+        : new T.Mesh(scenicGeometry(key), material)
+    if (site.view === 'Leuchtturmblick') {
+      const beam = beacon(site.aim * 2 - 4)
+      beams.set(key, beam)
+      mesh.add(beam)
+    }
+    if (key === 'Kraftwerk · Niederaußem') mesh.add(coolingSteam(time, level))
+    mesh.visible = false
+    meshes.set(key, mesh)
+    parent.add(mesh)
+    return mesh
+  }
+  // Models the landmarks of a coming tile, hidden and one per frame.
+  function* prepare(east: number, south: number) {
+    for (const key of around(east, south))
+      if (!meshes.has(key)) {
+        model(key)
+        yield true
+      }
+  }
   function refresh(east: number, south: number) {
-    local = scenicNames.filter((k) => Math.hypot(scenery[k].x - east, scenery[k].z - south) < 14500)
+    local = around(east, south)
     for (const [key, mesh] of meshes) mesh.visible = local.includes(key)
     for (const key of local) {
       const site = scenery[key]
-      let mesh = meshes.get(key)
-      if (!mesh) {
-        mesh =
-          key in mountains
-            ? mountainModel(key as Mountain, heights, material, time, terrain, air)
-            : new T.Mesh(scenicGeometry(key), material)
-        if (site.view === 'Leuchtturmblick') {
-          const beam = beacon(site.aim * 2 - 4)
-          beams.set(key, beam)
-          mesh.add(beam)
-        }
-        if (key === 'Kraftwerk · Niederaußem') mesh.add(coolingSteam(time, level))
-        meshes.set(key, mesh)
-        parent.add(mesh)
-      }
+      const mesh = meshes.get(key) ?? model(key)
       mesh.visible = true
       mesh.position.set(site.x - east, elevation(heights, site.x, site.z), site.z - south)
       mesh.rotation.y = site.angle
@@ -151,5 +164,5 @@ export function scenicLayer(
       }
     }
   }
-  return { refresh, update, blocked, shadows }
+  return { prepare, refresh, update, blocked, shadows }
 }

@@ -24,6 +24,11 @@ function shifted(axis: Float32Array, distance: number) {
   return { cell, fraction }
 }
 export function terrainLight(geometry: T.PlaneGeometry) {
+  const steps = terrainLightSteps(geometry)
+  while (!steps.next().done);
+}
+// Pauses between distances, so a flight can spread the work over frames.
+export function* terrainLightSteps(geometry: T.PlaneGeometry): Generator<void> {
   const size = geometry.parameters.widthSegments + 1
   const p = geometry.getAttribute('position')
   let light = geometry.getAttribute('terrainLight')
@@ -43,6 +48,7 @@ export function terrainLight(geometry: T.PlaneGeometry) {
   const slopes = new Float32Array(p.count)
   const heights = new Float32Array(p.count)
   for (let i = 0; i < p.count; i++) heights[i] = p.getY(i)
+  yield
   for (const distance of steps) {
     const west = shifted(axis, distance)
     const north = shifted(axis, (distance * 5) / 6)
@@ -70,6 +76,7 @@ export function terrainLight(geometry: T.PlaneGeometry) {
         slopes[i] = Math.max(slopes[i], (altitude - heights[i]) / span)
       }
     }
+    yield
   }
   for (let i = 0; i < p.count; i++) {
     const x = i % size,
@@ -87,6 +94,7 @@ export function terrainLight(geometry: T.PlaneGeometry) {
       shelter = T.MathUtils.clamp((east + west + north + south) * 1.05, -0.55, 1)
     }
     light.setXY(i, slopes[i], shelter)
+    if (x === size - 1 && z % 48 === 47) yield
   }
   light.needsUpdate = true
 }
