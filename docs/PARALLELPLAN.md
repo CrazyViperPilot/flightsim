@@ -188,5 +188,26 @@ Für die nächste Runde gemeinsam eine neue Basis festlegen. Diese Folgeaufträg
 | Paket | Eigener Bereich | Erstes überprüfbares Ergebnis |
 | --- | --- | --- |
 | D · Deutschlandkarte | `src/world/countryside.glsl`, `src/world/regionalCover.ts` | Bei gleicher Flugroute über Königssee und Schwarzwald Waldkanten und sichtbare Übergänge vergleichen |
-| E · Rollverhalten · **aktiv** (Codex, Basis `3f558c7eb5f10c201df82125583216e77359fe7f`) | `tests/roll.test.ts`, zunächst nur Messungen | Rollrate und Zeit für 360° bei 205 m/s links und rechts mit und ohne Assistenz dokumentieren. Eine Fassrolle getrennt von einer axialen Rolle beurteilen |
+| E · Rollverhalten · **integriert** (Codex) | `tests/roll.test.ts` | [Messwerte für axiale Rollen und Fassrolle](#paket-e--rollverhalten) |
 | F · Quest 3 | Geräteprotokoll in `docs/quest-check.md` | 30-Minuten-Lauf mit Profil, Browser, Build und Bildzeiten dokumentieren oder fehlendes Gerät ausdrücklich festhalten |
+
+### Paket E · Rollverhalten
+
+[Tests](https://github.com/CrazyViperPilot/flightsim/commit/afecfed91b9036d743d33f089ef03243f8917462) auf Basis von `3f558c7eb5f10c201df82125583216e77359fe7f`, reserviert mit `4fc5d0d`. Flugmodell, Eingaben im Spiel und Schnittstellen bleiben unverändert.
+
+**Axiale Rollen** im Deutschland-Freiflug ab 205 m/s, 1.450 m über ebenem Gelände auf 100 m, Schubhebel 42 %. Ab dem ersten Simulationsschritt voller seitlicher Ausschlag, Nick- und Giersteuerung neutral. Die Geschwindigkeit kann sich während der Rolle ändern.
+
+| Richtung | Assistenz | Zeit für 360° | Mittlere Rollrate | Spitzenrate | Endgeschwindigkeit | Höhenänderung |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| Links | an | 3,120 s | 115,4 °/s | 130,5 °/s | 192,3 m/s | −17,1 m |
+| Rechts | an | 3,189 s | 112,9 °/s | 142,0 °/s | 237,8 m/s | −35,2 m |
+| Links | aus | 3,138 s | 114,7 °/s | 129,7 °/s | 192,3 m/s | −13,2 m |
+| Rechts | aus | 3,166 s | 113,7 °/s | 144,0 °/s | 238,2 m/s | −41,2 m |
+
+Die Assistenz verändert die Rollzeit je Richtung um weniger als 0,024 s. Auffällig ist der Unterschied zwischen links und rechts. Rechts erreicht der Jet eine höhere Spitzenrate, verliert mehr Höhe und ist am Ende rund 46 m/s schneller als links. Die Ursache bleibt offen. Die Werte beschreiben den Simulator und sind keine Referenzwerte für die reale F‑16.
+
+**Fassrolle** im separaten Versuch ohne Assistenz. Bei 205 m/s zunächst 0,85 s mit 65 % Nickausschlag ziehen, dann bei gleichem Zug 60 % nach rechts rollen. Ab dem Rollkommando dauert die Drehung 5,709 s. Bei 90°, 180° und 270° liegt der Jet jeweils 38,3 m, 58,6 m und 38,0 m über der Ausgangshöhe. Bei 360° liegt er 0,7 m darunter. Er passiert die Rückenlage im oberen Teil des Bogens und endet 109,3 m rechts der Startlinie. Der Test prüft auch den Steig- und Sinkverlauf sowie den seitlichen Versatz. Er bewertet keine vollständige Stabilisierung nach dem Ausleiten.
+
+**Messverfahren** mit JSBSim-WASM bei 120 Hz. Der Test integriert die körperfeste Rollrate `velocities/p-rad_sec` in Steuerrichtung mit der Trapezregel und interpoliert den Zeitpunkt der 360°-Marke innerhalb des letzten Zeitschritts. Die mittlere Rate ist 360° geteilt durch diese Zeit. Spitzenrate und Flugzustände stammen aus den diskreten Schritten. So verfälscht der Sprung des Rollwinkels bei ±180° die Messung nicht.
+
+**Reproduktion** mit `npx vitest run tests/roll.test.ts --silent=false`. Lokal bestanden alle 17 Tests aus `npx vitest run tests/{roll,simulation,taxi,valley-flight}.test.ts --silent=false` sowie `npm run verify`, `npx tsc` im Teilcheckout, `npx prettier --check tests/roll.test.ts` und `git diff --check`.
