@@ -13,13 +13,19 @@ Eine Person oder ein Hauptagent übernimmt die Integration **I**. Nach dem Festl
 | A · **integriert** (Codex) | Lack, Metall und Gebrauchsspuren | `cockpit/material` | Gemeinsame Basis |
 | B · **integriert** (Codex) | Instrumentenglas und Beleuchtung | `cockpit/licht` | Gemeinsame Basis |
 | C · **integriert** (Claude) | Kanzel innen und außen | `cockpit/kanzel` | Gemeinsame Basis |
-| I · **aktiv** (Codex) | Referenzbilder, gemeinsame Dateien, Abnahme | `cockpit/integration` | Start sofort, Endabnahme nach A–C |
+| I · **integriert** (Codex) | Referenzbilder, gemeinsame Dateien, Abnahme | `cockpit/integration` | Start sofort, Endabnahme nach A–C |
 
 **Startauftrag zum Kopieren**
 
 > Übernimm Paket [A, B oder C] aus `docs/PARALLELPLAN.md`. Lies `AGENTS.md`, deinen Abschnitt und die Aufrufer deiner Dateien. Arbeite vom vereinbarten Basis-Commit aus. Ändere ausschließlich die dir zugeordneten Dateien. Führe die Paketprüfungen aus und übergib deinen eigenen Commit mit dem Bericht aus Abschnitt 5. Melde nötige Änderungen an gemeinsamen Schnittstellen frühzeitig an I.
 
-### Vorbereitung durch I
+### Vergleichsbasis für die Abnahme
+
+A, B und C lagen bei Übernahme von I bereits auf `main`. Der letzte Stand vor A war `aa8c50570a5ec73cd9308c6f7569d854416fbadd`. Gegenüber `e62141c` enthält er bereits die Änderungen an Tiefenpuffer, Schatten und Gelände. Als Gegenstück dient der zusammengeführte Stand `b6d7ebb3781dc0bb77411d4e22ce487f08bb2a0b`. Die Reservierung `13c9924` änderte nur den Paketstatus.
+
+Der Vergleich mit `git diff --name-only aa8c505 b6d7ebb -- src tests` und die Einzelprüfung von `ae5fef9`, `b6e4dff` und `5f43ea6` bestätigen die Schreibbereiche aus Abschnitt 3. In `lighting.ts` änderte sich nur `wearTile()`. Augenpunkt, Bedienflächen, Schalterlogik, Flugphysik und gemeinsame Schnittstellen sind unverändert.
+
+### Vorbereitung durch I für weitere Runden
 
 - [ ] Basis-Commit mit dem Plan festlegen und allen Beteiligten dieselbe vollständige Commit-ID mitteilen. Bei einer neueren Basis zuerst die unten genannten Schnittstellen vergleichen.
 - [ ] Pro Agent ein separates Arbeitsverzeichnis verwenden. Bei einem gemeinsamen lokalen Klon kann I im Repository-Stamm einmalig folgende Befehle ausführen. In getrennten Cloud-Checkouts genügt jeweils ein eigener Branch ab derselben Basis.
@@ -129,10 +135,39 @@ VITE_BASE_PATH=/flightsim/ npm run e2e
 git diff --check "$BASE" HEAD
 ```
 
-- [ ] Alle tatsächlich ausgeführten Befehle und Ergebnisse dokumentieren.
-- [ ] Bildzeiten und Renderaufrufe vor und nach der Integration bei gleicher Szene und gleichem Profil vergleichen. Auffällige Unterschiede einem Paket zuordnen.
-- [ ] Quest-Ziel laut [Geräteabnahme](../PROJECT_STATUS.md#geräteabnahme) prüfen. Bei 72 Hz sollen mindestens 95 % der Frames innerhalb von 13,89 ms liegen. Ohne Headset bleibt die Geräteabnahme offen. Die Emulation separat ausweisen.
-- [ ] I aktualisiert nach der Abnahme die Nachweise. Nur I übernimmt die vereinbarten Änderungen nach `main` und prüft anschließend GitHub Actions und den Dateivergleich auf Pages.
+Nur I übernimmt die vereinbarten Änderungen nach `main` und prüft anschließend GitHub Actions und den Dateivergleich auf Pages.
+
+### Abnahme von A, B und C · Paket I
+
+**[Vorher und nachher](images/block50-integration.webp)** zeigt links `aa8c505` und rechts den integrierten Stand `b6d7ebb`. Beide Builds liefen in Chromium 156 mit SwiftShader bei 960 × 600 Pixeln, Pixeldichte 1, ohne Regen. Für die Aufnahmen blieb die Simulation bei 0 s stehen. Die Bedienleisten sind ausgeblendet.
+
+- **Zeilen 1 und 2** zeigen das Instrumentenbrett bei Tag und Nacht in der festen Hangarbeleuchtung. Die Kamera blickt von `(0, -0.264, -0.07)` m auf `(0, -0.365, -0.665)` m. Die Beschriftungen sind in beiden Lichtstimmungen lesbar.
+- **Zeile 3** zeigt die Rundinstrumente bei Tag von `(0, -0.478, -0.345)` m aus. Die Kamera wurde aus der Ansicht `analog` um 0,2 rad nach rechts geschwenkt. Der Reflex über dem Höhenmesser lässt die Zeigerränder und Skalenstriche erkennen.
+- **Zeilen 4 und 5** zeigen den Königssee im Profil Ausgewogen bei Abendrot, Kurs 008°, 190 m über dem See. Die Außenkamera und der Cockpitblick entsprechen den Startansichten vor und nach dem Druck auf **C**. Im Cockpit bleiben HUD, Ufer und Horizont gleichzeitig erkennbar.
+
+**Bildzeit und Renderaufrufe** im Hangar bei gleicher Kamera und Beleuchtung. Median aus fünf Bildern nach einem Aufwärmbild, vom Beginn des Zeichenaufrufs bis zum synchronen Auslesen eines Pixels. Gezählt wurden die WebGL-Zeichenaufrufe pro Bild.
+
+| Szene | Vorher | Integriert | Aufrufe vorher / integriert |
+| --- | ---: | ---: | ---: |
+| Panel bei Tag | 1.997 ms | 1.321 ms | 36 / 36 |
+| Panel bei Nacht | 1.404 ms | 1.516 ms | 36 / 36 |
+| Rundinstrumente frontal bei Tag | 1.219 ms | 1.162 ms | 22 / 22 |
+
+Die Zahl der Renderaufrufe blieb gleich. Die Tagesmessungen des Panels streuten zwischen 1.303 und 2.427 ms vor der Integration und zwischen 1.084 und 1.720 ms danach. Daraus lässt sich kein belastbarer Geschwindigkeitsgewinn auf einer Grafikkarte ableiten.
+
+Die **[Browserprüfungen](https://github.com/CrazyViperPilot/flightsim/commit/484a9e90b87773c02fa8c46c47586d5629fa134a)** in `tests/browser.spec.ts` erfassen die Helligkeit direkt an den Drehzahl- und Kraftstoffbalken des rechten Displays, den Kamerawechsel bei Abendrot und die Bedienung nach dem Neuzentrieren.
+
+- Im Nachtmodus steigt der Grünanteil bei jeder der fünf Stufen. RESET stellt die dritte Stufe wieder her.
+- Am Königssee bleibt das Abendrot beim Wechsel von der Außenansicht ins Cockpit und zurück erhalten. Der separate A5-Test prüft den Wechsel von Regen und Bewölkung bei Bensheim zu trockenem Freiflug bei Tag.
+- **IWER** emuliert die Quest 3. Links regelt der Stick den Schub und pausiert auf Druck. Nach 45 cm seitlicher Kopfbewegung zentriert Y die Sitzposition neu. Erst dann erreicht der rechte Strahl die Schaltfläche „Weiterfliegen“ mit dem Trigger. Der separate Stereotest prüft Himmel und Instrumentenbrett in beiden Augen.
+- **Quest 3** war in der Testumgebung nicht verfügbar. Reale Sitzposition, Stereolesbarkeit, Tracking, Haptik und der 30-Minuten-Lauf mit dem Ziel von 95 % der Bilder innerhalb von 13,89 ms bleiben Teil der [Geräteabnahme](../PROJECT_STATUS.md#geräteabnahme).
+
+**Prüfprotokoll** mit Node.js 24.22.3 nach `npm ci --no-audit --no-fund`
+
+- `npx vitest run tests/{cockpitLighting,hardware,cockpitWear,avionics,standby,cockpitReadability,atmosphere,motorways,block50,canopyReflection}.test.ts` bestand mit 34 Tests, `npm test` mit 217 Tests in 44 Dateien.
+- `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `npx prettier --check tests/browser.spec.ts` und `git diff --check aa8c505 HEAD` bestanden. Vite meldete beim Flugzeugmodul 851,74 kB gegenüber der Warngrenze von 850 kB.
+- Die drei geänderten Fälle bestanden lokal in zwei gezielten Playwright-Läufen. Gemeinsam wiederholbar mit `VITE_BASE_PATH=/flightsim/ npm run e2e -- --grep 'Neuzentrierung|Königssee|MFD BRT'`.
+- Den vollständigen seriellen Lauf mit `VITE_BASE_PATH=/flightsim/ npm run e2e` und den SHA-256-Vergleich der veröffentlichten Dateien protokolliert [VIPER CI and Pages](https://github.com/CrazyViperPilot/flightsim/actions/workflows/viper.yml?query=branch%3Amain) beim Push auf `main`.
 
 ## 5. Übergabe pro Agent
 
@@ -148,7 +183,7 @@ Messwerte, bekannte Einschränkungen und offene Geräteprüfung
 
 ## 6. Nächste parallele Runde
 
-Nach der Cockpit-Integration gemeinsam eine neue Basis festlegen. Diese Folgeaufträge sind Vorschläge und können separat priorisiert werden.
+Für die nächste Runde gemeinsam eine neue Basis festlegen. Diese Folgeaufträge sind Vorschläge und können separat priorisiert werden.
 
 | Paket | Eigener Bereich | Erstes überprüfbares Ergebnis |
 | --- | --- | --- |

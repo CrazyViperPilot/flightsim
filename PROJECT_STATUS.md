@@ -27,8 +27,8 @@ Spielbare Alpha für Desktop und WebXR. „Fertig“ bedeutet im beschriebenen A
 | P20 | Missionen und Bewertung | P10, P12 | Fertig | Acht Modi, darunter Deutschland-Freiflug mit Boden- oder Luftstart, Rolltraining ab Halle 08 und Tiefflug mit sechs Präzisionsringen, Höhenlimit und Demo |
 | P21 | Replay und Telemetrie | P07 | Fertig | Begrenzter Zustandsverlauf, Desktop-Replay, IndexedDB und JSON-Export |
 | P22 | Quest-Performance | P15–P21 | In Umsetzung | Profile, LOD, Dichteanpassung und gemeinsame Geometrie für bewegliche Konsolenteile. Verteilter Aufbau von Vegetation und Geländekacheln, am Desktop zusätzlich angepasste Auflösung und Aussparen verdeckter Bildzeilen. Messung am Gerät und auf einer Grafikkarte offen |
-| P23 | Visuelle Prüfung | P22 | In Umsetzung | Desktopflug, Nachtstart, Hangar, sieben Außenperspektiven und sechs Cockpitperspektiven geprüft, zusätzlich Hochformat. Stereo- und Lichtabnahme offen |
-| P24 | Integration und Regression | P23 | In Umsetzung | JSBSim-Demoflug durch alle Ringe, Schalter-, Gelände-, Karten- und Browserprüfungen, 30-Minuten-Lauf auf Quest offen |
+| P23 | Visuelle Prüfung | P22 | In Umsetzung | Desktopflug, Nachtstart, Hangar, sieben Außenperspektiven und sechs Cockpitperspektiven geprüft, zusätzlich Hochformat. [Vergleich der Cockpitansichten](docs/PARALLELPLAN.md#abnahme-von-a-b-und-c--paket-i) bei Tag, Nacht und Abendrot. Stereo- und Lichtabnahme auf Quest offen |
+| P24 | Integration und Regression | P23 | In Umsetzung | JSBSim-Demoflug durch alle Ringe, Schalter-, Gelände-, Karten- und Browserprüfungen. Neuzentrierung und beide Controller mit IWER geprüft. 30-Minuten-Lauf auf Quest offen |
 | P25 | Release | P24 | In Umsetzung | GitHub Actions prüft und veröffentlicht erfolgreiche Builds von main auf GitHub Pages. Lizenzprüfung und Gerätefreigabe offen |
 
 ## Parallel weiterarbeiten
