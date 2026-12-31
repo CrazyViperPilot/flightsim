@@ -11,7 +11,7 @@ Eine Person oder ein Hauptagent übernimmt die Integration **I**. Nach dem Festl
 | Paket | Auftrag | Eigener Branch | Abhängigkeit |
 | --- | --- | --- | --- |
 | A · **integriert** (Codex) | Lack, Metall und Gebrauchsspuren | `cockpit/material` | Gemeinsame Basis |
-| B · **aktiv** (Codex) | Instrumentenglas und Beleuchtung | `cockpit/licht` | Gemeinsame Basis |
+| B · **integriert** (Codex) | Instrumentenglas und Beleuchtung | `cockpit/licht` | Gemeinsame Basis |
 | C · **integriert** (Claude) | Kanzel innen und außen | `cockpit/kanzel` | Gemeinsame Basis |
 | I | Referenzbilder, gemeinsame Dateien, Abnahme | `cockpit/integration` | Start sofort, Endabnahme nach A–C |
 
@@ -65,11 +65,18 @@ git worktree add -b cockpit/integration ../viper-integration "$BASE"
 
 **Schreibbereich** umfasst `src/cockpit/dialGlass.ts`, `src/cockpit/displays.ts`, `src/cockpit/annunciators.ts` und optional `tests/cockpitReadability.test.ts`.
 
-- [ ] Reflexe der Rundinstrumente blickwinkelabhängig abstimmen. Zeiger, Skalen und Warnlampen müssen auch bei Nacht und gedimmten Displays erkennbar bleiben.
-- [ ] Bestehende `PanelLighting`-Werte lesen. `sources.x/y` stehen für linkes und rechtes Display, `z` für die Tasten und `w` für das Flutlicht. Die fünf Helligkeitsstufen und die getrennten Ein-/Ausschalter der Displays erhalten.
-- [ ] Linkes und rechtes Display einzeln ausschalten, alle fünf Stufen durchgehen, Lampentest und RESET prüfen. Eine ausgeschaltete Anzeige darf keinen Restinhalt zeigen.
+- [x] Reflexe der Rundinstrumente blickwinkelabhängig abstimmen. Zeiger, Skalen und Warnlampen müssen auch bei Nacht und gedimmten Displays erkennbar bleiben.
+- [x] Bestehende `PanelLighting`-Werte lesen. `sources.x/y` stehen für linkes und rechtes Display, `z` für die Tasten und `w` für das Flutlicht. Die fünf Helligkeitsstufen und die getrennten Ein-/Ausschalter der Displays erhalten.
+- [x] Linkes und rechtes Display einzeln ausschalten, alle fünf Stufen durchgehen, Lampentest und RESET prüfen. Eine ausgeschaltete Anzeige darf keinen Restinhalt zeigen.
 
 **Prüfung** mit `npx vitest run tests/avionics.test.ts tests/standby.test.ts tests/cockpitLighting.test.ts` und `npm run build`.
+
+**Abschluss B · Codex** hat die Reflexe über den Zeigern abgeschwächt und den Lichtschein am Glasrand an die vorhandenen Lichtquellen gekoppelt. Die Warnschrift hat mehr Kontrast. Ausgeschaltete Displays überspringen das Zeichnen von Karte und Instrumentenseite. Die Schnittstellen bleiben unverändert. [Code und Tests](https://github.com/CrazyViperPilot/flightsim/commit/b6e4dffdec9545e61d0347561954b474849da687) basieren auf `01679c2`.
+
+- [Bildvergleich](images/block50-instrumentenglas.webp) mit dem alten Stand links und dem neuen rechts. Die Reihen zeigen Tag, Nacht mit Displaystufe 1 und den Lampentest bei Nacht. Hangar in Chromium mit SwiftShader, 1200 × 720 Pixel, 0 s. Kamera in Metern bei `(-0.145, -0.395, -0.395)` mit Blick auf `(0, -0.523, -0.65)` und 42° vertikalem Sichtfeld. Beim Lampentest von `(-0.34, -0.16, -0.4)` auf `(-0.39, -0.148, -0.71)` mit 30°.
+- Playwright prüfte bei Tag und Nacht alle fünf Stufen auf ENG, ADI und SYS. Beim Abschalten war jedes Pixel der betroffenen Displayfläche einheitlich dunkel. Die Helligkeit der Gegenseite blieb gleich. Lampentest und RESET wurden im Hangar geprüft. Eine echte Kraftstoffwarnung bleibt laut Test auch nach RESET aktiv.
+- Unverändert 23 Renderaufrufe und 11 Texturen beim schrägen Blick auf die Instrumente. Die Bildzeit eines einzelnen synchronisierten Software-Frames lag tagsüber vor und nach der Änderung bei rund 1,17 bzw. 1,11 Sekunden. Die Quest-3-Messung steht aus.
+- `npx vitest run tests/avionics.test.ts tests/standby.test.ts tests/cockpitLighting.test.ts tests/cockpitReadability.test.ts` bestand mit 13 Tests, `npm test` mit 210 Tests. `npm run build` und `git diff --check` waren erfolgreich.
 
 ### C · Kanzel und Reflexionen
 

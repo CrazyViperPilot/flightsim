@@ -234,50 +234,12 @@ export function cluster() {
     }
   const controls = avionics()
   const map = terrainChart()
-  function display(s: FlightState, c: ControlInput, gate?: Point, germany?: HTMLImageElement) {
+  const t = (str: string, x: number, y: number, sz = 26, ink = green) => text(g, str, x, y, sz, ink)
+  const white = '#e5ffec',
+    cyan = '#75e6fa',
+    amber = '#ffca64'
+  function drawNavigation(s: FlightState, gate?: Point, germany?: HTMLImageElement) {
     const sw = controls.switches
-    g.drawImage(base.canvas, 0, 0)
-    if (controls.night) {
-      g.fillStyle = 'rgba(0,7,13,0.73)'
-      g.fillRect(0, 0, 2048, 768)
-      if (sw.keys) {
-        g.save()
-        g.drawImage(base.canvas, 706, 8, 636, 440, 706, 8, 636, 440)
-        g.globalCompositeOperation = 'multiply'
-        g.fillStyle = controls.switches.panel ? '#91ebbc' : '#425951'
-        g.fillRect(706, 8, 636, 440)
-        g.restore()
-      }
-    }
-    g.lineWidth = 3
-    const t = (str: string, x: number, y: number, sz = 26, ink = green) => text(g, str, x, y, sz, ink)
-    const white = '#e5ffec',
-      cyan = '#75e6fa',
-      amber = '#ffca64'
-    const page = controls.page
-    for (const cx of [353, 1695]) {
-      const field = g.createRadialGradient(cx, 345, 20, cx, 345, 345)
-      field.addColorStop(0, '#102c26')
-      field.addColorStop(1, '#03100e')
-      g.fillStyle = field
-      g.fillRect(cx - 237, 107, 474, 484)
-      g.strokeStyle = '#22493f'
-      const left = cx === 353
-      if (!left && sw.grid)
-        for (let i = 0; i < 9; i++) {
-          line(g, cx - 200 + i * 50, 154, cx - 200 + i * 50, 536)
-          line(g, cx - 220, 161 + i * 47, cx + 220, 161 + i * 47)
-        }
-      const labels = left
-        ? ['RNG −', controls.northUp ? 'N UP' : 'HDG UP', 'RNG +']
-        : ['ENG', 'ADI', 'SYS']
-      labels.forEach((v, i) => {
-        const x = cx + (i - 1) * 176
-        const lit = !left && commands[1][i] === page
-        rect(g, x - 58, 544, 116, 43, lit ? '#85ff9c' : '#18382d', 4)
-        t(v, x, 567, 25, lit ? '#082719' : green)
-      })
-    }
     const runway = runwaySymbol(s, controls.range)
     t('HSD', 177, 135, 28, white)
     t(controls.range + ' NM', 510, 135, 26, cyan)
@@ -334,6 +296,9 @@ export function cluster() {
         24,
         amber,
       )
+  }
+  function drawPage(s: FlightState, c: ControlInput) {
+    const page = controls.page
     if (page === 'engine') {
       t('ENGINE  /  FUEL', 1695, 136, 26, white)
       for (const [i, [msg, val]] of (
@@ -400,27 +365,75 @@ export function cluster() {
         t(val, 1816, y, 26, val === 'TRANSIT' ? amber : green)
       }
     }
-    // Independent standby gauges sit above these three numeric windows.
-    for (const [i, v] of [s.speed * 1.943844, (s.verticalSpeed * 60) / 0.3048, s.y / 0.3048].entries()) {
-      const x = 815 + 210 * i
-      rect(g, x - 98, 689, 196, 40, '#050807')
-      const reading = (i === 1 && Math.round(v) > 0 ? '+' : '') + Math.round(v)
-      t(reading + ' ' + ['KT', 'FPM', 'FT'][i], x, 710, reading.length > 5 ? 19 : 23, '#fff6db')
+  }
+  function display(s: FlightState, c: ControlInput, gate?: Point, germany?: HTMLImageElement) {
+    const sw = controls.switches
+    g.drawImage(base.canvas, 0, 0)
+    if (controls.night) {
+      g.fillStyle = 'rgba(0,7,13,0.73)'
+      g.fillRect(0, 0, 2048, 768)
+      if (sw.keys) {
+        g.save()
+        g.drawImage(base.canvas, 706, 8, 636, 440, 706, 8, 636, 440)
+        g.globalCompositeOperation = 'multiply'
+        g.fillStyle = controls.switches.panel ? '#91ebbc' : '#425951'
+        g.fillRect(706, 8, 636, 440)
+        g.restore()
+      }
     }
-    // Dim only the two phosphor areas, keeping their bezels independent.
-    for (const [i, cx] of [353, 1695].entries()) {
+    g.lineWidth = 3
+    const page = controls.page
+    for (const cx of [353, 1695]) {
+      const left = cx === 353
+      if (!(left ? sw.leftMfd : sw.rightMfd)) {
+        g.fillStyle = '#020708'
+        g.fillRect(cx - 237, 107, 474, 484)
+        continue
+      }
+      // Clip page content to the phosphor. Long labels must never reach the bezel.
       g.save()
+      g.beginPath()
+      g.rect(cx - 237, 107, 474, 484)
+      g.clip()
+      const field = g.createRadialGradient(cx, 345, 20, cx, 345, 345)
+      field.addColorStop(0, '#102c26')
+      field.addColorStop(1, '#03100e')
+      g.fillStyle = field
+      g.fillRect(cx - 237, 107, 474, 484)
+      g.strokeStyle = '#22493f'
+      if (!left && sw.grid)
+        for (let i = 0; i < 9; i++) {
+          line(g, cx - 200 + i * 50, 154, cx - 200 + i * 50, 536)
+          line(g, cx - 220, 161 + i * 47, cx + 220, 161 + i * 47)
+        }
+      const labels = left
+        ? ['RNG −', controls.northUp ? 'N UP' : 'HDG UP', 'RNG +']
+        : ['ENG', 'ADI', 'SYS']
+      labels.forEach((v, i) => {
+        const x = cx + (i - 1) * 176
+        const lit = !left && commands[1][i] === page
+        rect(g, x - 58, 544, 116, 43, lit ? '#85ff9c' : '#18382d', 4)
+        t(v, x, 567, 25, lit ? '#082719' : green)
+      })
+      if (left) drawNavigation(s, gate, germany)
+      else drawPage(s, c)
       if (sw.filter) {
         g.globalCompositeOperation = 'multiply'
         g.fillStyle = '#61ff91'
         g.fillRect(cx - 237, 107, 474, 484)
         g.globalCompositeOperation = 'source-over'
       }
-      const powered = i ? sw.rightMfd : sw.leftMfd
-      g.globalAlpha = powered ? 1 - mfdBrightness[controls.dials.mfdLevel] : 1
+      g.globalAlpha = 1 - mfdBrightness[controls.dials.mfdLevel]
       g.fillStyle = '#020708'
       g.fillRect(cx - 237, 107, 474, 484)
       g.restore()
+    }
+    // Independent standby gauges sit above these three numeric windows.
+    for (const [i, v] of [s.speed * 1.943844, (s.verticalSpeed * 60) / 0.3048, s.y / 0.3048].entries()) {
+      const x = 815 + 210 * i
+      rect(g, x - 98, 689, 196, 40, '#050807')
+      const reading = (i === 1 && Math.round(v) > 0 ? '+' : '') + Math.round(v)
+      t(reading + ' ' + ['KT', 'FPM', 'FT'][i], x, 710, reading.length > 5 ? 19 : 23, '#fff6db')
     }
     if (!sw.keys) {
       g.fillStyle = 'rgba(3,8,12,.82)'
