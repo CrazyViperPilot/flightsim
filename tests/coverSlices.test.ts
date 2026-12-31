@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { afterEach, expect, it } from 'vitest'
 import * as T from 'three'
 import { coverBudget, coverBytes, regionalCover } from '../src/world/regionalCover'
@@ -6,6 +7,8 @@ import { sampleCount } from '../src/world/germany'
 afterEach(() => {
   coverBudget.ms = Infinity
 })
+// toEqual() walks through megabytes of instance data byte by byte.
+const digest = (data: ArrayBufferLike) => createHash('sha256').update(new Uint8Array(data)).digest('hex')
 function tile() {
   const parent = new T.Group()
   const cover = regionalCover(
@@ -19,9 +22,9 @@ function tile() {
     centre: cover.centre.toArray(),
     root: parent.children[0].position.toArray(),
     counts: meshes.map((m) => m.count),
-    matrices: meshes.map((m) => Buffer.from(m.instanceMatrix.array.slice(0, m.count * 16).buffer)),
-    shade: Buffer.from(cover.shadows.image.data!.slice().buffer),
-    gardens: Buffer.from((cover.gardens.map.image.data as Uint8Array).slice().buffer),
+    matrices: meshes.map((m) => digest(m.instanceMatrix.array.slice(0, m.count * 16).buffer)),
+    shade: digest(cover.shadows.image.data!.slice().buffer),
+    gardens: digest((cover.gardens.map.image.data as Uint8Array).slice().buffer),
   })
   return { cover, state }
 }
@@ -37,7 +40,7 @@ it('prepares the next kilometre over several frames and swaps in the same scener
   // Moving towards the boundary must not disturb what is on screen.
   let frames = 0
   for (let x = 360; x < 500; x += 10, frames++) sliced.cover.update(x, 0, false, 200)
-  expect(sliced.state().shade.equals(before.shade)).toBe(true)
+  expect(sliced.state().shade).toBe(before.shade)
   // Close branches follow the aircraft in 100 m cells, the tile itself waits.
   expect(sliced.state().counts.slice(0, 8)).toEqual(before.counts.slice(0, 8))
   while (sliced.cover.centre.x === 0 && frames++ < 5000) sliced.cover.update(620, 0, false, 200)

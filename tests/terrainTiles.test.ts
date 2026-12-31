@@ -11,7 +11,8 @@ function flight(from: Centre, heading: Centre, distance: number, delay = 300, st
     before = from,
     plan: (Centre & { since: number }) | undefined,
     started = 0,
-    furthest = 0
+    furthest = 0,
+    lost = ''
   const shown: string[] = []
   for (let s = 0; s <= distance; s += step) {
     const at = { x: from.x + heading.x * s, z: from.z + heading.z * s }
@@ -25,10 +26,12 @@ function flight(from: Centre, heading: Centre, distance: number, delay = 300, st
       shown.push(next.x / 4000 + ',' + next.z / 4000)
       plan = undefined
     }
-    expect(outside(centre, at), `${at.x},${at.z}`).toBe(false)
+    // One expect() per flight. A call for every step takes seconds.
+    if (!lost && outside(centre, at)) lost = `${at.x},${at.z}`
     furthest = Math.max(furthest, Math.abs(at.x - centre.x), Math.abs(at.z - centre.z))
     before = at
   }
+  expect(lost, 'first position outside the visible tile').toBe('')
   return { shown, started, furthest }
 }
 
