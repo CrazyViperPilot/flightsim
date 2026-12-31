@@ -2,7 +2,7 @@
 
 **Ziel der ersten Runde** ist ein glaubwürdigeres Cockpit bei Tag, Abendrot, Nacht und Regen. Beschriftungen, Instrumente und die Sicht nach draußen müssen beim Fliegen gut lesbar bleiben.
 
-**Startpunkt** ist der geprüfte Spielstand `e62141c` mit dem Königssee-Tiefflug. Der Plan konkretisiert [P11, P15, P18 und P22–P25](../PROJECT_STATUS.md) und ergänzt die [Projektaufträge](PROMPTS.md). Alle Aufträge sind offen. Auf dem Ausgangsstand bestanden die 23 Tests der sieben unten genannten Vitest-Dateien.
+**Startpunkt** ist der geprüfte Spielstand `e62141c` mit dem Königssee-Tiefflug. Der Plan konkretisiert [P11, P15, P18 und P22–P25](../PROJECT_STATUS.md) und ergänzt die [Projektaufträge](PROMPTS.md). Auf dem Ausgangsstand bestanden die 23 Tests der sieben unten genannten Vitest-Dateien.
 
 ## 1. Aufgaben verteilen
 
@@ -10,7 +10,7 @@ Eine Person oder ein Hauptagent übernimmt die Integration **I**. Nach dem Festl
 
 | Paket | Auftrag | Eigener Branch | Abhängigkeit |
 | --- | --- | --- | --- |
-| A | Lack, Metall und Gebrauchsspuren | `cockpit/material` | Gemeinsame Basis |
+| A · **aktiv** (Codex) | Lack, Metall und Gebrauchsspuren | `cockpit/material` | Gemeinsame Basis |
 | B | Instrumentenglas und Beleuchtung | `cockpit/licht` | Gemeinsame Basis |
 | C | Kanzel innen und außen | `cockpit/kanzel` | Gemeinsame Basis |
 | I | Referenzbilder, gemeinsame Dateien, Abnahme | `cockpit/integration` | Start sofort, Endabnahme nach A–C |
