@@ -10,7 +10,7 @@ const white = 0xf2f5ef,
   metal = 0x99a8af,
   orange = 0xff9918,
   teal = 0x007e89
-function airliner() {
+function* airliner() {
   const { part, box, finish } = model()
   const profile = [
     [-17, 0.12],
@@ -28,6 +28,7 @@ function airliner() {
     24,
   ).rotateZ(-Math.PI / 2)
   part(hull, white)
+  yield
   box(-13, 3, 0, 3.8, 6, 0.45, teal, 0, 0.4)
   box(-14, 5.1, 0, 3.75, 0.65, 0.49, orange, 0, 0.12)
   for (const s of [-1, 1]) {
@@ -48,6 +49,7 @@ function airliner() {
     }
     wing.computeVertexNormals()
     part(wing, metal)
+    yield
     box(-6.3, 1.7, s * 16, 1.45, 2, 0.17, orange, 0, 0.42)
     box(-13.8, 0.4, s * 3.1, 2.2, 0.26, 6.6, metal, -s * 0.45)
     box(-0.25, -1, s * 5.2, 2, 1, 0.48, metal)
@@ -62,6 +64,7 @@ function airliner() {
         c,
       )
     }
+    yield
   }
   return finish()
 }
@@ -106,12 +109,30 @@ function jetShadow() {
   return new T.ShapeGeometry(shape).rotateX(-Math.PI / 2)
 }
 
+// Every airport shares these models. Only the first one has to build them.
+const kinds = ['bus', 'tug', 'trailer'] as const
+const fleet = new Map<(typeof kinds)[number], T.BufferGeometry>()
+let jetModel: T.BufferGeometry | undefined, gearModel: T.BufferGeometry | undefined
+export function* trafficModels(): Generator<void> {
+  jetModel ??= yield* airliner()
+  gearModel ??= landingGear()
+  for (const kind of kinds)
+    if (!fleet.has(kind)) {
+      yield
+      fleet.set(kind, vehicle(kind))
+    }
+}
+function models() {
+  for (const _ of trafficModels());
+  return { jet: jetModel!, gear: gearModel!, fleet }
+}
+
 export function addAirTraffic(parent: T.Group, code: AirportCode, strip: Strip) {
   const route = circuit(code)
   if (route.strip !== strip) return
   const paint = new T.MeshLambertMaterial({ vertexColors: true })
-  const jet = new T.Mesh(airliner(), paint)
-  const gear = new T.Mesh(landingGear(), paint)
+  const jet = new T.Mesh(models().jet, paint)
+  const gear = new T.Mesh(models().gear, paint)
   const positions = new T.BufferGeometry()
   positions.setAttribute(
     'position',
@@ -160,7 +181,7 @@ export function addAirTraffic(parent: T.Group, code: AirportCode, strip: Strip) 
   }
 }
 
-function vehicle(kind: 'bus' | 'tug' | 'trailer') {
+function vehicle(kind: (typeof kinds)[number]) {
   const { box, wheel, finish } = model()
   const bus = kind === 'bus',
     tug = kind === 'tug',
@@ -194,16 +215,16 @@ export function groundTraffic(parent: T.Group, code: AirportCode) {
     road = serviceRoad(plan)
   const count = plan.gates >= 5 ? 2 : 1
   const mat = new T.MeshLambertMaterial({ vertexColors: true })
-  function fleet(type: Parameters<typeof vehicle>[0], n: number) {
-    const mesh = new T.InstancedMesh(vehicle(type), mat, n)
+  function park(type: (typeof kinds)[number], n: number) {
+    const mesh = new T.InstancedMesh(models().fleet.get(type), mat, n)
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
     mesh.boundingSphere = new T.Sphere(new T.Vector3(plan.centre, 1, 294), plan.half + 100)
     parent.add(mesh)
     return mesh
   }
-  const buses = fleet('bus', count),
-    tugs = fleet('tug', count),
-    trailers = fleet('trailer', count * 3)
+  const buses = park('bus', count),
+    tugs = park('tug', count),
+    trailers = park('trailer', count * 3)
   const pose = new T.Matrix4()
   function place(mesh: T.InstancedMesh, i: number, d: number) {
     const p = road.at(d)

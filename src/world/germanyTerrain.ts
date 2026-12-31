@@ -2,6 +2,7 @@ import { gardenSpan } from './gardens'
 import { aerial } from './aerial'
 import { reflectionHeights } from './terrainLight'
 import { innerRadius, tileGrids } from './tileGrid'
+import { sendStrips } from './stripTexture'
 import { due, nextTile, outside, tileStep, type Centre } from './tileAhead'
 import { fieldPlots } from './fieldPlots'
 import { strata } from './strata'
@@ -155,7 +156,6 @@ export async function germanyTerrain() {
   // Re-centre a small grid in whole km increments. UVs stay fixed to the country.
   const grids = tileGrids(heights)
   const mesh = new T.Mesh(grids.initial, mat)
-  mesh.onBeforeRender = (renderer) => land.upload(renderer)
   const bridges = riverBridges(mesh, heights)
   const traffic = motorwayTraffic(mesh, heights, bridges.motorwayDeck, wetness)
   const ships = shipping(mesh, heights, rivers, land.waterAt, bridges.blocked, water)
@@ -209,6 +209,22 @@ export async function germanyTerrain() {
     skylineStrength: { value: 0 },
   }
   const cities = cityscape(mesh, heights, nature, water, surface)
+  // Models added in flight get their shaders and small textures while hidden,
+  // one part per frame, so their first appearance costs nothing extra.
+  const fresh: T.Mesh[] = []
+  mesh.addEventListener('childadded', ({ child }) =>
+    child.traverse((part) => {
+      if ('material' in part) fresh.push(part as T.Mesh)
+    }),
+  )
+  function send(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.Camera) {
+    sendStrips(renderer)
+    const part = fresh.shift()
+    if (!part) return
+    for (const material of [part.material].flat() as T.MeshLambertMaterial[])
+      for (const map of [material.map, material.emissiveMap]) if (map) renderer.initTexture(map)
+    renderer.compile(part, camera, scene)
+  }
   // Prepares everything expensive for a tile and returns the exchange, which
   // moves the ground and all layers on it to the new centre in one frame.
   function* prepare(east: number, south: number): Generator<boolean | void, () => void> {
@@ -239,6 +255,15 @@ export async function germanyTerrain() {
   let centre: Centre | undefined, job: Job | undefined
   let before: Centre = { x: Infinity, z: Infinity }
   const plan = ({ x, z }: Centre): Job => ({ x, z, steps: prepare(x, z) })
+  // Airports take longer than a tile leaves time for. Build them on the side.
+  function lookAhead(at: Centre) {
+    const end = performance.now() + coverBudget.ms
+    const steps = runways.approach(at.x, at.z)
+    for (;;) {
+      const step = steps.next()
+      if (step.done || step.value || performance.now() >= end) return
+    }
+  }
   function work(task: Job, ms: number) {
     const end = performance.now() + ms
     while (!task.show) {
@@ -268,7 +293,8 @@ export async function germanyTerrain() {
           job.show()
           job = undefined
         }
-      }
+      } else job = undefined
+      if (!job) lookAhead(at)
     }
     before = at
     return centre!
@@ -328,6 +354,8 @@ export async function germanyTerrain() {
   return {
     mesh,
     update,
+    /** Uploads what `update` has prepared. Call once per frame before drawing. */
+    send,
     reflect: cities.reflect,
     setWeather(mode: Day, wet: boolean) {
       const sky = skyColors(mode)

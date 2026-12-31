@@ -1,16 +1,15 @@
 import * as T from 'three'
-import { addAirTraffic, groundTraffic } from './airportTraffic'
+import { addAirTraffic, groundTraffic, trafficModels } from './airportTraffic'
 import { addApron } from './apron'
 import { hash } from './height'
+import { flushCanvas, paintCanvas, stripTexture } from './stripTexture'
 import { airportCodes, airports, axis, apronPlan, type AirportCode, type Strip } from './airports'
 
 // Long axis toward local -Z. Thresholds, centre markings and aiming points
 // are schematic. The length and width follow the projected runway endpoints.
-function paint({ low, high, width }: Strip, length: number) {
-  const canvas = document.createElement('canvas')
-  canvas.width = 256
-  canvas.height = 4096
-  const g = canvas.getContext('2d')!
+function* paint({ low, high, width }: Strip, length: number) {
+  const g = paintCanvas(256, 4096)
+  const { canvas } = g
   g.scale(canvas.width / width, canvas.height / length)
   g.fillStyle = '#41454b'
   g.fillRect(0, 0, width, length)
@@ -20,6 +19,9 @@ function paint({ low, high, width }: Strip, length: number) {
       g.fillStyle = 'rgba(0,0,0,' + 0.11 * hash(x, y) + ')'
       g.fillRect(x, y, 8, 14)
     }
+    if (y % 560) continue
+    flushCanvas(g)
+    yield
   }
   g.fillStyle = '#eeeedd'
   g.fillRect(0.7, 0, 0.7, length)
@@ -47,14 +49,18 @@ function paint({ low, high, width }: Strip, length: number) {
     g.restore()
     g.translate(width, length)
     g.rotate(Math.PI)
+    flushCanvas(g)
+    yield
   }
-  const map = new T.CanvasTexture(canvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 8
-  return map
+  const texture = stripTexture(canvas.width, canvas.height, {
+    anisotropy: 8,
+    colorSpace: T.SRGBColorSpace,
+  })
+  yield* texture.read(g)
+  return texture.map
 }
 
-// Pauses between surface, traffic and apron, each worth a frame of its own.
+// Yields between steps, true where the next one belongs in another frame.
 function* buildStrip(code: AirportCode, strip: Strip) {
   const { length, heading, dx, dz } = axis(strip)
   const { width, start } = strip
@@ -64,10 +70,10 @@ function* buildStrip(code: AirportCode, strip: Strip) {
   const geometry = new T.PlaneGeometry(width, length, 1, Math.ceil(length / 100))
     .rotateX(-Math.PI / 2)
     .rotateY(-Math.PI / 2)
-  const surface = new T.Mesh(geometry, new T.MeshLambertMaterial({ map: paint(strip, length) }))
+  const surface = new T.Mesh(geometry, new T.MeshLambertMaterial({ map: yield* paint(strip, length) }))
   surface.position.set(length / 2, 0.075 + index * 0.008, 0)
   group.add(surface)
-  yield true
+  yield* trafficModels()
   const coords: number[] = [],
     rgb: number[] = []
   function lamp(u: number, y: number, v: number, color: number) {
@@ -75,17 +81,17 @@ function* buildStrip(code: AirportCode, strip: Strip) {
     new T.Color(color).toArray(rgb, rgb.length)
   }
   const airTraffic = addAirTraffic(group, code, strip)
-  yield true
+  yield
   let drive: ReturnType<typeof groundTraffic> | undefined
-  let apronLights: ReturnType<typeof addApron> | undefined
+  let apronLights: ((lit: boolean) => void) | undefined
   if (index === 0) {
     const apron = new T.Group()
     apron.scale.z = apronPlan(code).side
     group.add(apron)
     drive = groundTraffic(apron, code)
-    yield true
-    apronLights = addApron(apron, code, (u, y, v, c) => lamp(u, y, v * apron.scale.z, c))
-    yield true
+    yield
+    apronLights = yield* addApron(apron, code, (u, y, v, c) => lamp(u, y, v * apron.scale.z, c))
+    yield
   }
   const warm = 0xfff3d9
   for (let u = 30; u < length - 15; u += 30) {
@@ -166,7 +172,7 @@ function* buildStrip(code: AirportCode, strip: Strip) {
       for (const material of materials) {
         material.map?.dispose()
         if (material instanceof T.MeshLambertMaterial) material.emissiveMap?.dispose()
-        material.dispose()
+        // Keep the material's shaders for the next airport by not disposing it.
       }
     },
   }
@@ -174,35 +180,50 @@ function* buildStrip(code: AirportCode, strip: Strip) {
 
 type StripModel = ReturnType<typeof buildStrip> extends Generator<unknown, infer M> ? M : never
 
+// Distances from the strip's midpoint in metres. An airport is on show for
+// tiles centred within `visible`, built once the flight is within `ahead` and
+// removed past `gone`. Tile centres lie up to 2.6 km from the aircraft.
+const visible = 22000,
+  ahead = 27500,
+  gone = 30000
+
 export function runwayLayer(parent: T.Object3D) {
   const active = new Map<Strip, StripModel>()
+  // Unfinished models survive a change of plan and are continued later.
+  const started = new Map<Strip, ReturnType<typeof buildStrip>>()
   let night = false
-  const near = ({ start, finish }: Strip, east: number, south: number) =>
-    Math.hypot((start[0] + finish[0]) / 2 - east, (start[1] + finish[1]) / 2 - south) <= 22000
-  function* build(code: AirportCode, strip: Strip) {
-    const entry = yield* buildStrip(code, strip)
-    entry.setNight(night)
-    entry.group.visible = false
-    parent.add(entry.group)
-    active.set(strip, entry)
-    return entry
-  }
-  function complete(code: AirportCode, strip: Strip) {
-    const steps = build(code, strip)
+  const range = ({ start, finish }: Strip, east: number, south: number) =>
+    Math.hypot((start[0] + finish[0]) / 2 - east, (start[1] + finish[1]) / 2 - south)
+  const strips = airportCodes.flatMap((code) => airports[code].strips.map((strip) => ({ code, strip })))
+  function* build(code: AirportCode, strip: Strip): Generator<boolean | void> {
+    if (!started.has(strip)) started.set(strip, buildStrip(code, strip))
+    const steps = started.get(strip)!
     for (;;) {
       const step = steps.next()
-      if (step.done) return step.value
+      if (step.done) {
+        const entry = step.value
+        entry.setNight(night)
+        entry.group.visible = false
+        parent.add(entry.group)
+        active.set(strip, entry)
+        started.delete(strip)
+        return
+      }
+      yield step.value
     }
   }
   return {
     // Builds the runways of a coming tile, hidden and spread over frames.
-    *prepare(east: number, south: number) {
-      for (const code of airportCodes)
-        for (const strip of airports[code].strips)
-          if (near(strip, east, south) && !active.has(strip)) {
-            yield* build(code, strip)
-            yield true
-          }
+    *prepare(east: number, south: number, reach = visible) {
+      for (const { code, strip } of strips)
+        if (!active.has(strip) && range(strip, east, south) <= reach) {
+          yield* build(code, strip)
+          yield true
+        }
+    },
+    // The same for airports the flight may need soon, given its position.
+    approach(x: number, z: number) {
+      return this.prepare(x, z, ahead)
     },
     traffic(code: AirportCode) {
       for (const strip of airports[code].strips) {
@@ -215,22 +236,22 @@ export function runwayLayer(parent: T.Object3D) {
       for (const entry of active.values()) entry.setNight(lit)
     },
     update(x: number, z: number, seconds: number) {
-      for (const entry of active.values()) entry.update(x, z, seconds)
+      for (const entry of active.values()) if (entry.group.visible) entry.update(x, z, seconds)
     },
     refresh(east: number, south: number) {
-      for (const code of airportCodes) {
-        const field = airports[code]
-        for (const strip of field.strips) {
-          const { start } = strip
-          if (!near(strip, east, south)) {
-            active.get(strip)?.dispose()
-            active.delete(strip)
-            continue
-          }
-          const entry = active.get(strip) ?? complete(code, strip)
-          entry.group.visible = true
-          entry.group.position.set(start[0] - east, field.height, start[1] - south)
+      for (const { code, strip } of strips) {
+        const distance = range(strip, east, south)
+        if (distance > gone) {
+          active.get(strip)?.dispose()
+          active.delete(strip)
+          started.delete(strip)
         }
+        if (distance <= visible && !active.has(strip)) for (const _ of build(code, strip));
+        const entry = active.get(strip)
+        if (!entry) continue
+        entry.group.visible = distance <= visible
+        const { start } = strip
+        entry.group.position.set(start[0] - east, airports[code].height, start[1] - south)
       }
     },
   }

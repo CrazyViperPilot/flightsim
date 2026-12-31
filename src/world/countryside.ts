@@ -5,6 +5,7 @@ import { halfDepth, halfWidth } from './germany'
 import { crossings, roadLine, type Crossing } from './crossings'
 import type { RouteLine } from './routeSections'
 import { tileRaster } from './tileRaster'
+import { flushCanvas } from './stripTexture'
 import { landClass } from './regionalCover'
 import { airportCodes, airports, apronPlan, taxiOffset } from './airports'
 
@@ -153,7 +154,7 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     load += points
     if (load < 1200) return
     load = 0
-    context.getImageData(0, 0, 1, 1)
+    flushCanvas(context)
     yield
   }
   // Paints a tile next to the visible one. The caller runs the steps over
@@ -321,10 +322,6 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     coastMap: coastMap.uniform,
     origin,
     prepare,
-    upload(renderer: T.WebGLRenderer) {
-      map.upload(renderer)
-      coastMap.upload(renderer)
-    },
     get routes() {
       return routes
     },

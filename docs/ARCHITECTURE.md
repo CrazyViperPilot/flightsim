@@ -181,7 +181,9 @@ Der logarithmische Tiefenpuffer schreibt die Tiefe im Fragmentshader. Die GPU ka
 
 `tileAhead.ts` wählt ab 1 km Abstand vom Kachelmittelpunkt die nächste Geländekachel in Flugrichtung, an Ecken direkt die diagonale. `germanyTerrain.ts` bereitet sie als Generator in Teilschritten vor: neue Landebahnen, Burgen und Bergmodelle, die Landschaftskarte aus `countryside.ts` und das Höhengitter aus `tileGrid.ts` mit Licht und Normalen. Der Austausch erfolgt 2 km vom Mittelpunkt entfernt in einem einzigen Bild. Ist die Kachel bei 2,6 km noch nicht fertig, wird sie sofort vollendet. Beim Start und nach Sprüngen entsteht sie wie bisher in einem Zug.
 
-`tileRaster.ts` hält für die 2.000 × 2.000 Pixel große Landschaftskarte und die Küstenkarte je zwei Puffer. Streifen von 100 Zeilen gehen pro Bild an die Grafikkarte, die Mipmaps entstehen nach dem letzten Streifen. Die Daten liegen von Süd nach Nord. Der zweite Puffer belegt zusätzlich rund 16 MB Arbeitsspeicher und 21 MB Grafikspeicher.
+`tileRaster.ts` hält für die 2.000 × 2.000 Pixel große Landschaftskarte und die Küstenkarte je zwei Puffer. Der zweite Puffer belegt zusätzlich rund 16 MB Arbeitsspeicher und 21 MB Grafikspeicher. `stripTexture.ts` übernimmt den Upload auch für Landebahnen und Vorfelder: Pro Textur gehen höchstens 200.000 Pixel je Bild an die Grafikkarte, die Mipmaps entstehen nach dem letzten Streifen. Die Daten liegen von Süd nach Nord beziehungsweise von unten nach oben.
+
+`runwayLayer.ts` baut Flughäfen ab 27,5 km Abstand verborgen auf, solange keine Geländekachel in Arbeit ist. Sichtbar werden sie mit der ersten Kachel, deren Mittelpunkt höchstens 22 km entfernt liegt. Ab 30 km werden Geometrie und Texturen freigegeben. Die Materialien bleiben bestehen, damit ihre Shader für den nächsten Flughafen erhalten bleiben. `germanyTerrain.send` läuft vor jedem Bild. Die Funktion verschickt fertige Streifen und übersetzt die Shader neuer, noch verborgener Modelle, eines pro Bild.
 
 ## Flugplatz und Landschaft
 

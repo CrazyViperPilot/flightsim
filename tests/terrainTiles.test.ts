@@ -101,12 +101,12 @@ it('builds the next grid beside the one on screen', () => {
 })
 
 it('shows a map only after the exchange and stores it south to north', () => {
-  const size = 250
+  const size = 600
   let red = 40
   const context = {
     getImageData: (_x: number, top: number, w: number, h: number) => {
       const data = new Uint8ClampedArray(w * h * 4)
-      for (let j = 0; j < h; j++) data.fill(top + j, j * w * 4, (j + 1) * w * 4)
+      for (let j = 0; j < h; j++) data.fill((top + j) % 200, j * w * 4, (j + 1) * w * 4)
       data[0] = red
       return { data }
     },
@@ -115,12 +115,12 @@ it('shows a map only after the exchange and stores it south to north', () => {
   const empty = raster.uniform.value
   let frames = 0
   for (const wait of raster.read(context)) frames += Number(wait)
-  expect(frames).toBe(3)
+  expect(frames).toBe(2)
   expect(raster.uniform.value).toBe(empty)
   raster.swap()
   const shown = raster.data!
   expect(raster.uniform.value.image as { data: Uint8Array }).toMatchObject({ data: shown })
-  expect(shown[4]).toBe(size - 1)
+  expect(shown[4]).toBe(199)
   expect(shown[(size - 1) * size * 4]).toBe(40)
   red = 90
   for (const _ of raster.read(context));

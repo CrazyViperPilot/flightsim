@@ -809,6 +809,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     rain.update(s, tracking ? sight : camera, isXR() || prefs.quality === 'Performance', night)
     const viewCamera = tracking ? sight : camera
+    germany?.send(renderer, scene, viewCamera)
     const reflection = germany?.reflect(renderer, scene, viewCamera, prefs.quality)
     const detailed = !isXR() && prefs.quality !== 'Performance'
     const passes = [reflection, outside.draw(scene, detailed), shadePanels(scene, detailed && !ext)]

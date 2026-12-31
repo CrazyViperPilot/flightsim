@@ -2,20 +2,23 @@ import * as T from 'three'
 import { airports, apronPlan, apronOffset, taxiOffset, type AirportCode } from './airports'
 import { serviceRoad } from './airportRoutes'
 import { hash } from './height'
+import { flushCanvas, paintCanvas, stripTexture } from './stripTexture'
 
 type Plan = ReturnType<typeof apronPlan>
 type Lamp = (u: number, y: number, v: number, color: number) => void
 
 // Local X runs along the runway, Z points from the runway to the terminal.
 // Both paint and models use metres from the first threshold, Y above field level.
-function pavement(plan: Plan, gates: number[], lamp: Lamp) {
+// Yields between steps, true where the next one belongs in another frame.
+function* pavement(plan: Plan, gates: number[], lamp: Lamp) {
   const { length, half, centre, side } = plan
-  const canvas = document.createElement('canvas')
-  canvas.width = length > 2100 ? 4096 : 2048
-  canvas.height = 1024
-  const g = canvas.getContext('2d')!
+  const g = paintCanvas(length > 2100 ? 4096 : 2048, 1024)
+  const { canvas } = g
   const depth = 400,
     taxi = taxiOffset
+  // Allocating 16 MB takes a few milliseconds.
+  flushCanvas(g)
+  yield true
   g.scale(canvas.width / length, canvas.height / depth)
   const yellow = '#ffcc37'
   const first = 70,
@@ -39,18 +42,30 @@ function pavement(plan: Plan, gates: number[], lamp: Lamp) {
     }
     g.stroke()
   }
-  lane(32, '#696862')
-  lane(25, '#494c50')
+  for (const [width, color] of [
+    [32, '#696862'],
+    [25, '#494c50'],
+  ] as const) {
+    lane(width, color)
+    flushCanvas(g)
+    yield
+  }
   // Concrete slab joints, service road, clear zone and taxi lane.
   const west = centre - half,
     east = centre + half
   g.fillStyle = '#777978'
   g.fillRect(west, 140, 2 * half, 247)
-  for (let u = west; u < east - 1; u += 10)
+  flushCanvas(g)
+  yield
+  for (let u = west, n = 1; u < east - 1; u += 10, n++) {
     for (let v = 140; v < 380; v += 10) {
       g.fillStyle = 'rgba(220,219,207,' + (0.34 + 0.22 * hash(u, v)) + ')'
       g.fillRect(u, v, Math.min(east - u, 9.78), 9.78)
     }
+    if (n % 8) continue
+    flushCanvas(g)
+    yield
+  }
   // Paint the same closed route the service vehicles follow.
   const road = serviceRoad(plan)
   g.beginPath()
@@ -72,6 +87,8 @@ function pavement(plan: Plan, gates: number[], lamp: Lamp) {
   g.setLineDash([4, 5])
   g.stroke()
   g.setLineDash([])
+  flushCanvas(g)
+  yield
   g.fillStyle = '#606366'
   g.fillRect(west, 298, 2 * half, 12)
   g.fillStyle = '#f6eddc'
@@ -88,6 +105,8 @@ function pavement(plan: Plan, gates: number[], lamp: Lamp) {
     }
   }
   lane(1.05, yellow)
+  flushCanvas(g)
+  yield
   g.beginPath()
   for (const side of [-1, 1]) {
     const x = centre + side * (half - 25)
@@ -127,6 +146,8 @@ function pavement(plan: Plan, gates: number[], lamp: Lamp) {
       g.fill()
       g.fillRect(x - 17, 263, 34, 4)
     }
+    flushCanvas(g)
+    yield
   }
   g.fillStyle = '#19233455'
   g.fillRect(west + 12, 309, half * 2 - 24, 52)
@@ -139,14 +160,14 @@ function pavement(plan: Plan, gates: number[], lamp: Lamp) {
   }
   for (const u of links)
     for (const v of [45, 73, 97]) for (const d of [-13, 13]) lamp(u + d, 0.4, v, 0x327eff)
-  const map = new T.CanvasTexture(canvas)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 8
+  const paint = stripTexture(canvas.width, canvas.height, {
+    anisotropy: 8,
+    colorSpace: T.SRGBColorSpace,
+  })
+  yield* paint.read(g)
   // Bake apron floodlights at a lower resolution than the lane markings.
-  const pools = document.createElement('canvas')
-  pools.width = canvas.width / 2
-  pools.height = canvas.height / 2
-  const glow = pools.getContext('2d')!
+  const glow = paintCanvas(canvas.width / 2, canvas.height / 2)
+  const pools = glow.canvas
   glow.scale(pools.width / length, pools.height / depth)
   glow.fillStyle = '#565458'
   glow.fillRect(0, 0, length, depth)
@@ -156,25 +177,43 @@ function pavement(plan: Plan, gates: number[], lamp: Lamp) {
     light.addColorStop(1, '#ffdfaa00')
     glow.fillStyle = light
     glow.fillRect(x - 82, 185, 164, 164)
+    flushCanvas(glow)
+    yield
   }
   glow.globalCompositeOperation = 'multiply'
-  glow.drawImage(canvas, 0, 0, length, depth)
-  const emissiveMap = new T.CanvasTexture(pools)
-  emissiveMap.colorSpace = T.SRGBColorSpace
+  // One large picture, clipped into bands to share the work between frames.
+  glow.resetTransform()
+  for (let y = 0; y < pools.height; y += 64) {
+    glow.save()
+    glow.beginPath()
+    glow.rect(0, y, pools.width, 64)
+    glow.clip()
+    glow.drawImage(canvas, 0, 0, pools.width, pools.height)
+    glow.restore()
+    flushCanvas(glow)
+    yield
+  }
+  const light = stripTexture(pools.width, pools.height, { colorSpace: T.SRGBColorSpace })
+  yield* light.read(glow)
   const geo = new T.PlaneGeometry(length, depth, Math.ceil(length / 100), 4)
     .rotateX(-Math.PI / 2)
     .translate(length / 2, 0.05, depth / 2)
-  return new T.Mesh(geo, new T.MeshLambertMaterial({ map, emissiveMap, alphaTest: 0.45 }))
+  return new T.Mesh(
+    geo,
+    new T.MeshLambertMaterial({ map: paint.map, emissiveMap: light.map, alphaTest: 0.45 }),
+  )
 }
 
 // The terminal, tower, jet bridges and service vehicles share a single batch
 // of solid shapes. Glazing is separate so it can light up at dusk.
-export function addApron(group: T.Group, code: AirportCode, lamp: Lamp) {
+// The caller runs the steps, all at once or spread over frames.
+export function* addApron(group: T.Group, code: AirportCode, lamp: Lamp) {
   const plan = apronPlan(code)
   const { centre, half } = plan
   const gates = Array.from({ length: plan.gates }, (_, i) => centre + 62 * (i - (plan.gates - 1) / 2))
-  const ground = pavement(plan, gates, lamp)
+  const ground = yield* pavement(plan, gates, lamp)
   group.add(ground)
+  yield
   const solid = new T.MeshLambertMaterial(),
     glass = new T.MeshLambertMaterial({ color: 0x32607a })
   const block = new T.BoxGeometry(),
@@ -210,13 +249,16 @@ export function addApron(group: T.Group, code: AirportCode, lamp: Lamp) {
       )
       colors.push(color)
     }
-    function finish() {
+    function* finish() {
       const mesh = new T.InstancedMesh(batch.geo, batch.mat, matrices.length)
-      matrices.forEach((matrix, i) => {
+      for (const [i, matrix] of matrices.entries()) {
         mesh.setMatrixAt(i, matrix)
         mesh.setColorAt(i, new T.Color(colors[i]))
-      })
+        if (i % 400 === 399) yield
+      }
+      mesh.computeBoundingSphere()
       group.add(mesh)
+      yield
     }
     return { add, finish }
   })
@@ -252,6 +294,7 @@ export function addApron(group: T.Group, code: AirportCode, lamp: Lamp) {
       for (let n = -12; n <= 12; n += 1.3)
         box(x + sign * 2.28 * Math.sqrt(1 - (n * n) / 400), 4.3, 268 + n, 0.15, 0.46, 0.53, slate)
     }
+    yield
   }
   // Higher departures hall, airport name on the apron-facing façade.
   window(centre, 20, 332, 94, 12, 42)
@@ -341,7 +384,7 @@ export function addApron(group: T.Group, code: AirportCode, lamp: Lamp) {
     box(x, 24, 296, 6, 1.4, 1, steel)
     for (const d of [-2, 0, 2]) lamp(x + d, 24, 295, 0xffe6ae)
   }
-  batches.forEach((batch) => batch.finish())
+  for (const batch of batches) yield* batch.finish()
   return (lit: boolean) => {
     glass.emissive.setHex(lit ? 0xeabc72 : 0)
     ground.material.emissive.setHex(lit ? 0xbfbcb8 : 0)
