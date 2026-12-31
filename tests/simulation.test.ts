@@ -116,7 +116,8 @@ it('reports loaded struts, nose steering and continuous wheel angles on the runw
   })
   try {
     const model = initialize(sdk, await data, 'runway')
-    const input = { ...neutral(), gear: true, throttle: 1, yaw: 0.12 }
+    // Keep all three wheels loaded while accelerating through 40 m/s.
+    const input = { ...neutral(), gear: true, throttle: 1, yaw: 0.06 }
     for (let i = 0; i < 360; i++) model.step(input)
     const s = model.read()
     for (const distance of [s.noseCompression, s.leftCompression, s.rightCompression]) {
@@ -132,3 +133,22 @@ it('reports loaded struts, nose steering and continuous wheel angles on the runw
     sdk.destroy()
   }
 }, 15000)
+
+it.each([-1, 1])('preserves common flap deflection on approach with roll input %s', async (roll) => {
+  const sdk = await JSBSimSdk.create({
+    moduleUrl: wasmModuleUrl,
+    wasmUrl: wasmBinaryUrl,
+    log: { console: false },
+  })
+  try {
+    const model = initialize(sdk, await data, 'approach')
+    const input = { ...neutral(), gear: true, throttle: spawns.approach[3], roll }
+    const flapAngle = () => sdk.getPropertyValue('fcs/flaperon-mix-rad')
+    expect(flapAngle()).toBeCloseTo(0.349, 4)
+    // One surface hits its stop. Only the other retracts under roll input.
+    for (let i = 0; i < 18; i++) model.step(input)
+    expect(flapAngle()).toBeCloseTo(0.212, 2)
+  } finally {
+    sdk.destroy()
+  }
+})

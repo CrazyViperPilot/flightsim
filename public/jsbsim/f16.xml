@@ -459,14 +459,18 @@
     </clipto>
    </summer>
 
+   <!-- The actuators use mirrored signs. Convert both to trailing-edge
+        down positive before averaging their clipped positions for lift
+        and drag. Differential aileron alone must not deploy the flaps. -->
    <summer name="fcs/flaperon-summer">
-    <input>fcs/left-flaperon-norm</input>
+    <input>-fcs/left-flaperon-norm</input>
     <input>fcs/right-flaperon-norm</input>
    </summer>
 
    <pure_gain name="fcs/flaperon-mix-rad">
     <input>fcs/flaperon-summer</input>
-    <gain>1.4324</gain>
+    <!-- Half the full-scale angle in radians (0.5 / 2.864789). -->
+    <gain>0.17453293</gain>
    </pure_gain>
 
    <aerosurface_scale name="fcs/left-aileron-control">

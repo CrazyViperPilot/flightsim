@@ -27,7 +27,7 @@ async function start(spawn: Spawn, demo = false, germany?: GermanyFlight) {
   sdk = undefined
   const data = await Promise.all(
     files.map(async (file) => {
-      const r = await fetch(new URL('jsbsim/' + file + '?v=block50', base))
+      const r = await fetch(new URL('jsbsim/' + file + '?v=block50-flaperons', base))
       if (!r.ok) throw Error(file)
       return r.text()
     }),

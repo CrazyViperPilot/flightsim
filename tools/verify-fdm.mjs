@@ -80,7 +80,7 @@ console.log('after 10 s', sampleForCheck)
 sdk.destroy()
 const result = sampleForCheck
 if (
-  Math.abs(result['position/h-sl-ft'] - 10008.4384) > 0.25 ||
-  Math.abs(result['velocities/vt-fps'] - 423.3298) > 0.05
+  Math.abs(result['position/h-sl-ft'] - 10005.5785) > 0.25 ||
+  Math.abs(result['velocities/vt-fps'] - 422.89) > 0.05
 )
   throw Error('Native reference outside tolerance')

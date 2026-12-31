@@ -15,7 +15,7 @@ interface Flight {
   rollRate: () => number
 }
 
-async function fly(input: Partial<ControlInput>, check: (flight: Flight) => void) {
+async function fly<T>(input: Partial<ControlInput>, check: (flight: Flight) => T) {
   const sdk = await JSBSimSdk.create({
     moduleUrl: wasmModuleUrl,
     wasmUrl: wasmBinaryUrl,
@@ -33,8 +33,9 @@ async function fly(input: Partial<ControlInput>, check: (flight: Flight) => void
       return rollRate()
     }
     expect(model.read().speed).toBeCloseTo(205, 2)
-    check({ controls, tick, read: model.read, rollRate })
+    const result = check({ controls, tick, read: model.read, rollRate })
     expect(model.read().crashed).toBe(false)
+    return result
   } finally {
     sdk.destroy()
   }
@@ -64,27 +65,36 @@ function measureTurn({ controls, tick, read, rollRate }: Flight, timeout: number
   throw Error('Incomplete rotation after ' + timeout + ' s')
 }
 
-for (const assist of [true, false])
-  for (const roll of [-1, 1]) {
-    it('completes a full axial rotation at 205 m/s, stick ' + roll + ', assist ' + assist, async () => {
-      await fly({ assist, roll }, (flight) => {
-        const start = flight.read()
-        const { seconds, meanDegSec, peakDegSec, quarters } = measureTurn(flight, 4)
-        const end = quarters[3]
-        console.info({ seconds, meanDegSec, peakDegSec, endSpeed: end.speed, deltaY: end.y - start.y })
-        expect(seconds).toBeGreaterThan(2)
-        expect(seconds).toBeLessThan(3.5)
-        expect(peakDegSec).toBeGreaterThan(meanDegSec)
-        expect(Math.abs(quarters[1].roll)).toBeGreaterThan(2.9)
-        expect(Math.abs(end.roll)).toBeLessThan(0.1)
-      })
-    })
+function axialRoll(assist: boolean, roll: -1 | 1) {
+  return fly({ assist, roll }, (flight) => {
+    const start = flight.read()
+    const { seconds, meanDegSec, peakDegSec, quarters } = measureTurn(flight, 4)
+    const end = quarters[3]
+    console.info({ roll, seconds, meanDegSec, peakDegSec, endSpeed: end.speed, deltaY: end.y - start.y })
+    expect(seconds).toBeGreaterThan(2)
+    expect(seconds).toBeLessThan(3.5)
+    expect(peakDegSec).toBeGreaterThan(meanDegSec)
+    expect(Math.abs(quarters[1].roll)).toBeGreaterThan(2.9)
+    expect(Math.abs(end.roll)).toBeLessThan(0.1)
+    return { seconds, quarters }
+  })
+}
+
+it.each([true, false])('mirrors axial rolls at 205 m/s with assist %s', async (assist) => {
+  const left = await axialRoll(assist, -1)
+  const right = await axialRoll(assist, 1)
+  // Compare at equal rotation, allowing for discrete 120 Hz sampling.
+  expect(Math.abs(left.seconds - right.seconds)).toBeLessThan(0.05)
+  for (const [i, state] of left.quarters.entries()) {
+    expect(Math.abs(state.speed - right.quarters[i].speed)).toBeLessThan(0.5)
+    expect(Math.abs(state.y - right.quarters[i].y)).toBeLessThan(1)
   }
+})
 
 it('climbs, crosses inverted and descends in a separate barrel roll at 205 m/s', async () => {
   await fly({ assist: false, pitch: 0.65 }, (flight) => {
     const start = flight.read()
-    for (let i = 0; i < Math.round(0.85 / stepTime); i++) flight.tick()
+    for (let i = 0; i < Math.round(0.7 / stepTime); i++) flight.tick()
     flight.controls.roll = 0.6
     const { seconds, quarters } = measureTurn(flight, 8)
     const [first, inverted, third, end] = quarters

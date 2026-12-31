@@ -1,4 +1,4 @@
 F-16A model data (f16.xml, engine and Systems XML) from JSBSim v1.2.4, https://github.com/JSBSim-Team/jsbsim/tree/v1.2.4/aircraft/f16
 The F-16 configuration XML identifies itself as GPL (General Public License); JSBSim source is LGPL 2.1, copied in COPYING. Model provenance and source references are in README. The npm WASM wrapper has its own MIT license, distributed with the dependency.
 
-VIPER changes for the Block 50 simulation: f16.xml uses F110-GE-129.xml, an approximation derived from the bundled JSBSim F100-PW-229.xml. Rated thrust and bypass ratio were changed. The airframe aerodynamic tables are still the F-16A source model.
+VIPER changes for the Block 50 simulation: f16.xml uses F110-GE-129.xml, an approximation derived from the bundled JSBSim F100-PW-229.xml. Rated thrust and bypass ratio were changed. The airframe aerodynamic tables are still the F-16A source model. The flaperon mixer now averages the mirrored surface positions in radians for flap lift and drag.

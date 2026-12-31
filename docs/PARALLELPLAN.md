@@ -193,21 +193,21 @@ Für die nächste Runde gemeinsam eine neue Basis festlegen. Diese Folgeaufträg
 
 ### Paket E · Rollverhalten
 
-[Tests](https://github.com/CrazyViperPilot/flightsim/commit/afecfed91b9036d743d33f089ef03243f8917462) auf Basis von `3f558c7eb5f10c201df82125583216e77359fe7f`, reserviert mit `4fc5d0d`. Flugmodell, Eingaben im Spiel und Schnittstellen bleiben unverändert.
+[Erste Messung](https://github.com/CrazyViperPilot/flightsim/commit/afecfed91b9036d743d33f089ef03243f8917462) auf Basis von `3f558c7eb5f10c201df82125583216e77359fe7f`, reserviert mit `4fc5d0d`. Die folgenden Werte stammen aus der Nachprüfung mit korrigiertem Klappenmischer.
 
 **Axiale Rollen** im Deutschland-Freiflug ab 205 m/s, 1.450 m über ebenem Gelände auf 100 m, Schubhebel 42 %. Ab dem ersten Simulationsschritt voller seitlicher Ausschlag, Nick- und Giersteuerung neutral. Die Geschwindigkeit kann sich während der Rolle ändern.
 
 | Richtung | Assistenz | Zeit für 360° | Mittlere Rollrate | Spitzenrate | Endgeschwindigkeit | Höhenänderung |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Links | an | 3,120 s | 115,4 °/s | 130,5 °/s | 192,3 m/s | −17,1 m |
-| Rechts | an | 3,189 s | 112,9 °/s | 142,0 °/s | 237,8 m/s | −35,2 m |
-| Links | aus | 3,138 s | 114,7 °/s | 129,7 °/s | 192,3 m/s | −13,2 m |
-| Rechts | aus | 3,166 s | 113,7 °/s | 144,0 °/s | 238,2 m/s | −41,2 m |
+| Links | an | 3,263 s | 110,3 °/s | 126,5 °/s | 214,881 m/s | −25,6 m |
+| Rechts | an | 3,259 s | 110,5 °/s | 126,9 °/s | 214,897 m/s | −25,8 m |
+| Links | aus | 3,268 s | 110,2 °/s | 127,0 °/s | 215,191 m/s | −27,3 m |
+| Rechts | aus | 3,264 s | 110,3 °/s | 126,9 °/s | 215,183 m/s | −27,3 m |
 
-Die Assistenz verändert die Rollzeit je Richtung um weniger als 0,024 s. Auffällig ist der Unterschied zwischen links und rechts. Rechts erreicht der Jet eine höhere Spitzenrate, verliert mehr Höhe und ist am Ende rund 46 m/s schneller als links. Die Ursache bleibt offen. Die Werte beschreiben den Simulator und sind keine Referenzwerte für die reale F‑16.
+**Ursache und Korrektur.** Im [Ausgangsversuch](https://github.com/CrazyViperPilot/flightsim/blob/e006a4bea8aee2828f843486ce4c302c7a3340d9/docs/PARALLELPLAN.md#paket-e--rollverhalten) lag die Endgeschwindigkeit rechts rund 46 m/s höher. Der Mischer in `public/jsbsim/f16.xml` addierte die spiegelverkehrt definierten Flaperonstellungen. Dadurch änderte der Rollbefehl den gemeinsamen Auftrieb und Widerstand. Bei einer Rechtsrolle wurde der Widerstand sogar negativ. Nach der [Korrektur des Mischers](ARCHITECTURE.md#flugmodell-und-referenz) unterscheiden sich die Endgeschwindigkeiten mit Assistenz um 0,016 m/s und ohne Assistenz um 0,009 m/s. Die Differenzen sind aus den ungerundeten Messwerten berechnet. Die Messungen beschreiben den Simulator.
 
-**Fassrolle** im separaten Versuch ohne Assistenz. Bei 205 m/s zunächst 0,85 s mit 65 % Nickausschlag ziehen, dann bei gleichem Zug 60 % nach rechts rollen. Ab dem Rollkommando dauert die Drehung 5,709 s. Bei 90°, 180° und 270° liegt der Jet jeweils 38,3 m, 58,6 m und 38,0 m über der Ausgangshöhe. Bei 360° liegt er 0,7 m darunter. Er passiert die Rückenlage im oberen Teil des Bogens und endet 109,3 m rechts der Startlinie. Der Test prüft auch den Steig- und Sinkverlauf sowie den seitlichen Versatz. Er bewertet keine vollständige Stabilisierung nach dem Ausleiten.
+**Fassrolle** im separaten Versuch ohne Assistenz. Bei 205 m/s zunächst 0,70 s mit 65 % Nickausschlag ziehen, dann bei gleichem Zug 60 % nach rechts rollen. Ab dem Rollkommando dauert die Drehung 5,740 s. Bei 90°, 180° und 270° liegt der Jet jeweils 42,5 m, 71,4 m und 42,8 m über der Ausgangshöhe. Bei 360° liegt er 0,6 m darüber und 170,6 m rechts der Startlinie. Wegen des geänderten Auftriebs beginnt das Rollen 0,15 s früher als im Ausgangsversuch. Der Test prüft den Steig- und Sinkverlauf sowie den seitlichen Versatz. Er bewertet keine vollständige Stabilisierung nach dem Ausleiten.
 
 **Messverfahren** mit JSBSim-WASM bei 120 Hz. Der Test integriert die körperfeste Rollrate `velocities/p-rad_sec` in Steuerrichtung mit der Trapezregel und interpoliert den Zeitpunkt der 360°-Marke innerhalb des letzten Zeitschritts. Die mittlere Rate ist 360° geteilt durch diese Zeit. Spitzenrate und Flugzustände stammen aus den diskreten Schritten. So verfälscht der Sprung des Rollwinkels bei ±180° die Messung nicht.
 
-**Reproduktion** mit `npx vitest run tests/roll.test.ts --silent=false`. Lokal bestanden alle 17 Tests aus `npx vitest run tests/{roll,simulation,taxi,valley-flight}.test.ts --silent=false` sowie `npm run verify`, `npx tsc` im Teilcheckout, `npx prettier --check tests/roll.test.ts` und `git diff --check`.
+**Reproduktion** mit `npx vitest run tests/{roll,simulation,taxi,valley-flight}.test.ts --silent=false`. Der Rolltest vergleicht Geschwindigkeit und Höhe bei jeder Vierteldrehung und die Zeit für 360°. Der Anflugtest prüft den gemeinsamen Klappenwinkel bei neutralem und vollem seitlichem Ausschlag. Alle 17 Tests bestanden mit der Korrektur. Mit der vorherigen XML-Datei schlugen beide Richtungsvergleiche und beide Klappentests fehl.
