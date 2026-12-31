@@ -11,28 +11,47 @@ outgoingLight*=1.-blocked*.48-joint*.23;
 
 vec3 reflected=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
 float rim=pow(max(0.,1.-abs(dot(normal,normalize(vViewPosition)))),3.);
-vec3 skylight=vec3(.39,.58,.82)*smoothstep(-.06,.7,reflected.y);
-skylight+=vec3(.76,.88,1.)*exp(-abs(reflected.y-.18)*13.);
 float lightLevel=clamp(dot(ambientLightColor,vec3(.33))+.08,0.,1.);
 #if NUM_HEMI_LIGHTS > 0
   lightLevel=clamp(hemisphereLights[0].skyColor.g*.64,0.,1.);
 #endif
 
-// The same physical scale across small switches and large panels. Round
-// edges show through to primer, flat surfaces keep only the finest scratches.
+// The MFD keys stand proud of their rims. The inboard shelf lips take
+// more wear than the cable channels. Both grips have their own local origin.
+vec3 p=vec3(abs(enamelPoint.x),enamelPoint.yz);
+vec2 frame=abs(p.xy-vec2(.35,-.396));
+float keys=(1.-smoothstep(.012,.036,abs(max(frame.x,frame.y)-.155)))
+          *(1.-smoothstep(.009,.025,abs(p.z+.641)));
+float shelf=(1.-smoothstep(.014,.045,abs(p.x-.396)))
+           *(1.-smoothstep(.012,.036,abs(p.y+.475)))
+           *smoothstep(-.45,-.37,p.z);
+float grip=(1.-smoothstep(.075,.105,max(p.x,abs(p.z))))*smoothstep(.0,.06,p.y);
+float contact=max(keys,max(shelf,grip));
+
+// A single filtered 128 mm tile stays attached to the part as it moves.
+// Keep scoring faint on flats, letting isolated chips break through at edges.
 vec3 bevel=abs(normalize(enamelNormal));
 float rolled=1.-smoothstep(.82,.998,max(bevel.x,max(bevel.y,bevel.z)));
 vec2 marks=enamelPoint.xy+vec2(.73,.67)*enamelPoint.z;
 vec3 patina=texture2D(wearMap,marks/.128).rgb;
-float chips=patina.g*(.09+rolled*1.6)+patina.r*(.28+rolled*.6);
-float polished=rolled*(.055+.16*patina.b)+chips;
+float edge=rolled*(.17+.83*contact);
+float chips=patina.g*(.012+edge*1.35)+patina.r*(.026+edge*.35);
+float polished=edge*(.075+.16*patina.b)+chips;
+float bare=smoothstep(.2,.55,metalnessFactor);
+float sheen=mix(clamp(polished*2.,0.,1.),1.,bare);
+
+// Matte paint scatters a broad sky reflection. Exposed metal catches
+// a tighter horizon highlight that strengthens at grazing incidence.
+float horizon=abs(reflected.y-.18);
+vec3 sky=vec3(.39,.58,.82)*smoothstep(-.18,.74,reflected.y);
+sky+=vec3(.76,.88,1.)*exp(-horizon*mix(4.,15.,sheen));
+float specular=mix(.005+.025*rim,.049+.12*rim,sheen);
 float exposed=lightLevel*(1.-.56*blocked-.23*joint);
-outgoingLight+=exposed*(skylight*(.012+.071*metalnessFactor+.085*rim)*(.73+.38*patina.b)
-    +vec3(.16,.18,.2)*polished);
+outgoingLight+=exposed*(sky*specular*(.88+.24*patina.b)
+    +vec3(.16,.18,.2)*polished*(1.-.75*bare));
 
 // Falloff from the nearest rail lamp, the MFD rims and the central keypad.
 // Keep the green spill independent of the warm flood circuit.
-vec3 p=vec3(abs(enamelPoint.x),enamelPoint.yz);
 vec3 rail=p-vec3(.498,-.298,clamp(p.z,-.427,.395));
 float lamp=1./(1.+85.*dot(rail,rail));
 float front=exp(-10.*abs(p.z+.645));
@@ -40,7 +59,7 @@ float lip=exp(-24.*abs(p.y+.21));
 float flood=(.044+.83*lamp+front*(.095+.52*lip))*sources.w;
 float albedo=.42+metalnessFactor+.68*diffuseColor.g+polished;
 outgoingLight+=vec3(.121,.042,.011)*flood*albedo;
-vec2 screen=abs(p.xy-vec2(.35,-.396))-vec2(.126,.129);
+vec2 screen=frame-vec2(.126,.129);
 float mfd=enamelPoint.x<0.?sources.x:sources.y;
 float spill=mfd*exp(-42.*length(max(screen,0.)));
 spill+=.39*sources.z*exp(-21.*length(max(abs(p.xy-vec2(0.,-.333))-vec2(.11,.087),0.)));
