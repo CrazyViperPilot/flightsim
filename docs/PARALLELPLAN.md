@@ -188,5 +188,5 @@ Für die nächste Runde gemeinsam eine neue Basis festlegen. Diese Folgeaufträg
 | Paket | Eigener Bereich | Erstes überprüfbares Ergebnis |
 | --- | --- | --- |
 | D · Deutschlandkarte | `src/world/countryside.glsl`, `src/world/regionalCover.ts` | Bei gleicher Flugroute über Königssee und Schwarzwald Waldkanten und sichtbare Übergänge vergleichen |
-| E · Rollverhalten | `tests/roll.test.ts`, zunächst nur Messungen | Rollrate und Zeit für 360° bei 205 m/s links und rechts mit und ohne Assistenz dokumentieren. Eine Fassrolle getrennt von einer axialen Rolle beurteilen |
+| E · Rollverhalten · **aktiv** (Codex, Basis `3f558c7eb5f10c201df82125583216e77359fe7f`) | `tests/roll.test.ts`, zunächst nur Messungen | Rollrate und Zeit für 360° bei 205 m/s links und rechts mit und ohne Assistenz dokumentieren. Eine Fassrolle getrennt von einer axialen Rolle beurteilen |
 | F · Quest 3 | Geräteprotokoll in `docs/quest-check.md` | 30-Minuten-Lauf mit Profil, Browser, Build und Bildzeiten dokumentieren oder fehlendes Gerät ausdrücklich festhalten |
