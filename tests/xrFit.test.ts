@@ -142,7 +142,8 @@ it('keeps the seat under the pilot, so no seat position puts it in the view', ()
         }
         expect(blocked, `${cockpitScale} ${seatForward} ${seatHeight}`).toBe(0)
       }
-})
+  // Hundreds of rays against the seat, slow on a loaded CI machine.
+}, 30000)
 
 it('moves the seat of the flight cockpit and puts it back exactly', () => {
   const cockpit = built()

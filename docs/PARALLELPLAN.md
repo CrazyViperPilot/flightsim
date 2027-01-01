@@ -282,7 +282,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 | [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | aktiv (Codex) · Basis f49b6d8 | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
 | [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | aktiv (Gemini) · Basis 981c70c | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
-| [S · Cockpitgröße in VR](#paket-s--cockpitgröße-in-vr) | aktiv (Claude) · Basis babb16a | `src/xr/fit.ts` (neu), `tests/xrFit.test.ts` (neu), `tests/browser-xr-fit.spec.ts` (neu), nur Verdrahtung in `src/game.ts`, `src/main.ts` und `src/xr/index.ts` | – |
+| [S · Cockpitgröße in VR](#paket-s--cockpitgröße-in-vr) | **integriert**, Quest-Eindruck offen (Claude) | `src/xr/fit.ts`, `tests/xrFit.test.ts`, `tests/support/cockpitFit.*` | – |
 
 **Reihenfolge** – H, J, K, L, M1 und N sind integriert, der Hörtest zu N steht aus. Q und R laufen unabhängig voneinander. Die Buchstaben O und P sind für Kunstflug und Kino-Wiederholung vorgemerkt. Der Kunstflug sollte erst nach Q beginnen, weil Q das Verhalten im Looping ändert.
 
@@ -667,10 +667,28 @@ Das Modell startet mit 3.000 lb Kraftstoff bei 6.972 lb Fassungsvermögen der be
 
 **Ausgangslage** – Die Tafel ist 1,07 m breit und 0,665 m vom Auge entfernt, ein MFD-Bild rund 0,25 m breit. Im Stereobild wirkt das viel zu groß, und man sitzt gefühlt zu weit hinten. Der Ursprung von `cockpit.root` ist der Augenpunkt.
 
-- [ ] `cockpit.root` in WebXR gleichmäßig um den Augenpunkt skalieren, Standard 75 %. Einstellung **Quest · Cockpitgröße** von 60 bis 100 %.
-- [ ] Einstellungen **Quest · Sitz vor/zurück** und **Quest · Sitzhöhe**, je ±15 cm.
-- [ ] HUD, Haube, Regentropfen, Lichtshader, Sonnenschatten, Hinweisfeld, Pausenmenü, Schnittebene und Zeigestrahl bei jedem Faktor richtig.
-- [ ] Am Ende der VR-Sitzung wieder Faktor 1.
+- [x] `cockpit.root` in WebXR gleichmäßig um den Augenpunkt skalieren, Standard 75 %. Einstellung **Quest · Cockpitgröße** von 60 bis 100 %.
+- [x] Einstellungen **Quest · Sitz vor/zurück** und **Quest · Sitzhöhe**, je ±15 cm.
+- [x] HUD, Haube, Regentropfen, Lichtshader, Sonnenschatten, Hinweisfeld, Pausenmenü, Schnittebene und Zeigestrahl bei jedem Faktor richtig.
+- [x] Am Ende der VR-Sitzung wieder Faktor 1.
 
-**Abnahme** – `tests/xrFit.test.ts`, ein Browsertest mit IWER, Bilder beider Augen vorher und nachher. Der Eindruck auf der Quest 3 bleibt bei Daniel.
+**Abnahme** – `tests/xrFit.test.ts`, Browsertests mit IWER und Bildprobe, Bilder beider Augen vorher und nachher. Der Eindruck auf der Quest 3 bleibt bei Daniel.
 
+**Abschluss S · Claude** – Basis `babb16a`, reserviert mit `f3411e6`, umgesetzt mit [`d4917a2`](https://github.com/CrazyViperPilot/flightsim/commit/d4917a2).
+
+**[Bildvergleich](images/cockpit-vr.webp)** mit beiden Augen, oben volle Größe, unten 75 %. Freiflug im Trainingsgebiet, IWER mit Quest-3-Profil, Kopf 19° nach unten geneigt, 16 s nach dem Start, Chromium mit SwiftShader, 600 × 660 Pixel je Auge. Die Blickwinkel sind in jedem Auge gleich. Kleiner wirkt das Cockpit durch den Versatz zwischen den Augenbildern. Am MFD sind es 37 statt 27 Pixel, bei den Controllern unverändert 56, bei den Bergen 0.
+
+- **Sitz** – Die Einstellungen verschieben das Cockpit gegen den Kopf. Rig, Landschaft, Horizont und die zentrierten Controller bleiben stehen, deshalb gilt die Einstellung auch nach dem Zentrieren mit Y. Der Schleudersitz wandert mit dem Piloten. Ohne das lag seine Lehne bei zurückgesetztem Sitz vor den Augen und verdeckte die ganze Tafel. Die Pedale bleiben stehen.
+- **Griff am Sitz** – Bei 60 % mit dem Sitz ganz vorn und oben liegt der Auslösegriff zwischen den Knien vor den mittleren Instrumenten. Beide MFDs und das HUD bleiben frei.
+- **Hinweisfeld** – Es war bisher ganz hinter dem Typenschild der Blende verborgen. Jetzt liegt es 22 mm weiter vorn und wird mit dem Cockpit skaliert.
+- **Pausenmenü** – Es rückt um denselben Faktor näher und behält seine sichtbare Größe. Der Sitzversatz verschiebt es nicht.
+- **Zeigestrahl und Greifen** – Die Treffer folgen der sichtbaren Lage der Schalter. Controller und Greifsteuerung sind unverändert.
+- **Geprüft ohne Änderung** – HUD, Haube, Reflexionen und Regentropfen rechnen in Einheiten des Cockpits oder nur mit Richtungen. Sonnenschatten gibt es in WebXR nicht. Die nahe Schnittebene bleibt bei 5 cm, nach vorn kommt dem Auge auch bei 60 % nichts näher als rund 10 cm. Das Instrumentenglas rechnet die Himmelsrichtung mit dem Faktor mit, sichtbar ist das aus keiner Sitzposition.
+- **Geändert** – Der Lack hat den Lichtvektor mit dem Faktor multipliziert. Bei tiefer Sonne wich bei 60 % rund ein Drittel der Pixel leicht ab.
+- **Weitere Dateien** – Verdrahtung in `src/game.ts`, `src/main.ts` und `src/ui/style.css`, eine Gruppe für das Menü in `src/xr/index.ts`, `moveSeat` in `src/cockpit/index.ts`, Pedale als eigene Funktion in `src/cockpit/seat.ts`, eine Zeile in `src/cockpit/finish.ts`.
+
+**Kosten** – In derselben VR-Szene vorher und nachher 160 Renderaufrufe in den Profilen Performance und Ausgewogen, Dreiecke 487.452 → 487.448 und 754.308 → 754.304. Keine neuen Texturen und keine neuen Objekte pro Bild. Beim Sitzungsstart und -ende werden die Puffer mit den Sitzteilen einmal neu übertragen, wenn der Sitz verstellt ist. Am Desktop und im Hangar ist das Bild gleich, vier Hangaransichten sind pixelgleich mit dem Basisstand.
+
+**Offen** – Ob 75 % auf der echten Quest 3 richtig wirken. Die Bildrate auf dem Gerät wurde nicht gemessen. Wolken und HUD-Zeichen erscheinen im VR-Pausenmenü über der Beschriftung, das war schon vorher so und ist nicht Teil dieses Pakets.
+
+**Prüfungen** bestanden mit `npm test` (352 Tests, davon 12 in `tests/xrFit.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check`. Der vollständige Browserlauf läuft noch.
