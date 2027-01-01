@@ -1241,13 +1241,13 @@ test('Quest 3 mit IWER · Trigger am Schalter feuert nicht, freier Trigger feuer
   await expect(flight).toHaveAttribute('data-weapon', 'gun')
   await expect(flight).toHaveAttribute('data-ammo', '510')
 
-  // Rechter Strahl auf rechte MFD-Taste (attitude bei x=0.35, y=-0.513, z=-0.662): bedient nur Schalter, feuert NICHT
+  // Rechter Strahl auf rechte MFD-Taste (attitude bei 75 %-VR-Cockpitgröße: x=0.2625, y=-0.385, z=-0.497): bedient nur Schalter, feuert NICHT
   await page.evaluate(async () => {
     const { testDevice: device, testSession: session } = window as any
     const { right } = device.controllers
     const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
     await frame()
-    right.position.set(device.position.x + 0.35, device.position.y - 0.513, device.position.z - 0.3)
+    right.position.set(device.position.x + 0.2625, device.position.y - 0.385, device.position.z - 0.2)
     await frame()
     right.updateButtonValue('trigger', 1)
     for (let i = 0; i < 6; i++) await frame()
