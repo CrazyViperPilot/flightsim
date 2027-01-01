@@ -279,11 +279,11 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [K · Formationsflug](#paket-k--formationsflug) | **integriert** (Codex) | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **integriert** (Codex) | `src/world/lowPass.ts`, `tests/lowPass.test.ts` | – |
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
-| [N · Sound](#paket-n--sound) | **aktiv** (Claude) · Basis `0a287f82e251a526a5a41233e74e1f9ae0ebf282` | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
+| [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 | [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | offen | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
 | [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | offen | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
 
-**Reihenfolge** – H, J, K und L sind integriert. M1, N, Q und R laufen unabhängig voneinander. Die Buchstaben O und P sind für Kunstflug und Kino-Wiederholung vorgemerkt. Der Kunstflug sollte erst nach Q beginnen, weil Q das Verhalten im Looping ändert.
+**Reihenfolge** – H, J, K, L, M1 und N sind integriert, der Hörtest zu N steht aus. Q und R laufen unabhängig voneinander. Die Buchstaben O und P sind für Kunstflug und Kino-Wiederholung vorgemerkt. Der Kunstflug sollte erst nach Q beginnen, weil Q das Verhalten im Looping ändert.
 
 ### Regeln für Runde 3
 
@@ -543,14 +543,14 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
 
 **Ausgangslage** – `FlightAudio` in `src/audio/index.ts` mischt vier Dauertöne mit gefiltertem Rauschen. Alle Pegel hängen nur an Drehzahl, Schub und Tempo. Außenansicht, G-Kräfte, Luftbremse, Regen und die zweite F‑16 sind nicht zu hören. Das Fahrwerk ergibt nur ein Klicken. Der Donner aus Paket J ist fertig und behält seinen Klang.
 
-- [ ] **Triebwerk** – Kurze, nahtlos wiederholte Aufnahmen für Leerlauf, hohen Schub und Nachbrenner überblenden und mit der Drehzahl in der Tonhöhe ändern. Der Nachbrenner zündet hörbar und folgt `burner()` aus `src/aircraft/exhaust.ts`, damit Ton und Flamme zusammenpassen.
-- [ ] **Aufnahmen** – Nur CC0, gemeinfrei oder CC BY. Quelle, Urheber, Lizenz und Bearbeitung unter `public/licenses/` festhalten. Zusammen höchstens 1,5 MB. Erst nach dem Start des Tons laden, bis dahin und bei Ladefehlern klingt das erzeugte Triebwerk weiter. Findet sich keine passende Aufnahme, das Triebwerk im Code verbessern und das im Bericht nennen.
-- [ ] **Innen und außen** – Im Cockpit gedämpft, mit Lüftung und Rauschen an der Haube. In der Außenansicht lauter und abhängig vom Blickwinkel, vorn mehr Pfeifen, hinten mehr Grollen. Der Wechsel dauert etwa 0,2 s und knackt nicht.
-- [ ] **Flugmanöver** – Luftrauschen wächst mit Staudruck statt nur mit Tempo. Ab etwa 5 g und bei großem Anstellwinkel kommt ein tiefes Rütteln dazu, die ausgefahrene Luftbremse rauscht.
-- [ ] **Mechanik** – Fahrwerk läuft hörbar, solange sich `gearPosition` bewegt, und rastet am Ende ein. Aufsetzen mit Reifenquietschen je nach Sinkrate. Rollgeräusch folgt dem Tempo, Bremsen sind zu hören.
-- [ ] **Umgebung** – Regen prasselt je nach Regenstärke auf die Haube und hört mit dem sichtbaren Regen auf. Die zweite F‑16 aus Paket K klingt aus ihrer Richtung und wird mit der Entfernung leiser.
-- [ ] **Warnungen** – Ein klarer Ton für Strömungsabriss und die Ansage „Pull up“, wenn bei gleichbleibendem Flugweg in wenigen Sekunden Bodenkontakt droht. Kein Alarm bei ausgefahrenem Fahrwerk im normalen Landeanflug. Die Ansage als Aufnahme mit freier Lizenz oder im Code erzeugen, nicht über die Sprachausgabe des Browsers, weil Pause und Lautstärke dort nicht greifen.
-- [ ] **Mischung** – Warnungen bleiben über Triebwerk und Donner verständlich, nichts übersteuert. Lautstärke, Stummschaltung, Pause und Wiederholung gelten für alle Geräusche. Nach Neustart oder Sprung in der Wiederholung läuft kein altes Geräusch weiter.
+- [x] **Triebwerk** – Kurze, nahtlos wiederholte Aufnahmen für Leerlauf, hohen Schub und Nachbrenner überblenden und mit der Drehzahl in der Tonhöhe ändern. Der Nachbrenner zündet hörbar und folgt `burner()` aus `src/aircraft/exhaust.ts`, damit Ton und Flamme zusammenpassen.
+- [x] **Aufnahmen** – Nur CC0, gemeinfrei oder CC BY. Quelle, Urheber, Lizenz und Bearbeitung unter `public/licenses/` festhalten. Zusammen höchstens 1,5 MB. Erst nach dem Start des Tons laden, bis dahin und bei Ladefehlern klingt das erzeugte Triebwerk weiter. Findet sich keine passende Aufnahme, das Triebwerk im Code verbessern und das im Bericht nennen.
+- [x] **Innen und außen** – Im Cockpit gedämpft, mit Lüftung und Rauschen an der Haube. In der Außenansicht lauter und abhängig vom Blickwinkel, vorn mehr Pfeifen, hinten mehr Grollen. Der Wechsel dauert etwa 0,2 s und knackt nicht.
+- [x] **Flugmanöver** – Luftrauschen wächst mit Staudruck statt nur mit Tempo. Ab etwa 5 g und bei großem Anstellwinkel kommt ein tiefes Rütteln dazu, die ausgefahrene Luftbremse rauscht.
+- [x] **Mechanik** – Fahrwerk läuft hörbar, solange sich `gearPosition` bewegt, und rastet am Ende ein. Aufsetzen mit Reifenquietschen je nach Sinkrate. Rollgeräusch folgt dem Tempo, Bremsen sind zu hören.
+- [x] **Umgebung** – Regen prasselt je nach Regenstärke auf die Haube und hört mit dem sichtbaren Regen auf. Die zweite F‑16 aus Paket K klingt aus ihrer Richtung und wird mit der Entfernung leiser.
+- [x] **Warnungen** – Ein klarer Ton für Strömungsabriss und die Ansage „Pull up“, wenn bei gleichbleibendem Flugweg in wenigen Sekunden Bodenkontakt droht. Kein Alarm bei ausgefahrenem Fahrwerk im normalen Landeanflug. Die Ansage als Aufnahme mit freier Lizenz oder im Code erzeugen, nicht über die Sprachausgabe des Browsers, weil Pause und Lautstärke dort nicht greifen.
+- [x] **Mischung** – Warnungen bleiben über Triebwerk und Donner verständlich, nichts übersteuert. Lautstärke, Stummschaltung, Pause und Wiederholung gelten für alle Geräusche. Nach Neustart oder Sprung in der Wiederholung läuft kein altes Geräusch weiter.
 
 **Schreibbereich** – Die Pegel in einer reinen Funktion aus `FlightState` und Umgebung berechnen, getrennt von Web Audio. In `src/game.ts` nur Ansicht, Regenstärke, Höhe über Grund und Position der zweiten F‑16 an `audio.update()` übergeben. L und M ändern dieselbe Datei, deshalb vor dem Push `main` übernehmen.
 
@@ -562,6 +562,42 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
 - Ein Browsertest prüft Start, Pause, Stummschaltung und Ansichtswechsel ohne Seitenfehler, zusätzlich einen Flug mit blockierten Audiodateien.
 - Das gemischte Signal für Leerlauf, Vollschub, enge Kurve und Landung in Chromium als Datei ausgeben. Spitzenpegel unter 0 dBFS, kein hörbarer Sprung an den Schleifenenden. Die vier Hörproben übergeben, aber nicht einchecken.
 - **Hörtest durch Daniel** am Desktop und auf der Quest 3. Bis dahin bleibt P14 in [PROJECT_STATUS.md](../PROJECT_STATUS.md) offen.
+
+**Abschluss N · Claude** – Basis `0a287f8`, reserviert mit `b385884`, umgesetzt mit `c3cdff5` und `4f109e2`, geprüft auf dem gemeinsamen Stand `9e54013` mit der Korrektur von M1.
+
+- **Aufnahmen** – Der Leerlauf stammt von einer belgischen F-16, hoher Schub und Nachbrenner von einer F-4 Phantom, beide CC0 von Freesound. Eine passende freie Aufnahme einer F-16 mit gleichmäßigem Vollschub fand sich nicht. Quellen und Bearbeitung stehen in [engine-sounds.txt](../public/licenses/engine-sounds.txt), `tools/engine-loops.mjs` schneidet die Schleifen. Bis zum Laden und bei Ladefehlern spielt das erzeugte Triebwerk aus `src/audio/synth.ts`.
+- **Ansage** – „Pull up, pull up“ ist mit der freien Sprachsynthese CMU Flite erzeugt ([Lizenz](../public/licenses/flite.txt)). Ohne die Datei ertönt ein erzeugter Warnton.
+- **Pegel** – `flightLevels()` und `flightEvents()` in `src/audio/levels.ts` kommen ohne Web Audio aus. `src/audio/index.ts` setzt sie in Klang um. Außen ist es bei Vollschub rund 3 dB lauter als innen, oberhalb von 2 kHz deutlich mehr.
+- **Warnungen** – Der Strömungsabriss meldet sich ab 22,5° Anstellwinkel oder unter 48 m/s in der Luft. „Pull up“ kommt, wenn der gerade Flugweg in höchstens 4 s den Boden trifft, auch vor ansteigendem Gelände. Mit ausgefahrenem Fahrwerk gilt das erst ab 10 m/s Sinkrate. Der Anflug in JSBSim bis zum Stillstand und die Demo im Tal lösen keinen Alarm aus. Alle anderen Geräusche treten bei einer Warnung zurück.
+- **Wiederholung** – Sie hat jetzt Ton. Bei Neustart und Zeitsprung enden alle kurzen Geräusche. Wird der Tab während der Wiederholung verdeckt, endet sie, damit der Ton nicht weiterläuft.
+- **Abweichungen vom Plan** – `audio.update()` erhält statt der Höhe über Grund die Geländeabfrage, sonst bliebe ansteigendes Gelände unbemerkt. Hinzu kommt der Wert von `burner()`, weil `exhaust.ts` sonst Three.js in das Startpaket zöge. Ob die Radbremse greift, ergibt sich aus der Verzögerung. So ist sie auch in der Wiederholung zu hören.
+- **Weitere Dateien** – Verdrahtung in `src/game.ts` und `src/main.ts`. `src/aircraft/wingman.ts` gibt die Position der zweiten F-16 heraus. Zwei neue Fälle in `tests/browser.spec.ts`. `tools/sound.mjs` erzeugt die Hörproben.
+
+**Hörproben** – `CHROMIUM_PATH=… node tools/sound.mjs` lässt JSBSim vier Szenen fliegen und gibt den Mix in Chromium aus, bei voller Lautstärke:
+
+| Szene | Dauer | Spitze | Mittel |
+| --- | ---: | ---: | ---: |
+| Leerlauf, nach 6 s von innen nach außen (`leerlauf.wav`) | 12 s | −11,4 dBFS | −24,4 dBFS |
+| Vollschub mit Nachbrenner, nach 16 s nach außen (`vollschub.wav`) | 24 s | −2,5 dBFS | −14,5 dBFS |
+| Enge Kurve, nach 14 s nach außen (`kurve.wav`) | 22 s | −3,4 dBFS | −16,9 dBFS |
+| Landung im Cockpit (`landung.wav`) | 34 s | −4,1 dBFS | −20,7 dBFS |
+
+Im Ausgang begrenzt eine Kennlinie jeden Wert auf unter −0,2 dBFS. An den Schleifenenden der drei Aufnahmen ist in Chromium kein Sprung messbar. Eine Spracherkennung (PocketSphinx, 15 Cockpit-Ansagen zur Auswahl) verstand „Pull up“ vor dem Einbau der Aufnahmen im vollen Nachbrenner innen und außen.
+
+**Kosten** – Vorher und nachher in Chromium auf demselben Rechner:
+
+| Messwert | Vorher | Nachher |
+| --- | ---: | ---: |
+| `audio.update()` pro Bild | 9 bis 12,5 µs | 3 µs |
+| Erzeugen der Klänge beim ersten Start | 105 bis 156 ms | 261 bis 284 ms |
+| Audiodateien | 0 kB | 253 kB |
+| Dauergeräusche | 5 Quellen | 12 Quellen, insgesamt höchstens 24 |
+
+Pro Bild entstehen im Audiomodul keine neuen Objekte und keine Knoten.
+
+**Grenzen** – Ich habe den Ton nur gemessen, nicht gehört. Der Hörtest am Desktop und auf der Quest 3 steht aus, ebenso die Dauer des ersten Starts auf der Quest. P14 bleibt deshalb offen. Donner aus 500 m hebt den Pegel im Cockpit um 13 dB, aus 3,5 km um 11,5 dB und aus 10 km um 4 dB. Er tritt damit stärker hervor als nach Paket J, sein Klang ist unverändert. Ein Absturz beendet die Mission sofort, der Aufschlag ist daher nur in der Wiederholung zu hören.
+
+**Prüfungen** – `npm test` (332 Tests, davon 33 in `tests/audio.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check` bestanden. `npm run e2e -- --trace off` bestand mit 43 von 43 Fällen. Danach kam auf `main` nur `c937f62` mit Änderungen an Plan und Projektstand hinzu. Vite meldet weiterhin das Flugzeugmodul über 850 kB.
 
 ### Paket Q · Flugphysik-Feinschliff
 

@@ -141,6 +141,12 @@ Jede Wolkenbank fragt das Wetter an ihrer eigenen Position ab. Weil Bank und Fro
 
 `thunderclaps()` hält die Einschläge fest, deren Schall noch unterwegs ist, und meldet sie, sobald er das Flugzeug mit 343 m/s erreicht. Nach einem Zeitsprung, etwa beim Start einer Wiederholung, sucht die Funktion die noch ausstehenden neu heraus. `FlightAudio.thunder()` spielt ein einmal erzeugtes Rauschen durch einen Tiefpass ab. Es hängt am gemeinsamen Lautstärkeregler und hält mit dem Audiokontext an.
 
+### Ton
+
+`src/audio/levels.ts` berechnet aus `FlightState` und `Surroundings` alle Pegel, Klangfarben und Warnungen ohne Web Audio. `flightEvents()` vergleicht zwei Bilder und meldet Aufsetzen, Verriegeln, Zünden und Zeitsprünge. `index.ts` legt die Dauergeräusche einmal an und ändert pro Bild nur Werte, die sich hörbar unterscheiden. `synth.ts` erzeugt Schleifen aus ganzen Perioden mit festem Seed. Nach dem Start des Tons lösen Aufnahmen aus `public/audio` die erzeugten Schleifen des Triebwerks ab.
+
+Warnungen umgehen den Kompressor und senken die übrigen Geräusche ab. Lautstärke, Pause und eine Kennlinie gegen Übersteuern liegen dahinter und gelten für beide. Das Audiomodul darf Three.js nicht importieren, weil es zum Startpaket gehört.
+
 ### Stadtmodelle
 
 `src/world/citySites.ts` definiert die ungefähren Koordinaten der Wahrzeichen, die Blickhöhe und den Bildausschnitt. `landmarks.ts` fasst die handmodellierten Formen je Standort in einem farbigen Mesh zusammen. `cityscape.ts` legt eine 5,12 km breite lokale Textur auf das bestehende Höhengitter. Die Straßen, Parks und Wasserläufe sind schematisch gezeichnet. Häuser und Bäume entstehen mithilfe von Instanzen mit reproduzierbarer Verteilung.
