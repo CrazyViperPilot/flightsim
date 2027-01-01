@@ -52,6 +52,7 @@ import type { Quality } from './contracts'
 import { FlightAudio } from './audio'
 import type { Game } from './game'
 import { exportTrace } from './recording'
+import { fitDefaults, fitRanges, type FitSettings } from './xr/fit'
 
 const icons: Record<string, IconNode> = {
   keys: Keyboard,
@@ -91,6 +92,7 @@ const defaults = {
   assistChosen: true,
   stats: false,
   grip: false,
+  ...fitDefaults,
   wingman: false,
   sensitivity: 1,
   deadzone: 0.12,
@@ -357,9 +359,21 @@ function help() {
     back,
   )
 }
+function centimetres(metres: number) {
+  const cm = Math.round(metres * 100)
+  return (cm > 0 ? '+' : '') + cm + ' cm'
+}
 function options() {
   const slider = (key: string, min = 0, max = 1) =>
     '<input type="range" id="' + key + '" min="' + min + '" max="' + max + '" step=".01">'
+  // Size and seat show their value, or the default could not be found again.
+  const readouts: Record<string, (value: number) => string> = {
+    cockpitScale: (v) => Math.round(v * 100) + ' %',
+    seatForward: centimetres,
+    seatHeight: centimetres,
+  }
+  const fitting = (key: keyof FitSettings) =>
+    '<span>' + slider(key, ...fitRanges[key]) + ' <output for="' + key + '"></output></span>'
   const check = (key: string) => '<input type="checkbox" id="' + key + '">'
   const choices = (key: string, items: string[][]) =>
     '<select id="' +
@@ -401,6 +415,9 @@ function options() {
       field('Flügelmann · Freiflug und Deutschland', check('wingman')) +
       field('Flughilfen', check('assist')) +
       field('Quest · Greifsteuerung', check('grip')) +
+      field('Quest · Cockpitgröße', fitting('cockpitScale')) +
+      field('Quest · Sitz vor/zurück', fitting('seatForward')) +
+      field('Quest · Sitzhöhe', fitting('seatHeight')) +
       field('Empfindlichkeit', slider('sensitivity', 0.3, 1.5)) +
       field('Totzone', slider('deadzone', 0.02, 0.35)) +
       field('Leistungsdaten', check('stats')) +
@@ -411,6 +428,13 @@ function options() {
     const value = settings[n.id as keyof Options]
     if (n instanceof HTMLInputElement && n.type === 'checkbox') n.checked = Boolean(value)
     else n.value = String(value)
+    const readout = readouts[n.id]
+    if (readout && n instanceof HTMLInputElement) {
+      const output = el('content').querySelector('output[for=' + n.id + ']')!
+      const show = () => (output.textContent = readout(n.valueAsNumber))
+      n.oninput = show
+      show()
+    }
   }
   el('trace').onclick = async () => {
     if (!(await exportTrace().catch(() => false)))

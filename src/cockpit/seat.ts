@@ -275,7 +275,20 @@ export function addSeat({ part, box, black, metal, charcoal, pale, red }: Cockpi
     const segment = new T.CatmullRomCurve3([0, 0.5, 1].map((k) => loop.getPointAt((i + k) / 19)))
     part(new T.TubeGeometry(segment, 4, 0.011, 10), 0, 0, 0, i % 2 ? yellow : black)
   }
-  // Rudder pedal assemblies occupy the low forward footwell, under the panels.
+}
+
+/** Rudder pedals in the low forward footwell. They stay put when the seat moves. */
+export function addPedals({ part, black, metal, charcoal }: CockpitKit) {
+  const pad = (
+    w: number,
+    h: number,
+    d: number,
+    x: number,
+    y: number,
+    z: number,
+    m: T.Material,
+    r: number,
+  ) => part(new RoundedBoxGeometry(w, h, d, 1, r), x, y, z, m)
   for (const s of [-1, 1]) {
     const x = s * 0.235
     part(new T.CylinderGeometry(0.012, 0.014, 0.23, 10), x, -0.735, -0.355, metal, Math.PI / 2)

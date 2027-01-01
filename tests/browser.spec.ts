@@ -1,5 +1,6 @@
 import sharp from 'sharp'
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
 
 test.beforeEach(({ page }) => {
@@ -100,7 +101,8 @@ test('Quest 3 mit IWER · Neuzentrierung und beide Controller', async ({ page })
     const { testDevice: device, testSession: session } = window as any
     const { left, right } = device.controllers
     device.position.x += 0.45
-    right.position.set(device.position.x, device.position.y + 0.16, device.position.z - 0.3)
+    // The menu comes as much closer as the cockpit, by default to 75 %.
+    right.position.set(device.position.x, device.position.y + 0.162 * 0.75, device.position.z - 0.3)
     left.updateButtonValue('thumbstick', 0)
     left.updateButtonValue('y-button', 1)
     // The press requests calibration for the following XR frame.
@@ -113,6 +115,133 @@ test('Quest 3 mit IWER · Neuzentrierung und beide Controller', async ({ page })
   await expect(page.locator('#flight')).toHaveAttribute('data-paused', 'false')
   await page.evaluate(() => (window as any).testSession.end())
   await expect(page.locator('#menu')).toBeVisible()
+})
+
+// Trigger pull of the right controller, held 15 cm in front of a point given
+// in metres from the recentred head.
+async function pullTrigger(page: Page, target: number[]) {
+  await page.evaluate(async ([x, y, z]) => {
+    const { testDevice: device, testSession: session } = window as any
+    const { right } = device.controllers
+    const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
+    const head = device.position
+    right.position.set(head.x + x, head.y + y, head.z + z + 0.15)
+    await frame()
+    await frame()
+    right.updateButtonValue('trigger', 1)
+    await frame()
+    await frame()
+    right.updateButtonValue('trigger', 0)
+    await frame()
+  }, target)
+}
+
+test('Quest 3 mit IWER · Cockpitgröße, Sitz und Zeigestrahl', async ({ page }) => {
+  await page.addInitScript({
+    content:
+      readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
+      `
+ const device=window.testDevice=new IWER.XRDevice(IWER.metaQuest3);
+ device.installRuntime({forceInstall:true});
+ const request=navigator.xr.requestSession.bind(navigator.xr);
+ navigator.xr.requestSession=async (...args)=>window.testSession=await request(...args);
+ // Options saved before the cockpit size existed, plus a moved seat.
+ if(!localStorage.getItem('viper.options'))
+   localStorage.setItem('viper.options', JSON.stringify({quality:'Performance',seatForward:0.1,seatHeight:0.05}));
+ `,
+  })
+  await page.goto('./')
+  const flight = page.locator('#flight')
+  await page.locator('#vr').click()
+  await expect(flight).toHaveAttribute('data-cockpit', '0.75 -0.05 0.1')
+  await expect(flight).toHaveAttribute('data-paused', 'false')
+  // Step aside and recentre with Y. The seat settings have to stay.
+  await page.evaluate(async () => {
+    const { testDevice: device, testSession: session } = window as any
+    const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
+    device.position.x += 0.3
+    device.controllers.left.updateButtonValue('y-button', 1)
+    await frame()
+    await frame()
+    device.controllers.left.updateButtonValue('y-button', 0)
+  })
+  // Right softkey of the right display, in metres from the design eye.
+  const systems = [0.442, -0.513, -0.662]
+  const seen = (p: number[], k: number, y: number, z: number) => [k * p[0], y + k * p[1], z + k * p[2]]
+  await pullTrigger(page, systems)
+  await expect(flight).not.toHaveAttribute('data-control')
+  await pullTrigger(page, seen(systems, 0.75, -0.05, 0.1))
+  await expect(flight).toHaveAttribute('data-control', 'systems')
+
+  // The session ends. The screen shows the cockpit as before.
+  await page.evaluate(() => (window as any).testSession.end())
+  await expect(page.locator('#menu')).toBeVisible()
+  await expect(flight).toHaveAttribute('data-cockpit', '1 0 0')
+  await page.locator('#start').click()
+  await expect(page.locator('#telemetry')).toContainText('kt')
+  await expect(flight).toHaveAttribute('data-cockpit', '1 0 0')
+  await page.keyboard.press('Escape')
+  await page.locator('#exit').click()
+
+  // Another size, chosen in the settings. The ray follows.
+  await page.locator('#settings').click()
+  await expect(page.locator('#cockpitScale')).toHaveValue('0.75')
+  await expect(page.locator('#seatForward')).toHaveValue('0.1')
+  await page.locator('#cockpitScale').fill('0.6')
+  await expect(page.locator('output[for=cockpitScale]')).toHaveText('60 %')
+  await expect(page.locator('output[for=seatHeight]')).toHaveText('+5 cm')
+  await page.locator('#ok').click()
+  await page.locator('#vr').click()
+  await expect(flight).toHaveAttribute('data-cockpit', '0.6 -0.05 0.1')
+  await expect(flight).toHaveAttribute('data-paused', 'false')
+  const engine = [0.258, -0.513, -0.662]
+  await pullTrigger(page, seen(engine, 0.6, -0.05, 0.1))
+  await expect(flight).toHaveAttribute('data-control', 'engine')
+})
+
+test('Cockpit sieht in jeder Größe vom Augenpunkt aus gleich aus', async ({ page }) => {
+  // The test page imports the sources, so it needs the dev server.
+  const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+  await server.listen()
+  try {
+    await page.goto(new URL('tests/support/cockpitFit.html', server.resolvedUrls!.local[0]).href)
+    await page.waitForFunction(() => 'cockpitFitTest' in window)
+    const views = [
+      // Panel, HUD and canopy, head moved to the side.
+      { eye: [0.08, 0.02, 0.03], pitch: -0.3, yaw: 0 },
+      // Side console and canopy over the shoulder.
+      { eye: [-0.05, 0, 0], pitch: -0.5, yaw: 1.2 },
+    ]
+    // A high sun, a low one that grazes the finishes, and night.
+    const lights = [
+      { night: false, sun: [0.7, 0.2, 0.3] },
+      { night: false, sun: [-0.9, 0.07, -0.3] },
+      { night: true, sun: [0.7, 0.2, 0.3] },
+    ]
+    for (const view of views)
+      for (const light of lights) {
+        const changed = await page.evaluate(
+          ([view, light]) =>
+            (window as any).cockpitFitTest.difference(
+              view,
+              { cockpitScale: 0.6, seatForward: 0.1, seatHeight: -0.05 },
+              light,
+            ),
+          [view, light] as const,
+        )
+        // A few edge pixels round differently.
+        expect(changed, JSON.stringify({ ...view, ...light })).toBeLessThan(0.002)
+      }
+    // Symbols of the HUD lie at infinity: a smaller cockpit and a head moved
+    // to the side leave each of them on the same point of the landscape.
+    const hud = await page.evaluate(() =>
+      (window as any).cockpitFitTest.strayHud({ cockpitScale: 0.6 }, [0.06, 0.02, 0]),
+    )
+    expect(hud.lit).toBeGreaterThan(200)
+    expect(hud.stray).toBeLessThan(hud.lit * 0.01)
+  } finally {
+    await server.close()
+  }
 })
 
 test('Quest 3 mit Projektionsschicht · umgekehrter Tiefenpuffer ohne WebGL-Fehler', async ({ page }) => {

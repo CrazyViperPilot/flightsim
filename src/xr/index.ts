@@ -34,7 +34,10 @@ export function makeXR(
   panel.renderOrder = 199
   panel.position.set(0, 0, -0.8)
   panel.visible = false
-  rig.add(panel)
+  // At the design eye, so scaling it moves the panel along the sight lines.
+  const menu = new T.Group()
+  menu.add(panel)
+  rig.add(menu)
   const menuButtons = ['resume', 'restart', 'assist', 'grip', 'exit']
   function show(text: string) {
     panel.visible = true
@@ -196,6 +199,7 @@ export function makeXR(
   }
   return {
     space,
+    menu,
     update,
     show,
     hide() {

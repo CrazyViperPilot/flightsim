@@ -35,6 +35,7 @@ import { createWorld, terrainHeight } from './world'
 import { createCockpit } from './cockpit'
 import { createAircraft, pilotEye } from './aircraft'
 import { makeXR } from './xr'
+import { fitCockpit, hintPlace } from './xr/fit'
 import { valley, valleyHint, valleyIndex, gateRadius } from './missions/valley'
 import { taxiHint } from './missions/taxi'
 import { taxiRoute } from './world/taxiRoute'
@@ -134,13 +135,17 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const xr = makeXR(renderer, rig, cockpit, prefs, act)
   xr.space.add(camera)
   const isXR = () => renderer.xr.isPresenting
+  function fit() {
+    canvas.dataset.cockpit = fitCockpit(cockpit, xr.menu, isXR() ? prefs : undefined)
+  }
   const strip = surface(800, 92)
   const hint = new T.Mesh(
     new T.PlaneGeometry(0.275, 0.0316),
     new T.MeshBasicMaterial({ map: strip.tex }),
   )
-  hint.position.set(0, -0.188, -0.634)
-  rig.add(hint)
+  // Sized and placed with the cockpit.
+  hint.position.set(...hintPlace)
+  cockpit.root.add(hint)
   let previousHint = ''
   function guidance(text: string) {
     if (previousHint === text) return
@@ -325,6 +330,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     else setWeather(Number(wet), 0)
     el('stats').hidden = !prefs.stats
     input.assist = prefs.assist
+    fit()
   }
   // A separate lens follows landmarks or local air traffic without changing
   // the pilot's controls, head pose, or the normal camera's zoom and rotation.
@@ -439,6 +445,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         'end',
         () => {
           xr.reset()
+          fit()
           resize()
           if (playing) ui.menu()
         },
