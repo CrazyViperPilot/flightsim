@@ -16,6 +16,9 @@ test('Missionen, Audio, Einstellungen und Hilfe', async ({ page }) => {
   await page.locator('#prev').click()
   await expect(page.locator('h1')).toHaveText('Formationsflug')
   await expect(page.locator('#count')).toHaveText('09 / 09')
+  await expect(page.locator('#build')).toHaveText(
+    /^Version \d+\.\d+\.\d+ · \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}:\d{2}$/,
+  )
   await page.locator('#next').click()
   await expect(page.locator('#mission')).toHaveText('Freiflug')
   await page.locator('#sound').click()
