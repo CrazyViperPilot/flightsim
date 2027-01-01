@@ -21,6 +21,9 @@ Three.js and bundled meshopt decoder: MIT. Lucide: ISC and MIT.
 Inter, Barlow and Barlow Condensed: SIL Open Font License.
 See the respective notice files in this directory.
 
+Sounds: F-16 and F-4 engine recordings from Freesound, CC0 1.0, see engine-sounds.txt.
+Spoken "Pull up" made with CMU Flite, see flite.txt. All other sounds are computed by src/audio/synth.ts.
+
 Deutschlandkarte · Freiflug
 
 Höhenmodell DGM200 und Landschaftsmodelle DLM250, DLM1000 sowie Landbedeckung

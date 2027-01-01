@@ -330,6 +330,7 @@ function fakeContext() {
     destination = {}
     resume = async () => {}
     suspend = async () => {}
+    decodeAudioData = async () => ({ duration: 7, recorded: true })
     createBuffer = (_: number, length: number, sampleRate: number) => ({
       length,
       sampleRate,
@@ -396,6 +397,24 @@ describe('FlightAudio', () => {
     audio.thunder(900, 1, 0)
     audio.click()
     expect(log.running.size).toBe(steady)
+  })
+  it('swaps the generated engine for the recordings within the source limit', async () => {
+    const log = fakeContext(),
+      audio = new FlightAudio()
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) }))
+    audio.start()
+    audio.pause(false)
+    const generated = log.running.size
+    await new Promise((done) => setTimeout(done))
+    const recorded = log.started.filter((s) => s.buffer.recorded)
+    // Idle, thrust, burner and the second jet.
+    expect(recorded).toHaveLength(4)
+    expect(recorded.every((s) => s.loop)).toBe(true)
+    // The periods cut by tools/engine-loops.mjs, whatever the decoder adds to the file.
+    const periods = recorded.map((s) => +(s.loopEnd - s.loopStart).toFixed(3))
+    expect(periods.sort()).toEqual([4.8, 5.8, 5.8, 6])
+    expect(log.running.size).toBe(generated)
+    audio.update(cruise, quiet)
   })
   it('still calls out the ground with blocked audio files', async () => {
     const { log, audio } = running()

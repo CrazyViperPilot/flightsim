@@ -1,0 +1,15 @@
+Engine recordings · public/audio/engine-*.mp3
+
+engine-idle.mp3
+  "F16 fighter jet start up.aif" by ikbenraar, start-up and idle of a Belgian F-16
+  https://freesound.org/people/ikbenraar/sounds/322178/
+engine-thrust.mp3, engine-burner.mp3
+  "Afterburner sound.wav" by StoneyJ, USAF F-4 Phantom from taxi to afterburner takeoff
+  https://freesound.org/people/StoneyJ/sounds/104883/
+
+Both: Creative Commons Zero 1.0, https://creativecommons.org/publicdomain/zero/1.0/
+Taken from the 128 kbit/s previews of Freesound on 1 January 2027.
+
+Changes by tools/engine-loops.mjs: cut, mixed to mono, high-pass and bass filter, slow drift of
+the level removed, end dissolved into the beginning for a seamless loop, normalized, MP3 at 112 kbit/s.
+No endorsement by the authors, the Belgian Air Component or the U.S. Air Force.

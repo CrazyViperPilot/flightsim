@@ -1,6 +1,6 @@
 // Renders four listening samples to .cache/sound/*.wav. JSBSim flies each scene
 // in Node.js, then Chromium plays it through the mixer of the game offline,
-// at 60 updates per second. Prints the levels and the seams of all loops.
+// at 60 updates per second. Prints the levels.
 // Usage: node tools/sound.mjs [scene …]
 import { createServer } from 'vite'
 import { chromium } from '@playwright/test'

@@ -56,6 +56,10 @@ type Shot = { source: AudioBufferSourceNode; gain: GainNode }
 
 /** Simultaneous sources: the loops, which never stop, and the short sounds. */
 export const maxSources = 24
+// Period of the recorded loops in seconds, from tools/engine-loops.mjs.
+const periods = { idle: 6, thrust: 5.8, burner: 4.8, escort: 5.8 }
+// Engine loops that overlap for a moment while the recordings fade in.
+const swapping = 4
 // 95 % of a change within 0.2 s, also between cockpit and outside view.
 const glide = 0.065
 
@@ -143,13 +147,37 @@ function createGraph(c: BaseAudioContext) {
   const stall = gain(alerts)
   const air = filter('bandpass', 300, 0.5, gains.wind),
     wheels = filter('lowpass', 100, 0.7, gains.roll)
-  const idle = play(sounds.idle, gains.idle),
-    thrust = play(sounds.thrust, gains.thrust),
-    whine = play(sounds.whine, gains.whine)
-  for (const name of ['burner', 'cabin', 'buffet', 'gear', 'brakes', 'rain'] as const)
+  // The engine has a second fader, which swaps the generated loop for a recording.
+  const voice = (sound: AudioBuffer, to: AudioNode) => {
+    const fader = gain(to, 1),
+      source = play(sound, fader)
+    return { to, fader, source, rate: new Knob(source.playbackRate) }
+  }
+  const engine = {
+    idle: voice(sounds.idle, gains.idle),
+    thrust: voice(sounds.thrust, gains.thrust),
+    burner: voice(sounds.burner, gains.burner),
+    escort: voice(sounds.thrust, gains.escort),
+  }
+  function replace(name: keyof typeof engine, recording: AudioBuffer) {
+    const { to, fader, source } = engine[name],
+      t = c.currentTime
+    const next = (engine[name] = voice(recording, to))
+    sources--
+    // The files repeat 0.1 s at either end, out of reach of the codec's padding.
+    next.source.loopStart = 0.1
+    next.source.loopEnd = 0.1 + periods[name]
+    next.source.playbackRate.value = source.playbackRate.value
+    next.fader.gain.value = 0
+    next.fader.gain.setTargetAtTime(1, t, 0.1)
+    fader.gain.setTargetAtTime(0, t, 0.1)
+    source.onended = () => fader.disconnect()
+    source.stop(t + 0.6)
+  }
+  const whine = play(sounds.whine, gains.whine)
+  for (const name of ['cabin', 'buffet', 'gear', 'brakes', 'rain'] as const)
     play(sounds[name], gains[name])
   play(sounds.stall, stall)
-  play(sounds.thrust, gains.escort)
   play(
     sounds.noise,
     air,
@@ -176,8 +204,8 @@ function createGraph(c: BaseAudioContext) {
     escortPan: new Knob(escortPan.pan),
     windTone: new Knob(air.frequency),
     rollTone: new Knob(wheels.frequency),
-    idleRate: new Knob(idle.playbackRate),
-    thrustRate: new Knob(thrust.playbackRate),
+    engine,
+    replace,
     whineRate: new Knob(whine.playbackRate),
   }
 }
@@ -216,12 +244,24 @@ export class FlightAudio {
     clearTimeout(this.sleep)
     void this.ctx.resume()
   }
-  // Without the file, for example offline, the generated whoop stays in place.
+  // Without the files, for example offline, the generated sounds stay in place.
   private async load(c: BaseAudioContext) {
-    try {
-      const file = await fetch(import.meta.env.BASE_URL + 'audio/pull-up.mp3')
-      if (file.ok) this.voice = await c.decodeAudioData(await file.arrayBuffer())
-    } catch {}
+    const { replace } = this.graph!
+    const fetched = (name: string, use: (sound: AudioBuffer) => void) =>
+      fetch(import.meta.env.BASE_URL + 'audio/' + name + '.mp3')
+        .then(async (file) => {
+          if (file.ok) use(await c.decodeAudioData(await file.arrayBuffer()))
+        })
+        .catch(() => {})
+    await Promise.all([
+      fetched('pull-up', (sound) => (this.voice = sound)),
+      fetched('engine-idle', (sound) => replace('idle', sound)),
+      fetched('engine-burner', (sound) => replace('burner', sound)),
+      fetched('engine-thrust', (sound) => {
+        replace('thrust', sound)
+        replace('escort', sound)
+      }),
+    ])
   }
   volume(v: number): void {
     this.vol = Math.max(0, Math.min(1, v))
@@ -258,9 +298,9 @@ export class FlightAudio {
     g.escortPan.to(l.escortPan, t, pace)
     g.windTone.to(l.windTone, t, pace)
     g.rollTone.to(l.rollTone, t, pace)
-    // Each loop belongs to the revolutions noted in synth.ts.
-    g.idleRate.to(l.spool / 0.53, t, pace)
-    g.thrustRate.to(0.55 + 0.45 * l.spool, t, pace)
+    // Idle was recorded at 53 % revolutions, thrust at 100 %.
+    g.engine.idle.rate.to(l.spool / 0.53, t, pace)
+    g.engine.thrust.rate.to(0.55 + 0.45 * l.spool, t, pace)
     g.whineRate.to(l.spool, t, pace)
 
     // Speech first, and everything else steps back behind a warning.
@@ -305,7 +345,8 @@ export class FlightAudio {
     const c = this.ctx
     if (!c || this.paused) return
     // The oldest gives way, by then a fading roll of thunder in most cases.
-    if (this.playing.length >= maxSources - this.graph!.sources) this.stop(this.playing.shift()!)
+    if (this.playing.length >= maxSources - swapping - this.graph!.sources)
+      this.stop(this.playing.shift()!)
     const source = c.createBufferSource(),
       gain = c.createGain()
     source.buffer = sound
