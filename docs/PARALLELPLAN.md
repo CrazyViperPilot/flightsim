@@ -276,11 +276,11 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | --- | --- | --- | --- |
 | [H · Wetterfronten](#paket-h--wetterfronten) | **integriert** (Claude) | `src/world/weatherFront.ts`, `rain.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl` und `lighting.ts` in `src/world/`, `src/aircraft/groundShadow.ts` | – |
 | [J · Gewitter](#paket-j--gewitter) | **integriert** (Claude) | `src/world/lightning.ts`, `weatherFront.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl`, `src/audio/index.ts`, `src/cockpit/canopy.glsl` | H integriert |
-| [K · Formationsflug](#paket-k--formationsflug) | **aktiv** (Codex) · Basis `82c055031aaf19e0bafb6849de63dbc429c3600c` | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
+| [K · Formationsflug](#paket-k--formationsflug) | **integriert** (Codex) | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **aktiv** (Codex) · Basis `cd81f4eb381e9b98ef8b37ce43897637e18c3333` | `src/world/lowPass.ts` (neu) | – |
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 Korrektur aktiv** (Gemini) · Basis `6c8ceb475d184f12c73ef04ffbb579f927a56ff1` | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 
-**Reihenfolge** – H und J liegen auf `main`. K, L und M1 laufen unabhängig davon.
+**Reihenfolge** – H und J liegen auf `main`. K ist ebenfalls integriert. L und M1 laufen unabhängig davon.
 
 ### Regeln für Runde 3
 
@@ -389,17 +389,44 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
 
 **Ausgangslage** – `createAircraft()` lädt ein Modell mit beweglichen Teilen, Schatten und Nachbrenner. Zweimal geladen läge die Geometrie doppelt im Speicher. Missionen werden über ihre Nummer angesprochen, etwa `mission.id === 3` in `src/game.ts`. Auch die Bestwerte hängen an dieser Nummer.
 
-- [ ] **K1 Modell** – Das zweite Flugzeug teilt Geometrie und Texturen mit dem ersten. Fahrwerk, Klappen, Düse und Positionslichter bewegen sich unabhängig. In der Ferne genügt eine vereinfachte Darstellung.
-- [ ] **K2 Mission** – Das Führungsflugzeug folgt einer festen Bahn als Funktion der Simulationszeit, mit Geradeausflug, sanften Kurven und Höhenwechseln. Dauer rund drei Minuten im Trainingsgebiet. Ein zweiter JSBSim-Lauf ist nicht nötig.
-- [ ] Die Sollposition liegt versetzt hinter dem Führungsflugzeug. Hinweise für Abstand, Höhe und Seite erscheinen am Desktop und in VR. Gewertet wird die mittlere Abweichung, nach einer kurzen Zeit zum Aufschließen. Zu große Nähe beendet die Mission.
-- [ ] Die Mission am Ende der Liste ergänzen, damit Nummern und Bestwerte erhalten bleiben. Das Menü mit neun Karten im Quer- und Hochformat prüfen und die Karte mit eigenem Bild versehen. Die Browsertests erwarten derzeit acht Missionen.
-- [ ] **K3 Flügelmann** – Im Freiflug über eine Einstellung zuschaltbar. Er folgt deinem Flugweg leicht verzögert, hält Abstand und bleibt mindestens 30 m über dem Gelände. Am Boden und nach einem Absturz ist er ausgeblendet. In der Wiederholung fliegt er dieselbe Bahn.
+- [x] **K1 Modell** – Das zweite Flugzeug teilt Geometrie und Texturen mit dem ersten. Fahrwerk, Klappen, Düse und Positionslichter bewegen sich unabhängig. In der Ferne genügt eine vereinfachte Darstellung.
+- [x] **K2 Mission** – Das Führungsflugzeug folgt einer festen Bahn als Funktion der Simulationszeit, mit Geradeausflug, sanften Kurven und Höhenwechseln. Dauer rund drei Minuten im Trainingsgebiet. Ein zweiter JSBSim-Lauf ist nicht nötig.
+- [x] Die Sollposition liegt versetzt hinter dem Führungsflugzeug. Hinweise für Abstand, Höhe und Seite erscheinen am Desktop und in VR. Gewertet wird die mittlere Abweichung, nach einer kurzen Zeit zum Aufschließen. Zu große Nähe beendet die Mission.
+- [x] Die Mission am Ende der Liste ergänzen, damit Nummern und Bestwerte erhalten bleiben. Das Menü mit neun Karten im Quer- und Hochformat prüfen und die Karte mit eigenem Bild versehen. Die Browsertests erwarten neun Missionen.
+- [x] **K3 Flügelmann** – Im Freiflug über eine Einstellung zuschaltbar. Er folgt deinem Flugweg leicht verzögert, hält Abstand und bleibt mindestens 30 m über dem Gelände. Am Boden und nach einem Absturz ist er ausgeblendet. In der Wiederholung fliegt er dieselbe Bahn.
 
 **Abnahme**
 
 - `tests/formation.test.ts` prüft eine ruckfreie Bahn innerhalb der Flugleistungen und über dem Gelände, Wertung in der Sollposition und daneben, Abbruch bei zu großer Nähe und die gleiche Flügelmannposition beim Zurückspulen.
 - Ein Browsertest startet die Mission und prüft den Hinweistext. Alte Bestwerte bleiben erhalten.
 - Bilder aus Cockpit und Außenansicht bei Tag und Nacht. Mehrkosten des zweiten Flugzeugs für alle drei Profile angeben.
+
+#### Abnahme K · Formationsflug
+
+**Stand** – Basis `82c055031aaf19e0bafb6849de63dbc429c3600c`, Reservierung `cd81f4e`, umgesetzt in `1df1b99f19` auf `4d20d6b`. Die [neunte Karte](https://crazyviperpilot.github.io/flightsim/?mission=formation) verwendet den neuen Bestwertschlüssel `viper.best.8`. Die Schlüssel 0 bis 7 bleiben erhalten.
+
+- **Mission** – `src/missions/formation.ts` und `src/missions/index.ts` führen drei Minuten durch das Trainingsgebiet. Die Sollposition liegt 44 m hinter, 22 m links und 6 m unter der Führung. Die Hinweise zeigen die nötige Korrektur. Nach 15 s zählt der zeitgewichtete mittlere Positionsfehler. 0 m ergeben 100 Punkte, 50 m ergeben 50 Punkte. Unter 18 m Abstand zur Führung endet der Flug sofort.
+- **Freiflug** – Unter **Einstellungen → Flügelmann** für die Trainingskarte und Deutschland zuschaltbar. `src/aircraft/wingman.ts` liest die Flugspur mit 0,15 s Verzögerung, versetzt die Maschine 32 m nach rechts und hält mindestens 30 m Bodenfreiheit. Die Kamera lässt sich mit C wechseln. Am Boden und nach einem Absturz ist der Begleiter ausgeblendet.
+- **Darstellung** – `src/aircraft/index.ts` teilt die GLB-Geometrie, Texturen und Himmelsreflexion. Die zweite Maschine hat eigene Gelenke, Düsenstellung und Lichter. Ab 95 m in Performance und WebXR, sonst ab 220 m, genügt eine vereinfachte Silhouette. Kein zusätzlicher Renderdurchgang. `src/game.ts` bindet Darstellung und Hinweise ein. `src/main.ts` und `src/ui/style.css` ergänzen Auswahl, Einstellungen und Kartenraster.
+
+**Bildvergleich** – Trainingsgebiet beim Luftstart, Simulationszeit 0 s, Ausgewogen, 1024 × 576, Chromium mit SwiftShader. Jeweils dieselbe Kamera und derselbe Flugzustand. Für die Vergleichsaufnahme war die zweite F-16 ausgeblendet. Die Menükarte zeigt beide Modelle aus einer eigenen Perspektive bei Abendrot.
+
+| Ansicht | Ohne Führung | Mit Führung |
+| --- | --- | --- |
+| Tag im Cockpit | [Vorher](images/formation-day-cockpit-off.webp) | [Nachher](images/formation-day-cockpit.webp) |
+| Tag außen | [Vorher](images/formation-day-external-off.webp) | [Nachher](images/formation-day-external.webp) |
+| Nacht im Cockpit | [Vorher](images/formation-night-cockpit-off.webp) | [Nachher](images/formation-night-cockpit.webp) |
+| Nacht außen | [Vorher](images/formation-night-external-off.webp) | [Nachher](images/formation-night-external.webp) |
+
+**Kosten** – Tagsüber in der Außenansicht, wie oben, jeweils ohne → mit Führung. Zeichenaufrufe und Dreiecke aus den im Spiel gezählten Renderdurchgängen, geladene Texturen aus `renderer.info.memory.textures`. Die Profile liefen nacheinander in derselben Sitzung. Der Texturzähler enthält auch bereits geladene Ressourcen.
+
+| Profil | Zeichenaufrufe | Dreiecke | Texturen |
+| --- | ---: | ---: | ---: |
+| Performance | 99 → 137 | 154980 → 172688 | 51 → 51 |
+| Ausgewogen | 161 → 226 | 314828 → 339072 | 34 → 34 |
+| Ultra | 161 → 226 | 394016 → 418260 | 51 → 51 |
+
+**Prüfungen** – `npm test` (285 Tests, davon acht in `tests/formation.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check` bestanden. Vite warnt weiterhin beim Flugzeugmodul über 850 kB. Beide neuen Playwright-Fälle bestanden auf dem Pages-Pfad. Sie prüfen vier Fenstergrößen, Missionsstart, Hinweise, Erhalt eines alten Bestwerts und die gespeicherte Flügelmann-Option. Die vollständige Browserprüfung läuft zusätzlich in GitHub Actions. Die Lesbarkeit im echten Headset und die Bildrate auf der Quest 3 bleiben Teil der Geräteprüfung.
 
 ### Paket L · Tiefflugeffekte
 
