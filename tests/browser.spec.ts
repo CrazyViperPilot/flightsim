@@ -117,6 +117,64 @@ test('Quest 3 mit IWER · Neuzentrierung und beide Controller', async ({ page })
   await expect(page.locator('#menu')).toBeVisible()
 })
 
+test('Quest 3 mit IWER · Pausenmenü liegt über HUD und Wolken', async ({ page }) => {
+  await page.addInitScript({
+    content:
+      readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
+      `
+ const device=window.testDevice=new IWER.XRDevice(IWER.metaQuest3);
+ device.installRuntime({forceInstall:true});
+ device.stereoEnabled=true;
+ `,
+  })
+  await page.goto('./')
+  await page.locator('#vr').click()
+  await expect(page.locator('#stats')).toContainText('JSBSim')
+  await page.evaluate(() =>
+    (window as any).testDevice.controllers.left.updateButtonValue('thumbstick', 1),
+  )
+  await expect(page.locator('#flight')).toHaveAttribute('data-paused', 'true')
+  const { data, info } = await sharp(await page.locator('#flight').screenshot())
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const pixel = (x: number, y: number) => {
+    const i = (Math.round(y) * info.width + Math.round(x)) * info.channels
+    return [data[i], data[i + 1], data[i + 2]]
+  }
+  // The menu's own background colour, #0a1926.
+  const background = (x: number, y: number) =>
+    pixel(x, y).every((value, i) => Math.abs(value - [10, 25, 38][i]) <= 3)
+  for (const left of [0, info.width / 2]) {
+    // Rows and columns of the menu: dark cockpit parts of the same colour
+    // never fill 100 pixels of one line.
+    const columns = new Map<number, number>(),
+      rows = new Map<number, number>()
+    for (let y = 0; y < info.height; y++)
+      for (let x = left; x < left + info.width / 2; x++)
+        if (background(x, y)) {
+          columns.set(x, (columns.get(x) ?? 0) + 1)
+          rows.set(y, (rows.get(y) ?? 0) + 1)
+        }
+    const long = (counts: Map<number, number>) =>
+      [...counts].filter(([, count]) => count >= 100).map(([place]) => place)
+    const xs = long(columns),
+      ys = long(rows),
+      x0 = Math.min(...xs),
+      y0 = Math.min(...ys),
+      width = Math.max(...xs) - x0 + 1,
+      height = Math.max(...ys) - y0 + 1
+    expect(width, 'Menü im Bild').toBeGreaterThan(200)
+    // The gaps between the five buttons show nothing but that colour. Places
+    // are in pixels of the 768 × 640 menu texture, whose top six are orange.
+    let covered = 0
+    for (const row of [197, 297, 397, 497])
+      for (let column = 60; column <= 708; column += 4)
+        if (!background(x0 + (column / 768) * width, y0 + ((row - 6) / 634) * height)) covered++
+    expect(covered, 'durchscheinende Punkte im Menü').toBe(0)
+  }
+})
+
 // Trigger pull of the right controller, held 15 cm in front of a point given
 // in metres from the recentred head.
 async function pullTrigger(page: Page, target: number[]) {

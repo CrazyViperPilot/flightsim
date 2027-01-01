@@ -29,8 +29,14 @@ type View = {
   pitch: number
   yaw: number
 }
-function picture(view: View, settings: Partial<FitSettings> | undefined) {
-  fitCockpit(cockpit, menu, settings)
+function picture(
+  view: View,
+  settings: Partial<FitSettings> | undefined,
+  /** Settings whose seat position the picture takes, its own by default. */
+  seat = settings,
+) {
+  fitCockpit(cockpit, menu, seat)
+  fitCockpit({ root: cockpit.root, moveSeat: () => {} }, menu, settings)
   cockpit.root.updateMatrixWorld(true)
   camera.position.set(...view.eye)
   cockpit.root.localToWorld(camera.position)
@@ -53,7 +59,8 @@ function difference(view: View, settings: Partial<FitSettings>, { night, sun }: 
   cockpit.sun.set(...sun).normalize()
   cockpit.flash.set(0.3, 0.2, -0.9, night ? 0.7 : 0)
   cockpit.update({ ...sampleState(), time: 3.7, speed: 120 }, neutral(), true)
-  const full = picture(view, undefined),
+  // The seat moves with the pilot, so it sits in the same place in both.
+  const full = picture(view, undefined, settings),
     fitted = picture(view, settings)
   let changed = 0
   for (let i = 0; i < full.length; i += 4)

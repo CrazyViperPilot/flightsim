@@ -27,9 +27,11 @@ export function makeXR(
   const ctx = panelCanvas.getContext('2d')!
   const tex = new T.CanvasTexture(panelCanvas)
   tex.colorSpace = T.SRGBColorSpace
+  // `transparent` although it covers fully: clouds, canopy and HUD are drawn in
+  // the transparent pass and would otherwise paint over the menu.
   const panel = new T.Mesh(
     new T.PlaneGeometry(0.72, 0.6),
-    new T.MeshBasicMaterial({ map: tex, toneMapped: false, depthTest: false }),
+    new T.MeshBasicMaterial({ map: tex, toneMapped: false, depthTest: false, transparent: true }),
   )
   panel.renderOrder = 199
   panel.position.set(0, 0, -0.8)
