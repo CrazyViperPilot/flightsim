@@ -255,7 +255,7 @@ Die Startposition auf dem Vorfeld und der Streckenverlauf liegen in `src/mission
 
 `src/world/obstacles.ts` prüft die Strecke zwischen aufeinanderfolgenden Zuständen vor der Missionswertung. Fünf orientierte Quader bilden die F-16 angenähert ab. Gebäude und Servicefahrzeuge verwenden achsenparallele Quader. Für die Prüfung werden Zwischenlagen entlang des Flugwegs abgetastet. Der erste erkannte Treffer beendet die Mission und geht in die Aufzeichnung ein. Nur im Bereich von Flugplatz oder Brücke findet eine Detailprüfung statt.
 
-`src/aircraft/groundShadow.ts` projiziert den Grundriss entlang der Lichtrichtung auf die ebene Fläche des Flugplatzes. Höhe und Fluglage beeinflussen die Projektion. Bei Nacht und ab 42 Metern über dem Platz entfällt der Schatten.
+`src/aircraft/groundShadow.ts` projiziert den Grundriss entlang der Lichtrichtung auf das Gelände. Ein Gitter aus 8 × 8 Feldern legt sich auf die Höhen, die `game.ts` als Funktion übergibt. Die vier Kanäle der Textur enthalten zunehmend weiche Umrisse, zwischen denen der Shader nach der Entfernung zum Boden überblendet. Acht Höhenabfragen in Richtung Sonne prüfen, ob ein Berg das Flugzeug abschattet. Die Eckpunkte rücken bis zu 1,2 % zur Kamera, damit Geländekanten den Schatten nicht durchstoßen. Bei Nacht entfällt er, bei Bewölkung und Regen ab 42 Metern über Grund. An Hängen des Trainingsgebiets blendet er aus, weil `terrainHeight` dort vom gezeichneten Gelände abweicht.
 
 ## Quellen
 

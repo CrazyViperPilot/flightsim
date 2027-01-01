@@ -191,7 +191,7 @@ Für die nächste Runde gemeinsam eine neue Basis festlegen. Diese Folgeaufträg
 | E · Rollverhalten · **integriert** (Codex) | `tests/roll.test.ts` | [Messwerte für axiale Rollen und Fassrolle](#paket-e--rollverhalten) |
 | F · Quest 3 · **Protokoll integriert** (Codex) | [Geräteprotokoll](quest-check.md) | Drei Browserprüfungen bestanden. 30-Minuten-Lauf auf echter Quest 3 offen, kein Gerät verfügbar |
 | P08 · Trainingsgelände · **integriert** (Codex) | `src/world/index.ts`, `src/world/trainingTerrain.ts`, `tests/world.test.ts` | [Höhenvergleich auf der Talroute und beiden Anflügen](#paket-p08--trainingsgelände) |
-| G · Flugzeugschatten · **aktiv** (Claude) | `src/aircraft/groundShadow.ts`, Aufruf in `src/game.ts`, `tests/groundShadow.test.ts` | Schatten der F‑16 folgt im Tiefflug dem Gelände auf beiden Karten, offener Punkt aus [P18](../PROJECT_STATUS.md). Basis `a87cf1c` |
+| G · Flugzeugschatten · **integriert** (Claude) | `src/aircraft/groundShadow.ts`, Aufruf in `src/game.ts`, `tests/groundShadow.test.ts` | [Schatten der F‑16 im Tiefflug auf beiden Karten](#paket-g--flugzeugschatten) |
 
 ### Paket D · Deutschlandkarte
 
@@ -252,3 +252,16 @@ Auch am Königssee bei 6 s und im Schwarzwald bei 12 s blieben die Anzahlen glei
 Beim Umschalten änderte sich in den unkomprimierten Aufnahmen an 13,43 % der Pixel mindestens ein RGB-Kanal um 10 oder mehr von 255 Stufen. Nach der Änderung waren es 1,98 %. Beide Ansichten benötigen weiterhin je neun Zeichenaufrufe. Die Dreieckszahl der Szene steigt nah von 80.736 auf 82.566 und fern von 61.976 auf 66.376. Die Bildzeit auf einer echten Quest 3 wurde nicht gemessen.
 
 **Prüfungen** bestanden mit `npm test` (223 Tests, davon 10 in `tests/world.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `npx prettier --check src/world/trainingTerrain.ts src/world/index.ts tests/world.test.ts` und `git diff --check`. Die vier Browserfälle mit `VITE_BASE_PATH=/flightsim/ npm run e2e -- --grep 'Talbrücke|Talflug|Alpenflug|Rolltraining ab'` bestanden mit Chromium 158 über `CHROMIUM_PATH`. Vite meldete für das Flugzeugmodul 853,11 kB bei einer Warngrenze von 850 kB.
+
+### Paket G · Flugzeugschatten
+
+Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüft auf `7582b43` mit P08. Bisher war der Schatten nur über ebenem Flugplatzgelände bis 42 m Höhe zu sehen. Jetzt folgt er auf beiden Karten dem Gelände und dem Meer. Mit der Entfernung wird er weicher und verschwindet zwischen 380 und 900 m, gemessen entlang der Lichtrichtung. Bei Tag entspricht das rund 240 bis 580 m Flughöhe über ebenem Boden, bei Abendrot rund 55 bis 130 m.
+
+**[Bildvergleich](images/flugzeugschatten.webp)** mit altem Stand links und neuem Stand rechts. Oben das Trainingstal bei `(-60, 90, -2600)` m, 70 m über Grund. Unten der Startpunkt am Königssee, 130 m über Grund. Spielszene im Profil Ausgewogen bei Tag, 0 s, Außenkamera, Flugzustand fest gesetzt, Chromium mit SwiftShader, Ausschnitte von 740 × 330 Pixeln. Die Bilder entstanden vor der Zusammenführung mit P08.
+
+- **Abschattung** – Steht ein Berg zwischen Sonne und Flugzeug, entfällt der Schatten, etwa am Königssee bei Abendrot. Bei Bewölkung und Regen bleibt nur der schwache Schatten bis 42 m Höhe, bei Nacht keiner.
+- **Kosten** – Ein Zeichenaufruf und 128 Dreiecke, kein zusätzlicher Renderdurchgang. Die Berechnung dauerte in Node.js auf dem Testrechner pro Bild rund 0,01 ms auf der Deutschlandkarte und 0,07 ms im Trainingsgebiet. Die Bildzeit auf einer echten Quest 3 wurde nicht gemessen.
+- **Sichtprüfung** zusätzlich mit `?depth=log`, im Profil Performance, auf dem Vorfeld und über dem Meer.
+- **Grenzen** – An Hängen des Trainingsgebiets blendet der Schatten zwischen 5 % und 15 % Steigung aus, weil das gezeichnete Gelände dort von `terrainHeight` abweicht. Er liegt immer auf dem Boden, also unter Baumkronen, Dächern und Brücken.
+
+**Prüfungen** bestanden mit `npm test` (231 Tests, davon 8 in `tests/groundShadow.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check`. Alle 36 Browserfälle bestanden in Chromium mit SwiftShader, aufgeteilt auf zwei gleichzeitige Läufe.
