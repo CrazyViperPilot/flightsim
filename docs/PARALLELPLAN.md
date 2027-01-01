@@ -280,8 +280,10 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **integriert** (Codex) | `src/world/lowPass.ts`, `tests/lowPass.test.ts` | – |
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 | [N · Sound](#paket-n--sound) | **aktiv** (Claude) · Basis `0a287f82e251a526a5a41233e74e1f9ae0ebf282` | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
+| [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | offen | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
+| [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | offen | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
 
-**Reihenfolge** – H, J, K und L sind integriert. M1 und N laufen unabhängig davon.
+**Reihenfolge** – H, J, K und L sind integriert. M1, N, Q und R laufen unabhängig voneinander. Die Buchstaben O und P sind für Kunstflug und Kino-Wiederholung vorgemerkt. Der Kunstflug sollte erst nach Q beginnen, weil Q das Verhalten im Looping ändert.
 
 ### Regeln für Runde 3
 
@@ -305,7 +307,7 @@ git diff --check
 
 **Startauftrag zum Kopieren**
 
-> Übernimm Paket [H, J, K, L, M oder N] aus Abschnitt 7 von `docs/PARALLELPLAN.md`. Lies `AGENTS.md`, die Regeln für Runde 3, deinen Paketabschnitt und die Aufrufer deiner Dateien. Reserviere das Paket auf `main`. Schreibe zuerst die Tests, setze dann um, prüfe auf dem aktuellen `main` und pushe das Ergebnis mit Bericht nach `main`.
+> Übernimm Paket [H, J, K, L, M, N, Q oder R] aus Abschnitt 7 von `docs/PARALLELPLAN.md`. Lies `AGENTS.md`, die Regeln für Runde 3, deinen Paketabschnitt und die Aufrufer deiner Dateien. Reserviere das Paket auf `main`. Schreibe zuerst die Tests, setze dann um, prüfe auf dem aktuellen `main` und pushe das Ergebnis mit Bericht nach `main`.
 
 ### Paket H · Wetterfronten
 
@@ -560,3 +562,64 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
 - Ein Browsertest prüft Start, Pause, Stummschaltung und Ansichtswechsel ohne Seitenfehler, zusätzlich einen Flug mit blockierten Audiodateien.
 - Das gemischte Signal für Leerlauf, Vollschub, enge Kurve und Landung in Chromium als Datei ausgeben. Spitzenpegel unter 0 dBFS, kein hörbarer Sprung an den Schleifenenden. Die vier Hörproben übergeben, aber nicht einchecken.
 - **Hörtest durch Daniel** am Desktop und auf der Quest 3. Bis dahin bleibt P14 in [PROJECT_STATUS.md](../PROJECT_STATUS.md) offen.
+
+### Paket Q · Flugphysik-Feinschliff
+
+**Ergebnis** – Die F‑16 wird in großer Höhe und im Tiefflug nicht mehr unrealistisch schnell, zieht kräftig bis etwa 9 g und fliegt länger mit einer Tankfüllung. Turbulenz und ein Grauschleier bei hoher Last machen den Flug lebendiger.
+
+**Ausgangslage** – Gemessen auf `3b026bb` mit JSBSim-WASM bei 120 Hz im Deutschlandflug ohne Flughilfe, Start mit 205 m/s:
+
+| Flug | Heute | Ziel |
+| --- | --- | --- |
+| Waagerecht in 1.000 m, Vollschub | Mach 1,46 | Mach 1,15 bis 1,25 |
+| Waagerecht in 11.000 m, Vollschub | Mach 2,69 | Mach 1,9 bis 2,1 |
+| Voll ziehen aus Mach 1,34 in 3.000 m | 10,5 g | höchstens 9,3 g |
+| Voll ziehen mit rund 220 m/s in 3.100 m | 5,1 g | mindestens 6 g |
+| Dauernachbrenner in 1.000 m bis zum leeren Tank | etwas unter 3 min | mindestens 6 min |
+| Schub weg und voll ziehen | reißt ab und fängt sich von selbst | bleibt so |
+
+Das Modell startet mit 3.000 lb Kraftstoff bei 6.972 lb Fassungsvermögen der beiden internen Tanks. `FlightState.fuel` teilt fest durch 3.000. Nach dem Leerfliegen zeigte die Drehzahl zeitweise 135 %. Der Steuerweg am Höhenruder ist in `model.ts` auf 68 % begrenzt. Wind und Turbulenz gibt es nicht.
+
+- [ ] **Tempo** – Höchstgeschwindigkeit über Widerstand oder Schubtabellen nach Mach und Höhe anpassen. Keine harte Grenze und kein Eingriff in die Position. Start, Steigen und Beschleunigen sollen sich bis Mach 0,9 kaum ändern.
+- [ ] **Lastgrenze** – Der Steuerbefehl wird vor 9 g weich begrenzt, bei mittlerem Tempo steht mehr Ruderweg zur Verfügung. Negative Last bis etwa −3 g. Feine Eingaben bleiben so sanft wie bisher.
+- [ ] **Kraftstoff** – Interne Tanks voll beginnen, Anzeige und Warnung auf die neue Füllmenge beziehen. Wird der Jet durch das Gewicht spürbar träge, mit weniger Füllung starten und den Verbrauch anpassen. Die Zielzeit gilt weiter. Drehzahl mit leerem Tank korrigieren.
+- [ ] **Turbulenz** – Böen über die Windwerte von JSBSim einspeisen, stetig und mit festem Seed aus Position und Simulationszeit berechnet. Ruhig in großer Höhe, leicht im Tiefflug über Bergen, stärker in den Fronten aus Paket H und im Gewitter aus Paket J. Am Boden und im Landetraining aus. Eine Einstellung schaltet sie ab, in VR ist sie schwächer voreingestellt.
+- [ ] **Grauschleier** – Bei anhaltend hoher Last wird der Bildrand grau und dunkel, kurz danach klärt sich die Sicht. Er setzt erst nach ein bis zwei Sekunden über etwa 7 g ein, nimmt nie die ganze Sicht und lässt sich abschalten. Der Verlauf folgt der Flugaufzeichnung und stimmt auch nach einem Sprung in der Wiederholung. Keine zusätzlichen Renderdurchgänge, in WebXR für beide Augen.
+
+**Nicht ändern** – Gewicht und Widerstand von Außenlasten gehören nicht zu diesem Paket. `src/audio/` gehört N, die Waffen gehören R.
+
+**Kosten** – Kosten von `model.step()` vorher und nachher angeben. Keine neuen Objekte pro Bild. Höchstens ein zusätzlicher Renderaufruf für den Grauschleier, und nur solange er sichtbar ist.
+
+**Abnahme**
+
+- `tests/envelope.test.ts` fliegt alle Zeilen der Tabelle mit dem echten JSBSim-Modell. Dazu kommen ein Looping ab 1.000 m über Grund und 400 kt, ein Start und eine Landung.
+- `tests/turbulence.test.ts` prüft gleiche Böen bei gleicher Zeit und Position, stetigen Verlauf, Grenzen der Stärke und Ruhe am Boden.
+- Die Tests in `tests/roll.test.ts`, `tests/simulation.test.ts` und `tests/valley-flight.test.ts` bestehen weiter. Die Demo durchfliegt alle Ringe. Angepasste Grenzwerte einzeln begründen.
+- README und [ARCHITECTURE.md](ARCHITECTURE.md) nennen die geänderten Modellannahmen. Bilder des Grauschleiers aus dem Cockpit am Desktop und in emuliertem WebXR.
+- **Probeflug durch Daniel**: Kurven, Looping, Flug durch ein Gewitter und Landung. Danach wird das Gefühl bei Bedarf nachgestellt.
+
+### Paket R · Waffen-Grundlage
+
+**Ergebnis** – In der neuen Mission **Schießplatz** bekämpfst du Ziele am Boden und Zieldrohnen in der Luft mit Bordkanone und AIM‑9X. Leuchtspur, Raketenstart, Rauchspur und Explosionen sehen gut aus. Das Waffensystem ist so gebaut, dass Mk 82, AIM‑120 und AGM‑65 später als weitere Waffen dazukommen.
+
+**Ausgangslage** – Es gibt weder Waffen noch Ziele. Am Flugzeugmodell sind nur die leeren Schienen an den Flügelspitzen vorhanden, erzeugt in `tools/aircraft.py`. **Leertaste** und **X** sind am Desktop nicht belegt. Auf der Quest bedienen die Trigger bisher nur Schalter, auf die der Zeigestrahl trifft. Die Wiederholung kennt nur `FlightState`.
+
+- [ ] **R1 System** – Ein reines Modul in `src/weapons/` rechnet Waffenzustand, Geschosse, Flugkörper, Ziele und Treffer mit festem Zeitschritt aus Flugzustand und Eingaben. Darstellung getrennt davon. Jede Waffe beschreibt Vorrat, Abschuss, Flug und Wirkung über dieselbe Schnittstelle.
+- [ ] Ein eigenes Ereignisprotokoll hält Auswahl, Schüsse, Treffer und Zerstörung mit Simulationszeit fest. Daraus entsteht in der Wiederholung dieselbe Szene, auch nach einem Sprung zurück. `FlightState` und das Speicherformat in `src/recording.ts` bleiben gleich.
+- [ ] **R2 Bedienung** – **Leertaste** feuert, **X** wechselt die Waffe. Dazu Knöpfe für Touchgeräte. Auf der Quest feuert der rechte Trigger und der linke wechselt die Waffe. Trifft der Strahl beim Drücken einen Schalter, bedient der Trigger wie bisher nur diesen Schalter. Gefeuert wird nur im Flug, nicht am Boden, in der Pause oder der Wiederholung. Waffen gibt es im Schießplatz und nach Einschalten in den Einstellungen im Freiflug des Trainingsgebiets.
+- [ ] **R3 Kanone** – Kurze Feuerstöße mit Leuchtspur aus der linken Rumpfseite, 510 Schuss Vorrat, Mündungsfeuer und Staub beim Einschlag am Boden. Das HUD zeigt einen Zielkreis mit Vorhalt. Trefferprüfung entlang der Strecke zwischen zwei Zeitschritten, damit schnelle Geschosse nichts überspringen.
+- [ ] **R4 AIM‑9X** – Zwei sichtbare Flugkörper an den Flügelspitzen. Ein Ziel im vorderen Sichtbereich wird nach kurzer Zeit automatisch erfasst, das HUD zeigt Markierung, Entfernung und Schussfreigabe. Nach dem Start fliegt die Rakete mit begrenzter Kurvenlast zum Ziel, zieht Rauch und verglüht, wenn sie es verfehlt. Spielbar vereinfacht, keine genauen Leistungsdaten nötig. Die Schiene ist danach leer.
+- [ ] **R5 Ziele und Wertung** – Bodenziele als alte Panzerfahrzeuge und Container auf einem abgegrenzten Platz im Trainingsgebiet, abseits von Flugplatz, Dorf und Brücke. Drei Zieldrohnen fliegen feste Bahnen als Funktion der Zeit. Die Mission endet nach allen Zielen oder nach fünf Minuten. Gewertet werden Treffer, Zeit und Munition mit 0 bis 100 Punkten.
+- [ ] **R6 Wirkung** – Explosion mit Blitz, Feuer, Trümmern und abziehendem Rauch. Getroffene Ziele bleiben zerstört. Nach einem Neustart steht alles wieder. Gebäude und ziviler Verkehr reagieren nicht auf Treffer.
+- [ ] **Anzeige** – Gewählte Waffe und Vorrat am HUD, am Desktop zusätzlich in der Hinweiszeile und in VR im Hinweisfeld. Die Mission kommt ans Ende der Liste, damit Nummern und Bestwerte erhalten bleiben. Eigenes Kartenbild, Menü im Quer- und Hochformat prüfen und die Anzahl in den Browsertests anpassen.
+
+**Nicht ändern** – Keine Ziele in Deutschland, keine Gegner, die zurückschießen, keine Radaranzeige. Mk 82, AIM‑120, AGM‑65 und Täuschkörper folgen in eigenen Paketen. Flugphysik gehört Q, `src/audio/` gehört N. Für Schüsse, Start und Explosionen nur Ereignisse bereitstellen. Die Töne kommen nach N dazu.
+
+**Kosten** – Geschosse, Partikel und Trümmer mit festen Obergrenzen einmal anlegen und instanziert zeichnen, keine neuen Objekte pro Bild. Höchstens acht zusätzliche Renderaufrufe im Gefecht und keine bei ausgeschalteten Waffen. Modelle im Code erzeugen oder nur unter CC0 übernehmen und die Quelle unter `public/licenses/` nennen. Performance und WebXR mit weniger Partikeln und ohne zusätzliche Lichtquellen.
+
+**Abnahme**
+
+- `tests/weapons.test.ts` prüft Flugbahn und Vorrat der Kanone, Treffer bei hoher Geschwindigkeit, Erfassung und Verlust des Ziels, Treffer und Fehlschuss der AIM‑9X, gleiche Ergebnisse bei 30, 72 und 120 Bildern pro Sekunde, Neustart, Wertung und denselben Ablauf beim Zurückspulen.
+- Ein Browsertest startet den Schießplatz, wechselt die Waffe, feuert und prüft Vorrat, Hinweistext, Pause und Wiederholung. Ein Test mit IWER prüft, dass der Trigger am Schalter nicht feuert.
+- Bilder von Kanone, Raketenstart und Explosion aus Cockpit und Außenansicht bei Tag und Nacht. Renderkosten für alle drei Profile.
+- **Probeflug durch Daniel** am Desktop und auf der Quest 3.
