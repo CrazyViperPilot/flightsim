@@ -255,13 +255,19 @@ Die 22 Bedienelemente der Seitenkonsolen nutzen 26 Trefferflächen, je zwei pro 
 
 ## Flugmodell und Referenz
 
-Die Flugphysik nutzt die F-16A-Aerodynamik aus JSBSim v1.2.4. Für die Block 50 verwendet `f16.xml` eine eigene Triebwerksvariante. `F110-GE-129.xml` übernimmt die normierten Schubtabellen, die Verbrauchsparameter und das Hochlaufverhalten aus der F100-PW-229-Vorlage. Als Annäherung setzen wir 17.155 lbf Trockenschub, 29.588 lbf mit Nachbrenner und ein Nebenstromverhältnis von 0,76 an. Diese Werte sind Modellannahmen. Der verwendete WASM-Wrapper ist eine Betaversion. Bei unveränderten Hilfssystemen und einigen benannten Schalterwerten löste der Build eine numerische Ausnahme aus. `src/simulation/compat.mjs` lässt den Schlepper sowie die Fanghaken-Systemdatei weg und verwendet die Standardsignale für Nick- und Rollsteuerung sowie die Haubensteuerung. Die Quelldatei bleibt im Paket erhalten. Bei einem Fehler bricht die Anwendung den Start mit einer Meldung ab.
+Die Flugphysik nutzt die F-16A-Aerodynamik aus JSBSim v1.2.4. Für die Block 50 verwendet `f16.xml` eine eigene Triebwerksvariante. `F110-GE-129.xml` übernimmt die normierten Schubtabellen, den Trockenverbrauch und das Hochlaufverhalten aus der F100-PW-229-Vorlage. Als Annäherung setzen wir 17.155 lbf Trockenschub, 29.588 lbf mit Nachbrenner und ein Nebenstromverhältnis von 0,76 an. Diese Werte sind Modellannahmen. Der verwendete WASM-Wrapper ist eine Betaversion. Bei unveränderten Hilfssystemen und einigen benannten Schalterwerten löste der Build eine numerische Ausnahme aus. `src/simulation/compat.mjs` lässt den Schlepper sowie die Fanghaken-Systemdatei weg und verwendet die Standardsignale für Nick- und Rollsteuerung sowie die Haubensteuerung. Die Quelldatei bleibt im Paket erhalten. Bei einem Fehler bricht die Anwendung den Start mit einer Meldung ab.
 
 Die Flaperons in `public/jsbsim/f16.xml` haben spiegelbildliche Vorzeichen. Der gemeinsame Ausschlag für Auftrieb und Widerstand ergibt sich aus der rechten minus der linken begrenzten Stellung, geteilt durch zwei und zurückgerechnet in Radiant. Der Faktor ist daher `0,5 / 2,864789`. Bei eingefahrenen Klappen hebt sich der reine Rollanteil auf. Im langsamen Anflug mit ausgefahrenen Klappen begrenzt der Anschlag einer Seite die Mischung. `tests/simulation.test.ts` prüft diesen Fall in beiden Richtungen.
 
 In `simulation/model.ts` wirken bis 35 Prozent Rollausschlag die bisherige Verstärkung von 0,62 und die gewählte Querneigungshilfe. Danach steigt die Verstärkung stufenlos auf 1. Bei Vollausschlag entfällt das automatische Gegensteuern. Zwischen 60° und 90° Querneigung sinkt die Vertikalgeschwindigkeitshilfe auf null. Die Nickdämpfung bleibt bei eingeschalteter Hilfe aktiv. `tests/roll.test.ts` integriert die Rollrate um die Flugzeuglängsachse ab 205 m/s für beide Richtungen mit und ohne Hilfe. Die Messung erfasst eine volle Drehung ohne zusätzliche Nickeingabe. Die Zeit einer geflogenen Fassrolle hängt vom Manöver ab.
 
-Der Vergleich verwendet einen längs getrimmten Flug aus 10.000 ft bei 250 kt, 1.200 Schritten und laufendem Triebwerk. Der native Python-Lauf verwendet die angepasste Triebwerkskonfiguration mit den ursprünglichen Hilfssystemen. Die WebAssembly-Gegenprobe nutzt dieselben Anfangswerte mit den beschriebenen Anpassungen.
+Für Paket Q steigt der Wellenwiderstand in der Mach-Tabelle ab Mach 0,9 stärker an. Die Steuerung erweitert den Höhenruderweg bei mittlerem Tempo und kräftigem Ziehen. Sie nimmt den Befehl mit zunehmender Geschwindigkeit und über +8 bzw. unter −2,4 g zurück. Die Last selbst kommt unverändert aus JSBSim. Bei Leerlauf bleibt die ursprüngliche Verstärkung erhalten.
+
+Die beiden internen Tanks starten mit je 1.900 von 3.486 lb. Die volle Masse verschlechterte den Landeweg und die Last im Manöver bei 220 m/s. Für die Spielzeit beträgt der spezifische Nachbrennerverbrauch 1,10 statt 2,05 lb/(lbf·h). Anzeige und 15-Prozent-Warnung verwenden den Anteil an der tatsächlichen Startfüllung. Die N2-Anzeige ist auf die Nenndrehzahl begrenzt.
+
+Bei 120 Hz setzt der Worker den vertikalen Wind in ft/s aus einem orts- und zeitabhängigen Feld mit festen Phasen. Über Bergland und im Starkregenkern von `weatherAt` nimmt die Amplitude zu. Ab 5.000 m MSL, am Boden und im Anflugtraining bleibt es ruhig. WebXR verwendet 40 Prozent. `render/gVision.ts` wertet drei Sekunden der vorhandenen Flugaufzeichnung aus. Über 7 g folgt auf 1,2 s Verzögerung eine Blende von 0,9 s. Nach dem Entlasten klingt der Effekt in 0,9 s ab. Im gemeinsamen XR-Framebuffer zeichnet die rechte Kamera beide Augenbereiche am Ende des normalen Cockpitdurchgangs.
+
+Der historische Vergleich vor Paket Q verwendet einen längs getrimmten Flug aus 10.000 ft bei 250 kt, 1.200 Schritten und laufendem Triebwerk. Der native Python-Lauf verwendet die angepasste Triebwerkskonfiguration mit den ursprünglichen Hilfssystemen. Die WebAssembly-Gegenprobe nutzt dieselben Anfangswerte mit den beschriebenen Anpassungen.
 
 | Messwert nach 10 s | JSBSim Python 1.2.4 | WebAssembly |
 |---|---:|---:|
@@ -269,7 +275,7 @@ Der Vergleich verwendet einen längs getrimmten Flug aus 10.000 ft bei 250 kt, 1
 | Geschwindigkeit in ft/s | 422,8900 | 422,8900 |
 | Nickwinkel in Grad | 3,4203 | 3,4203 |
 
-Das Ergebnis belegt diesen einen Vergleichsfall. Für eine realitätsnahe Validierung über den gesamten Flugbereich fehlen Referenzflüge und Messdaten.
+Mit der Startfüllung von Q liefert die WASM-Gegenprobe 10.005,4526 ft, 422,8490 ft/s und 3,6886° Nickwinkel. Die bisherigen Toleranzen für Höhe und Geschwindigkeit bleiben erhalten. Für eine realitätsnahe Validierung über den gesamten Flugbereich fehlen Referenzflüge und Messdaten.
 
 ## Rolltraining und Hindernisse
 

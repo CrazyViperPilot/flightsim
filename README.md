@@ -10,7 +10,11 @@ Im **Tiefflug** startet **Demo** einen rund 79 Sekunden langen automatischen Flu
 
 Die VP 016 orientiert sich an einer modernisierten, einsitzigen Block 50. Im [Hangar](https://crazyviperpilot.github.io/flightsim/hangar.html) kannst du den breiten Lufteinlauf und die vier IFF-Antennen vor der Haube heranzoomen. Wähle **Heck → Funktionstest**, um die zwölf beweglichen Düsenklappen zu sehen. Unter **Unten** zeigt der Fahrwerksregler die gewölbten Hauptfahrwerksklappen und die beiden Leuchten an der Bugfahrwerksklappe.
 
-Das Flugmodell kombiniert die bisherige F-16A-Aerodynamik aus JSBSim mit einer Annäherung an das F110-GE-129. Schub und Nebenstromverhältnis sind angepasst. Verbrauch, Hochlaufverhalten und die normierten Schubkurven stammen weiterhin aus der F100-Vorlage. Das Cockpit bietet ausgewählte Flug- und Navigationsfunktionen. Die Systeme sind für den Simulator vereinfacht.
+Das Flugmodell kombiniert die bisherige F-16A-Aerodynamik aus JSBSim mit einer Annäherung an das F110-GE-129. Schub und Nebenstromverhältnis sind angepasst. Hochlaufverhalten und die normierten Schubkurven stammen weiterhin aus der F100-Vorlage. Das Cockpit bietet ausgewählte Flug- und Navigationsfunktionen. Die Systeme sind für den Simulator vereinfacht.
+
+Der zusätzliche Widerstand oberhalb von Mach 0,9 und die Steuerung für etwa +9 und −3 g sind Spielannahmen. Die F-16 startet mit 3.800 lb internem Kraftstoff. Mit reduziertem Nachbrennerverbrauch reicht das im Tiefflug für rund 6 Minuten 42 Sekunden bei Vollschub. Die Anzeige bezieht sich auf die Startfüllung.
+
+Unter **Einstellungen** kannst du **Turbulenz** und den **Grauschleier bei hoher Last** einzeln ausschalten. Böen sind über Bergen und in Wetterfronten stärker, in VR abgeschwächt und im Landetraining aus. Wenn du länger als 1,2 Sekunden über 7 g ziehst, verdunkelt sich der Blickrand im Cockpit. Entlaste den Jet, um wieder freie Sicht zu bekommen.
 
 ![F-16C Block 50 im Alpenflug](docs/images/block50-alps.jpg)
 
