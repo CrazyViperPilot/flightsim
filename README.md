@@ -120,7 +120,7 @@ npm ci
 npm run dev
 ```
 
-Die lokale Adresse ist standardmäßig http://localhost:3000. Unter **Steuerung** findest du die Belegung. Wähle eine Mission und **Flug starten**. Für eine erste Runde eignet sich der Freiflug. Die **Flughilfen** sind anfangs aus. Unter **Einstellungen**, im Cockpit mit dem Kippschalter **ASSIST** oder in VR im Pausenmenü lassen sie sich einschalten. Dann halten sie Flügel und Höhe, im Landeanflug auch den Gleitpfad.
+Die lokale Adresse ist standardmäßig http://localhost:3000. Unter **Steuerung** findest du die Belegung. Wähle eine Mission und **Flug starten**. Für eine erste Runde eignet sich der Freiflug. Unten rechts im Hauptmenü stehen die Version und der Zeitpunkt der Veröffentlichung in deiner Ortszeit. Bei einem lokalen Server ohne diese Angabe erscheint dort die aktuelle Zeit. Die **Flughilfen** sind anfangs aus. Unter **Einstellungen**, im Cockpit mit dem Kippschalter **ASSIST** oder in VR im Pausenmenü lassen sie sich einschalten. Dann halten sie Flügel und Höhe, im Landeanflug auch den Gleitpfad.
 
 Der fertige Build liegt nach `npm run build` im Ordner `dist`. Mit `npm run preview` läuft er lokal. Der lokale Build verwendet den Stamm einer HTTPS-Domain. Für einen Unterpfad beim Bauen und bei der Vorschau dieselbe Variable setzen, z. B. `VITE_BASE_PATH=/flightsim/ npm run build` und `VITE_BASE_PATH=/flightsim/ npm run preview`. Die Dateien unter `runtime/` benötigen die richtigen MIME-Typen für JavaScript und WebAssembly. Ein Doppelklick auf die HTML-Datei oder eine unverschlüsselte LAN-Adresse reicht für WebXR nicht aus.
 

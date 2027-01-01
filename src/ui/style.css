@@ -243,6 +243,18 @@ button.primary:hover {
 }
 .chooser {
   flex: none;
+  position: relative;
+}
+/* Sits in the bottom padding of the menu, so the layout keeps its height. */
+#build {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  padding-top: 3px;
+  font-size: 11px;
+  line-height: 14px;
+  white-space: nowrap;
+  color: #becad3;
 }
 .section-title {
   gap: 10px;
@@ -686,7 +698,7 @@ select {
     font-size: 10px;
   }
   #menu {
-    padding-bottom: 12px;
+    padding-bottom: 20px;
   }
 }
 @media (min-aspect-ratio: 1.42) {

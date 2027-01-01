@@ -1,3 +1,4 @@
+import { version } from '../package.json'
 import { formationId } from './missions/formation'
 import { mountains, mountainNames } from './world/mountainSites'
 import { scenery, scenicNames, approachScenic, type Scenic } from './world/scenicSites'
@@ -431,6 +432,12 @@ function options() {
     back()
   }
 }
+// GitHub Pages sends the time of the deployment as Last-Modified.
+el('build').textContent =
+  'Version ' +
+  version +
+  ' · ' +
+  new Date(document.lastModified).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'medium' })
 el('settings').onclick = options
 el('help').onclick = help
 function menu() {
