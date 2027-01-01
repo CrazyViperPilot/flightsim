@@ -33,6 +33,8 @@ export interface FlightState {
   airbrake: boolean
 }
 export interface ControlInput {
+  turbulence?: number
+  weather?: import('./world/weatherFront').Weather
   pitch: number
   roll: number
   yaw: number

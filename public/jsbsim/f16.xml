@@ -267,7 +267,7 @@
     <z> 5.0 </z>
    </location>
    <capacity unit="LBS"> 3486 </capacity>
-   <contents unit="LBS"> 1500 </contents>
+   <contents unit="LBS"> 1900 </contents>
   </tank>
   <tank type="FUEL"> <!-- Tank number 1 -->
    <location unit="IN">
@@ -276,7 +276,7 @@
     <z> 5.0 </z>
    </location>
    <capacity unit="LBS"> 3486 </capacity>
-   <contents unit="LBS"> 1500 </contents>
+   <contents unit="LBS"> 1900 </contents>
   </tank>
   <tank type="FUEL"> <!-- External Tank number 0  (station 4) -->
    <location unit="IN">
@@ -1047,8 +1047,11 @@
         <tableData>
          0.0000  0.0000
          0.8100  0.0000
-         1.1000  0.0230
-         1.8000  0.0150
+         0.9000  0.0071
+         1.1000  0.0300
+         1.2000  0.0360
+         1.8000  0.0250
+         2.1000  0.0260
         </tableData>
        </table>
     </product>

@@ -3,14 +3,14 @@
   VIPER F110-GE-129 approximation for the Block 50 game model.
   Derived from JSBSim 1.2.4 F100-PW-229.xml (Aero-Matic v 0.8).
   Nominal thrust in lbf and bypass ratio adjusted. The normalized thrust
-  tables, fuel consumption and spool parameters remain the original proxy.
+  tables and spool parameters remain the original proxy.
 -->
 <turbine_engine name="F110-GE-129">
   <milthrust>   17155.0 </milthrust>
   <maxthrust>   29588.0 </maxthrust>
   <bypassratio>    0.76 </bypassratio>
   <tsfc>            0.74 </tsfc>
-  <atsfc>           2.05 </atsfc>
+  <atsfc>           1.10 </atsfc> <!-- Gameplay endurance at 3800 lb -->
   <idlen1>         40.0 </idlen1>
   <idlen2>         53.0 </idlen2>
   <maxn1>         100.0 </maxn1>

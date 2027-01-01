@@ -1,3 +1,4 @@
+import { gust } from './turbulence'
 import { elevation, margin, type GermanyFlight } from '../world/germany'
 import { demoControls } from './demo'
 import { JSBSimSdk, TrimMode } from '@0x62/jsbsim-wasm'
@@ -77,6 +78,7 @@ export function initialize(
     leftSpin = 0,
     rightSpin = 0
   const trim = get('fcs/pitch-trim-cmd-norm')
+  const initialFuel = get('propulsion/total-fuel-lbs')
   const read = (): FlightState => ({
     time,
     x,
@@ -89,8 +91,8 @@ export function initialize(
     verticalSpeed: -get('velocities/v-down-fps') * ft,
     aoa: get('aero/alpha-rad'),
     g: get('accelerations/Nz'),
-    fuel: get('propulsion/total-fuel-lbs') / 3000,
-    rpm: get('propulsion/engine/n2') / 100,
+    fuel: get('propulsion/total-fuel-lbs') / initialFuel,
+    rpm: Math.min(1, get('propulsion/engine/n2') / 100),
     gearPosition: get('gear/gear-pos-norm'),
     noseCompression: get('gear/unit/compression-ft') * ft,
     leftCompression: get('gear/unit[1]/compression-ft') * ft,
@@ -144,6 +146,12 @@ export function initialize(
     const level = c.assist ? clip(roll * 0.45, 0.45) * (1 - manual) * support : 0
     set('fcs/aileron-cmd-norm', clip(stick * (0.62 + 0.38 * manual) - level))
     const agl = get('position/h-sl-ft') * ft - ground - 1.68
+    const wind =
+      !wasGrounded && !approach && c.turbulence
+        ? gust(x, -north, time, agl + ground + 1.68, ground, germany ? (c.weather ?? 'dry') : 'dry') *
+          c.turbulence
+        : 0
+    set('atmosphere/wind-down-fps', wind / ft)
     const glide = clip(((-north - 1200) * 0.052 - agl) * 0.13, 3) - Math.min(5.3, v * 0.052)
     const target = approach && c.assist && !wasGrounded ? Math.max(glide, -Math.max(1.7, agl * 0.3)) : 0
     const error = (target - up) / Math.max(50, v)
@@ -157,7 +165,23 @@ export function initialize(
         ? support * clip((error * 2.7 + integral) * upright - get('velocities/q-rad_sec') * 1.35, 0.45)
         : 0
     set('fcs/pitch-trim-cmd-norm', trim)
-    set('fcs/elevator-cmd-norm', v < 55 && wasGrounded ? 0 : clip(-c.pitch * 0.68 - pitchAssist))
+    // Preserve fine control and idle stall behaviour. At high speed reduce
+    // available travel and feed back measured load before reaching the limit.
+    const load = get('accelerations/Nz')
+    const authority = Math.min(
+      0.68 + 0.32 * Math.min(1, c.throttle * 4) * Math.max(0, (v - 110) / 80),
+      1,
+      280 / Math.max(1, v),
+    )
+    const travel =
+      c.pitch > 0
+        ? authority - 0.1 * Math.max(0, load - 8)
+        : Math.min(0.68, 130 / Math.max(1, v)) - 0.08 * Math.max(0, -load - 2.4)
+    const command =
+      travel < 0.68
+        ? clip(0.68 * c.pitch, Math.max(0, travel))
+        : c.pitch * (0.68 + Math.max(0, (Math.abs(c.pitch) - 0.65) / 0.35) * (travel - 0.68))
+    set('fcs/elevator-cmd-norm', v < 55 && wasGrounded ? 0 : clip(-command - pitchAssist))
     if (!sdk.run()) throw Error('JSBSim angehalten')
     time += stepTime
     if (get('gear/gear-pos-norm') > 0) {

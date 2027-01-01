@@ -82,6 +82,8 @@ const defaults = {
   weather: 'dry' as Weather,
   // Flashes of a thunderstorm. Off in the headset until chosen there.
   lightning: true,
+  turbulence: true,
+  gVision: true,
   lightningXR: false,
   volume: 0.55,
   muted: false,
@@ -399,6 +401,8 @@ function options() {
       field('Lautstärke', slider('volume')) +
       field('Flügelmann · Freiflug und Deutschland', check('wingman')) +
       field('Flughilfen', check('assist')) +
+      field('Turbulenz', check('turbulence')) +
+      field('Grauschleier bei hoher Last', check('gVision')) +
       field('Quest · Greifsteuerung', check('grip')) +
       field('Empfindlichkeit', slider('sensitivity', 0.3, 1.5)) +
       field('Totzone', slider('deadzone', 0.02, 0.35)) +

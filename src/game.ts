@@ -1,3 +1,4 @@
+import { gVision, visionAt } from './render/gVision'
 import { formationHint, formationThrottle } from './missions/formation'
 import { createEscort, type Escort } from './aircraft/wingman'
 import { airportHint, fieldHeight } from './world/airports'
@@ -106,6 +107,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const cockpit = createCockpit(),
     plane = await createAircraft()
   rig.add(cockpit.root, plane.root)
+  const vision = gVision()
+  cockpit.root.add(vision.mesh)
   let escort: ReturnType<typeof createEscort> | undefined
   let role: Escort = 'off'
   const world = createWorld(scene)
@@ -508,7 +511,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       demo,
       germany && country ? { start: startPoint, heights: country.heights } : undefined,
     )
-    sim.input(input)
+    sendInput()
     await initialized
     if (!playing || status.startsWith('Fehler'))
       throw Error(status.startsWith('Fehler') ? status : 'Sitzung beendet')
@@ -601,6 +604,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   el('brake').onpointerdown = () => (buttonBrake = true)
   el('brake').onpointerup = el('brake').onpointercancel = () => (buttonBrake = false)
   power.oninput = () => (input.throttle = power.valueAsNumber)
+  function sendInput() {
+    input.turbulence = prefs.turbulence ? (isXR() ? 0.4 : 1) : 0
+    input.weather = prefs.weather
+    sim.input(input)
+  }
   function controls(dt: number, frame?: XRFrame) {
     if (demo && latest) {
       Object.assign(input, demoControls(latest))
@@ -622,7 +630,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     for (const k of ['pitch', 'roll', 'yaw'] as const)
       input[k] = clamp(input[k] * prefs.sensitivity, -1, 1)
     power.value = String(input.throttle)
-    sim.input(input)
+    sendInput()
   }
   function replay() {
     if (records.length < 2) return false
@@ -920,7 +928,9 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     const detailed = !isXR() && prefs.quality !== 'Performance'
     const passes = [reflection, outside.draw(scene, detailed), shadePanels(scene, detailed && !ext)]
     wake(s, records, germany?.surfaceAt ?? valleySurface, local.rain, !detailed)
+    vision.update(prefs.gVision ? visionAt(records, s.time) : 0, isXR())
     draw(viewCamera, passes)
+    vision.mesh.visible = false
     if (detailed) {
       finish.jet(viewCamera, ext ? plane.model : undefined, nozzleExit, clamp(s.rpm * 1.6 - 0.75, 0, 1))
       finish.draw(s.time, picture?.texture)
