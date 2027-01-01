@@ -277,11 +277,11 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [H · Wetterfronten](#paket-h--wetterfronten) | **integriert** (Claude) | `src/world/weatherFront.ts`, `rain.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl` und `lighting.ts` in `src/world/`, `src/aircraft/groundShadow.ts` | – |
 | [J · Gewitter](#paket-j--gewitter) | **integriert** (Claude) | `src/world/lightning.ts`, `weatherFront.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl`, `src/audio/index.ts`, `src/cockpit/canopy.glsl` | H integriert |
 | [K · Formationsflug](#paket-k--formationsflug) | **integriert** (Codex) | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
-| [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **aktiv** (Codex) · Basis `cd81f4eb381e9b98ef8b37ce43897637e18c3333` | `src/world/lowPass.ts` (neu) | – |
+| [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **integriert** (Codex) | `src/world/lowPass.ts`, `tests/lowPass.test.ts` | – |
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 Korrektur aktiv** (Gemini) · Basis `6c8ceb475d184f12c73ef04ffbb579f927a56ff1` | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 | [N · Sound](#paket-n--sound) | **offen** | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 
-**Reihenfolge** – H und J liegen auf `main`. K ist ebenfalls integriert. L, M1 und N laufen unabhängig davon.
+**Reihenfolge** – H, J, K und L sind integriert. M1 und N laufen unabhängig davon.
 
 ### Regeln für Runde 3
 
@@ -433,18 +433,42 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
 
 **Ergebnis** – Dicht über Wasser ziehst du Gischt hinter dir her, über trockenen Feldern eine Staubfahne.
 
-**Ausgangslage** – Auf der Deutschlandkarte unterscheiden `waterAt()` und `arable()` in `src/world/countryside.ts` Wasser und Äcker. `germanyTerrain()` gibt beide noch nicht nach außen. Im Trainingsgebiet kommen Fluss und Meer hinzu.
-
-- [ ] `germanyTerrain()` um `surfaceAt(x, z)` mit den Ergebnissen Wasser, Feld oder nichts erweitern. Im Trainingsgebiet liefert `lowPass.ts` dieselbe Auskunft.
-- [ ] Der Effekt beginnt unter etwa 40 m über Grund und wird mit Tempo, geringer Höhe und Schub stärker. Darüber und im Stand entfällt er.
-- [ ] Gischt ist hell und fällt schnell zurück. Staub nimmt die Farbe des Feldes an, steigt langsam und verweht mit dem Wind. Bei Regen gibt es keinen Staub.
-- [ ] Die Fahne bleibt am Ort ihrer Entstehung stehen, auch in Kurven. Sie entsteht aus Flugweg und Simulationszeit. Nach Neustart oder Sprung in der Wiederholung bleibt kein Rest zurück.
-- [ ] Ein Zeichenaufruf für alle Partikel, im Profil Performance und in WebXR deutlich weniger Partikel. Weiche Übergänge zum Boden und kein Partikel direkt vor dem Cockpit.
+- [x] `germanyTerrain()` um `surfaceAt(x, z)` mit den Ergebnissen Wasser, Feld oder nichts erweitern. Im Trainingsgebiet liefert `lowPass.ts` dieselbe Auskunft.
+- [x] Der Effekt beginnt unter etwa 40 m über Grund und wird mit Tempo, geringer Höhe und Schub stärker. Darüber und im Stand entfällt er.
+- [x] Gischt ist hell und fällt schnell zurück. Staub nimmt die Farbe des Feldes an, steigt langsam und verweht mit dem Wind. Bei Regen gibt es keinen Staub.
+- [x] Die Fahne bleibt am Ort ihrer Entstehung stehen, auch in Kurven. Sie entsteht aus Flugweg und Simulationszeit. Nach Neustart oder Sprung in der Wiederholung bleibt kein Rest zurück.
+- [x] Ein Zeichenaufruf für alle Partikel, im Profil Performance und in WebXR deutlich weniger Partikel. Weiche Übergänge zum Boden und kein Partikel direkt vor dem Cockpit.
 
 **Abnahme**
 
 - `tests/lowPass.test.ts` prüft Höhengrenze, Wahl zwischen Gischt, Staub und nichts, Obergrenze der Partikel und gleiche Fahne bei gleicher Zeit.
 - Bildpaare über dem Königssee, der Börde und dem Meer im Trainingsgebiet, zusätzlich bei Abendrot und mit `?depth=log`.
+
+**Übergabe L** – Reservierung `c541338` auf Basis `cd81f4e`, Umsetzung `62e468d` auf `c8f1543` mit H, J, K und M1.
+
+- `src/world/lowPass.ts` rekonstruiert die letzten drei Sekunden aus den Aufzeichnungen des laufenden Flugs. Die Zeitpunkte liegen 25 ms auseinander. Ein fester Seed bestimmt die Streuung. Die Kamera kann sich unabhängig von den Partikeln bewegen. Nach einem Neustart gilt nur die neue Aufzeichnung. Beim Zurückspulen bleiben spätere Positionen unberücksichtigt.
+- `src/world/germanyTerrain.ts` gibt über `surfaceAt(x, z)` Wasser, Feld mit Farbwert oder `undefined` zurück. Die Feldfarbe stammt aus der vorhandenen Anbautextur. Im Trainingsgebiet stellt `src/world/index.ts` die bemalte Talkarte bereit. Das Meer beginnt unterhalb der Nulllinie des Geländes.
+- `src/game.ts` übergibt den Flugweg, die lokale Regenstärke von H (0 bis 1) und die Profilwahl. Ab dem ersten Regen entfällt der Staub. Gischt fällt in höchstens 1,55 s zurück. Staub zieht mit dem Wolkenwind nach Osten und Süden. Über 40 m entstehen keine neuen Partikel. Die vorhandene Fahne klingt am Entstehungsort aus.
+- Alle Partikel teilen sich ein instanziertes Mesh. Ausgewogen und Ultra erlauben höchstens 960 Partikel, Performance und WebXR höchstens 240. Kein zusätzlicher Renderdurchgang. Die Abfragen nutzen insgesamt 5 MiB Pixeldaten im Arbeitsspeicher, wenn beide Karten geladen sind.
+
+**[Bildvergleich](images/tiefflug.webp)** – Links ist die Fahne ausgeblendet, rechts sichtbar. Die ersten fünf Aufnahmen entstanden auf `4d20d6b` mit L. Die letzte zeigt zusätzlich den Flügelmann auf `3c020c9` mit L. Außenkamera in Chromium 158 mit SwiftShader, simulierte Zeit 4 s, fest vorgegebener Flugweg mit 205 m/s und 95 % Schub. Tag und Ausgewogen mit umgekehrtem Tiefenpuffer, sofern in der Tabelle nichts anderes steht. Die Zähler umfassen dieselben Szenendurchgänge wie die Telemetrie. Texturen laut `renderer.info.memory` nach dem Aufwärmen.
+
+| Szene · Position X/Z in m · Höhe über Grund | Partikel | Zeichenaufrufe ohne → mit | Dreiecke ohne → mit | Texturen ohne → mit |
+| --- | ---: | ---: | ---: | ---: |
+| Königssee · 173750/405750 · 8 m | 79 | 139 → 140 | 509524 → 509682 | 52 → 52 |
+| Börde · 79712/−81500 · 7 m | 789 | 146 → 147 | 271280 → 272858 | 54 → 54 |
+| Meer · 11200/−4200 · 7 m | 349 | 163 → 164 | 319228 → 319926 | 36 → 36 |
+| Börde · Abendrot · 7 m | 789 | 147 → 148 | 271280 → 272858 | 55 → 55 |
+| Königssee · Performance · `?depth=log` · 8 m | 20 | 73 → 74 | 237774 → 237814 | 30 → 30 |
+| Meer · mit Flügelmann · 7 m | 349 | 226 → 227 | 332978 → 333676 | 36 → 36 |
+
+**Zusatzprobe in Chromium** – 114 Stichproben auf der Flussachse im Abstand von 100 m ergaben Wasser. Brückendeck und 61 Punkte der Startbahn blieben frei. Bei einem festen Testflug über einem Feld ergaben die Werte aus `weatherAt()` 789 Staubpartikel im Trockenen und null bei leichtem sowie vollem Regen. Über Wasser blieben es bei allen drei Regenstärken 349 Gischtpartikel.
+
+**Grenzen** – Die Geländeabfrage folgt den Kartenrastern. Ufer und Feldränder können daher um einige Meter abweichen. Für die gesamte Fahne gilt der Regen am Flugzeug. Die Bildzeit und der Stereoeindruck auf der Quest 3 bleiben Teil von M2.
+
+**Prüfungen** – `npm test -- --maxWorkers=2 --testTimeout=60000` (294 Tests, davon neun in `tests/lowPass.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check` bestanden. Vite meldet weiterhin das Flugzeugmodul über 850 kB.
+
+**Browserprüfung** – `VITE_BASE_PATH=/flightsim/ npm run e2e` in Chromium 158 mit SwiftShader und verlängerten Zeitlimits. Auf `3c020c9` mit L bestanden 39 von 41 Fällen mit zwei parallelen Testprozessen. Die beiden übrigen erwarteten nach Deutschland den Freiflug und starteten stattdessen die neue Formation. K korrigierte in `f34671d` ausschließlich die Tests für den Menüumlauf und diese beiden Kartenwechsel. Alle drei geänderten Fälle bestanden im gezielten Nachlauf. Damit sind alle 41 Fälle abgedeckt.
 
 ### Paket M · Quest-Leistung
 
