@@ -187,7 +187,7 @@ Für die nächste Runde gemeinsam eine neue Basis festlegen. Diese Folgeaufträg
 
 | Paket | Eigener Bereich | Erstes überprüfbares Ergebnis |
 | --- | --- | --- |
-| D · Deutschlandkarte | `src/world/countryside.glsl`, `src/world/regionalCover.ts` | Bei gleicher Flugroute über Königssee und Schwarzwald Waldkanten und sichtbare Übergänge vergleichen |
+| D · Deutschlandkarte · **aktiv** (Codex, Basis `64f50d8629fbdeb7b227271f43c6d1b78947bc07`) | `src/world/countryside.glsl`, `src/world/regionalCover.ts` | Bei gleicher Flugroute über Königssee und Schwarzwald Waldkanten und sichtbare Übergänge vergleichen |
 | E · Rollverhalten · **integriert** (Codex) | `tests/roll.test.ts` | [Messwerte für axiale Rollen und Fassrolle](#paket-e--rollverhalten) |
 | F · Quest 3 | Geräteprotokoll in `docs/quest-check.md` | 30-Minuten-Lauf mit Profil, Browser, Build und Bildzeiten dokumentieren oder fehlendes Gerät ausdrücklich festhalten |
 
