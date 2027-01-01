@@ -278,7 +278,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [J · Gewitter](#paket-j--gewitter) | **offen** | `src/world/lightning.ts` (neu), `src/world/cloudVolume.ts`, `src/world/cloudVolume.glsl`, `src/audio/index.ts` | H integriert |
 | [K · Formationsflug](#paket-k--formationsflug) | **aktiv** (Codex) · Basis `82c055031aaf19e0bafb6849de63dbc429c3600c` | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **aktiv** (Codex) · Basis `cd81f4eb381e9b98ef8b37ce43897637e18c3333` | `src/world/lowPass.ts` (neu) | – |
-| [M · Quest-Leistung](#paket-m--quest-leistung) | **offen** | `src/recording.ts`, `docs/quest-check.md` | M1 sofort, M2 braucht die Quest 3, M3 nach M2 |
+| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 aktiv** (Gemini) · Basis `c5413383d03ddd8811bc2bbd1b9f24273235f9d7` | `src/recording.ts`, `docs/quest-check.md` | M1 sofort, M2 braucht die Quest 3, M3 nach M2 |
 
 **Reihenfolge** – H, K und L können gleichzeitig starten, ebenso M1. J beginnt, sobald H auf `main` liegt.
 
