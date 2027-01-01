@@ -13,6 +13,7 @@ interface Flight {
   tick: () => number
   read: () => FlightState
   rollRate: () => number
+  pitchRate: () => number
 }
 
 async function fly<T>(input: Partial<ControlInput>, check: (flight: Flight) => T) {
@@ -28,12 +29,13 @@ async function fly<T>(input: Partial<ControlInput>, check: (flight: Flight) => T
     })
     const controls = { ...neutral(), throttle: 0.42, ...input }
     const rollRate = () => sdk.getPropertyValue('velocities/p-rad_sec')
+    const pitchRate = () => sdk.getPropertyValue('velocities/q-rad_sec')
     const tick = () => {
       model.step(controls)
       return rollRate()
     }
     expect(model.read().speed).toBeCloseTo(205, 2)
-    const result = check({ controls, tick, read: model.read, rollRate })
+    const result = check({ controls, tick, read: model.read, rollRate, pitchRate })
     expect(model.read().crashed).toBe(false)
     return result
   } finally {
@@ -121,5 +123,48 @@ it('keeps fine assisted corrections gentle and levels after release', async () =
     controls.roll = 0
     for (let i = 0; i < 480; i++) angle += tick() * stepTime
     expect(Math.abs(angle)).toBeLessThan(0.08)
+  })
+})
+
+// Integrate body pitch rate q, since Euler pitch never exceeds ±90° in a loop.
+it.each([0.42, 1])(
+  'completes an assisted loop at throttle %s, then levels after release',
+  async (throttle) => {
+    await fly({ assist: true, pitch: 1, throttle }, ({ tick, controls, read, pitchRate }) => {
+      let angle = 0
+      let slowest = Infinity
+      let steps = 0
+      for (; angle < 2 * Math.PI && steps < 40 / stepTime; steps++) {
+        tick()
+        angle += pitchRate() * stepTime
+        slowest = Math.min(slowest, read().speed)
+      }
+      expect(angle).toBeGreaterThanOrEqual(2 * Math.PI)
+      expect(slowest).toBeGreaterThan(80)
+      controls.pitch = 0
+      for (let i = 0; i < 12 / stepTime; i++) tick()
+      expect(Math.abs(read().pitch)).toBeLessThan(0.1)
+      expect(Math.abs(read().roll)).toBeLessThan(0.1)
+    })
+  },
+)
+
+it('keeps a banked turn without assist after the stick is released', async () => {
+  await fly({ assist: false, roll: 1 }, ({ tick, controls, read }) => {
+    for (let i = 0; i < 0.6 / stepTime; i++) tick()
+    controls.roll = 0
+    for (let i = 0; i < 5 / stepTime; i++) tick()
+    expect(read().roll).toBeGreaterThan(0.7)
+    expect(read().roll).toBeLessThan(1.1)
+  })
+})
+
+it('holds the bank in a firm assisted turn', async () => {
+  await fly({ assist: true, roll: 1 }, ({ tick, controls, read }) => {
+    for (let i = 0; i < 0.6 / stepTime; i++) tick()
+    Object.assign(controls, { roll: 0, pitch: 1, throttle: 0.8 })
+    for (let i = 0; i < 3 / stepTime; i++) tick()
+    expect(read().roll).toBeGreaterThan(0.7)
+    expect(read().heading).toBeGreaterThan(0.3)
   })
 })

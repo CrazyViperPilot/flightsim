@@ -84,7 +84,9 @@ const defaults = {
   lightningXR: false,
   volume: 0.55,
   muted: false,
-  assist: true,
+  // Off by default. Saves without this marker still hold the former default.
+  assist: false,
+  assistChosen: true,
   stats: false,
   grip: false,
   sensitivity: 1,
@@ -93,6 +95,7 @@ const defaults = {
 const settings = { ...defaults }
 try {
   const { rain, ...stored } = JSON.parse(localStorage.getItem('viper.options') || '{}')
+  if (!stored.assistChosen) delete stored.assist
   Object.assign(settings, stored, { weather: storedWeather({ ...stored, rain }) })
 } catch {}
 export type Options = typeof settings

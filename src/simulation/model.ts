@@ -136,7 +136,12 @@ export function initialize(
     const stick = clip(c.roll)
     const t = Math.max(0, (Math.abs(stick) - 0.35) / 0.65)
     const manual = t * t * (3 - 2 * t)
-    const level = c.assist ? clip(roll * 0.45, 0.45) * (1 - manual) : 0
+    // A firm pull or push also hands over both axes. Bank flips by 180° past the
+    // vertical, so levelling would otherwise twist the jet out of a loop.
+    // With the gear down the support stays, for a gentle flare.
+    const pull = Math.max(0, clip((Math.abs(c.pitch) - 0.15) / 0.45))
+    const support = c.gear ? 1 : 1 - pull
+    const level = c.assist ? clip(roll * 0.45, 0.45) * (1 - manual) * support : 0
     set('fcs/aileron-cmd-norm', clip(stick * (0.62 + 0.38 * manual) - level))
     const agl = get('position/h-sl-ft') * ft - ground - 1.68
     const glide = clip(((-north - 1200) * 0.052 - agl) * 0.13, 3) - Math.min(5.3, v * 0.052)
@@ -149,7 +154,7 @@ export function initialize(
       integral = clip(integral + error * stepTime * 0.35, 0.27)
     const pitchAssist =
       c.assist && !wasGrounded
-        ? clip((error * 2.7 + integral) * upright - get('velocities/q-rad_sec') * 1.35, 0.45)
+        ? support * clip((error * 2.7 + integral) * upright - get('velocities/q-rad_sec') * 1.35, 0.45)
         : 0
     set('fcs/pitch-trim-cmd-norm', trim)
     set('fcs/elevator-cmd-norm', v < 55 && wasGrounded ? 0 : clip(-c.pitch * 0.68 - pitchAssist))

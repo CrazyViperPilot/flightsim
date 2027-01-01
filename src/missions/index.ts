@@ -21,8 +21,9 @@ export const missions: { name: string; spawn: Spawn; description: string; goal: 
   {
     name: 'Landetraining',
     spawn: 'approach',
-    description: 'Richte die Maschine auf die Landebahn aus und setze sanft auf.',
-    goal: 'Bahn 36 · Mit Flughilfe dem Gleitpfad folgen · B zum Bremsen',
+    description:
+      'Richte die Maschine auf die Landebahn aus und setze sanft auf. Flughilfen in den Einstellungen halten den Gleitpfad.',
+    goal: 'Bahn 36 · Flach sinken und sanft aufsetzen · B zum Bremsen',
   },
   {
     name: 'Tiefflug',

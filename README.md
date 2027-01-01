@@ -116,7 +116,7 @@ npm ci
 npm run dev
 ```
 
-Die lokale Adresse ist standardmäßig http://localhost:3000. Unter **Steuerung** findest du die Belegung. Wähle eine Mission und **Flug starten**. Für eine erste Runde eignet sich der Freiflug mit eingeschalteten Flughilfen.
+Die lokale Adresse ist standardmäßig http://localhost:3000. Unter **Steuerung** findest du die Belegung. Wähle eine Mission und **Flug starten**. Für eine erste Runde eignet sich der Freiflug. Die **Flughilfen** sind anfangs aus. Unter **Einstellungen**, im Cockpit mit dem Kippschalter **ASSIST** oder in VR im Pausenmenü lassen sie sich einschalten. Dann halten sie Flügel und Höhe, im Landeanflug auch den Gleitpfad.
 
 Der fertige Build liegt nach `npm run build` im Ordner `dist`. Mit `npm run preview` läuft er lokal. Der lokale Build verwendet den Stamm einer HTTPS-Domain. Für einen Unterpfad beim Bauen und bei der Vorschau dieselbe Variable setzen, z. B. `VITE_BASE_PATH=/flightsim/ npm run build` und `VITE_BASE_PATH=/flightsim/ npm run preview`. Die Dateien unter `runtime/` benötigen die richtigen MIME-Typen für JavaScript und WebAssembly. Ein Doppelklick auf die HTML-Datei oder eine unverschlüsselte LAN-Adresse reicht für WebXR nicht aus.
 
@@ -240,7 +240,7 @@ Das ZIP enthält unter `Modelle/` zusätzlich **Viper-Cockpit.glb** und **Viper-
 
 Schiebe den Schub am Desktop ganz nach vorn und wechsle mit **C** in die Außenansicht. Dann siehst du den **Nachbrenner**. In engen Kurven bei hohem Tempo und geringer Höhe bildet sich Kondensation über den Flügelwurzeln. Lichthöfe, Hitzeflimmern und Schatten im Cockpit zeigen **Ausgewogen** und **Ultra**.
 
-Für eine **Rolle** im Freiflug bei der Standardempfindlichkeit **A** oder **D** gedrückt halten oder den rechten Stick ganz zur Seite bewegen. Die Flughilfe nimmt die automatische Ausrichtung bei stärkerem Ausschlag zurück und richtet die Tragflächen nach dem Loslassen wieder waagerecht aus. Der Jet kann während der Rolle Höhe verlieren. Bei der Empfindlichkeit unter 1 erreicht die Steuerung nur einen Teil des maximalen Ausschlags.
+Für eine **Rolle** im Freiflug bei der Standardempfindlichkeit **A** oder **D** gedrückt halten oder den rechten Stick ganz zur Seite bewegen. Für einen **Looping** mit viel Schub **↓** halten, bis der Jet ganz herum ist, und dafür mindestens 1.000 m über Grund beginnen. Ohne Flughilfe behält der Jet nach dem Loslassen Schräglage und Steigwinkel weitgehend bei. Die eingeschaltete Flughilfe gibt bei starkem Ausschlag nach und richtet den Jet nach dem Loslassen wieder waagerecht aus. Der Jet kann während der Rolle Höhe verlieren. Bei der Empfindlichkeit unter 1 erreicht die Steuerung nur einen Teil des maximalen Ausschlags.
 
 Bei **Greifsteuerung** die rechte Grifftaste halten und die Hand seitlich oder vor und zurück bewegen. Links den Schub mit der Grifftaste verschieben. Die Handposition beim Greifen ist der jeweilige Bezugspunkt. Loslassen zentriert den Stick und behält die Schubstellung bei.
 

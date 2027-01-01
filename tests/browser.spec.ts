@@ -592,6 +592,23 @@ test('Deutschland · wechselhaftes Wetter wählen, durchfliegen und wieder auf T
   expect(errors).toEqual([])
 })
 
+test('Flughilfe ist anfangs aus und bleibt nach dem Einschalten gespeichert', async ({ page }) => {
+  // Every save from before the change holds the former default.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('viper.options'))
+      localStorage.setItem('viper.options', JSON.stringify({ assist: true, volume: 0.3 }))
+  })
+  await page.goto('./')
+  await page.locator('#settings').click()
+  await expect(page.locator('#assist')).not.toBeChecked()
+  await expect(page.locator('#volume')).toHaveValue('0.3')
+  await page.locator('#assist').check()
+  await page.locator('#ok').click()
+  await page.reload()
+  await page.locator('#settings').click()
+  await expect(page.locator('#assist')).toBeChecked()
+})
+
 test('Deutschland · Gewitter blitzt bei Wechselhaft und lässt sich abschalten', async ({ page }) => {
   const errors: string[] = []
   page.on('console', (message) => {
