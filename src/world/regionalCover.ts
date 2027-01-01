@@ -154,6 +154,21 @@ export function regionalCover(
     mesh.setMatrixAt(mesh.count, pose.matrix)
     mesh.setColorAt(mesh.count++, color)
   }
+  // Probe opposite sides of the trunk, never moving it into a clearing.
+  // Vary the reach in world metres so the outer crowns step down in groups
+  // without drawing another straight line parallel to the mapped boundary.
+  function wooded(x: number, z: number) {
+    const kind = sample(x, z)
+    return kind === 2 || kind === 3
+  }
+  function standScale(x: number, z: number, base: number, kind: number) {
+    const scale = treeScale(heights, x, z, base)
+    if (!scale || kind === 1) return scale
+    const dx = 80 * hash(x + 97, z) - 40
+    const dz = 80 * hash(x, z - 53) - 40
+    if (wooded(x + dx, z + dz) && wooded(x - dx, z - dz)) return scale
+    return Math.min(scale, 0.34 + 0.52 * noise(x / 47, z / 47))
+  }
   function* build(cx: number, cz: number, simple: boolean, rate: number, band: number) {
     const [broadleaf, pine, buildings, churches, halls, tanks, lamps, saplings, firs] = drafts
     const near = cityNames.filter((k) => Math.hypot(sites[k].x - cx, sites[k].z - cz) < 8000)
@@ -327,10 +342,10 @@ export function regionalCover(
             const kind = sample(tx, tz)
             if (kind !== 2 && kind !== 3) continue
             const base = elevation(heights, tx, tz)
-            const scale = treeScale(heights, tx, tz, base)
-            if (!scale) continue
             const dy = Math.max(0, Math.abs(band - base) - 265)
             if (d2 + dy * dy > canopyRange ** 2) continue
+            const scale = standScale(tx, tz, base, kind)
+            if (!scale) continue
             const tint = hash(wx + k + 71, wz - 9),
               size = hash(wx - 801, wz + k)
             const fir = kind === 3 ? tint > 0.07 : tint < 0.12
@@ -353,7 +368,7 @@ export function regionalCover(
           // Small groups of trees along meadow edges, leaving open grassland.
           if (kind === 1 && (tint < 0.78 || noise(px / 95, pz / 95) < 0.72)) continue
           const base = elevation(heights, px, pz)
-          const scale = treeScale(heights, px, pz, base)
+          const scale = standScale(px, pz, base, kind)
           if (!scale) continue
           const size = hash(wx + k + 485, wz + 381)
           const evergreen = kind === 3 ? tint > 0.08 : kind === 2 && tint < 0.17

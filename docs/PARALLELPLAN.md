@@ -187,9 +187,26 @@ Für die nächste Runde gemeinsam eine neue Basis festlegen. Diese Folgeaufträg
 
 | Paket | Eigener Bereich | Erstes überprüfbares Ergebnis |
 | --- | --- | --- |
-| D · Deutschlandkarte · **aktiv** (Codex, Basis `64f50d8629fbdeb7b227271f43c6d1b78947bc07`) | `src/world/countryside.glsl`, `src/world/regionalCover.ts` | Bei gleicher Flugroute über Königssee und Schwarzwald Waldkanten und sichtbare Übergänge vergleichen |
+| D · Deutschlandkarte · **integriert** (Codex) | `src/world/countryside.glsl`, `src/world/regionalCover.ts`, `tests/forestMargin.test.ts` | [Waldkanten am Königssee und im Schwarzwald](#paket-d--deutschlandkarte) |
 | E · Rollverhalten · **integriert** (Codex) | `tests/roll.test.ts` | [Messwerte für axiale Rollen und Fassrolle](#paket-e--rollverhalten) |
 | F · Quest 3 | Geräteprotokoll in `docs/quest-check.md` | 30-Minuten-Lauf mit Profil, Browser, Build und Bildzeiten dokumentieren oder fehlendes Gerät ausdrücklich festhalten |
+
+### Paket D · Deutschlandkarte
+
+Der [Bildvergleich](images/waldkanten.webp) zeigt links die Basis `64f50d8629fbdeb7b227271f43c6d1b78947bc07` und rechts die überarbeiteten Waldkanten. Reservierung `ed08e6c`. Der Übergang vom Feld zum Wald hat jetzt einen Grassaum. Am Rand fallen die Baumkronen in Gruppen niedriger und schmaler aus. Die Standorte bleiben gleich. Der Geländeshader verwendet für Waldboden und Felsfreilegung dieselbe höhen- und hangabhängige Waldmaske. Die Abfragen für Straßen, Siedlungen und Wasser bleiben am ursprünglichen Ort.
+
+**Vergleichsflug** mit `germanyTerrain()` und Tageslicht aus `outdoorLighting()`, ohne Regen, Flugzeug oder Nachbearbeitung. Chromium 158 mit SwiftShader, 960 × 540 Pixel, 54° vertikales Sichtfeld, volle Vegetation. Die Kamera folgt ab dem jeweiligen Tiefflugstart dem Kurs mit 205 m/s bei konstanter Höhe über Grund. Jede Tabellenzeile zeigt einen identischen Ausschnitt von 800 × 300 Pixeln aus beiden Durchläufen.
+
+| Zeile | Strecke und Höhe über Grund | Zeit | Blickrichtung und Neigung nach unten | Renderaufrufe und Texturen vorher wie nachher |
+| --- | --- | ---: | --- | --- |
+| 1 | Königssee · 008° · 190 m | 0 s | 324° · 20° | 11 und 16 |
+| 2 | Königssee · 008° · 190 m | 12 s | 288° · 24° | 10 und 17 |
+| 3 | Schwarzwald · 224° · 135 m | 0 s | 224° · 20° | 8 und 17 |
+| 4 | Schwarzwald · 224° · 135 m | 6 s | 189° · 26° | 8 und 17 |
+
+Auch am Königssee bei 6 s und im Schwarzwald bei 12 s blieben die Anzahlen gleich. Beim Aufbau einer Vegetationskachel kommen pro Waldbaum bis zu zwei Abfragen der Umgebung hinzu. Die Bildzeit auf einer echten Quest 3 wurde nicht gemessen.
+
+**Prüfung** mit `npm test` (219 Tests), `npm run verify`, `npm run validate` und `VITE_BASE_PATH=/flightsim/ npm run build`. Der neue Test prüft beide Vegetationsschichten an einer Lichtung und im Waldinneren. Auf der Basis schlug er erwartungsgemäß fehl. Die drei Startprüfungen mit `VITE_BASE_PATH=/flightsim/ npm run e2e -- --grep 'Tiefflug starten · (Schwarzwald|Königssee|Felder der Börde)'` bestanden.
 
 ### Paket E · Rollverhalten
 

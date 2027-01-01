@@ -121,23 +121,42 @@ grass*=1.+plotFade*(.32*soil.r+.37*fleck.g+.14*lay*mown-.22*swale);
 grass+=plotFade*vec3(.095,.037,.006)*drying;
 float road = min(min(patchData.r,patchData.g),patchData.b);
 float town = max(0.,min(patchData.r,patchData.g)-road);
-float forest = max(0., patchData.r-patchData.g);
+// Two scales of the same map. Bend only the woodland lookup, leaving
+// roads, buildings and water on the original raster. Mip levels 2 and 3
+// span 50 and 100 m and line up after every 4 km shift of the terrain.
+vec2 woodUV=patchUV+(detail.rg*.063+macro.rg*.089)/rasterWidth;
+// Filter by the ground footprint, not by the bends of the margin.
+vec2 fringe=textureGrad(rasterMap,woodUV,dFdx(localKm)/rasterWidth,dFdy(localKm)/rasterWidth).rg;
+vec2 grove=textureLod(rasterMap,woodUV,2.4).rg;
 float meadow = max(0.,patchData.g-patchData.r);
-float deciduous = smoothstep(.66,.93,forest);
+float deciduous = smoothstep(.66,.93,mix(fringe.r,grove.r,.42));
 vec3 leaves=mix(vec3(.014,.047,.029),vec3(.042,.095,.023),deciduous);
 leaves*=mix(vec3(.82,.83,.94),vec3(1.23,1.14,.86),smoothstep(-.21,.2,macro.g+grain.a*.46));
 vec2 crownUV=km/1.024;
 float crownShade=texture2D(natureMap,crownUV-vec2(.007,-.005)).r;
 leaves*=clamp(1.05+(.5-crownShade)*1.39+fleck.r*1.27,.34,1.75);
 leaves *= max(.19,1.+detail.r*1.67 + macro.r*1.03 + grain.a*.65);
-// Reduce cultivation on steep hillsides. Disturb the vegetation boundary
-// separately so stream banks and road alignments stay in place.
+// A single canopy mask keeps the forest floor and exposed rock in
+// agreement. Break up the margins without opening gaps inside dense stands.
+vec3 face=normalize(terrainProfile.yzw);
+float steepness=max(slope,1.-face.y);
+float upland=smoothstep(770.,1320.,altitude+steepness*1000.);
+float edgeHeight=altitude+macro.g*175.+detail.r*137.+fleck.b*57.;
+// treeScale grades .53 and 1.08 correspond to 1 - normal.y of .116 and .321.
+float timber=(1.-smoothstep(1360.,1760.,edgeHeight))*
+             (1.-smoothstep(.116,.321,steepness+detail.r*.066));
+vec2 woods=mix(fringe,grove,.68);
+float density=max(0.,woods.r-woods.g);
+float forest=smoothstep(.04,.55,density+detail.r*.28+fleck.r*.14)
+             *smoothstep(.0,.13,density)*timber;
+float stand=region*forest*(1.-smoothstep(.05,.46,town+road));
 float pasture=max(smoothstep(.04,.8,meadow),smoothstep(.012,.065,slope));
-vec3 surface = mix(crop,grass,pasture);
-vec4 fringe=texture2D(rasterMap,patchUV+(detail.rg+.4*macro.rg)*.074/rasterWidth);
-float thicket=max(fringe.r-fringe.g,0.)*smoothstep(.02,.19,detail.r+.55*macro.g);
-forest=max(forest,thicket);
-surface = mix(surface,leaves,smoothstep(.08,.52,forest+detail.r*.18));
+// A grassy verge separates the last crop rows from the shaded ground.
+float verge=smoothstep(.02,.31,grove.r-grove.g);
+vec3 heath=grass*vec3(.82,.92,1.14);
+vec3 surface=mix(crop,grass,max(pasture,verge));
+surface=mix(surface,heath,upland*.91);
+surface=mix(surface,leaves,forest);
 // The inverse of the position warp in regionalCover. A 50 x 62.5 m lot
 // has one frontage and one rear hedge, with no hedge across its driveway.
 vec2 mapM=(km-vec2(400.,512.))*vec2(1000.,-1000.);
@@ -189,27 +208,9 @@ canopyShade=max(canopyShade,stamps.r*(1.-industry));
 // a single colour per 250 m cell. Exclude the blue waterways and settlements.
 float distantFarm=smoothstep(.017,.072,under.g-under.b)*(1.-smoothstep(.14,.28,under.b));
 vec3 backdrop=mix(under,under*(.55+crop*1.91),distantFarm*.76);
-diffuseColor.rgb=mix(backdrop*(1.+grain.b*.08),surface,region);
+backdrop=mix(backdrop*(1.+grain.b*.08),heath,upland*.91);
+diffuseColor.rgb=mix(backdrop,surface,region);
 
-// Use the interpolated slope for snow lines and exposed rock. A smaller
-// contribution from the actual facet keeps the ridges legible against the sun.
-vec3 face=normalize(terrainProfile.yzw);
-float steepness=max(slope,1.-face.y);
-float upland=smoothstep(770.,1320.,altitude+steepness*1000.);
-// Let mapped stands extend up the sheltered gullies and break into
-// patches of scrub and scree, with smaller trees at the exposed margin.
-float edgeHeight=altitude+macro.g*175.+detail.r*137.+fleck.b*57.;
-float timber=(1.-smoothstep(1350.,1775.,edgeHeight))*
-             (1.-smoothstep(.114,.334,steepness+detail.r*.066));
-// Smooth the coarse mapped forest margin only in the uplands. Preserve
-// the untouched raster for road, shoreline and settlement masks.
-vec2 grove=textureLod(rasterMap,patchUV+macro.rg*.115/rasterWidth,3.8).rg;
-float stands=mix(forest,max(0.,grove.r-grove.g),upland*.89);
-float stand=region*smoothstep(.016,.54,stands+upland*(detail.r*.31+macro.g*.28))*timber;
-float heath=upland*(1.-smoothstep(.05,.46,(town+road)*region));
-diffuseColor.rgb=mix(diffuseColor.rgb,leaves,heath*stand);
-heath*=1.-stand;
-diffuseColor.rgb=mix(diffuseColor.rgb,grass*vec3(.82,.92,1.14),heath*.91);
 vec3 lightAxis=normalize(vec3(-.6,.65,-.5));
 #if NUM_DIR_LIGHTS > 0
   lightAxis=directionalLights[0].direction*mat3(viewMatrix);
