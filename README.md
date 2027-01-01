@@ -256,7 +256,19 @@ Bei **Greifsteuerung** die rechte Grifftaste halten und die Hand seitlich oder v
 
 Im Trainingsgebiet beendet eine Kollision mit einer Halle, dem Tower, der Talbrücke oder einem der beiden Servicefahrzeuge den Flug. Die Kollisionserkennung verwendet vereinfachte Körper für Rumpf, Flügel und Leitwerk. Die Autos auf der Brücke, Bäume und Wohnhäuser haben keine Kollisionskörper.
 
-Einstellungen und Bestwerte bleiben im Browser. Die Wiederholung im Desktop-Pausenmenü zeigt die letzten rund drei Minuten. Beim Beenden oder Neustarten wird eine begrenzte Flugspur mit Leistungsmesswerten lokal in IndexedDB abgelegt. Unter **Einstellungen** lässt sich der letzte gespeicherte Flug als JSON exportieren. Keine Übertragung an einen Telemetriedienst.
+## Kino-Wiederholung
+
+Öffne **Wiederholung** in der Pause oder nach dem Flug. Auf Desktop und Touch siehst du die letzten rund drei Minuten. Die Automatik schneidet alle fünf Sekunden zwischen Verfolger, Vorbeiflug, Flügelspitze und Blick von vorn. Du kannst jede Kamera selbst wählen. In der freien Außenkamera drehst du die Ansicht durch Ziehen und zoomst mit dem Mausrad.
+
+- **Leertaste** oder **Pause** hält das Bild an. Mit **Start** geht es weiter.
+- Ziehe die Zeitleiste vor oder zurück. Mit Fokus auf der Leiste springen die Pfeiltasten eine Sekunde, Pos1 und Ende an die Grenzen. Das Tempo lässt sich auf 0,25×, 0,5×, 1× oder 2× stellen.
+- Am letzten Bild startet **Noch einmal** den Film neu. **Esc** oder **Beenden** führt zurück zur Pause oder zum Ergebnis. Mit **Weiterfliegen** setzt du einen pausierten Flug fort.
+
+Die Flugsteuerung ruht während der Wiedergabe. In VR steht der Film nicht zur Verfügung.
+
+## Lokale Speicherung
+
+Einstellungen und Bestwerte bleiben im Browser. Beim Beenden oder Neustarten wird eine begrenzte Flugspur mit Leistungsmesswerten lokal in IndexedDB abgelegt. Unter **Einstellungen** lässt sich der letzte gespeicherte Flug als JSON exportieren. Keine Übertragung an einen Telemetriedienst.
 
 ## Qualitätssicherung
 
