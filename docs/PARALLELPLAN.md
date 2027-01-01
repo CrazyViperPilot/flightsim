@@ -274,13 +274,13 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 
 | Paket | Status | Eigener Bereich | Abhängigkeit |
 | --- | --- | --- | --- |
-| [H · Wetterfronten](#paket-h--wetterfronten) | **aktiv** (Claude) · Basis `823764e6a8fba6426fd1df522ee7f090902d44b4` | `src/world/weatherFront.ts` (neu), `rain.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl` und `lighting.ts` in `src/world/`, `src/aircraft/groundShadow.ts` | – |
+| [H · Wetterfronten](#paket-h--wetterfronten) | **integriert** (Claude) | `src/world/weatherFront.ts`, `rain.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl` und `lighting.ts` in `src/world/`, `src/aircraft/groundShadow.ts` | – |
 | [J · Gewitter](#paket-j--gewitter) | **offen** | `src/world/lightning.ts` (neu), `src/world/cloudVolume.ts`, `src/world/cloudVolume.glsl`, `src/audio/index.ts` | H integriert |
 | [K · Formationsflug](#paket-k--formationsflug) | **aktiv** (Codex) · Basis `82c055031aaf19e0bafb6849de63dbc429c3600c` | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **aktiv** (Codex) · Basis `cd81f4eb381e9b98ef8b37ce43897637e18c3333` | `src/world/lowPass.ts` (neu) | – |
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 aktiv** (Gemini) · Basis `c5413383d03ddd8811bc2bbd1b9f24273235f9d7` | `src/recording.ts`, `docs/quest-check.md` | M1 sofort, M2 braucht die Quest 3, M3 nach M2 |
 
-**Reihenfolge** – H, K und L können gleichzeitig starten, ebenso M1. J beginnt, sobald H auf `main` liegt.
+**Reihenfolge** – H liegt auf `main`, J kann damit starten. K, L und M1 laufen unabhängig davon.
 
 ### Regeln für Runde 3
 
@@ -310,19 +310,44 @@ git diff --check
 
 **Ergebnis** – Auf der Deutschlandkarte zieht eine Regenfront auf. Du siehst sie als dunkle Wolkenwand, fliegst in Bewölkung und Regen hinein und auf der anderen Seite wieder ins Licht.
 
-**Ausgangslage** – Regen ist bisher ein Schalter. `configure()` in `src/game.ts` stellt damit Himmel, Licht, Wolken, Haube und Gelände für die ganze Karte auf einmal um. Die Geländeshader lesen `wetness` und `overcast` bereits als Gleitkommazahlen.
+**Ausgangslage** – Regen war ein Schalter. `configure()` in `src/game.ts` stellte damit Himmel, Licht, Wolken, Haube und Gelände für die ganze Karte auf einmal um. Die Geländeshader lasen `wetness` und `overcast` bereits als Gleitkommazahlen.
 
-- [ ] `weatherFront.ts` liefert mit `weatherAt(x, z, time)` die Werte `cover` und `rain`, jeweils von 0 bis 1. Die Front ist ein breites Band mit unregelmäßigem Rand, zieht mit dem Wolkenwind von 6,4 m/s nach Osten und 1,1 m/s nach Süden und wiederholt sich in großem Abstand.
-- [ ] Übergang bei 205 m/s über etwa 20 bis 40 s. Bewölkung setzt vor dem Regen ein.
-- [ ] Himmel, Sonnenlicht, Dunst, Nässe, Regentropfen, Haube und Flugzeugschatten folgen den Werten am Flugzeug stufenlos. Jede Wolkenbank nutzt den Wert an ihrer eigenen Position, damit die Front von Weitem sichtbar ist.
-- [ ] Die Himmelsreflexion der F‑16 nur in wenigen Stufen neu berechnen, nicht in jedem Bild.
-- [ ] Einstellung **Regen · Deutschland** durch **Wetter · Deutschland** mit Trocken, Regen und Wechselhaft ersetzen. Gespeicherte Optionen mit `rain: true` weiter als Regen lesen. Der bisherige Dauerregen bleibt unverändert.
+- [x] `weatherFront.ts` liefert mit `weatherAt(x, z, time)` die Werte `cover` und `rain`, jeweils von 0 bis 1. Die Front ist ein breites Band mit unregelmäßigem Rand, zieht mit dem Wolkenwind von 6,4 m/s nach Osten und 1,1 m/s nach Süden und wiederholt sich in großem Abstand.
+- [x] Übergang bei 205 m/s über etwa 20 bis 40 s. Bewölkung setzt vor dem Regen ein.
+- [x] Himmel, Sonnenlicht, Dunst, Nässe, Regentropfen, Haube und Flugzeugschatten folgen den Werten am Flugzeug stufenlos. Jede Wolkenbank nutzt den Wert an ihrer eigenen Position, damit die Front von Weitem sichtbar ist.
+- [x] Die Himmelsreflexion der F‑16 nur in wenigen Stufen neu berechnen, nicht in jedem Bild.
+- [x] Einstellung **Regen · Deutschland** durch **Wetter · Deutschland** mit Trocken, Regen und Wechselhaft ersetzen. Gespeicherte Optionen mit `rain: true` weiter als Regen lesen. Der bisherige Dauerregen bleibt unverändert.
 
 **Abnahme**
 
 - `tests/weatherFront.test.ts` prüft Wertebereich, Übergangsdauer, Bewölkung vor Regen, gleiche Ausgabe bei gleicher Zeit und höchstens kleine Änderungen zwischen zwei Bildern.
 - Ein Browsertest wählt Wechselhaft, fliegt ohne Seitenfehler und prüft danach wieder Trocken. Die vorhandenen Regentests bestehen mit der neuen Auswahl.
 - Bildreihe vor, in und hinter der Front aus Cockpit und Außenansicht, dazu Abendrot und Nacht.
+
+**Abschluss H · Claude** – Basis `823764e`, reserviert mit `82c0550`, umgesetzt mit [`a60c1f2`](https://github.com/CrazyViperPilot/flightsim/commit/a60c1f21c1e96228b2f06f093e0cb2e0e3759cf1).
+
+**[Bildreihe](images/wetterfront.webp)** mit den Spalten vor, in und hinter der Front. Zeilen von oben: Außenansicht bei Tag, Cockpit bei Tag, Außenansicht bei Abendrot, Cockpit bei Nacht. Spielszene im Profil Ausgewogen auf dem Startkurs von Berlin nach Norden, 900 m über dem Meer, Flugzustand fest gesetzt auf 50, 115 und 172 s bei 205 m/s. Chromium mit SwiftShader, 960 × 540 Pixel, im Bild auf 640 × 360 verkleinert.
+
+- **Verlauf** – Die Bänder liegen von Westsüdwest nach Ostnordost und wiederholen sich alle 80 km. Auf den üblichen Nordkursen zieht es in 18 bis 42 s zu. Der Regen folgt erst, wenn der Himmel mindestens zu 40 % bedeckt ist. Ab Berlin beginnt die Bewölkung bei 205 m/s nach rund 80 s, der volle Regen nach rund 110 s.
+- **Fernsicht** – Zusätzlich zu den Wolkenbänken zeichnet der Himmelsshader eine dunkle Wand, der Geländeshader den Schatten der Front am Boden. Beide verwenden denselben Umriss wie `weatherAt()`. Oberhalb der Wolken kehrt das Licht zurück.
+- **Bestehendes Wetter** – Trocken, Bewölkt und Dauerregen sind im Vergleich mit `82c0550` pixelgleich. Geprüft an 21 Bildern am Königssee bei Tag, Abendrot und Nacht, in Ausgewogen mit Cockpit und Außenansicht, in Performance mit Außenansicht.
+- **Schnittstelle für J** – `weatherAt(x, z, time)` liefert `cover` und `rain`, `frontShader` dieselben Werte als `frontAt(xz, time)` in GLSL. In `cloudVolume.glsl` enthält `layer` Kachel, Deckkraft, Bewölkung und Regen der einzelnen Bank.
+- **Weitere Dateien** – Verdrahtung in `src/game.ts`, `src/main.ts`, `src/world/index.ts`, `src/world/germanyTerrain.ts` und `src/cockpit/index.ts`. Stufenloser Übergang auch in `src/aircraft/glazing.ts`, `src/aircraft/skyReflection.ts`, `src/aircraft/index.ts` und `src/cockpit/canopy.glsl`.
+
+**Kosten** in derselben Szene, Außenansicht bei Tag, Trocken und Wechselhaft:
+
+| Profil und Ort | Renderaufrufe | Dreiecke |
+| --- | --- | --- |
+| Ausgewogen, vor der Front (50 s) | 149 → 149 | 498.034 → 498.034 |
+| Ausgewogen, in der Front (115 s) | 141 → 80 | 341.972 → 318.296 |
+| Performance, vor der Front (50 s) | 82 → 82 | 290.172 → 290.172 |
+| Performance, in der Front (115 s) | 75 → 76 | 127.410 → 127.410 |
+
+In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt dort der Eigenschatten der F‑16. Es gibt keinen zusätzlichen Renderdurchgang pro Bild. Bei Wechselhaft entstehen beim Start drei zusätzliche Himmelsreflexionen für die F‑16, zusammen rechnerisch rund 19 MB. Die Wolkenverteilung mit Front braucht in Node.js auf dem Testrechner rund 0,03 statt 0,01 ms pro Bild. Der Mehraufwand der Shader wurde nicht gemessen.
+
+**Grenzen** – Licht, Dunst und nasser Boden gelten für die ganze Sichtweite nach dem Wert am Flugzeug. Nur Wolken, Himmelswand und Bodenschatten zeigen die Front an ihrem wahren Ort. Häuser und Bäume erhalten den Bodenschatten nicht. Bildzeit und Eindruck auf einer echten Quest 3 sind nicht geprüft.
+
+**Prüfungen** bestanden mit `npm test` (249 Tests, davon 18 in `tests/weatherFront.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check`. Alle 37 Browserfälle bestanden in Chromium mit SwiftShader, aufgeteilt auf zwei gleichzeitige Läufe. Der neue Browserfall liest gespeicherte Optionen mit `rain: true` als Regen, fliegt bei Wechselhaft in den Regen und prüft danach Trocken. `?depth=log` ist zusätzlich im Profil Performance in der Front geprüft.
 
 ### Paket J · Gewitter
 
