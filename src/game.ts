@@ -22,6 +22,7 @@ import { finishing } from './render/finish'
 import { adaptiveResolution } from './render/resolution'
 import { coveredRows } from './cockpit/occlusion'
 import { nozzleExit } from './aircraft/exhaust'
+import { lowPass, paintSampler, trainingSurface } from './world/lowPass'
 import { groundShadow } from './aircraft/groundShadow'
 import { landingLight } from './aircraft/landingLight'
 import { Recorder } from './recording'
@@ -123,6 +124,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   // Visible surface for the shadow. The sea of the training area is drawn at 0 m.
   const groundAt = (x: number, z: number) =>
     country?.mesh.visible ? elevation(country.heights, x, z) : Math.max(0, terrainHeight(x, z))
+  const wake = lowPass(scene, groundAt)
+  const valleySurface = trainingSurface(paintSampler(world.valleyPaint, 512, 2048))
   const input = neutral()
   const xr = makeXR(renderer, rig, cockpit, prefs, act)
   xr.space.add(camera)
@@ -908,6 +911,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     const reflection = germany?.reflect(renderer, scene, viewCamera, prefs.quality)
     const detailed = !isXR() && prefs.quality !== 'Performance'
     const passes = [reflection, outside.draw(scene, detailed), shadePanels(scene, detailed && !ext)]
+    wake(s, records, germany?.surfaceAt ?? valleySurface, local.rain, !detailed)
     draw(viewCamera, passes)
     if (detailed) {
       finish.jet(viewCamera, ext ? plane.model : undefined, nozzleExit, clamp(s.rpm * 1.6 - 0.75, 0, 1))

@@ -4,6 +4,7 @@ import { reflectionHeights } from './terrainLight'
 import { innerRadius, tileGrids } from './tileGrid'
 import { sendStrips } from './stripTexture'
 import { due, nextTile, outside, tileStep, type Centre } from './tileAhead'
+import { countrySurface } from './lowPass'
 import { fieldPlots } from './fieldPlots'
 import { strata } from './strata'
 import { cloudFootprints, shadeFront, shadeGround } from './clouds'
@@ -371,6 +372,7 @@ export async function germanyTerrain() {
   }
   return {
     mesh,
+    surfaceAt: countrySurface(land, crops.image as HTMLImageElement),
     update,
     /** Uploads what `update` has prepared. Call once per frame before drawing. */
     send,

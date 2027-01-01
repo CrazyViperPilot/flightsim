@@ -82,7 +82,7 @@ function terrainDetails(terrain: T.MeshLambertMaterial) {
       ${shadeGround}`,
       )
   }
-  return flow
+  return { flow, valleyPaint: tex.image as HTMLCanvasElement }
 }
 function airport(root: T.Group) {
   const runway = pavement(root)
@@ -196,7 +196,7 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
   scene.add(root)
   const terrainMaterial = new T.MeshLambertMaterial({ vertexColors: true, map: texture() })
   let tiles: T.LOD[] = []
-  const flow = terrainDetails(terrainMaterial)
+  const { flow, valleyPaint } = terrainDetails(terrainMaterial)
   const airfield = airport(root)
   const seaMat = new T.MeshPhongMaterial({
     color: 0x146785,
@@ -288,6 +288,7 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
       clouds.setFront(enabled)
       sky.setFront(enabled)
     },
+    valleyPaint,
     showValley(visible: boolean) {
       root.visible = visible
     },
