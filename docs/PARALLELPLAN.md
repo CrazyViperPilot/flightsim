@@ -280,6 +280,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **integriert** (Codex) | `src/world/lowPass.ts`, `tests/lowPass.test.ts` | – |
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
+| [P · Kino-Wiederholung](#paket-p--kino-wiederholung) | aktiv (Codex) · Basis a281bab | `src/replay*.ts`, `tests/replay.test.ts` | Desktop und Touch |
 | [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | aktiv (Codex) · Basis f49b6d8 | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
 | [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | **integriert**, Probeflug offen (Gemini) | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
 | [S · Cockpitgröße in VR](#paket-s--cockpitgröße-in-vr) | **integriert**, Quest-Eindruck offen (Claude) | `src/xr/fit.ts`, `tests/xrFit.test.ts`, `tests/support/cockpitFit.*` | – |
@@ -722,3 +723,7 @@ Maximal 8 instanzierte Zeichenaufrufe im Vollgefecht, 0 bei ausgeschalteten Waff
 **Offen** – Ob 75 % auf der echten Quest 3 richtig wirken. Die Bildrate auf dem Gerät wurde nicht gemessen.
 
 **Prüfungen** bestanden mit `npm test` (352 Tests, davon 12 in `tests/xrFit.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `git diff --check` und dem vollständigen Browserlauf `VITE_BASE_PATH=/flightsim/ npm run e2e -- --trace off` (46 Tests).
+
+### Paket P · Kino-Wiederholung
+
+Deterministische Kameras und Schnitte, eigene Zeitachse mit Pause, Tempo und Spulen. Bedienleiste für Desktop und Touch, Rückkehr zum pausierten Flug oder Ergebnis. Speicherformat, VR, Simulation und Waffen bleiben unverändert.
