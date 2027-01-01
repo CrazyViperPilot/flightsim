@@ -7,7 +7,8 @@ import { frontShader } from './weatherFront'
 
 // World metres relative to the shifted origin. The ice layer moves faster
 // than the lower cumulus. Use absolute replay time, including in the hangar.
-export function skyDome(invalidate?: () => void) {
+// `flash` is the current strike relative to the aircraft, with its brightness.
+export function skyDome(invalidate?: () => void, flash = new T.Vector4(0, 0, 0, 0)) {
   const ice = new T.TextureLoader().load(cirrus, () => invalidate?.())
   ice.wrapS = ice.wrapT = T.RepeatWrapping
   const uniforms = {
@@ -21,6 +22,7 @@ export function skyDome(invalidate?: () => void) {
     front: { value: new T.Vector4() },
     // Gloom at the viewer below a front.
     sombre: { value: 0 },
+    flash: { value: flash },
   }
   const material = new T.ShaderMaterial({
     uniforms,
@@ -65,6 +67,9 @@ export function skyDome(invalidate?: () => void) {
         wet || mode === 'overcast' ? 1 : gloom,
       )
       return lower
+    },
+    setHaze(color: T.Color) {
+      uniforms.horizon.value.copy(color)
     },
     update(x: number, y: number, z: number, time: number, camera?: T.Vector3) {
       uniforms.origin.value.set(x - 23 * time, y, z - 4 * time)

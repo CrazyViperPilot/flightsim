@@ -3,6 +3,7 @@ varying vec3 local,eye,n,axis;
 uniform sampler2D panel,readout,grain;
 uniform float day;
 uniform vec3 sun,weather;
+uniform vec4 flash;
 
 // In polar coordinates around the nose of the bubble the airflow runs
 // aft along a meridian. A bead and its wake share a stable place and age.
@@ -108,6 +109,14 @@ void main(){
   float strength=(.022+.086*edge+.17*rim)*day+.17*glimmer+phosphor*(.25-.15*day);
   color+=cowl*day*(trim*.031+vents*slots*.041)*mix(vec3(.8,.87,1.),vec3(1.,.73,.5),dusk);
   strength+=day*cowl*(.073+.07*rim+.053*vents*slots);
+  // Lightning sweeps over the scratched glass, brightest towards the strike.
+  // The pane of the HUD stays clear through `shield` as well.
+  if(flash.w>0.){
+    float towards=.5+.5*dot(normalize(axis),flash.xyz);
+    float sheen=flash.w*(.25+.75*towards*towards);
+    color+=vec3(.42,.52,.78)*sheen;
+    strength+=sheen*(.03+.13*edge+.16*rim+.1*max(0.,hair-.6));
+  }
   float alpha=clamp(strength*shield,0.,.27);
   if(weather.x>0.){
     vec3 sphere=(local+vec3(0.,.165,.08))/vec3(.647,.65,1.66);
@@ -120,8 +129,9 @@ void main(){
     // Average glow of the nearer half of the panel. Dims with its display.
     vec3 glow=textureLod(panel,vec2(clamp(.5+.6*local.x,.18,.82),.5),7.).rgb;
     float level=max(glow.r,max(glow.g,glow.b));
-    vec3 light=mix(glow/max(.001,level),vec3(.69,.86,1.),day);
-    color=mix(color,vec3(.012,.029,.045)+light*wet.y*beadGleam(day,level),opacity/max(.001,alpha+opacity));
+    float outdoors=min(1.,day+.7*flash.w);
+    vec3 light=mix(glow/max(.001,level),vec3(.69,.86,1.),outdoors);
+    color=mix(color,vec3(.012,.029,.045)+light*wet.y*beadGleam(outdoors,level),opacity/max(.001,alpha+opacity));
     alpha+=opacity*(1.-alpha);
   }
   gl_FragColor=vec4(color,alpha);

@@ -1,7 +1,7 @@
 #include <logdepthbuf_pars_fragment>
 varying vec3 direction;
 uniform vec3 origin, horizon, zenith, sun, weather;
-uniform vec4 front;
+uniform vec4 front, flash;
 uniform float sombre;
 uniform sampler2D ice;
 
@@ -66,13 +66,24 @@ void main(){
   vec3 veil=mix(vec3(.94,.963,.999),vec3(1.,.53,.28),dusk);
   color=mix(color,veil,coverage*clear*(.39-.26*halo));
   // Fades into the haze of the ground, as a pale strip below the clouds.
+  float veiled=0.;
   if(front.w>0. && elevation<.6){
     vec3 wall=mix(vec3(.128,.166,.215),vec3(.15,.115,.155),dusk);
     wall=mix(wall,vec3(.007,.01,.017),night);
-    color=mix(color,wall,frontWall(ray)*(1.-weather.z)*.9*smoothstep(.0,.06,elevation));
+    veiled=frontWall(ray)*(1.-weather.z);
+    color=mix(color,wall,veiled*.9*smoothstep(.0,.06,elevation));
   }
   // Heavier than steady rain overhead, the flat clouds alone are too pale.
   color*=1.-.34*sombre*smoothstep(.02,.34,elevation);
+  // Sheet lightning. Close by it spreads over the closed sky, from afar it
+  // stays a small glow in the wall of the front.
+  if(flash.w>0.){
+    float range=length(flash.xyz);
+    float focus=mix(3.,75.,smoothstep(1500.,24000.,range));
+    float lobe=exp(focus*(dot(ray,flash.xyz/range)-1.));
+    float strength=flash.w*lobe*max(veiled,grey)/(1.+range*range/2.2e8);
+    color+=vec3(.6,.71,1.)*strength*.3*smoothstep(.0,.2,elevation);
+  }
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
 }

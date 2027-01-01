@@ -215,9 +215,11 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
   root.add(trees)
   const cloudRoot = new T.Group()
   scene.add(cloudRoot)
-  const clouds = cloudBanks(cloudRoot, invalidate)
+  // Set by lightning.ts, read by the shaders of clouds and sky.
+  const flash = new T.Vector4(0, 0, 0, 0)
+  const clouds = cloudBanks(cloudRoot, invalidate, flash)
   const village = villages(root)
-  const sky = skyDome(invalidate)
+  const sky = skyDome(invalidate, flash)
   scene.add(sky.mesh)
   // Camera and terrain share a shifted origin. Keeping stars and the moon at
   // fixed local directions makes them appear infinitely distant and stationary.
@@ -269,7 +271,18 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
   scene.add(sunDisc)
   scene.fog = new T.FogExp2(0xc3d7df, 0.000083)
   let previous = ''
+  const haze = new T.Color(),
+    flashTint = new T.Color(0.6, 0.71, 1)
   return {
+    /** Adds the light of a flash to the haze around the viewer, linear and 0 without one. */
+    flashHaze(amount: number) {
+      const { color } = scene.fog!
+      color.copy(flashTint).multiplyScalar(amount).add(haze)
+      sky.setHaze(color)
+      clouds.setHaze(color)
+    },
+    /** Current strike relative to the aircraft in metres, and its brightness. */
+    flash,
     /** Passing rain fronts, see weatherFront.ts. Germany only. */
     setFront(enabled: boolean) {
       clouds.setFront(enabled)
@@ -311,7 +324,8 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
         grey = mode === 'overcast',
         night = mode === 'night'
       const light = lightDirection(mode)
-      scene.fog!.color.copy(sky.setDay(mode, wet, gloom))
+      haze.copy(sky.setDay(mode, wet, gloom))
+      scene.fog!.color.copy(haze)
       ;(scene.fog as T.FogExp2).density = T.MathUtils.lerp(
         night ? 0.00012 : grey ? 0.00015 : 0.000094,
         0.00015,

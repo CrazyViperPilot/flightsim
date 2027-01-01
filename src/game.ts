@@ -2,6 +2,7 @@ import { airportHint, fieldHeight } from './world/airports'
 import { coverBudget } from './world/regionalCover'
 import { rainfall } from './world/rain'
 import { gloomAt, weatherAt } from './world/weatherFront'
+import { flashHaze, flashLight, lightning, thunderclaps } from './world/lightning'
 import { canvasTarget, depthMode, isReversed, reverseCamera } from './render/depth'
 import { germanyTerrain } from './world/germanyTerrain'
 import {
@@ -103,6 +104,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   rig.add(cockpit.root, plane.root)
   const world = createWorld(scene)
   const rain = rainfall(scene)
+  const storm = lightning(scene, world.flash),
+    claps = thunderclaps()
   let country: Awaited<ReturnType<typeof germanyTerrain>> | undefined
   let startPoint: Departure = approachCity('Berlin')
   const route = taxiRoute()
@@ -230,7 +233,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   }
   let quality = '',
     light: Day = 'day',
-    changeable = false
+    changeable = false,
+    // Sky light without a flash, and the brightness of the current one.
+    skylight = ambient.intensity,
+    glow = 0
   const local = { cover: 0, rain: 0, gloom: 0 }
   // Steady weather passes no gloom, its look comes with the light mode.
   function setWeather(amount: number, gloom: number) {
@@ -243,6 +249,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     country?.setWeather(light, amount, gloom, changeable)
     shadow.configure(light, wet, gloom)
     outdoorLighting(sun, ambient, light, gloom)
+    skylight = ambient.intensity
     cockpit.sun
       .copy(sun.position)
       .normalize()
@@ -256,6 +263,28 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     weatherAt(s.x, s.z, s.time, local)
     const next = gloomAt(local.cover, s.y)
     if (force || local.rain !== amount || next !== gloom) setWeather(local.rain, next)
+  }
+  /** Flash of the thunderstorm at the jet. Call after `passFront`. */
+  function strike(s: Pick<FlightState, 'x' | 'y' | 'z' | 'time'>) {
+    const enabled = changeable && (isXR() ? prefs.lightningXR : prefs.lightning)
+    if (canvas.dataset.lightning !== String(enabled)) {
+      canvas.dataset.lightning = String(enabled)
+      delete canvas.dataset.strike
+    }
+    const next = storm.update(s, enabled, groundAt)
+    if (!next && !glow) return
+    if (!glow) canvas.dataset.strike = s.time.toFixed(1)
+    glow = next
+    ambient.intensity = skylight + flashLight(light, glow)
+    world.flashHaze(flashHaze(light, glow))
+    const { x, y, z } = world.flash
+    const metres = Math.hypot(x, y, z) || 1
+    cockpit.flash.set(x / metres, y / metres, z / metres, glow)
+  }
+  /** Thunder follows the strikes even while the flashes are switched off. */
+  function rumble(s: FlightState, look: number) {
+    for (const { x, z, distance, strength } of claps(s))
+      audio.thunder(distance, strength, Math.sin(Math.atan2(x - s.x, s.z - z) - s.heading + look))
   }
   function configure() {
     if (quality !== prefs.quality) {
@@ -699,6 +728,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       sight.lookAt(dx, dy, dz)
     }
     if (changeable) passFront(s, false)
+    strike(s)
     world.update(s.x, s.y, s.z, s.time, undefined, isXR())
     rig.rotation.set(s.pitch, -s.heading, -s.roll, 'YXZ')
     rig.position.copy(pilotEye).applyQuaternion(rig.quaternion)
@@ -755,7 +785,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       if (low) ring.quaternion.identity()
       else ring.lookAt(0, 0, 0)
     }
-    if (!paused) audio.update(s, isXR() ? camera.rotation.y + xr.space.rotation.y : lookX)
+    if (!paused) {
+      const look = isXR() ? camera.rotation.y + xr.space.rotation.y : lookX
+      audio.update(s, look)
+      if (changeable) rumble(s, look)
+    }
     if (isXR() && frames % 10 === 0) {
       const course =
         (Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) % 360

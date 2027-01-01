@@ -85,9 +85,10 @@ export function cloudLayout() {
   }
 }
 
-export function cloudBanks(root: T.Group, invalidate?: () => void) {
+/** `flash` is the current strike relative to the aircraft, with its brightness. */
+export function cloudBanks(root: T.Group, invalidate?: () => void, flash = new T.Vector4(0, 0, 0, 0)) {
   const layout = cloudLayout()
-  const volume = cloudVolume(root, (cloudBudget.Ultra / 3) * 4, invalidate)
+  const volume = cloudVolume(root, (cloudBudget.Ultra / 3) * 4, invalidate, flash)
   const map = new T.TextureLoader().load(atlas, () => invalidate?.())
   map.colorSpace = T.SRGBColorSpace
   const geo = new T.PlaneGeometry(1, 1)
@@ -99,17 +100,20 @@ export function cloudBanks(root: T.Group, invalidate?: () => void) {
   const sombre = { value: 0 }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.sombre = sombre
+    shader.uniforms.flash = { value: flash }
     shader.vertexShader =
-      'attribute vec4 bank; varying float attenuation;\n' +
+      'attribute vec4 bank; uniform vec4 flash; varying float attenuation,lit;\n' +
       shader.vertexShader.replace(
         '#include <uv_vertex>',
         `#include <uv_vertex>
       vMapUv.x = bank.z < 0.0 ? 1.0-vMapUv.x : vMapUv.x;
       vMapUv = (vMapUv + bank.xy) * 0.5;
-      attenuation = bank.w;`,
+      attenuation = bank.w;
+      vec3 gap = (modelMatrix * instanceMatrix[3]).xyz - flash.xyz;
+      lit = flash.w / pow(1. + dot(gap, gap) / 6e7, 2.);`,
       )
     shader.fragmentShader =
-      'varying float attenuation; uniform float sombre;\n' +
+      'varying float attenuation,lit; uniform float sombre;\n' +
       shader.fragmentShader
         .replace(
           '#include <map_fragment>',
@@ -119,7 +123,9 @@ export function cloudBanks(root: T.Group, invalidate?: () => void) {
         .replace(
           '#include <fog_fragment>',
           `#include <fog_fragment>
-      gl_FragColor.rgb *= 1. - .42 * sombre;`,
+      gl_FragColor.rgb *= 1. - .42 * sombre;
+      // A strike shines through the haze in front of the bank.
+      gl_FragColor.rgb += vec3(.5, .56, .68) * lit * (.35 + .65 * sampledDiffuseColor.g);`,
         )
   }
   const mesh = new T.InstancedMesh(geo, material, cloudBudget.Ultra)
@@ -141,6 +147,8 @@ export function cloudBanks(root: T.Group, invalidate?: () => void) {
     setFront(enabled: boolean) {
       front = enabled
     },
+    /** Haze at the horizon, which follows a flash. */
+    setHaze: volume.setHaze,
     quality(q: Quality) {
       budget = cloudBudget[q]
     },

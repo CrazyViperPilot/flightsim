@@ -36,7 +36,12 @@ async function loadClouds() {
   return cloudTexture(new Uint8Array(await new Response(stream).arrayBuffer()))
 }
 
-export function cloudVolume(root: T.Group, capacity: number, invalidate?: () => void) {
+export function cloudVolume(
+  root: T.Group,
+  capacity: number,
+  invalidate?: () => void,
+  flash = new T.Vector4(0, 0, 0, 0),
+) {
   const geo = new T.BoxGeometry()
   const bank = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
   bank.setUsage(T.DynamicDrawUsage)
@@ -48,6 +53,8 @@ export function cloudVolume(root: T.Group, capacity: number, invalidate?: () => 
     horizon: { value: skyColors('day').lower },
     weather: { value: new T.Vector3() },
     resolution: { value: 24 },
+    // Strike relative to the scene origin in metres, and its brightness.
+    flash: { value: flash },
   }
   const material = new T.ShaderMaterial({
     uniforms,
@@ -95,6 +102,9 @@ export function cloudVolume(root: T.Group, capacity: number, invalidate?: () => 
       uniforms.sun.value.copy(lightDirection(mode))
       uniforms.horizon.value.copy(skyColors(mode, gloom).lower)
       uniforms.weather.value.set(Number(mode === 'sunset'), Number(mode === 'night'), grey)
+    },
+    setHaze(color: T.Color) {
+      uniforms.horizon.value.copy(color)
     },
     enable(requested: boolean, ultra: boolean) {
       if (requested && !started) {

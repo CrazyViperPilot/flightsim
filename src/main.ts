@@ -79,6 +79,9 @@ const defaults = {
   quality: 'Balanced' as Quality,
   day: 'day' as Day,
   weather: 'dry' as Weather,
+  // Flashes of a thunderstorm. Off in the headset until chosen there.
+  lightning: true,
+  lightningXR: false,
   volume: 0.55,
   muted: false,
   assist: true,
@@ -384,6 +387,8 @@ function options() {
           ['changeable', 'Wechselhaft'],
         ]),
       ) +
+      field('Blitze bei Gewitter', check('lightning')) +
+      field('Quest · Blitze bei Gewitter', check('lightningXR')) +
       field('Lautstärke', slider('volume')) +
       field('Flughilfen', check('assist')) +
       field('Quest · Greifsteuerung', check('grip')) +

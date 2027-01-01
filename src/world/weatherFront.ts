@@ -19,6 +19,8 @@ const offset = 36000
 // Distance inside the edge, in metres, over which clouds and rain set in.
 const clouds = [0, 4800],
   showers = [2800, 7600]
+// From here inwards the rain exceeds 0.9 of its full strength.
+const core = 6900
 
 // The menu reads the options through this module, so it does without Three.js.
 function smoothstep(x: number, from: number, to: number) {
@@ -26,15 +28,36 @@ function smoothstep(x: number, from: number, to: number) {
   return f * f * (3 - 2 * f)
 }
 
+// Centre line and half width of a band, metres, at `s` along the front.
+const bend = (s: number) => offset + 5200 * Math.sin(s / 21000 + 0.7) + 1300 * Math.sin(s / 6300 + 2.1)
+const breadth = (s: number) => 9500 + 1100 * Math.sin(s / 12000 + 4) + 400 * Math.sin(s / 3100)
+
 /** Metres inside the edge of the nearest band, negative in clear weather. */
 function depth(x: number, z: number, time: number) {
   const east = x - wind[0] * time,
     south = z - wind[1] * time
   const u = east * across[0] + south * across[1],
     s = east * across[1] - south * across[0]
-  const centre = u - offset - 5200 * Math.sin(s / 21000 + 0.7) - 1300 * Math.sin(s / 6300 + 2.1)
-  const width = 9500 + 1100 * Math.sin(s / 12000 + 4) + 400 * Math.sin(s / 3100)
-  return width - Math.abs(centre - frontPeriod * Math.floor(centre / frontPeriod + 0.5))
+  const centre = u - bend(s)
+  return breadth(s) - Math.abs(centre - frontPeriod * Math.floor(centre / frontPeriod + 0.5))
+}
+
+/** Number of the nearest band and the metres along it. Both drift with the wind. */
+export function nearestFront(x: number, z: number, time: number) {
+  const east = x - wind[0] * time,
+    south = z - wind[1] * time
+  const along = east * across[1] - south * across[0]
+  const centre = east * across[0] + south * across[1] - bend(along)
+  return { band: Math.floor(centre / frontPeriod + 0.5), along }
+}
+
+/** A place in the heavy rain of a band, `side` from -1 to 1 across its core. */
+export function frontCore(band: number, along: number, side: number, time: number) {
+  const u = bend(along) + band * frontPeriod + side * (breadth(along) - core)
+  return {
+    x: u * across[0] + along * across[1] + wind[0] * time,
+    z: u * across[1] - along * across[0] + wind[1] * time,
+  }
 }
 
 export function weatherAt(x: number, z: number, time: number, out: Conditions = { cover: 0, rain: 0 }) {

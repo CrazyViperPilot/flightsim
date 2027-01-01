@@ -377,6 +377,8 @@ export function createCockpit(separateAssemblies = false) {
     reset,
     outdoors,
     sun: sun.value,
+    /** Direction to a strike in world axes and its light at the cockpit, 0 to 1. */
+    flash: glass.flash.value,
     /** Rain on the ground below, 0 to 1. */
     setRain(amount: number) {
       rain = amount

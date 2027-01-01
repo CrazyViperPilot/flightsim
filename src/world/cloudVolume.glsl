@@ -5,6 +5,7 @@
 uniform highp sampler3D volume,grain;
 uniform vec3 sun, horizon, weather;
 uniform float resolution;
+uniform vec4 flash;
 varying vec3 ray, localEye, scaleM;
 flat varying vec4 layer;
 
@@ -65,6 +66,13 @@ void main() {
   if(alpha<.006) discard;
   float metres=nearM+stride*depth/alpha;
   vec3 color=radiance*(level/alpha);
+  // A strike lights the banks around it from within. Keep their relief.
+  if(flash.w>0.){
+    vec3 gap=cameraPosition+dir*metres-flash.xyz;
+    float near=1./(1.+dot(gap,gap)/2.4e7);
+    float relief=clamp(radiance.g/alpha*2.4,.16,1.);
+    color+=vec3(.66,.77,1.)*flash.w*near*near*relief*mix(.95,.7,night);
+  }
   // The air around the viewer decides how far a front can be seen.
   float haze=metres*mix(.000043,.000095,weather.z);
   // Seen from outside, the banks of a front fade into its dark wall.

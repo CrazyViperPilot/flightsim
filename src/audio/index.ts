@@ -1,4 +1,42 @@
 import type { FlightState } from '../contracts.js'
+import { hash } from '../world/height'
+
+/** Loudness 0 to 1, upper limit in Hz and seconds of swelling at a distance in metres. */
+export function thunderTone(distance: number, strength: number) {
+  return {
+    // Silent at 20 km, a little beyond the last thunder of lightning.ts.
+    gain: ((strength * 0.9) / (1 + (distance / 5500) ** 1.6)) * Math.max(0, 1 - (distance / 20000) ** 2),
+    cutoff: 70 + 2600 * Math.exp(-distance / 2300),
+    swell: 0.012 + 0.9 * (1 - Math.exp(-distance / 5000)),
+  }
+}
+
+// Eight seconds of rolling thunder without an audio file. Brown noise with a
+// little crackle, shaped by overlapping peals that start hard and ebb away.
+function rollingThunder(c: BaseAudioContext) {
+  const buffer = c.createBuffer(1, c.sampleRate * 8, c.sampleRate)
+  const data = buffer.getChannelData(0)
+  const peals = Array.from({ length: 15 }, (_, i) => ({
+    start: i === 0 ? 0 : 6.2 * hash(i, 61) ** 1.5,
+    level: i === 0 ? 1 : 0.25 + 0.6 * hash(i, 62),
+    length: 0.22 + 0.75 * hash(i, 63),
+  }))
+  let low = 0,
+    peak = 0
+  for (let i = 0; i < data.length; i++) {
+    const t = i / c.sampleRate,
+      white = 2 * hash(i, 64) - 1
+    low = low * 0.985 + white * 0.1
+    let envelope = 0
+    for (const { start, level, length } of peals)
+      if (t >= start) envelope += level * Math.exp((start - t) / length)
+    data[i] = (low + 0.12 * white) * envelope * Math.min(1, (8 - t) / 1.5)
+    peak = Math.max(peak, Math.abs(data[i]))
+  }
+  // Gentle saturation keeps the body of the roll audible next to the engine.
+  for (let i = 0; i < data.length; i++) data[i] = Math.tanh((3.5 * data[i]) / peak)
+  return buffer
+}
 
 /** Procedural, original aircraft ambience and cockpit effects. Call start() from a user gesture. */
 export class FlightAudio {
@@ -16,6 +54,7 @@ export class FlightAudio {
   private lastGear = false
   private lastStall = false
   private nextAlert = 0
+  private roll?: AudioBuffer
   start(): void {
     if (this.started) {
       void this.ctx?.resume()
@@ -98,6 +137,8 @@ export class FlightAudio {
     const stall = osc('square', 880, 'stall')
     stall.frequency.value = 880
 
+    // Computed on the start button, where a short pause goes unnoticed.
+    this.roll = rollingThunder(c)
     this.started = true
     this.lastGround = false
     this.lastGear = false
@@ -169,6 +210,26 @@ export class FlightAudio {
   }
   click(): void {
     this.pulse(1250, 0.025, 0.08)
+  }
+  /** A clap that arrives now. Metres, 0 to 1, and -1 left to 1 right of the view. */
+  thunder(distance: number, strength: number, pan: number): void {
+    const c = this.ctx
+    if (!c || !this.started || c.state === 'closed' || this.paused) return
+    const { gain, cutoff, swell } = thunderTone(distance, strength)
+    const source = c.createBufferSource(),
+      filter = c.createBiquadFilter(),
+      level = c.createGain(),
+      side = c.createStereoPanner()
+    source.buffer = this.roll!
+    source.playbackRate.value = 1.12 - 0.3 * strength
+    filter.type = 'lowpass'
+    filter.frequency.value = cutoff
+    level.gain.setValueAtTime(0, c.currentTime)
+    level.gain.linearRampToValueAtTime(gain, c.currentTime + swell)
+    side.pan.value = 0.7 * Math.max(-1, Math.min(1, pan))
+    source.connect(filter).connect(level).connect(side).connect(this.master!)
+    source.onended = () => side.disconnect()
+    source.start()
   }
   private pulse(freq: number, duration: number, level: number) {
     const c = this.ctx

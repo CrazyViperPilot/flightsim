@@ -229,6 +229,8 @@ export function canopy(
   sun: { value: T.Vector3 },
 ) {
   const weather = { value: new T.Vector3() }
+  // Direction to a strike in world axes and its light at the cockpit.
+  const flash = { value: new T.Vector4(0, 0, 0, 0) }
   const shell = new T.SphereGeometry(1, 64, 26, 0, Math.PI * 2, 0, Math.PI * 0.52)
   shell.scale(0.647, 0.65, 1.66).translate(0, -0.165, -0.08)
   const material = new T.ShaderMaterial({
@@ -242,6 +244,7 @@ export function canopy(
       day,
       sun,
       weather,
+      flash,
     },
     vertexShader: `
       #include <common>
@@ -260,5 +263,5 @@ export function canopy(
   const mesh = new T.Mesh(shell, material)
   mesh.name = 'Cockpit canopy reflection'
   mesh.renderOrder = 3
-  return { mesh, weather }
+  return { mesh, weather, flash }
 }

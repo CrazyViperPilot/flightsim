@@ -592,6 +592,43 @@ test('Deutschland · wechselhaftes Wetter wählen, durchfliegen und wieder auf T
   expect(errors).toEqual([])
 })
 
+test('Deutschland · Gewitter blitzt bei Wechselhaft und lässt sich abschalten', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('viper.options'))
+      localStorage.setItem(
+        'viper.options',
+        JSON.stringify({ weather: 'changeable', quality: 'Performance' }),
+      )
+  })
+  await page.goto('./?mission=germany')
+  const flight = page.locator('#flight')
+  await page.locator('#settings').click()
+  // Options saved before the thunderstorm existed. Off in the headset at first.
+  await expect(page.locator('#lightning')).toBeChecked()
+  await expect(page.locator('#lightningXR')).not.toBeChecked()
+  await page.locator('#ok').click()
+  // The low pass over the Börde starts a few kilometres from the front.
+  await page.locator('#pick').click()
+  await page.locator('#city').selectOption('Tiefflug · Felder der Börde')
+  await page.locator('#confirm').click()
+  await page.locator('#start').click()
+  await expect(flight).toHaveAttribute('data-lightning', 'true')
+  await expect(flight).toHaveAttribute('data-strike', /\d/, { timeout: 60000 })
+  await page.locator('#pause').click()
+  await page.locator('#exit').click()
+  await page.locator('#settings').click()
+  await page.locator('#lightning').uncheck()
+  await page.locator('#ok').click()
+  await page.locator('#start').click()
+  await expect(flight).toHaveAttribute('data-lightning', 'false')
+  await expect(flight).not.toHaveAttribute('data-strike')
+  expect(errors).toEqual([])
+})
+
 test('Deutschland · ab München auf Bahn 08L mit ausgefahrenem Fahrwerk starten', async ({ page }) => {
   const errors: string[] = []
   page.on('console', (message) => {
