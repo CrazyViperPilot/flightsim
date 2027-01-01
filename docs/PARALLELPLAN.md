@@ -1,6 +1,6 @@
 # VIPER · Parallelplan für die F‑16C Block 50
 
-**Aktuell ist [Runde 3](#7-runde-3--wetter-formation-und-tiefflug)** mit den Paketen H, J, K, L und M. Die Abschnitte 1 bis 6 dokumentieren die abgeschlossenen Runden 1 und 2.
+**Aktuell ist [Runde 3](#7-runde-3--wetter-formation-und-tiefflug)** mit den Paketen H, J, K, L, M und N. Die Abschnitte 1 bis 6 dokumentieren die abgeschlossenen Runden 1 und 2.
 
 **Ziel der ersten Runde** ist ein glaubwürdigeres Cockpit bei Tag, Abendrot, Nacht und Regen. Beschriftungen, Instrumente und die Sicht nach draußen müssen beim Fliegen gut lesbar bleiben.
 
@@ -279,8 +279,9 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [K · Formationsflug](#paket-k--formationsflug) | **integriert** (Codex) | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **aktiv** (Codex) · Basis `cd81f4eb381e9b98ef8b37ce43897637e18c3333` | `src/world/lowPass.ts` (neu) | – |
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 Korrektur aktiv** (Gemini) · Basis `6c8ceb475d184f12c73ef04ffbb579f927a56ff1` | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
+| [N · Sound](#paket-n--sound) | **offen** | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 
-**Reihenfolge** – H und J liegen auf `main`. K ist ebenfalls integriert. L und M1 laufen unabhängig davon.
+**Reihenfolge** – H und J liegen auf `main`. K ist ebenfalls integriert. L, M1 und N laufen unabhängig davon.
 
 ### Regeln für Runde 3
 
@@ -288,7 +289,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 - **Gemeinsame Dateien** – `src/game.ts`, `src/main.ts`, `src/world/germanyTerrain.ts`, `src/hangar.ts` und `tests/browser.spec.ts` gehören keinem Paket. Die Logik liegt im eigenen Modul, dort stehen nur Aufruf und Verdrahtung. Vor dem Push `main` übernehmen und die Prüfungen auf dem gemeinsamen Stand wiederholen.
 - **Zeit** – Alle Effekte hängen von Simulationszeit, Position und festem Seed ab. Pause hält sie an. Die Wiederholung zeigt bei gleicher Zeit dasselbe Bild.
 - **Kosten** – Renderaufrufe, Dreiecke und Texturen vorher und nachher in derselben Szene angeben. Im Profil Performance und in WebXR keine zusätzlichen Renderdurchgänge.
-- **Fertig** ist ein Paket, wenn seine Abnahmepunkte erfüllt sind, ein Bildvergleich unter `docs/images/` liegt, der Bericht nach Abschnitt 5 hier ergänzt ist, [PROJECT_STATUS.md](../PROJECT_STATUS.md) stimmt und der Stand auf `main` liegt. Bei M1 entfällt der Bildvergleich.
+- **Fertig** ist ein Paket, wenn seine Abnahmepunkte erfüllt sind, ein Bildvergleich unter `docs/images/` liegt, der Bericht nach Abschnitt 5 hier ergänzt ist, [PROJECT_STATUS.md](../PROJECT_STATUS.md) stimmt und der Stand auf `main` liegt. Bei M1 und N entfällt der Bildvergleich.
 
 **Gemeinsame Prüfungen** für jedes Paket, zusätzlich zu den neuen Testdateien:
 
@@ -304,7 +305,7 @@ git diff --check
 
 **Startauftrag zum Kopieren**
 
-> Übernimm Paket [H, J, K, L oder M] aus Abschnitt 7 von `docs/PARALLELPLAN.md`. Lies `AGENTS.md`, die Regeln für Runde 3, deinen Paketabschnitt und die Aufrufer deiner Dateien. Reserviere das Paket auf `main`. Schreibe zuerst die Tests, setze dann um, prüfe auf dem aktuellen `main` und pushe das Ergebnis mit Bericht nach `main`.
+> Übernimm Paket [H, J, K, L, M oder N] aus Abschnitt 7 von `docs/PARALLELPLAN.md`. Lies `AGENTS.md`, die Regeln für Runde 3, deinen Paketabschnitt und die Aufrufer deiner Dateien. Reserviere das Paket auf `main`. Schreibe zuerst die Tests, setze dann um, prüfe auf dem aktuellen `main` und pushe das Ergebnis mit Bericht nach `main`.
 
 ### Paket H · Wetterfronten
 
@@ -484,3 +485,29 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
   - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep 'Deutschland' --grep-invert 'blick'`: bestanden (11 / 11 in 5,4 min).
   - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep 'Deutschland.*blick'`: bestanden (10 / 10 in 4,1 min).
 - Node-Auswertungsskript aus `docs/quest-check.md` gegen Beispiel-JSON im Format `version: 2` und Altformat ausgeführt: bestanden (Tabellenausgabe und `XR gesamt` korrekt).
+
+### Paket N · Sound
+
+**Ergebnis** – Die F‑16 klingt kräftig und lebendig. Du hörst, wie das Triebwerk hochläuft, der Nachbrenner zündet, die Luft in engen Kurven am Rumpf reißt und das Fahrwerk verriegelt. Innen und außen klingt es deutlich verschieden.
+
+**Ausgangslage** – `FlightAudio` in `src/audio/index.ts` mischt vier Dauertöne mit gefiltertem Rauschen. Alle Pegel hängen nur an Drehzahl, Schub und Tempo. Außenansicht, G-Kräfte, Luftbremse, Regen und die zweite F‑16 sind nicht zu hören. Das Fahrwerk ergibt nur ein Klicken. Der Donner aus Paket J ist fertig und behält seinen Klang.
+
+- [ ] **Triebwerk** – Kurze, nahtlos wiederholte Aufnahmen für Leerlauf, hohen Schub und Nachbrenner überblenden und mit der Drehzahl in der Tonhöhe ändern. Der Nachbrenner zündet hörbar und folgt `burner()` aus `src/aircraft/exhaust.ts`, damit Ton und Flamme zusammenpassen.
+- [ ] **Aufnahmen** – Nur CC0, gemeinfrei oder CC BY. Quelle, Urheber, Lizenz und Bearbeitung unter `public/licenses/` festhalten. Zusammen höchstens 1,5 MB. Erst nach dem Start des Tons laden, bis dahin und bei Ladefehlern klingt das erzeugte Triebwerk weiter. Findet sich keine passende Aufnahme, das Triebwerk im Code verbessern und das im Bericht nennen.
+- [ ] **Innen und außen** – Im Cockpit gedämpft, mit Lüftung und Rauschen an der Haube. In der Außenansicht lauter und abhängig vom Blickwinkel, vorn mehr Pfeifen, hinten mehr Grollen. Der Wechsel dauert etwa 0,2 s und knackt nicht.
+- [ ] **Flugmanöver** – Luftrauschen wächst mit Staudruck statt nur mit Tempo. Ab etwa 5 g und bei großem Anstellwinkel kommt ein tiefes Rütteln dazu, die ausgefahrene Luftbremse rauscht.
+- [ ] **Mechanik** – Fahrwerk läuft hörbar, solange sich `gearPosition` bewegt, und rastet am Ende ein. Aufsetzen mit Reifenquietschen je nach Sinkrate. Rollgeräusch folgt dem Tempo, Bremsen sind zu hören.
+- [ ] **Umgebung** – Regen prasselt je nach Regenstärke auf die Haube und hört mit dem sichtbaren Regen auf. Die zweite F‑16 aus Paket K klingt aus ihrer Richtung und wird mit der Entfernung leiser.
+- [ ] **Warnungen** – Ein klarer Ton für Strömungsabriss und die Ansage „Pull up“, wenn bei gleichbleibendem Flugweg in wenigen Sekunden Bodenkontakt droht. Kein Alarm bei ausgefahrenem Fahrwerk im normalen Landeanflug. Die Ansage als Aufnahme mit freier Lizenz oder im Code erzeugen, nicht über die Sprachausgabe des Browsers, weil Pause und Lautstärke dort nicht greifen.
+- [ ] **Mischung** – Warnungen bleiben über Triebwerk und Donner verständlich, nichts übersteuert. Lautstärke, Stummschaltung, Pause und Wiederholung gelten für alle Geräusche. Nach Neustart oder Sprung in der Wiederholung läuft kein altes Geräusch weiter.
+
+**Schreibbereich** – Die Pegel in einer reinen Funktion aus `FlightState` und Umgebung berechnen, getrennt von Web Audio. In `src/game.ts` nur Ansicht, Regenstärke, Höhe über Grund und Position der zweiten F‑16 an `audio.update()` übergeben. L und M ändern dieselbe Datei, deshalb vor dem Push `main` übernehmen.
+
+**Kosten** – Keine neuen Objekte pro Bild. Dauergeräusche einmal anlegen und nur ihre Pegel ändern, höchstens 24 gleichzeitige Quellen. Größe des Downloads und Rechenzeit von `audio.update()` vorher und nachher angeben.
+
+**Abnahme**
+
+- `tests/audio.test.ts` prüft die Pegel für Leerlauf, Vollschub und Nachbrenner, den Unterschied zwischen innen und außen, Rütteln nur bei hoher Last, Fahrwerk nur während der Bewegung, Bodenwarnung im Sturzflug und keine Warnung im Landeanflug.
+- Ein Browsertest prüft Start, Pause, Stummschaltung und Ansichtswechsel ohne Seitenfehler, zusätzlich einen Flug mit blockierten Audiodateien.
+- Das gemischte Signal für Leerlauf, Vollschub, enge Kurve und Landung in Chromium als Datei ausgeben. Spitzenpegel unter 0 dBFS, kein hörbarer Sprung an den Schleifenenden. Die vier Hörproben übergeben, aber nicht einchecken.
+- **Hörtest durch Daniel** am Desktop und auf der Quest 3. Bis dahin bleibt P14 in [PROJECT_STATUS.md](../PROJECT_STATUS.md) offen.
