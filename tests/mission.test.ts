@@ -26,5 +26,5 @@ it('recorder caps frame samples and distinguishes missed frame intervals', () =>
   expect(r.frames.length).toBeLessThanOrEqual(3600)
   expect(r.frames.at(-1)!.time).toBeCloseTo(499.9)
   r.sample(10, 0.01, 0, 50, 100)
-  expect(r.sample(1010, 0.02, 1, 50, 100)?.overBudget).toBe(1)
+  expect(r.sample(1010, 0.025, 1, 50, 100)?.overBudget).toBe(1)
 })

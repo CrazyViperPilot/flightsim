@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { FlightState } from '../src/contracts'
 import {
+  DEFAULT_TARGET_HZ,
   EXPORT_VERSION,
-  FRAME_BUDGET_MS,
   HISTOGRAM_BUCKETS,
+  LATE_FRAME_MULTIPLIER,
   MAX_SAVED_FRAMES,
   Recorder,
   bucketIndex,
@@ -84,40 +85,156 @@ describe('recording histogram bucket boundaries', () => {
     expect(bucketIndex(250)).toBe(100)
     expect(bucketIndex(5000)).toBe(100)
   })
+})
 
-  it('records 1 ms classes and counts exact 1000/72 ms budget share independently', () => {
+describe('late frame counting (> 1.5x target interval) and XR frame rate', () => {
+  it('rates steady 72 Hz with +-1 ms jitter as at least 99% on time', () => {
     const r = new Recorder()
+    const targetMs = 1000 / 72
+    const jitter = [-1, -0.5, 0, 0.5, 1]
     let now = 100
-    // 10 frames at 13.5 ms (in budget) and 10 frames at 13.95 ms (over budget)
-    // All 20 land in bucket 13 ([13, 14) ms), proving budget share is counted directly.
-    for (let i = 0; i < 10; i++) {
-      now += 13.5
-      r.sample(now, 0.0135, i * 0.0135, 30, 50000)
-    }
-    for (let i = 0; i < 10; i++) {
-      now += 13.95
-      r.sample(now, 0.01395, 0.2 + i * 0.01395, 30, 50000)
+    for (let i = 0; i < 200; i++) {
+      const ms = targetMs + jitter[i % jitter.length]
+      now += ms
+      r.sample(now, ms / 1000, now / 1000, 30, 50000, 5.2, 72)
     }
     const summary = r.summary()
-    expect(summary.frames).toBe(20)
-    expect(summary.inBudget).toBe(10)
-    expect(summary.inBudgetRatio).toBeCloseTo(0.5, 10)
-    expect(summary.bucketMs).toBe(1)
-    expect(summary.overflowMs).toBe(100)
+    expect(summary.frames).toBe(200)
+    expect(summary.lateFrames).toBe(0)
+    expect(summary.onTimeFrames).toBe(200)
+    expect(summary.onTimeRatio).toBeGreaterThanOrEqual(0.99)
+    expect(summary.lateMultiplier).toBe(LATE_FRAME_MULTIPLIER)
     expect(summary.histogram).toHaveLength(101)
-    expect(summary.histogram[13]).toBe(20)
-    expect(summary.histogram.reduce((a, b) => a + b, 0)).toBe(20)
-    expect(summary.p95Ms).toBe(14)
+    expect(summary.histogram!.reduce((a, b) => a + b, 0)).toBe(200)
   })
 
-  it('treats exactly 1/72 s as within budget and slightly above as over budget', () => {
+  it('rates steady 36 Hz at 72 Hz target as 0% on time', () => {
     const r = new Recorder()
-    r.sample(10, 1 / 72, 0.01, 20, 1000)
-    r.sample(24, 1 / 72 + 1e-6, 0.02, 20, 1000)
+    const ms = 1000 / 36
+    let now = 0
+    for (let i = 0; i < 100; i++) {
+      now += ms
+      r.sample(now, ms / 1000, now / 1000, 30, 50000, 9.5, 72)
+    }
     const summary = r.summary()
-    expect(summary.frames).toBe(2)
-    expect(summary.inBudget).toBe(1)
-    expect(summary.inBudgetRatio).toBe(0.5)
+    expect(summary.frames).toBe(100)
+    expect(summary.lateFrames).toBe(100)
+    expect(summary.onTimeFrames).toBe(0)
+    expect(summary.onTimeRatio).toBe(0)
+  })
+
+  it('rates every tenth frame with double duration as 90% on time', () => {
+    const r = new Recorder()
+    const targetMs = 1000 / 72
+    let now = 0
+    for (let i = 1; i <= 100; i++) {
+      const ms = i % 10 === 0 ? targetMs * 2 : targetMs
+      now += ms
+      r.sample(now, ms / 1000, now / 1000, 30, 50000)
+    }
+    const summary = r.summary()
+    expect(summary.frames).toBe(100)
+    expect(summary.lateFrames).toBe(10)
+    expect(summary.onTimeFrames).toBe(90)
+    expect(summary.onTimeRatio).toBeCloseTo(0.9, 10)
+  })
+
+  it('uses exact 1.5x threshold boundary without deriving from 1 ms classes', () => {
+    const r = new Recorder()
+    // At 72 Hz, 1.5x target interval is 20.8333... ms.
+    // Both 20.5 ms (on time) and 20.9 ms (late) fall in 1 ms bucket 20.
+    r.sample(10, 0.0205, 0.02, 20, 1000)
+    r.sample(31, 0.0209, 0.04, 20, 1000)
+    r.sample(52, 1.5 / 72, 0.06, 20, 1000)
+    r.sample(73, 1.5 / 72 + 1e-6, 0.08, 20, 1000)
+    const summary = r.summary()
+    expect(summary.frames).toBe(4)
+    expect(summary.histogram![20]).toBe(4)
+    expect(summary.lateFrames).toBe(2)
+    expect(summary.onTimeFrames).toBe(2)
+    expect(summary.onTimeRatio).toBe(0.5)
+  })
+
+  it('uses reported 90 Hz XR frameRate for the target interval and detects mid-flight rate changes', () => {
+    const steady90 = new Recorder()
+    let now = 0
+    // 18 ms is > 1.5 * (1000/90) = 16.67 ms (late at 90 Hz), while 11.11 +- 1 ms is on time.
+    for (let i = 0; i < 18; i++) {
+      const ms = 1000 / 90 + (i % 2 === 0 ? -0.8 : 0.8)
+      now += ms
+      steady90.sample(now, ms / 1000, now / 1000, 20, 1000, 4.1, 90)
+    }
+    for (let i = 0; i < 2; i++) {
+      now += 18
+      steady90.sample(now, 0.018, now / 1000, 20, 1000, 4.1, 90)
+    }
+    const snap90 = steady90.snapshot('Freiflug', 'JSBSim', 'Balanced', true, 'reversed')
+    expect(snap90.frameRate).toBe(90)
+    expect(snap90.frameRates).toEqual([90])
+    expect(snap90.frameRateChanged).toBe(false)
+    expect(snap90.summary?.lateFrames).toBe(2)
+    expect(snap90.summary?.onTimeFrames).toBe(18)
+    expect(snap90.summary?.onTimeRatio).toBeCloseTo(0.9, 10)
+
+    // Mid-flight switch from 72 Hz to 90 Hz: 18 ms is on time at 72 Hz, late at 90 Hz.
+    const switched = new Recorder()
+    now = 0
+    for (let i = 0; i < 10; i++) {
+      now += 18
+      switched.sample(now, 0.018, now / 1000, 20, 1000, 5, 72)
+    }
+    for (let i = 0; i < 10; i++) {
+      now += 18
+      switched.sample(now, 0.018, now / 1000, 20, 1000, 5, 90)
+    }
+    const snapSwitched = switched.snapshot('Freiflug', 'JSBSim', 'Balanced', true, 'reversed')
+    expect(snapSwitched.frameRate).toBe(90)
+    expect(snapSwitched.frameRates).toEqual([72, 90])
+    expect(snapSwitched.frameRateChanged).toBe(true)
+    expect(snapSwitched.summary?.lateFrames).toBe(10)
+    expect(snapSwitched.summary?.onTimeFrames).toBe(10)
+    expect(snapSwitched.summary?.onTimeRatio).toBe(0.5)
+
+    // Missing XR frameRate stores null and falls back to 72 Hz target.
+    const noRate = new Recorder()
+    noRate.sample(18, 0.018, 0.018, 20, 1000)
+    const snapNoRate = noRate.snapshot('Freiflug', 'JSBSim', 'Balanced', false, 'reversed')
+    expect(snapNoRate.frameRate).toBeNull()
+    expect(snapNoRate.frameRates).toEqual([])
+    expect(snapNoRate.frameRateChanged).toBe(false)
+    expect(snapNoRate.summary?.lateFrames).toBe(0)
+  })
+})
+
+describe('CPU render time histogram and p95', () => {
+  it('measures render CPU time in 1 ms classes with overflow and p95', () => {
+    const r = new Recorder()
+    let now = 0
+    for (let i = 0; i < 95; i++) {
+      now += 13.9
+      r.sample(now, 0.0139, now / 1000, 25, 40000, 4.3, 72)
+    }
+    for (let i = 0; i < 4; i++) {
+      now += 13.9
+      r.sample(now, 0.0139, now / 1000, 25, 40000, 11.7, 72)
+    }
+    now += 13.9
+    r.sample(now, 0.0139, now / 1000, 25, 40000, 150, 72)
+
+    const summary = r.summary()
+    expect(summary.cpuHistogram).toHaveLength(101)
+    expect(summary.cpuHistogram![4]).toBe(95)
+    expect(summary.cpuHistogram![11]).toBe(4)
+    expect(summary.cpuHistogram![100]).toBe(1)
+    expect(summary.cpuP95Ms).toBe(5)
+  })
+
+  it('keeps CPU summary fields null when no CPU times were supplied', () => {
+    const r = new Recorder()
+    r.sample(14, 0.014, 0.014, 20, 1000)
+    const summary = r.summary()
+    expect(summary.cpuP95Ms).toBeNull()
+    expect(summary.cpuHistogram).toBeNull()
   })
 })
 
@@ -137,25 +254,12 @@ describe('p95 calculation on known series', () => {
       return r.summary().p95Ms
     }
 
-    // 100 identical frames in [10, 11) ms -> upper bound 11 ms
     expect(fromMs(Array.from({ length: 100 }, () => 10.5))).toBe(11)
-
-    // 95 frames at 10.5 ms, 5 frames at 25.5 ms -> 95th of 100 is in [10, 11) ms -> 11 ms
     expect(fromMs([...Array(95).fill(10.5), ...Array(5).fill(25.5)])).toBe(11)
-
-    // 94 frames at 10.5 ms, 6 frames at 25.5 ms -> 95th of 100 is in [25, 26) ms -> 26 ms
     expect(fromMs([...Array(94).fill(10.5), ...Array(6).fill(25.5)])).toBe(26)
-
-    // 20 frames across buckets 0..19 -> 19th value is in [18, 19) ms -> 19 ms
     expect(fromMs(Array.from({ length: 20 }, (_, i) => i + 0.5))).toBe(19)
-
-    // 100 frames across buckets 1..99 plus 1 overflow -> 95th value is in [95, 96) ms -> 96 ms
     expect(fromMs(Array.from({ length: 100 }, (_, i) => i + 1.5))).toBe(96)
-
-    // 19 frames at 12.5 ms + 1 huge outlier -> p95 stays 13 ms
     expect(fromMs([...Array(19).fill(12.5), 250])).toBe(13)
-
-    // 18 frames at 12.5 ms + 2 huge outliers -> p95 lands in overflow class (100 ms)
     expect(fromMs([...Array(18).fill(12.5), 250, 400])).toBe(100)
   })
 })
@@ -166,41 +270,43 @@ describe('pauses do not affect measurements', () => {
     let now = 1000
     for (let i = 0; i < 10; i++) {
       now += 10
-      r.sample(now, 0.01, i * 0.01, 25, 40000)
+      r.sample(now, 0.01, i * 0.01, 25, 40000, 3.2, 72)
     }
 
     r.pause(true)
-    // Calls during pause must be ignored completely
-    r.sample(now + 50, 0.05, 0.1, 25, 40000)
-    r.sample(now + 60000, 60, 0.1, 25, 40000)
+    r.sample(now + 50, 0.05, 0.1, 25, 40000, 45, 72)
+    r.sample(now + 60000, 60, 0.1, 25, 40000, 99, 72)
 
     r.pause(false)
-    // First frame right after unpausing carries the resume boundary interval and is ignored
-    r.sample(now + 60400, 0.4, 0.1, 25, 40000)
+    r.sample(now + 60400, 0.4, 0.1, 25, 40000, 80, 72)
 
-    // Normal frames after resume count again
     let after = now + 60400
     for (let i = 0; i < 10; i++) {
       after += 12
-      r.sample(after, 0.012, 0.1 + i * 0.012, 25, 40000)
+      r.sample(after, 0.012, 0.1 + i * 0.012, 25, 40000, 4.4, 72)
     }
 
     const summary = r.summary()
     expect(summary.frames).toBe(20)
-    expect(summary.inBudget).toBe(20)
-    expect(summary.inBudgetRatio).toBe(1)
-    expect(summary.histogram[10]).toBe(10)
-    expect(summary.histogram[12]).toBe(10)
-    expect(summary.histogram[50]).toBe(0)
-    expect(summary.histogram[100]).toBe(0)
+    expect(summary.lateFrames).toBe(0)
+    expect(summary.onTimeFrames).toBe(20)
+    expect(summary.onTimeRatio).toBe(1)
+    expect(summary.histogram![10]).toBe(10)
+    expect(summary.histogram![12]).toBe(10)
+    expect(summary.histogram![50]).toBe(0)
+    expect(summary.histogram![100]).toBe(0)
     expect(summary.p95Ms).toBe(13)
-    // The 60 s pause must not produce a bogus low-FPS metrics sample
+    expect(summary.cpuHistogram![3]).toBe(10)
+    expect(summary.cpuHistogram![4]).toBe(10)
+    expect(summary.cpuHistogram![45]).toBe(0)
+    expect(summary.cpuHistogram![80]).toBe(0)
+    expect(summary.cpuP95Ms).toBe(5)
     expect(r.metrics).toHaveLength(0)
   })
 })
 
-describe('legacy recordings remain readable', () => {
-  const legacyTrace = {
+describe('version 2 and legacy recordings remain readable without guessing missing fields', () => {
+  const legacyV1Trace = {
     mission: 'Freiflug',
     model: 'JSBSim',
     quality: 'Balanced' as const,
@@ -213,104 +319,144 @@ describe('legacy recordings remain readable', () => {
     ],
   }
 
-  it('loads and exports legacy single-flight records from IndexedDB key "last"', async () => {
-    const store = memoryStore({ last: legacyTrace })
+  const v2Histogram = Array.from({ length: 101 }, (_, i) => (i === 13 ? 95 : i === 22 ? 5 : 0))
+  const v2Export = {
+    version: 2,
+    exportedAt: '2027-01-01T16:10:00.000Z',
+    budgetMs: 1000 / 72,
+    flights: [
+      {
+        mission: 'Tiefflug',
+        model: 'JSBSim',
+        quality: 'Performance' as const,
+        xr: true,
+        depth: 'reversed' as const,
+        recordedAt: '2027-01-01T16:05:00.000Z',
+        frames: [frameAt(0), frameAt(1)],
+        metrics: [{ time: 1, fps: 72, drawCalls: 28, triangles: 42000, frames: 100, overBudget: 50 }],
+        summary: {
+          frames: 100,
+          inBudget: 50,
+          inBudgetRatio: 0.5,
+          p95Ms: 14,
+          bucketMs: 1,
+          overflowMs: 100,
+          histogram: v2Histogram,
+        },
+      },
+    ],
+  }
+
+  it('reads version 2 exports and keeps missing v3 fields null', () => {
+    const flights = parseExport(v2Export)
+    expect(flights).toHaveLength(1)
+    const f = flights[0]
+    expect(f.mission).toBe('Tiefflug')
+    expect(f.frameRate).toBeNull()
+    expect(f.frameRates).toEqual([])
+    expect(f.frameRateChanged).toBe(false)
+    expect(f.summary?.frames).toBe(100)
+    expect(f.summary?.p95Ms).toBe(14)
+    expect(f.summary?.histogram).toEqual(v2Histogram)
+    // v2 did not measure >1.5x late frames or render CPU time; must remain null, not estimated.
+    expect(f.summary?.lateFrames).toBeNull()
+    expect(f.summary?.onTimeFrames).toBeNull()
+    expect(f.summary?.onTimeRatio).toBeNull()
+    expect(f.summary?.cpuP95Ms).toBeNull()
+    expect(f.summary?.cpuHistogram).toBeNull()
+  })
+
+  it('loads legacy v1 records from IndexedDB key "last" without guessing missing fields', async () => {
+    const store = memoryStore({ last: legacyV1Trace })
     const traces = await loadTraces(store)
     expect(traces).toHaveLength(1)
     expect(traces[0].mission).toBe('Freiflug')
+    expect(traces[0].frameRate).toBeNull()
     expect(traces[0].summary?.frames).toBe(142)
-    expect(traces[0].summary?.inBudget).toBe(135)
-    expect(traces[0].summary?.inBudgetRatio).toBeCloseTo(135 / 142, 10)
+    expect(traces[0].summary?.lateFrames).toBeNull()
+    expect(traces[0].summary?.onTimeFrames).toBeNull()
+    expect(traces[0].summary?.onTimeRatio).toBeNull()
     expect(traces[0].summary?.p95Ms).toBeNull()
-    expect(traces[0].summary?.histogram).toEqual([])
+    expect(traces[0].summary?.histogram).toBeNull()
+    expect(traces[0].summary?.cpuP95Ms).toBeNull()
+    expect(traces[0].summary?.cpuHistogram).toBeNull()
 
     const exported = await buildExport(store)
     expect(exported?.version).toBe(EXPORT_VERSION)
-    expect(exported?.budgetMs).toBeCloseTo(FRAME_BUDGET_MS, 10)
+    expect(exported?.version).toBe(3)
+    expect(exported?.defaultTargetHz).toBe(DEFAULT_TARGET_HZ)
+    expect(exported?.lateMultiplier).toBe(LATE_FRAME_MULTIPLIER)
     expect(exported?.flights).toHaveLength(1)
   })
 
-  it('preserves a legacy recording when saving a new flight', async () => {
-    const store = memoryStore({ last: legacyTrace })
+  it('preserves stored version 2 flights when saving a new version 3 flight', async () => {
+    const store = memoryStore({ traces: v2Export.flights })
     const r = new Recorder()
     r.record(frameAt(0))
     r.record(frameAt(0.1))
-    r.sample(10, 0.012, 0.01, 20, 30000)
-    r.sample(22, 0.012, 0.02, 20, 30000)
-    await r.save('Tiefflug', 'JSBSim', 'Performance', true, 'logarithmic', store)
+    r.sample(14, 0.014, 0.014, 20, 30000, 4.2, 72)
+    r.sample(28, 0.014, 0.028, 20, 30000, 4.8, 72)
+    await r.save('Freiflug', 'JSBSim', 'Balanced', true, 'reversed', store)
 
     const traces = await loadTraces(store)
     expect(traces).toHaveLength(2)
-    expect(traces[0].mission).toBe('Freiflug')
-    expect(traces[0].summary?.p95Ms).toBeNull()
-    expect(traces[1].mission).toBe('Tiefflug')
-    expect(traces[1].summary?.p95Ms).toBe(13)
-    expect(traces[1].summary?.inBudgetRatio).toBe(1)
-  })
-
-  it('parses both legacy single-flight JSON and v2 multi-flight JSON exports', () => {
-    const fromLegacy = parseExport(legacyTrace)
-    expect(fromLegacy).toHaveLength(1)
-    expect(fromLegacy[0].summary?.inBudget).toBe(135)
-    expect(fromLegacy[0].summary?.p95Ms).toBeNull()
-
-    const fromV2 = parseExport({
-      version: EXPORT_VERSION,
-      exportedAt: '2027-01-01T16:00:00.000Z',
-      budgetMs: FRAME_BUDGET_MS,
-      flights: [legacyTrace],
-    })
-    expect(fromV2).toHaveLength(1)
-    expect(fromV2[0].mission).toBe('Freiflug')
+    expect(traces[0].mission).toBe('Tiefflug')
+    expect(traces[0].summary?.lateFrames).toBeNull()
+    expect(traces[0].summary?.cpuP95Ms).toBeNull()
+    expect(traces[0].summary?.p95Ms).toBe(14)
+    expect(traces[1].mission).toBe('Freiflug')
+    expect(traces[1].frameRate).toBe(72)
+    expect(traces[1].summary?.lateFrames).toBe(0)
+    expect(traces[1].summary?.onTimeRatio).toBe(1)
+    expect(traces[1].summary?.cpuP95Ms).toBe(5)
   })
 })
 
 describe('multiple flights, restarts, and storage bounds', () => {
-  it('stores multiple flights across restarts and exports them in one bundle without duplicates', async () => {
+  it('stores multiple flights across restarts and exports them in one v3 bundle without duplicates', async () => {
     const store = memoryStore()
 
     const first = new Recorder()
     first.record(frameAt(0))
     first.record(frameAt(0.1))
-    for (let i = 0; i < 20; i++) first.sample(100 + i * 12, 0.012, i * 0.012, 28, 42000)
+    for (let i = 0; i < 20; i++) first.sample(100 + i * 14, 0.014, i * 0.014, 28, 42000, 3.5, 72)
     await first.save('Freiflug', 'JSBSim', 'Performance', true, 'reversed', store)
-    // Saving the same finished flight a second time (e.g. finish -> restart/exit) must not duplicate it
     await first.save('Freiflug', 'JSBSim', 'Performance', true, 'reversed', store)
 
-    // Simulated restart: fresh Recorder instance
     const second = new Recorder()
     second.record(frameAt(0))
     second.record(frameAt(0.1))
-    for (let i = 0; i < 18; i++) second.sample(100 + i * 13, 0.013, i * 0.013, 35, 60000)
-    for (let i = 0; i < 2; i++) second.sample(400 + i * 20, 0.02, 0.3 + i * 0.02, 35, 60000)
+    for (let i = 0; i < 18; i++) second.sample(100 + i * 14, 0.014, i * 0.014, 35, 60000, 6.2, 72)
+    for (let i = 0; i < 2; i++) second.sample(400 + i * 28, 0.028, 0.3 + i * 0.028, 35, 60000, 12.1, 72)
     await second.save('Freiflug', 'JSBSim', 'Ultra', true, 'reversed', store)
 
     const bundle = await buildExport(store)
     expect(bundle).toBeDefined()
-    expect(bundle!.version).toBe(EXPORT_VERSION)
+    expect(bundle!.version).toBe(3)
     expect(bundle!.flights).toHaveLength(2)
     expect(bundle!.flights[0].quality).toBe('Performance')
-    expect(bundle!.flights[0].summary?.p95Ms).toBe(13)
-    expect(bundle!.flights[0].summary?.inBudgetRatio).toBe(1)
+    expect(bundle!.flights[0].frameRate).toBe(72)
+    expect(bundle!.flights[0].summary?.p95Ms).toBe(15)
+    expect(bundle!.flights[0].summary?.onTimeRatio).toBe(1)
+    expect(bundle!.flights[0].summary?.cpuP95Ms).toBe(4)
     expect(bundle!.flights[1].quality).toBe('Ultra')
-    expect(bundle!.flights[1].summary?.p95Ms).toBe(21)
-    expect(bundle!.flights[1].summary?.inBudgetRatio).toBeCloseTo(0.9, 10)
+    expect(bundle!.flights[1].summary?.p95Ms).toBe(29)
+    expect(bundle!.flights[1].summary?.lateFrames).toBe(2)
+    expect(bundle!.flights[1].summary?.onTimeRatio).toBeCloseTo(0.9, 10)
+    expect(bundle!.flights[1].summary?.cpuP95Ms).toBe(13)
   })
 
   it('caps stored flight count and byte size and compacts persisted frames without altering replay frames', async () => {
     const r = new Recorder()
     for (let i = 0; i < 600; i++) r.record(frameAt(i * 0.1))
-    r.sample(10, 0.011, 0.01, 20, 20000)
+    r.sample(14, 0.014, 0.014, 20, 20000, 3.1, 72)
     const snap = r.snapshot('Freiflug', 'JSBSim', 'Balanced', false, 'reversed')
-    // In-memory replay frames stay intact
     expect(r.frames).toHaveLength(600)
-    // Persisted snapshot compacts frames while keeping start and end
     expect(snap.frames).toHaveLength(MAX_SAVED_FRAMES)
     expect(snap.frames[0].time).toBe(0)
     expect(snap.frames.at(-1)!.time).toBeCloseTo(59.9, 5)
     expect(compactFrames([frameAt(0), frameAt(1)], 10)).toHaveLength(2)
 
-    // Flight count limit
     const many: Trace[] = Array.from({ length: 10 }, (_, i) => ({
       ...snap,
       mission: 'Flight ' + i,
@@ -320,7 +466,6 @@ describe('multiple flights, restarts, and storage bounds', () => {
     expect(byCount).toHaveLength(4)
     expect(byCount.map((t) => t.mission)).toEqual(['Flight 6', 'Flight 7', 'Flight 8', 'Flight 9'])
 
-    // Storage byte limit evicts oldest flights to stay under budget
     const big = Array.from({ length: 6 }, (_, i) => ({
       ...snap,
       mission: 'Big ' + i,

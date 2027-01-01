@@ -920,25 +920,31 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     frames++
     if (!isXR() && resolution.sample(interval)) resize()
     if (paused) return
+    const cpuMs = performance.now() - now
+    const frameRate = frame?.session.frameRate
     const mark = recorder.sample(
       now,
       interval,
       s.time,
       passes.reduce((n, pass) => n + (pass?.calls ?? 0), 0),
       passes.reduce((n, pass) => n + (pass?.triangles ?? 0), 0),
+      cpuMs,
+      frameRate,
     )
     if (mark) {
       el('stats').textContent =
         status +
         '\n' +
         mark.fps +
-        ' FPS · ' +
+        ' FPS' +
+        (frameRate ? ' / ' + Math.round(frameRate) + ' Hz' : '') +
+        ' · ' +
         mark.drawCalls +
         ' Draw Calls\n' +
         mark.triangles +
         ' Dreiecke · ' +
         mark.overBudget +
-        ' Frames > 13,89 ms · Tiefe ' +
+        ' verspätet · Tiefe ' +
         (picture ? 'umgekehrt' : 'logarithmisch')
       lateSeconds = mark.fps < 67 ? lateSeconds + 1 : 0
       if (isXR() && lateSeconds === 3) world.thin()

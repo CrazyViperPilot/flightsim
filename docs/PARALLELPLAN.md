@@ -162,7 +162,7 @@ Die **[Browserprüfungen](https://github.com/CrazyViperPilot/flightsim/commit/48
 - Im Nachtmodus steigt der Grünanteil bei jeder der fünf Stufen. RESET stellt die dritte Stufe wieder her.
 - Am Königssee bleibt das Abendrot beim Wechsel von der Außenansicht ins Cockpit und zurück erhalten. Der separate A5-Test prüft den Wechsel von Regen und Bewölkung bei Bensheim zu trockenem Freiflug bei Tag.
 - **IWER** emuliert die Quest 3. Links regelt der Stick den Schub und pausiert auf Druck. Nach 45 cm seitlicher Kopfbewegung zentriert Y die Sitzposition neu. Erst dann erreicht der rechte Strahl die Schaltfläche „Weiterfliegen“ mit dem Trigger. Der separate Stereotest prüft Himmel und Instrumentenbrett in beiden Augen.
-- **Quest 3** war in der Testumgebung nicht verfügbar. Reale Sitzposition, Stereolesbarkeit, Tracking, Haptik und der 30-Minuten-Lauf mit dem Ziel von 95 % der Bilder innerhalb von 13,89 ms bleiben Teil der [Geräteabnahme](../PROJECT_STATUS.md#geräteabnahme).
+- **Quest 3** war in der Testumgebung nicht verfügbar. Reale Sitzposition, Stereolesbarkeit, Tracking, Haptik und der 30-Minuten-Lauf mit dem Ziel von mindestens 95 % pünktlicher Bilder (Intervall höchstens 1,5 × Sollintervall) bleiben Teil der [Geräteabnahme](../PROJECT_STATUS.md#geräteabnahme).
 
 **Prüfprotokoll** mit Node.js 24.22.3 nach `npm ci --no-audit --no-fund`
 
@@ -278,7 +278,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [J · Gewitter](#paket-j--gewitter) | **integriert** (Claude) | `src/world/lightning.ts`, `weatherFront.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl`, `src/audio/index.ts`, `src/cockpit/canopy.glsl` | H integriert |
 | [K · Formationsflug](#paket-k--formationsflug) | **integriert** (Codex) | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **integriert** (Codex) | `src/world/lowPass.ts`, `tests/lowPass.test.ts` | – |
-| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 Korrektur aktiv** (Gemini) · Basis `6c8ceb475d184f12c73ef04ffbb579f927a56ff1` | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
+| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 | [N · Sound](#paket-n--sound) | **aktiv** (Claude) · Basis `0a287f82e251a526a5a41233e74e1f9ae0ebf282` | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 
 **Reihenfolge** – H, J, K und L sind integriert. M1 und N laufen unabhängig davon.
@@ -472,7 +472,7 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
 
 ### Paket M · Quest-Leistung
 
-**Ergebnis** – Belastbare Messwerte von einer echten Quest 3 und danach gezielte Verbesserungen. Ziel sind 72 Hz und mindestens 95 % der Bilder innerhalb von 13,89 ms.
+**Ergebnis** – Belastbare Messwerte von einer echten Quest 3 und danach gezielte Verbesserungen. Ziel sind 72 Hz (bzw. die gemeldete XR-Bildrate) und mindestens 95 % pünktliche Bilder (Intervall höchstens 1,5 × Sollintervall).
 
 **Ausgangslage** – Das [Geräteprotokoll](quest-check.md) aus Paket F liegt bereit. Der Export enthält nur Bildzähler pro Sekunde und den zuletzt gespeicherten Flug. Ein p95 lässt sich daraus nicht berechnen.
 
@@ -509,6 +509,31 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
   - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep 'Deutschland' --grep-invert 'blick'`: bestanden (11 / 11 in 5,4 min).
   - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep 'Deutschland.*blick'`: bestanden (10 / 10 in 4,1 min).
 - Node-Auswertungsskript aus `docs/quest-check.md` gegen Beispiel-JSON im Format `version: 2` und Altformat ausgeführt: bestanden (Tabellenausgabe und `XR gesamt` korrekt).
+
+**Korrektur M1 · Gemini** – Status `M1 integriert, M2 offen`. Basis `6c8ceb4`, reserviert mit `51d82a8`, auf dem aktuellen `main` (`b385884` nach H, J, K und L) integriert und geprüft.
+
+- **Geänderte Dateien** – `src/recording.ts`, `src/game.ts`, `tests/recording.test.ts`, `tests/mission.test.ts`, `docs/quest-check.md`, `docs/PARALLELPLAN.md`, `PROJECT_STATUS.md`.
+- **Korrigierte Messung** – Ein Bild zählt nun als **verspätet**, wenn sein Intervall größer als das **1,5-Fache des Sollintervalls** ist (`1000 / frameRate` ms bei gemeldeter XR-Bildrate, sonst `1000 / 72` ms). Neues Ziel: mindestens **95 % pünktliche Bilder**. Damit erreicht ein gleichmäßiger 72-Hz-Lauf mit ±1 ms Streuung 100 % pünktliche Bilder statt zuvor rund 50 %, während 36 Hz (0 %) und ausgelassene Einzelbilder (z. B. jedes zehnte Bild doppelt = 90 %) sauber erfasst werden.
+- **XR-Bildrate und CPU-Zeit** – Jeder Flug speichert `frameRate` (Zahl in Hz oder `null`), `frameRates` (chronologische Folge der gemeldeten Raten) und `frameRateChanged` (`true` bei Wechsel während des Flugs) sowie `frameRate` pro Sekundenfenster in `metrics[]`. Zusätzlich misst `render()` in `src/game.ts` die **reine CPU-Zeit der Renderfunktion ohne GPU-Zeit** in denselben 1-ms-Klassen (`0..99 ms` + Sammelklasse `>= 100 ms`) mit `cpuP95Ms` und `cpuHistogram`. Die Leistungsanzeige (`#stats`) nennt nun verspätete Frames (und ggf. die XR-Hz) statt `Frames > 13,89 ms`.
+- **Exportversion und Altkompatibilität** – Exportformat auf `version: 3` erhöht (`defaultTargetHz: 72`, `lateMultiplier: 1.5`). Dateien aus Version 2 und ältere v1-Aufzeichnungen bleiben über `parseExport()`, `loadTraces()` und das Node-Auswertungsskript in [docs/quest-check.md](quest-check.md) lesbar; fehlende Werte (`lateFrames`, `onTimeFrames`, `onTimeRatio`, `cpuP95Ms`, `cpuHistogram`, `frameRate`) bleiben `null` und werden nicht geschätzt.
+- **Angepasster Bestandstest** – In `tests/mission.test.ts` wurde das Testintervall für ein verspätetes Bild bewusst von `0,02 s` (20 ms) auf `0,025 s` (25 ms) angehoben, weil die Verspätungsgrenze bei 72 Hz bewusst von `1/72 s` (~13,89 ms) auf `1,5/72 s` (~20,83 ms) geändert wurde.
+- **Kosten und offene Punkte** – Keine neuen Objekte pro Bild (zweites vorallokiertes `Uint32Array(101)` für CPU-Zeit, primitive Zahlvergleiche für `frameRate`), kein Speichern während des Flugs, keine zusätzlichen Renderaufrufe, Dreiecke oder Texturen. Keine Messwerte von einer physischen Quest 3 vorhanden; M2, M3 und P22 bleiben offen.
+
+**Prüfungen der Korrektur** mit Node.js 22.23.5 und Google Chrome 158.0.8127.36 (SwiftShader) auf Stand `b385884` + M1-Korrektur:
+
+- TDD-Vorlauf: `npx vitest run tests/recording.test.ts` vor Umsetzung wie erwartet fehlgeschlagen (12 von 16 Tests rot).
+- `npm test`: bestanden (51 Testdateien, 299 Tests, davon 16 in `tests/recording.test.ts` und 3 in `tests/mission.test.ts`).
+- `npm run verify`: bestanden (`loadModel(f16)= true`, `trim complete`, 10-s-Geradeausflug stabil).
+- `npm run validate`: bestanden (`public/f16.glb 1355416 bytes, 0 errors, 0 warnings`).
+- `VITE_BASE_PATH=/flightsim/ npm run build`: bestanden (`tsc && vite build` ohne Fehler; bekannte Vite-Chunk-Warnung `aircraft` 859,81 kB > 850 kB).
+- `npm run hangar`: bestanden.
+- `npx prettier --check src/recording.ts src/game.ts tests/recording.test.ts tests/mission.test.ts`: bestanden.
+- `git diff --check`: bestanden (ohne Ausgabe).
+- Browserprüfungen (alle 41 Tests aus `tests/browser.spec.ts` mit `CHROMIUM_PATH=/usr/bin/google-chrome`, in drei disjunkten Läufen):
+  - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep 'Deutschland' --grep-invert 'blick'`: bestanden (12 / 12 in 5,7 min).
+  - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep-invert 'Deutschland'`: bestanden (19 / 19 in 5,2 min).
+  - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep 'Deutschland.*blick'`: bestanden (10 / 10 in 3,9 min).
+- Node-Auswertungsskript aus `docs/quest-check.md` gegen Beispiel-JSON in `version: 3`, `version: 2` und Altformat v1 ausgeführt: bestanden (v3-Werte inklusive `hzGeaendert` und `cpuP95MsOhneGpu` korrekt; fehlende Felder in v2 und v1 bleiben `null`).
 
 ### Paket N · Sound
 
