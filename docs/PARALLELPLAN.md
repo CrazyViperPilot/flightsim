@@ -282,6 +282,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 | [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | aktiv (Codex) · Basis f49b6d8 | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
 | [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | aktiv (Gemini) · Basis 981c70c | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
+| [S · Cockpitgröße in VR](#paket-s--cockpitgröße-in-vr) | aktiv (Claude) · Basis babb16a | `src/xr/fit.ts` (neu), `tests/xrFit.test.ts` (neu), `tests/browser-xr-fit.spec.ts` (neu), nur Verdrahtung in `src/game.ts`, `src/main.ts` und `src/xr/index.ts` | – |
 
 **Reihenfolge** – H, J, K, L, M1 und N sind integriert, der Hörtest zu N steht aus. Q und R laufen unabhängig voneinander. Die Buchstaben O und P sind für Kunstflug und Kino-Wiederholung vorgemerkt. Der Kunstflug sollte erst nach Q beginnen, weil Q das Verhalten im Looping ändert.
 
@@ -659,3 +660,17 @@ Das Modell startet mit 3.000 lb Kraftstoff bei 6.972 lb Fassungsvermögen der be
 - Ein Browsertest startet den Schießplatz, wechselt die Waffe, feuert und prüft Vorrat, Hinweistext, Pause und Wiederholung. Ein Test mit IWER prüft, dass der Trigger am Schalter nicht feuert.
 - Bilder von Kanone, Raketenstart und Explosion aus Cockpit und Außenansicht bei Tag und Nacht. Renderkosten für alle drei Profile.
 - **Probeflug durch Daniel** am Desktop und auf der Quest 3.
+
+### Paket S · Cockpitgröße in VR
+
+**Ergebnis** – Im Headset wirkt das Cockpit so groß wie ein echtes. Größe und Sitzposition lassen sich einstellen. Am Bildschirm bleibt alles wie es ist.
+
+**Ausgangslage** – Die Tafel ist 1,07 m breit und 0,665 m vom Auge entfernt, ein MFD-Bild rund 0,25 m breit. Im Stereobild wirkt das viel zu groß, und man sitzt gefühlt zu weit hinten. Der Ursprung von `cockpit.root` ist der Augenpunkt.
+
+- [ ] `cockpit.root` in WebXR gleichmäßig um den Augenpunkt skalieren, Standard 75 %. Einstellung **Quest · Cockpitgröße** von 60 bis 100 %.
+- [ ] Einstellungen **Quest · Sitz vor/zurück** und **Quest · Sitzhöhe**, je ±15 cm.
+- [ ] HUD, Haube, Regentropfen, Lichtshader, Sonnenschatten, Hinweisfeld, Pausenmenü, Schnittebene und Zeigestrahl bei jedem Faktor richtig.
+- [ ] Am Ende der VR-Sitzung wieder Faktor 1.
+
+**Abnahme** – `tests/xrFit.test.ts`, ein Browsertest mit IWER, Bilder beider Augen vorher und nachher. Der Eindruck auf der Quest 3 bleibt bei Daniel.
+
