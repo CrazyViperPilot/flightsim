@@ -274,7 +274,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 
 | Paket | Status | Eigener Bereich | Abhängigkeit |
 | --- | --- | --- | --- |
-| [H · Wetterfronten](#paket-h--wetterfronten) | **offen** | `src/world/weatherFront.ts` (neu), `rain.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl` und `lighting.ts` in `src/world/`, `src/aircraft/groundShadow.ts` | – |
+| [H · Wetterfronten](#paket-h--wetterfronten) | **aktiv** (Claude) · Basis `823764e6a8fba6426fd1df522ee7f090902d44b4` | `src/world/weatherFront.ts` (neu), `rain.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl` und `lighting.ts` in `src/world/`, `src/aircraft/groundShadow.ts` | – |
 | [J · Gewitter](#paket-j--gewitter) | **offen** | `src/world/lightning.ts` (neu), `src/world/cloudVolume.ts`, `src/world/cloudVolume.glsl`, `src/audio/index.ts` | H integriert |
 | [K · Formationsflug](#paket-k--formationsflug) | **offen** | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **offen** | `src/world/lowPass.ts` (neu) | – |
