@@ -1,3 +1,4 @@
+import { replayPlayer } from './replayPlayer'
 import { gVision, visionAt } from './render/gVision'
 import { formationHint, formationThrottle } from './missions/formation'
 import { rangeHint, rangeId, rangeTargets } from './missions/range'
@@ -193,9 +194,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   let recorder = new Recorder(),
     wasXR = false,
     records = recorder.frames,
-    replayStart = -1,
-    replayIndex = 0,
-    priorView = false
+    film: ReturnType<typeof replayPlayer> | undefined,
+    prior: { ext: boolean; tracking: boolean; lookX: number; lookY: number; orbitDistance: number } | undefined
   const power = el('power') as HTMLInputElement
   const pressed = new Set<string>()
   let orbitDistance = 12.8
@@ -329,7 +329,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   }
   /** Thunder follows the strikes even while the flashes are switched off. */
   function rumble(s: FlightState, look: number) {
-    for (const { x, z, distance, strength } of claps(s))
+    for (const { x, z, distance, strength } of (film?.claps ?? claps)(s))
       audio.thunder(distance, strength, Math.sin(Math.atan2(x - s.x, s.z - z) - s.heading + look))
   }
   function configure() {
@@ -452,7 +452,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     if (action === 'gear' && !latest?.grounded) input.gear = !input.gear
     if (action === 'airbrake') input.airbrake = !input.airbrake
     if (action === 'brakes') buttonBrake = !buttonBrake
-    if (action === 'weapon' && weaponsActive && !paused && replayStart < 0) switchQueued = true
+    if (action === 'weapon' && weaponsActive && !paused && !film) switchQueued = true
     if (action === 'assist') input.assist = prefs.assist = !prefs.assist
     if (action === 'grip') prefs.grip = !prefs.grip
     if (action === 'assist' || action === 'grip') {
@@ -469,7 +469,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     playing = false
     pause(true)
     renderer.setAnimationLoop(null)
-    replayStart = -1
+    film?.close()
+    film = undefined
     void renderer.xr
       .getSession()
       ?.end()
@@ -523,7 +524,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     route.visible = missions[id].spawn === 'apron'
     view(route.visible || demo || germany)
     xr.hide()
-    replayStart = -1
+    film?.close()
+    film = undefined
     recorder = new Recorder()
     records = recorder.frames
     wasXR = isXR()
@@ -578,7 +580,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     if (!playing || paused || isXR() || e.repeat) return
     if (e.code === 'Space') {
       e.preventDefault()
-      if (weaponsActive && replayStart < 0) fireQueued = true
+      if (weaponsActive && !film) fireQueued = true
     }
     pressed.add(e.code)
     if (e.code === 'KeyG') act('gear')
@@ -607,6 +609,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     return pointerRay.intersectObjects(cockpit.buttons, false)[0]?.object
   }
   canvas.onpointerdown = (e) => {
+    if (film && !film.free) return
     canvas.setPointerCapture(e.pointerId)
     pressX = e.clientX
     pressY = e.clientY
@@ -635,7 +638,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     pressedControl = undefined
   }
   canvas.onwheel = (event) => {
-    if (!ext || !playing || isXR()) return
+    if (!ext || !playing || isXR() || (film && !film.free)) return
     event.preventDefault()
     orbitDistance = clamp(orbitDistance * Math.exp(event.deltaY * 0.001), 9.6, 32)
   }
@@ -663,7 +666,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   el('weapon').onclick = () => act('weapon')
   el('fire').onpointerdown = () => {
     buttonFire = true
-    if (weaponsActive && !paused && replayStart < 0) fireQueued = true
+    if (weaponsActive && !paused && !film) fireQueued = true
   }
   el('fire').onpointerup = el('fire').onpointercancel = () => (buttonFire = false)
   el('gear').onclick = () => act('gear')
@@ -690,7 +693,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     input.throttle += dt * (key('KeyW') - key('KeyS')) * 0.55
     input.brakes = pressed.has('KeyB') || buttonBrake
     xrFiring = frame ? xr.update(frame, input, dt) : false
-    if (xrFiring && weaponsActive && !paused && replayStart < 0) fireQueued = true
+    if (xrFiring && weaponsActive && !paused && !film) fireQueued = true
     canvas.dataset.power = String(Math.round(input.throttle * 100))
     if (paused) return
     input.throttle = clamp(input.throttle, 0, 1)
@@ -700,18 +703,23 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     sendInput()
   }
   function replay() {
-    if (records.length < 2) return false
-    priorView = ext
+    if (isXR() || film || records.length < 2) return false
+    prior = { ext, tracking, lookX, lookY, orbitDistance }
     view(true)
-    replayIndex = 0
-    replayStart = performance.now()
-    audio.pause(false)
+    film = replayPlayer(records, groundAt, audio, endReplay, camera, pilotEye)
+    el('goal').textContent = 'Wiederholung'
     return true
   }
   function endReplay() {
-    view(priorView)
-    replayStart = -1
-    audio.pause(true)
+    if (!film || !prior) return
+    film.close()
+    film = undefined
+    view(prior.ext)
+    cityView(prior.tracking)
+    lookX = prior.lookX
+    lookY = prior.lookY
+    orbitDistance = prior.orbitDistance
+    prior = undefined
     ui.endReplay()
   }
   type Pass = { calls: number; triangles: number } | undefined
@@ -764,7 +772,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     frames = 0,
     lateSeconds = 0
   function render(time: number, frame?: XRFrame) {
-    if (!playing || !latest || (paused && replayStart < 0 && !isXR())) return
+    if (!playing || !latest || (paused && !film && !isXR())) return
     const now = performance.now(),
       interval = (now - last) / 1000,
       dt = clamp(interval, 0, 0.1)
@@ -774,19 +782,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     // Spread the vegetation of the next kilometre over the preceding frames,
     // in proportion to the frame time so slow devices finish in time as well.
     coverBudget.ms = clamp(dt * 120, 1.5, 12)
-    controls(dt, frame)
-    let s = latest
-    if (replayStart >= 0) {
-      const t = records[0].time + Math.max(0, at - replayStart) / 1000
-      while (replayIndex + 1 < records.length && records[replayIndex + 1].time < t) replayIndex++
-      if (replayIndex === records.length - 1) {
-        endReplay()
-        return
-      }
-      const a = records[replayIndex],
-        b = records[replayIndex + 1]
-      s = mix(a, b, (t - a.time) / (b.time - a.time))
-    } else s = motion.sample(at) ?? latest
+    if (!film) controls(dt, frame)
+    const s = film
+      ? film.sample(now, lookX, lookY, orbitDistance)
+      : motion.sample(at) ?? latest
     if (route.visible) route.position.set(-s.x, -s.y, -s.z)
     const germany = country?.mesh.visible ? country : undefined
     const site = germany?.update(
@@ -798,7 +797,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       startPoint.scenic,
       s.y,
     )
-    const parked = s.grounded && s.speed < 0.5 && input.throttle <= 0.01 && replayStart < 0
+    const parked = s.grounded && s.speed < 0.5 && input.throttle <= 0.01 && !film
     const traffic =
       parked && startPoint.airport && !isXR() && Math.hypot(s.x - startPoint.x, s.z - startPoint.z) < 100
         ? germany?.traffic(startPoint.airport)
@@ -831,9 +830,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     if (changeable) passFront(s, false)
     strike(s)
     world.update(s.x, s.y, s.z, s.time, undefined, isXR())
-    rig.rotation.set(s.pitch, -s.heading, -s.roll, 'YXZ')
+    if (film) rig.quaternion.copy(film.attitude)
+    else rig.rotation.set(s.pitch, -s.heading, -s.roll, 'YXZ')
     rig.position.copy(pilotEye).applyQuaternion(rig.quaternion)
-    if (!isXR()) {
+    if (!isXR() && !film) {
       // Raise the desktop eye within the HUD eye box for better terrain visibility.
       camera.position.set(0, ext ? 0 : 0.056, 0)
       if (ext) {
@@ -857,7 +857,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     plane.update(s)
     escort?.update(role, s, records, groundAt, isXR() || prefs.quality === 'Performance')
     const low = mission.id === 3
-    const index = low && replayStart >= 0 ? valleyIndex(s.z) : mission.index
+    const index = low && film ? valleyIndex(s.z) : mission.index
     const target = low ? valley[index] : mission.target
     const weaponSnap = weaponsActive ? weapons.snapshotAt(s.time) : undefined
     const weaponHud = weaponsActive ? weapons.hudState(s) : undefined
@@ -900,9 +900,9 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       if (low) ring.quaternion.identity()
       else ring.lookAt(0, 0, 0)
     }
-    if (!paused || replayStart >= 0) {
+    if (!paused || film?.playing) {
       around.external = ext
-      around.look = isXR() ? camera.rotation.y + xr.space.rotation.y : lookX
+      around.look = isXR() ? camera.rotation.y + xr.space.rotation.y : film ? camera.rotation.y : lookX
       around.burner = burner(s.throttle, s.rpm)
       around.rain = local.rain * rainIntensity(s.y)
       around.escort = escort?.root
@@ -949,14 +949,13 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     // Keep short turn cues and the moving map responsive at low frame rates.
     if (
-      !isXR() &&
+      !isXR() && !film &&
       (mission.formation ||
         weaponsActive ||
         low ||
         route.visible ||
         germany ||
-        frames % 5 === 0 ||
-        replayStart >= 0)
+        frames % 5 === 0)
     ) {
       const deg = (Math.round((s.heading * 180) / Math.PI) + 360) % 360
       if (germany && !el('overview').hidden) {
@@ -980,9 +979,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         ? tracking
           ? startPoint.airport + ' · Flugverkehr · Bahn ' + traffic.runway + ' · Z zurück'
           : airportHint(s) + ' · Z Flugverkehr'
-        : replayStart >= 0
-          ? 'Wiederholung · Esc zum Beenden'
-          : germany
+        : germany
             ? (airportHint(s) ??
               (site
                 ? site.label +
@@ -1043,7 +1040,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       finish.draw(s.time, picture?.texture)
     } else picture?.present()
     frames++
-    if (!isXR() && resolution.sample(interval)) resize()
+    if (!film && !isXR() && resolution.sample(interval)) resize()
     if (paused) return
     const cpuMs = performance.now() - now
     const frameRate = frame?.session.frameRate
@@ -1084,6 +1081,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     xr: isXR,
     camera: () => view(!ext),
     replay,
+    toggleReplay: () => film?.toggle(),
     endReplay,
   }
 }

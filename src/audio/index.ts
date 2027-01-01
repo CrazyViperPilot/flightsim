@@ -312,6 +312,11 @@ export class FlightAudio {
       this.nextCall = t + call.duration + 0.3
     }
   }
+  /** Clear one-shot sounds and event history, even on a short forward seek. */
+  seek() {
+    this.cut()
+    this.before = undefined
+  }
   pause(paused: boolean): void {
     this.paused = paused
     const c = this.ctx

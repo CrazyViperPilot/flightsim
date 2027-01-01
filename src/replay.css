@@ -1,0 +1,54 @@
+#film {
+  position: fixed;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(580px, 96vw);
+  display: grid;
+  grid-template-columns: 1fr 0.8fr 1.65fr 1fr;
+  gap: 6px;
+  padding: 8px 12px 12px;
+  border: 1px solid #97c5d558;
+  border-radius: 14px;
+  color: #f1fbff;
+  background: #081520ed;
+  box-shadow: 0 6px 24px #0005;
+  font:
+    600 14px/1.15 Inter,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+#film div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  grid-column: 1/-1;
+}
+#film input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  accent-color: #74e9ee;
+  touch-action: none;
+  cursor: pointer;
+}
+#film button,
+#film select {
+  max-width: none;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 6px;
+  touch-action: manipulation;
+}
+#film-play {
+  background: #74e9ee;
+  color: #081520;
+  font-weight: 700;
+}
+@media (max-width: 540px) {
+  #film {
+    grid-template-columns: 1.55fr 1fr;
+    padding: 5px 8px 8px;
+    font-size: 13px;
+  }
+}

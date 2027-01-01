@@ -617,7 +617,13 @@ document.addEventListener('keydown', (e) => {
     if (e.code === 'ArrowRight') select(id + 1)
     if (e.code === 'ArrowLeft') select(id - 1)
     if (e.code === 'Enter' && !(e.target instanceof HTMLButtonElement)) void start(false)
-  } else if (mode === 'flying' || mode === 'replay') {
+  } else if (mode === 'replay') {
+    if (e.code === 'Space' || e.code === 'Escape') {
+      e.preventDefault()
+      if (e.code === 'Space') game?.toggleReplay()
+      else togglePause()
+    }
+  } else if (mode === 'flying') {
     if (e.code === 'Escape' || e.code === 'KeyP') {
       e.preventDefault()
       togglePause()
