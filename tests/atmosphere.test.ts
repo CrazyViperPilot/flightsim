@@ -28,13 +28,13 @@ it('matches exterior glass to the lighting, including a return from studio to ra
 it('reconstructs rain on the canopy from replay time, altitude and airspeed', () => {
   const weather = new T.Vector3()
   const frame = { y: 2275, speed: 171, time: 8 }
-  const a = canopyWeather(weather, true, frame).clone()
+  const a = canopyWeather(weather, 1, frame).clone()
   expect(a.x).toBeCloseTo(0.5)
   expect(a.y).toBe(1)
-  expect(canopyWeather(weather, true, { y: 3000, speed: 0, time: 45 }).x).toBe(0)
+  expect(canopyWeather(weather, 1, { y: 3000, speed: 0, time: 45 }).x).toBe(0)
   expect(weather.y).toBe(0)
-  expect(canopyWeather(weather, true, frame)).toEqual(a)
-  expect(canopyWeather(weather, false, frame)).toEqual(new T.Vector3())
+  expect(canopyWeather(weather, 1, frame)).toEqual(a)
+  expect(canopyWeather(weather, 0, frame)).toEqual(new T.Vector3())
 })
 
 it('packs the inner grid in metres from north to south, preserving height across byte boundaries', () => {

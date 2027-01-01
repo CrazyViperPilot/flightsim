@@ -2,7 +2,8 @@ import * as T from 'three'
 import type { Day } from '../missions'
 import { lightDirection, skyColors } from './lighting'
 import cirrus from './cirrus.webp'
-import fragmentShader from './sky.glsl?raw'
+import sky from './sky.glsl?raw'
+import { frontShader } from './weatherFront'
 
 // World metres relative to the shifted origin. The ice layer moves faster
 // than the lower cumulus. Use absolute replay time, including in the hangar.
@@ -16,6 +17,10 @@ export function skyDome(invalidate?: () => void) {
     zenith: { value: new T.Color() },
     sun: { value: lightDirection('day') },
     weather: { value: new T.Vector3() },
+    // East and south in metres, seconds, and 1 while fronts pass.
+    front: { value: new T.Vector4() },
+    // Gloom at the viewer below a front.
+    sombre: { value: 0 },
   }
   const material = new T.ShaderMaterial({
     uniforms,
@@ -39,26 +44,32 @@ export function skyDome(invalidate?: () => void) {
           gl_Position.z=gl_Position.w;
         #endif
       }`,
-    fragmentShader,
+    fragmentShader: frontShader + sky,
   })
   const mesh = new T.Mesh(new T.SphereGeometry(44000, 48, 32), material)
   mesh.renderOrder = 10
   return {
     mesh,
-    setDay(mode: Day, wet: boolean) {
-      const { upper, lower } = skyColors(mode)
+    setFront(enabled: boolean) {
+      uniforms.front.value.w = Number(enabled)
+    },
+    setDay(mode: Day, wet: boolean, gloom = 0) {
+      const { upper, lower } = skyColors(mode, gloom)
       uniforms.zenith.value.copy(upper)
       uniforms.horizon.value.copy(lower)
       uniforms.sun.value.copy(lightDirection(mode))
+      uniforms.sombre.value = gloom
       uniforms.weather.value.set(
         Number(mode === 'sunset'),
         Number(mode === 'night'),
-        Number(wet || mode === 'overcast'),
+        wet || mode === 'overcast' ? 1 : gloom,
       )
       return lower
     },
     update(x: number, y: number, z: number, time: number, camera?: T.Vector3) {
       uniforms.origin.value.set(x - 23 * time, y, z - 4 * time)
+      const { value } = uniforms.front
+      value.set(x + (camera?.x ?? 0), z + (camera?.z ?? 0), time, value.w)
       if (camera) uniforms.origin.value.add(camera)
     },
   }

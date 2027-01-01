@@ -19,17 +19,20 @@ export function glazing() {
     origin: { value: origin },
   }
   let previous = ''
-  function setSky(mode: Day, wet = false, studio = false) {
-    const key = mode + Number(wet) + Number(studio)
+  function setSky(mode: Day, wet = false, studio = false, gloom = 0) {
+    const key = mode + Number(wet) + Number(studio) + gloom
     if (key === previous) return
     previous = key
-    const { upper, lower } = skyColors(mode)
+    const { upper, lower } = skyColors(mode, gloom)
     uniforms.skyTop.value.copy(upper)
     uniforms.skyline.value.copy(lower)
     uniforms.sunAxis.value.copy(lightDirection(mode))
     uniforms.lightTint.value.setHex(
       mode === 'sunset' ? 0xffa646 : mode === 'night' ? 0x566785 : 0xfff0d7,
     )
+    // A passing front has greyed the sky colours already.
+    if (gloom && mode !== 'night')
+      uniforms.lightTint.value.lerp(skyColors('overcast').lower, 0.8 * gloom)
     if (wet && mode !== 'night') {
       // Rain covers the evening sky as well. Keep only a trace of its colour.
       const grey = skyColors('overcast')
@@ -37,7 +40,7 @@ export function glazing() {
       uniforms.skyline.value.lerp(grey.lower, 0.8)
       uniforms.lightTint.value.lerp(grey.lower, 0.8)
     }
-    uniforms.overcast.value = Number(wet || mode === 'overcast')
+    uniforms.overcast.value = wet || mode === 'overcast' ? 1 : gloom
     uniforms.night.value = Number(mode === 'night')
     uniforms.studio.value = Number(studio)
   }

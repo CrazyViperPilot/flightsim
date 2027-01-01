@@ -6,7 +6,7 @@ uniform highp sampler3D volume,grain;
 uniform vec3 sun, horizon, weather;
 uniform float resolution;
 varying vec3 ray, localEye, scaleM;
-flat varying vec2 layer;
+flat varying vec4 layer;
 
 void main() {
   // The rasterised back faces give the exit point even when the eye is
@@ -17,10 +17,10 @@ void main() {
   float nearM=max(0.,max(enter.x,max(enter.y,enter.z)));
   float chord=farM-nearM;
   if(chord<1.) discard;
-  float dusk=weather.x, night=weather.y, grey=weather.z;
+  float dusk=weather.x, night=weather.y, grey=layer.z;
   float forward=max(0.,dot(dir,sun));
   float glow=pow(forward,10.)*(1.-grey);
-  float level=1.-.955*night;
+  float level=(1.-.955*night)*(1.-.42*layer.w);
   vec3 tint=mix(vec3(1.,.959,.887),vec3(1.,.48,.21),dusk);
   vec3 shade=mix(vec3(.085,.133,.204),vec3(.106,.092,.146),dusk);
   shade=mix(shade,vec3(.092,.132,.18),grey);
@@ -65,8 +65,12 @@ void main() {
   if(alpha<.006) discard;
   float metres=nearM+stride*depth/alpha;
   vec3 color=radiance*(level/alpha);
-  float haze=metres*mix(.000043,.000095,grey);
-  color=mix(color,horizon,1.-exp(-haze*haze));
+  // The air around the viewer decides how far a front can be seen.
+  float haze=metres*mix(.000043,.000095,weather.z);
+  // Seen from outside, the banks of a front fade into its dark wall.
+  vec3 wall=mix(mix(vec3(.155,.2,.255),vec3(.17,.13,.17),dusk),vec3(.008,.012,.02),night);
+  vec3 remote=mix(horizon,wall,.85*max(0.,grey-weather.z));
+  color=mix(color,remote,1.-exp(-haze*haze));
   // Test at the effective scattering depth, not the back of the box.
   #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
     gl_FragDepth=log2(1.+(vFragDepth-1.)*metres/farM)*logDepthBufFC*.5;

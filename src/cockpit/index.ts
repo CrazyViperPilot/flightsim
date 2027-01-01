@@ -340,11 +340,11 @@ export function createCockpit(separateAssemblies = false) {
         scene,
         root,
         sun.value,
-        enabled && sun.value.lengthSq() > 0 ? 0.92 : 0,
+        enabled ? 0.92 * Math.min(1, sun.value.length()) : 0,
         false,
       )
   }
-  let raining = false
+  let rain = 0
   function update(
     s: FlightState,
     c: ControlInput,
@@ -354,7 +354,7 @@ export function createCockpit(separateAssemblies = false) {
   ) {
     stick.rotation.set(c.pitch * 0.064, 0, -c.roll * 0.064)
     throttle.position.set(-0.329, -0.41, -0.132 - c.throttle * 0.241)
-    canopyWeather(glass.weather.value, raining, s)
+    canopyWeather(glass.weather.value, rain, s)
     updateStandby(s, force)
     updateLanding(s, c)
     display.draw(s, gate)
@@ -377,8 +377,9 @@ export function createCockpit(separateAssemblies = false) {
     reset,
     outdoors,
     sun: sun.value,
-    setRain(enabled: boolean) {
-      raining = enabled
+    /** Rain on the ground below, 0 to 1. */
+    setRain(amount: number) {
+      rain = amount
     },
   }
 }

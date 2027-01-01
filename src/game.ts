@@ -1,6 +1,7 @@
 import { airportHint, fieldHeight } from './world/airports'
 import { coverBudget } from './world/regionalCover'
 import { rainfall } from './world/rain'
+import { gloomAt, weatherAt } from './world/weatherFront'
 import { canvasTarget, depthMode, isReversed, reverseCamera } from './render/depth'
 import { germanyTerrain } from './world/germanyTerrain'
 import {
@@ -33,7 +34,7 @@ import { valley, valleyHint, valleyIndex, gateRadius } from './missions/valley'
 import { taxiHint } from './missions/taxi'
 import { taxiRoute } from './world/taxiRoute'
 import { detectObstacleCollision } from './world/obstacles'
-import { Mission, missions } from './missions'
+import { Mission, missions, type Day } from './missions'
 import type { Options } from './main'
 import type { FlightAudio } from './audio'
 export type Game = Awaited<ReturnType<typeof createGame>>
@@ -227,7 +228,35 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     camera.aspect = innerWidth / innerHeight
     camera.updateProjectionMatrix()
   }
-  let quality = ''
+  let quality = '',
+    light: Day = 'day',
+    changeable = false
+  const local = { cover: 0, rain: 0, gloom: 0 }
+  // Steady weather passes no gloom, its look comes with the light mode.
+  function setWeather(amount: number, gloom: number) {
+    const wet = !changeable && amount > 0
+    local.rain = amount
+    local.gloom = gloom
+    world.setDay(light, wet, gloom)
+    cockpit.setRain(amount)
+    outside.setSky(light, wet, gloom)
+    country?.setWeather(light, amount, gloom, changeable)
+    shadow.configure(light, wet, gloom)
+    outdoorLighting(sun, ambient, light, gloom)
+    cockpit.sun
+      .copy(sun.position)
+      .normalize()
+      .multiplyScalar(wet || light === 'overcast' ? 0 : 1 - gloom)
+    rain.configure(amount)
+    canvas.dataset.rain = String(amount > 0)
+  }
+  /** Weather of the front at the jet. Nothing to do in between two fronts. */
+  function passFront(s: Pick<FlightState, 'x' | 'y' | 'z' | 'time'>, force = true) {
+    const { rain: amount, gloom } = local
+    weatherAt(s.x, s.z, s.time, local)
+    const next = gloomAt(local.cover, s.y)
+    if (force || local.rain !== amount || next !== gloom) setWeather(local.rain, next)
+  }
   function configure() {
     if (quality !== prefs.quality) {
       world.quality(prefs.quality)
@@ -235,24 +264,18 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       resolution.reset()
       resize()
     }
-    const wet = !!country?.mesh.visible && prefs.rain
-    const mode = mission.id === 5 ? 'sunset' : wet && prefs.day === 'day' ? 'overcast' : prefs.day
-    world.setDay(mode, wet)
-    rain.configure(wet)
-    cockpit.setRain(wet)
-    outside.setSky(mode, wet)
-    finish.configure(mode, prefs.quality)
-    country?.setWeather(mode, wet)
-    canvas.dataset.rain = String(wet)
-    shadow.configure(mode, wet)
-    const night = mode === 'night'
-    canvas.dataset.light = mode
-    cockpit.setNight(night)
-    outdoorLighting(sun, ambient, mode)
-    cockpit.sun
-      .copy(sun.position)
-      .normalize()
-      .multiplyScalar(wet || mode === 'overcast' ? 0 : 1)
+    const weather = country?.mesh.visible ? prefs.weather : 'dry'
+    const wet = weather === 'rain'
+    light = mission.id === 5 ? 'sunset' : wet && prefs.day === 'day' ? 'overcast' : prefs.day
+    changeable = weather === 'changeable'
+    world.setFront(changeable)
+    if (changeable) outside.prepare(light)
+    finish.configure(light, prefs.quality)
+    cockpit.setNight(light === 'night')
+    canvas.dataset.light = light
+    canvas.dataset.weather = weather
+    if (changeable) passFront(latest ?? { ...startPoint, y: 0, time: 0 })
+    else setWeather(Number(wet), 0)
     el('stats').hidden = !prefs.stats
     input.assist = prefs.assist
   }
@@ -675,6 +698,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       sight.updateProjectionMatrix()
       sight.lookAt(dx, dy, dz)
     }
+    if (changeable) passFront(s, false)
     world.update(s.x, s.y, s.z, s.time, undefined, isXR())
     rig.rotation.set(s.pitch, -s.heading, -s.roll, 'YXZ')
     rig.position.copy(pilotEye).applyQuaternion(rig.quaternion)

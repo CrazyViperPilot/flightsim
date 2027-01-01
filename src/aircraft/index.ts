@@ -127,10 +127,11 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
     const sun = new T.Vector3()
     let strength = 0
     return {
-      setSky(mode: Day, wet: boolean) {
-        glass.setSky(mode, wet)
+      prepare: reflection.prepare,
+      setSky(mode: Day, wet: boolean, gloom = 0) {
+        glass.setSky(mode, wet, false, gloom)
         plume.setNight(mode === 'night')
-        const { upper, lower } = skyColors(mode)
+        const { upper, lower } = skyColors(mode, gloom)
         vapor.setTint(
           lower
             .clone()
@@ -138,8 +139,8 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
             .multiplyScalar(mode === 'night' ? 0.5 : 1.12),
         )
         sun.copy(lightDirection(mode))
-        strength = wet || mode === 'overcast' || mode === 'night' ? 0 : 0.94
-        const environment = reflection(mode, wet)
+        strength = wet || mode === 'overcast' || mode === 'night' ? 0 : 0.94 * (1 - gloom)
+        const environment = reflection.capture(mode, wet, gloom)
         for (const material of skin) {
           material.envMap = environment
           material.envMapIntensity = mode === 'night' ? 0.8 : 0.95

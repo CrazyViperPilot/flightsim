@@ -4,7 +4,11 @@ import { lightDirection, skyColors } from '../world/lighting'
 
 // Prefiltered sky and ground for the painted skin and bare metal. World axes,
 // so highlights travel across the airframe while it rolls. One small capture
-// per light mode, no work in the frames between.
+// per light mode and step of a passing front, no work in the frames between.
+const steps = 3
+/** Gloom in the few steps for which a capture is kept. */
+export const reflectionStep = (gloom: number) => Math.round(gloom * steps) / steps
+
 export function skyReflection(renderer: T.WebGLRenderer) {
   const generator = new T.PMREMGenerator(renderer)
   const uniforms = {
@@ -40,19 +44,20 @@ export function skyReflection(renderer: T.WebGLRenderer) {
     ),
   )
   const cache = new Map<string, T.Texture>()
-  return (mode: Day, wet: boolean) => {
-    const key = mode + Number(wet)
+  function capture(mode: Day, wet: boolean, gloom = 0) {
+    const step = reflectionStep(gloom)
+    const key = mode + Number(wet) + step
     let texture = cache.get(key)
     if (texture) return texture
     const night = mode === 'night',
       dusk = mode === 'sunset'
-    const { upper, lower } = skyColors(mode)
+    const { upper, lower } = skyColors(mode, step)
     uniforms.zenith.value.copy(upper)
     uniforms.horizon.value.copy(lower)
     uniforms.sun.value.copy(lightDirection(mode))
     uniforms.glow.value
       .setHex(dusk ? 0xff9a4d : night ? 0x3b4d74 : 0xfff0d7)
-      .multiplyScalar(wet || mode === 'overcast' ? 0 : night ? 0.3 : 1)
+      .multiplyScalar(wet || mode === 'overcast' ? 0 : (night ? 0.3 : 1) * (1 - step))
     uniforms.ground.value.setHex(night ? 0x05070b : dusk ? 0x3a2f24 : 0x4a5238)
     const xr = renderer.xr.enabled
     renderer.xr.enabled = false
@@ -60,6 +65,13 @@ export function skyReflection(renderer: T.WebGLRenderer) {
     renderer.xr.enabled = xr
     cache.set(key, texture)
     return texture
+  }
+  return {
+    capture,
+    /** Every step in advance, so that none of them interrupts the flight. */
+    prepare(mode: Day) {
+      for (let i = 0; i <= steps; i++) capture(mode, false, i / steps)
+    },
   }
 }
 

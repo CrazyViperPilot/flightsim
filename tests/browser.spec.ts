@@ -524,9 +524,9 @@ test('Deutschland · Regen über der A5 bleibt auf den Deutschlandflug beschrän
   })
   await page.goto('./?mission=germany')
   await page.locator('#settings').click()
-  await expect(page.locator('#rain')).not.toBeChecked()
+  await expect(page.locator('#weather')).toHaveValue('dry')
   await page.locator('#day').selectOption('day')
-  await page.locator('#rain').check()
+  await page.locator('#weather').selectOption('rain')
   await page.locator('#ok').click()
   await page.locator('#pick').click()
   await page.locator('#city').selectOption('A5 · Bensheim')
@@ -548,6 +548,47 @@ test('Deutschland · Regen über der A5 bleibt auf den Deutschlandflug beschrän
   await expect(page.locator('#goal')).toContainText('Freier Flug')
   await expect(flight).toHaveAttribute('data-rain', 'false')
   await expect(flight).toHaveAttribute('data-light', 'day')
+  expect(errors).toEqual([])
+})
+
+test('Deutschland · wechselhaftes Wetter wählen, durchfliegen und wieder auf Trocken stellen', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  // Options saved before the front existed hold a rain switch.
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('viper.options'))
+      localStorage.setItem('viper.options', JSON.stringify({ rain: true, quality: 'Performance' }))
+  })
+  await page.goto('./?mission=germany')
+  const flight = page.locator('#flight')
+  const choose = async (weather: string) => {
+    await page.locator('#weather').selectOption(weather)
+    await page.locator('#ok').click()
+  }
+  await page.locator('#settings').click()
+  await expect(page.locator('#weather')).toHaveValue('rain')
+  await choose('changeable')
+  // The low pass over the Börde starts a few kilometres from the front.
+  await page.locator('#pick').click()
+  await page.locator('#city').selectOption('Tiefflug · Felder der Börde')
+  await page.locator('#confirm').click()
+  await page.locator('#start').click()
+  await expect(flight).toHaveAttribute('data-weather', 'changeable')
+  await expect(flight).toHaveAttribute('data-light', 'day')
+  await expect(flight).toHaveAttribute('data-rain', 'false')
+  await expect(flight).toHaveAttribute('data-rain', 'true', { timeout: 80000 })
+  await page.locator('#pause').click()
+  await page.locator('#exit').click()
+  await page.locator('#settings').click()
+  await expect(page.locator('#weather')).toHaveValue('changeable')
+  await choose('dry')
+  await page.locator('#start').click()
+  await expect(flight).toHaveAttribute('data-weather', 'dry')
+  await expect(flight).toHaveAttribute('data-rain', 'false')
   expect(errors).toEqual([])
 })
 

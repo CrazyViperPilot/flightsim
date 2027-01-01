@@ -1,7 +1,29 @@
 #include <logdepthbuf_pars_fragment>
 varying vec3 direction;
 uniform vec3 origin, horizon, zenith, sun, weather;
+uniform vec4 front;
+uniform float sombre;
 uniform sampler2D ice;
+
+// Cloud and rain of a distant front along a ray, 0 to 1. Six slabs between
+// 7 and 32 km, each up to the cloud tops. Nearer clouds are volumes.
+float frontWall(vec3 ray){
+  float flatness=max(.05,length(ray.xz));
+  float total=0.;
+  for(int i=0;i<6;i++){
+    float metres=7000.+5000.*float(i);
+    float height=origin.y+ray.y/flatness*metres;
+    if(height>5200.) break;
+    vec2 place=front.xy+ray.xz/flatness*metres;
+    // Billows of the upper edge, borrowed from the filaments of the cirrus.
+    vec2 drift=(place-vec2(6.4,1.1)*front.z)/vec2(23000.,17000.);
+    float lumps=textureLod(ice,drift+vec2(.05,.02)*height/6000.,4.).r-.33;
+    float body=1.-smoothstep(2500.,3900.,height-1900.*lumps);
+    vec2 local=frontAt(place,front.z);
+    total+=body*(.24*local.x+.42*local.y)*exp(-metres/42000.);
+  }
+  return 1.-exp(-3.2*total);
+}
 
 void main(){
   #include <logdepthbuf_fragment>
@@ -43,6 +65,14 @@ void main(){
   float coverage=filaments*smoothstep(.046,.22,elevation)*smoothstep(0.,2300.,gap);
   vec3 veil=mix(vec3(.94,.963,.999),vec3(1.,.53,.28),dusk);
   color=mix(color,veil,coverage*clear*(.39-.26*halo));
+  // Fades into the haze of the ground, as a pale strip below the clouds.
+  if(front.w>0. && elevation<.6){
+    vec3 wall=mix(vec3(.128,.166,.215),vec3(.15,.115,.155),dusk);
+    wall=mix(wall,vec3(.007,.01,.017),night);
+    color=mix(color,wall,frontWall(ray)*(1.-weather.z)*.9*smoothstep(.0,.06,elevation));
+  }
+  // Heavier than steady rain overhead, the flat clouds alone are too pale.
+  color*=1.-.34*sombre*smoothstep(.02,.34,elevation);
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
 }

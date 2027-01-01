@@ -6,7 +6,8 @@ import { sendStrips } from './stripTexture'
 import { due, nextTile, outside, tileStep, type Centre } from './tileAhead'
 import { fieldPlots } from './fieldPlots'
 import { strata } from './strata'
-import { cloudFootprints, shadeGround } from './clouds'
+import { cloudFootprints, shadeFront, shadeGround } from './clouds'
+import { frontShader } from './weatherFront'
 import { scenicLayer } from './scenicLayer'
 import type { Scenic } from './scenicSites'
 import * as T from 'three'
@@ -100,6 +101,7 @@ export async function germanyTerrain() {
   const flatHeights = reflectionHeights(innerRadius / spacing)
   const hillHeights = reflectionHeights(innerRadius / detailSpacing)
   const reliefMap = { value: flatHeights.map }
+  const frontLight = { value: new T.Vector2() }
   const mat = new T.MeshLambertMaterial({ map })
   mat.onBeforeCompile = (shader) => {
     aerial(shader, air)
@@ -112,6 +114,7 @@ export async function germanyTerrain() {
       rockMap: { value: rockMap },
       rockDetail: detailedWater,
       cloudShadow: { value: cloudShadow },
+      frontLight,
       natureMap: { value: nature },
       cropMap: { value: crops },
       plotMap: { value: plots.map },
@@ -145,7 +148,9 @@ export async function germanyTerrain() {
     shader.fragmentShader =
       varying +
       waterDeclarations +
-      `uniform float gardenSpan,gardenActive,rockDetail;
+      frontShader +
+      `uniform vec2 frontLight;
+       uniform float gardenSpan,gardenActive,rockDetail;
        uniform sampler2D gardenMap, reliefMap, rockMap, cloudShadow, detailMap;
        uniform sampler2D natureMap, cropMap, plotMap, rasterMap, coastMap, shadowTile;
       ` +
@@ -160,6 +165,7 @@ export async function germanyTerrain() {
         vec2 groundXZ=(vMapUv-.5)*vec2(800000.,-1024000.);
         float groundHeight=altitude;
         ${shadeGround}
+        ${shadeFront}
       `,
       )
   }
@@ -369,12 +375,14 @@ export async function germanyTerrain() {
     /** Uploads what `update` has prepared. Call once per frame before drawing. */
     send,
     reflect: cities.reflect,
-    setWeather(mode: Day, wet: boolean) {
-      const sky = skyColors(mode)
+    /** Rain on the ground and the share of direct light lost to a front, 0 to 1. */
+    setWeather(mode: Day, rain: number, gloom = 0, front = false) {
+      frontLight.value.set(front ? (mode === 'night' ? 0.25 : mode === 'overcast' ? 0 : 0.48) : 0, gloom)
+      const sky = skyColors(mode, gloom)
       water.waterHorizon.value.copy(sky.lower)
       water.waterZenith.value.copy(sky.upper)
-      water.overcast.value = Number(mode === 'overcast')
-      wetness.value = Number(wet)
+      water.overcast.value = mode === 'overcast' ? 1 : gloom
+      wetness.value = rain
       level.value = mode === 'night' ? 1 : mode === 'sunset' ? 0.48 : 0
       runways.setNight(level.value > 0)
     },

@@ -10,7 +10,22 @@ export function lightDirection(mode: Day) {
     -0.5,
   ).normalize()
 }
-export function outdoorLighting(sun: T.DirectionalLight, ambient: T.HemisphereLight, mode: Day) {
+// Light below a closed rain front, sun and sky intensity first. By day it is
+// the overcast mode. Dusk and night keep a trace of their own colours.
+const sullen = {
+  day: [0.85, 1.87, 0x748e9e, 0xb7c0c5],
+  sunset: [0.6, 1.16, 0x4b5265, 0x9a8c92],
+  night: [0.2, 0.34, 0x090d18, 0x1b2333],
+}
+const sullenSun = new T.Color(0xe2d8cf)
+
+/** `gloom` is the share of the direct light lost to a passing front, 0 to 1. */
+export function outdoorLighting(
+  sun: T.DirectionalLight,
+  ambient: T.HemisphereLight,
+  mode: Day,
+  gloom = 0,
+) {
   const night = mode === 'night',
     dusk = mode === 'sunset',
     grey = mode === 'overcast'
@@ -24,14 +39,24 @@ export function outdoorLighting(sun: T.DirectionalLight, ambient: T.HemisphereLi
   ambient.intensity = night ? 0.42 : dusk ? 1.12 : grey ? 1.87 : 1.55
   ambient.color.setHex(night ? 0x8eacf2 : dusk ? 0xe1e4ff : 0xe4f3ff)
   ambient.groundColor.setHex(night ? 0x575d86 : dusk ? 0xb58a75 : 0xaab3ad)
+  if (!gloom || grey) return
+  const [direct, diffuse] = sullen[mode]
+  sun.intensity = T.MathUtils.lerp(sun.intensity, direct, gloom)
+  ambient.intensity = T.MathUtils.lerp(ambient.intensity, diffuse, gloom)
+  if (dusk) sun.color.lerp(sullenSun, gloom * 0.7)
 }
 
 // Linear sky colours shared by the sky dome and exterior aircraft glazing.
-export function skyColors(mode: Day) {
+export function skyColors(mode: Day, gloom = 0) {
   const dusk = mode === 'sunset',
     grey = mode === 'overcast',
     night = mode === 'night'
   const upper = new T.Color(night ? 0x070b20 : dusk ? 0x393e6d : grey ? 0x748e9e : 0x194677)
   const lower = new T.Color(night ? 0x26324d : dusk ? 0xffbe83 : grey ? 0xb7c0c5 : 0xc4d8e6)
+  if (gloom && !grey) {
+    const [, , top, bottom] = sullen[mode]
+    upper.lerp(new T.Color(top), gloom)
+    lower.lerp(new T.Color(bottom), gloom)
+  }
   return { upper, lower }
 }

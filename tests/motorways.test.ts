@@ -91,7 +91,7 @@ it('fades rain with altitude, restores visibility above the clouds and limits XR
     speed: 210,
     verticalSpeed: 0,
   } as FlightState
-  rain.configure(true)
+  rain.configure(1)
   rain.update(state, camera, false, false)
   expect(drops.visible).toBe(true)
   expect(scene.fog.density).toBeCloseTo(0.00031, 7)

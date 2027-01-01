@@ -260,9 +260,21 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
     new T.MeshBasicMaterial({ fog: false, depthWrite: false, color: 0xffffff }),
   )
   sunDisc.renderOrder = 12
+  // Blend into the sky when a front draws near, but stay in the opaque pass
+  // after the sky dome. Transparent objects would cover the clouds.
+  for (const { material } of [sunDisc, moon, stars]) {
+    material.blending = T.CustomBlending
+    material.blendSrcAlpha = T.OneFactor
+  }
   scene.add(sunDisc)
   scene.fog = new T.FogExp2(0xc3d7df, 0.000083)
+  let previous = ''
   return {
+    /** Passing rain fronts, see weatherFront.ts. Germany only. */
+    setFront(enabled: boolean) {
+      clouds.setFront(enabled)
+      sky.setFront(enabled)
+    },
     showValley(visible: boolean) {
       root.visible = visible
     },
@@ -293,21 +305,29 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
       trees.count = q === 'Performance' ? Math.floor(n / 3) : n
       clouds.quality(q)
     },
-    setDay(mode: 'sunset' | 'overcast' | 'day' | 'night', wet = false) {
+    /** `gloom` is the share of the direct light lost to a passing front. */
+    setDay(mode: 'sunset' | 'overcast' | 'day' | 'night', wet = false, gloom = 0) {
       const dusk = mode === 'sunset',
         grey = mode === 'overcast',
         night = mode === 'night'
       const light = lightDirection(mode)
-      scene.fog!.color.copy(sky.setDay(mode, wet))
-      ;(scene.fog as T.FogExp2).density = night ? 0.00012 : grey ? 0.00015 : 0.000094
-      clouds.setDay(mode, wet)
+      scene.fog!.color.copy(sky.setDay(mode, wet, gloom))
+      ;(scene.fog as T.FogExp2).density = T.MathUtils.lerp(
+        night ? 0.00012 : grey ? 0.00015 : 0.000094,
+        0.00015,
+        gloom,
+      )
+      clouds.setDay(mode, wet, gloom)
+      for (const { material } of [sunDisc, moon, stars]) material.opacity = 1 - gloom
+      sunDisc.visible = !night && !grey && !wet && gloom < 1
+      sunDisc.position.copy(light).multiplyScalar(42400)
+      moon.visible = night && !wet && gloom < 1
+      stars.visible = night && !wet && gloom < 1
+      if (previous === mode) return
+      previous = mode
       village.setDay(mode)
       airfield.setNight(night)
       span.setDay(mode)
-      sunDisc.visible = !night && !grey && !wet
-      sunDisc.position.copy(light).multiplyScalar(42400)
-      moon.visible = night && !wet
-      stars.visible = night && !wet
     },
   }
 }

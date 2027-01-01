@@ -88,7 +88,7 @@ function blur(source: Float32Array<ArrayBuffer>, size: number, sigma: number) {
 }
 
 type Ground = (x: number, z: number) => number
-const { smoothstep } = T.MathUtils
+const { lerp, smoothstep } = T.MathUtils
 
 // One small grid, draped over the terrain along the light. A single draw call
 // without another scene pass, so it costs the same in both eyes of a headset.
@@ -148,7 +148,7 @@ export function groundShadow(scene: T.Scene) {
   const attitude = new T.Quaternion(),
     rotation = new T.Euler()
   let opacity = 0,
-    diffuse = false
+    diffuse = 0
 
   /** Metres from the jet along the light to the ground, undefined out of range. */
   function distance(s: FlightState, ground: Ground) {
@@ -190,10 +190,11 @@ export function groundShadow(scene: T.Scene) {
     return lit
   }
   return {
-    configure(mode: Day, wet = false) {
+    /** `gloom` is the share of the direct light lost to a passing front. */
+    configure(mode: Day, wet = false, gloom = 0) {
       sun.copy(lightDirection(mode))
-      diffuse = wet || mode === 'overcast'
-      opacity = mode === 'night' ? 0 : diffuse ? 0.19 : mode === 'sunset' ? 0.36 : 0.52
+      diffuse = wet || mode === 'overcast' ? 1 : gloom
+      opacity = mode === 'night' ? 0 : lerp(mode === 'sunset' ? 0.36 : 0.52, 0.19, diffuse)
     },
     /**
      * `ground` returns the rendered height at a position in world metres.
@@ -204,7 +205,7 @@ export function groundShadow(scene: T.Scene) {
       if (!opacity) return
       // Without direct sun only the contact shadow near the ground remains.
       const h = s.y - ground(s.x, s.z)
-      let strength = diffuse ? 1 - smoothstep(h, 3, 42) : 1
+      let strength = 1 - diffuse * smoothstep(h, 3, 42)
       if (strength <= 0) return
       const range = distance(s, ground)
       if (range === undefined) return
@@ -221,7 +222,7 @@ export function groundShadow(scene: T.Scene) {
       strength *= smoothstep(facing, 0.03, 0.1)
       if (steepest < Infinity)
         strength *= 1 - smoothstep(Math.hypot(east, south), steepest / 3, steepest)
-      if (strength > 0 && !diffuse) strength *= sunlight(s, ground)
+      if (strength > 0 && diffuse < 1) strength *= lerp(sunlight(s, ground), 1, diffuse)
       if (strength <= 0.01) return
       mesh.visible = true
       mat.opacity = opacity * strength

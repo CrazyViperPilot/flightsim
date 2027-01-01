@@ -56,20 +56,21 @@ export function rainfall(scene: T.Scene) {
   rain.frustumCulled = false
   rain.renderOrder = 1
   scene.add(rain)
-  let active = false,
+  let strength = 0,
     density = 0
   const fog = scene.fog as T.FogExp2
   return {
-    configure(enabled: boolean) {
-      active = enabled
+    /** Rain on the ground, 0 to 1. Call after the fog has its dry density. */
+    configure(amount: number) {
+      strength = amount
       rain.visible = false
       density = fog.density
     },
     update(s: FlightState, camera: T.Camera, simple: boolean, night: boolean) {
-      if (!active) return
+      if (!strength) return
       camera.getWorldPosition(rain.position)
       const altitude = s.y + rain.position.y
-      const amount = rainIntensity(altitude)
+      const amount = strength * rainIntensity(altitude)
       fog.density = T.MathUtils.lerp(density, 0.00031, amount)
       rain.visible = amount > 0
       if (!rain.visible) return
@@ -98,10 +99,10 @@ export function rainfall(scene: T.Scene) {
 // over frames so seeking backwards in a recording reproduces the same beads.
 export function canopyWeather(
   out: T.Vector3,
-  wet: boolean,
+  rain: number,
   s: Pick<FlightState, 'y' | 'speed' | 'time'>,
 ) {
-  if (!wet) return out.set(0, 0, 0)
+  if (!rain) return out.set(0, 0, 0)
   const wind = T.MathUtils.smoothstep(s.speed, 4, 125)
-  return out.set(rainIntensity(s.y), wind, s.time * 0.95)
+  return out.set(rain * rainIntensity(s.y), wind, s.time * 0.95)
 }

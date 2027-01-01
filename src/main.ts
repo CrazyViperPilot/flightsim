@@ -44,6 +44,7 @@ import {
 import { airports, airportCodes, depart } from './world/airports'
 import { approachCastle, castleNames, castles, type Castle } from './world/castleSites'
 import { cityNames, sites } from './world/citySites'
+import { storedWeather, type Weather } from './world/weatherFront'
 import { missions, type Day } from './missions'
 import type { Quality } from './contracts'
 import { FlightAudio } from './audio'
@@ -77,7 +78,7 @@ let demo = false,
 const defaults = {
   quality: 'Balanced' as Quality,
   day: 'day' as Day,
-  rain: false,
+  weather: 'dry' as Weather,
   volume: 0.55,
   muted: false,
   assist: true,
@@ -88,7 +89,8 @@ const defaults = {
 }
 const settings = { ...defaults }
 try {
-  Object.assign(settings, JSON.parse(localStorage.getItem('viper.options') || '{}'))
+  const { rain, ...stored } = JSON.parse(localStorage.getItem('viper.options') || '{}')
+  Object.assign(settings, stored, { weather: storedWeather({ ...stored, rain }) })
 } catch {}
 export type Options = typeof settings
 function save() {
@@ -374,7 +376,14 @@ function options() {
           ['overcast', 'Bewölkt'],
         ]),
       ) +
-      field('Regen · Deutschland', check('rain')) +
+      field(
+        'Wetter · Deutschland',
+        choices('weather', [
+          ['dry', 'Trocken'],
+          ['rain', 'Regen'],
+          ['changeable', 'Wechselhaft'],
+        ]),
+      ) +
       field('Lautstärke', slider('volume')) +
       field('Flughilfen', check('assist')) +
       field('Quest · Greifsteuerung', check('grip')) +

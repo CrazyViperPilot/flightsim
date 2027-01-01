@@ -36,9 +36,10 @@ float hudClearance(float x,float y){
   float dy=max(abs(y-.031)-.203,0.);
   return smoothstep(0.,.13,sqrt(dx*dx+dy*dy));
 }
-// Height and length of the sun vector. The game clears the vector under cloud.
+// Height and length of the sun vector. The game shortens it towards a front
+// and clears it under cloud.
 float duskAmount(float height,float lit){
-  return step(.01,lit)*(1.-smoothstep(.16,.42,height));
+  return smoothstep(0.,.98,lit)*(1.-smoothstep(.16,.42,height/max(.01,lit)));
 }
 // Signed distance in metres to the outline of the reflected glare shield.
 float cowlCover(float boundary){
@@ -98,7 +99,7 @@ void main(){
   float dusk=duskAmount(sun.y,lit);
   float lift=smoothstep(.0,.54,dir.y);
   vec3 tint=mix(vec3(.27,.33,.36),vec3(.086,.237,.272),lift);
-  tint=mix(vec3(.25,.29,.31),tint,step(.01,lit));
+  tint=mix(vec3(.25,.29,.31),tint,smoothstep(0.,.98,lit));
   float opposite=.5-.5*dot(normalize(axis),sun);
   vec3 evening=mix(vec3(.21,.17,.25),vec3(.66,.34,.13),opposite*(1.-.6*lift));
   tint=mix(tint,evening,dusk);

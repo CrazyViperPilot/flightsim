@@ -4,6 +4,7 @@ import atlas from './cumulus.webp'
 import type { Quality } from '../contracts'
 import type { Day } from '../missions'
 import { hash } from './height'
+import { frontShader, weatherAt } from './weatherFront'
 
 // A repeating 32 km square of cloud banks, in world metres. The three
 // constituents of a bank have independent depth, size and silhouette.
@@ -32,6 +33,9 @@ function formation(i: number) {
     dz: 0,
     distance: 0,
     fade: 0,
+    // Overcast and rain at this bank, 0 to 1.
+    grey: 0,
+    dark: 0,
   }
 }
 // Reuse storage between updates. Recompute from time so seeking in a replay
@@ -41,7 +45,19 @@ export function cloudLayout() {
   // Within 26 km at most two repeats along each axis can be visible.
   const repeats = Array.from({ length: cloudBudget.Ultra }, (_, i) => formation(3 * Math.floor(i / 3)))
   const visible: typeof all = []
-  return (x: number, y: number, z: number, time: number, mode: Day, budget: number, volumes = false) => {
+  const local = { cover: 0, rain: 0 }
+  // With `front`, each bank takes the weather of its own place. Both move with
+  // the same wind, so a bank keeps its look while it is in sight.
+  return (
+    x: number,
+    y: number,
+    z: number,
+    time: number,
+    mode: Day,
+    budget: number,
+    volumes = false,
+    front = false,
+  ) => {
     visible.length = 0
     for (let i = 0; i < budget; i += volumes ? 3 : 1) {
       const centre = all[i]
@@ -51,7 +67,10 @@ export function cloudLayout() {
         const c = j === 0 ? centre : repeats[i + j - 1]
         c.dx = dx - (j & 1 ? Math.sign(dx || 1) * period : 0)
         c.dz = dz - (j & 2 ? Math.sign(dz || 1) * period : 0)
-        c.dy = c.y - y - (mode === 'overcast' ? 820 : 0)
+        if (front) weatherAt(x + c.dx, z + c.dz, time, local)
+        c.grey = mode === 'overcast' ? 1 : front ? local.cover : 0
+        c.dark = front ? local.rain : 0
+        c.dy = c.y - y - 820 * c.grey
         c.distance = Math.sqrt(c.dx * c.dx + c.dy * c.dy + c.dz * c.dz)
         // The entire volume is visible inside. Only its horizontal distance
         // controls the blend at the horizon, even at cruise altitude.
@@ -76,7 +95,10 @@ export function cloudBanks(root: T.Group, invalidate?: () => void) {
   data.setUsage(T.DynamicDrawUsage)
   geo.setAttribute('bank', data)
   const material = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
+  // Gloom below a front, matches the darker sky overhead in sky.glsl.
+  const sombre = { value: 0 }
   material.onBeforeCompile = (shader) => {
+    shader.uniforms.sombre = sombre
     shader.vertexShader =
       'attribute vec4 bank; varying float attenuation;\n' +
       shader.vertexShader.replace(
@@ -87,29 +109,47 @@ export function cloudBanks(root: T.Group, invalidate?: () => void) {
       attenuation = bank.w;`,
       )
     shader.fragmentShader =
-      'varying float attenuation;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `#include <map_fragment>
+      'varying float attenuation; uniform float sombre;\n' +
+      shader.fragmentShader
+        .replace(
+          '#include <map_fragment>',
+          `#include <map_fragment>
       diffuseColor.a *= attenuation;`,
-      )
+        )
+        .replace(
+          '#include <fog_fragment>',
+          `#include <fog_fragment>
+      gl_FragColor.rgb *= 1. - .42 * sombre;`,
+        )
   }
   const mesh = new T.InstancedMesh(geo, material, cloudBudget.Ultra)
   mesh.frustumCulled = false
   mesh.renderOrder = -2
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cloudBudget.Ultra * 3), 3)
+  mesh.instanceColor.setUsage(T.DynamicDrawUsage)
   root.add(mesh)
   const pose = new T.Object3D()
   let budget: number = cloudBudget.Balanced
-  let mode: Day = 'day'
+  let mode: Day = 'day',
+    front = false
+  const clear = new T.Color(),
+    sullen = new T.Color(),
+    tint = new T.Color()
   return {
+    /** Lets every bank follow the passing fronts instead of a single sky. */
+    setFront(enabled: boolean) {
+      front = enabled
+    },
     quality(q: Quality) {
       budget = cloudBudget[q]
     },
-    setDay(day: Day, wet = false) {
+    setDay(day: Day, wet = false, gloom = 0) {
       mode = wet ? 'overcast' : day
-      volume.setDay(day, mode === 'overcast')
-      material.color.setHex(
+      volume.setDay(day, mode === 'overcast' ? 1 : gloom, gloom)
+      sombre.value = front ? gloom : 0
+      sullen.setHex(day === 'night' ? 0x2b3650 : day === 'sunset' ? 0x8d8088 : 0xaab8c3)
+      clear.setHex(
         day === 'night'
           ? 0x435477
           : day === 'sunset'
@@ -131,20 +171,11 @@ export function cloudBanks(root: T.Group, invalidate?: () => void) {
         budget === cloudBudget.Ultra,
       )
       mesh.visible = !spatial
-      const banks = layout(x, y, z, time, mode, budget, spatial)
+      const banks = layout(x, y, z, time, mode, budget, spatial, front)
       if (spatial) {
         for (let i = 0; i < banks.length; i++) {
           const c = banks[i]
-          volume.place(
-            i,
-            x + c.dx,
-            y + c.dy,
-            z + c.dz,
-            c.width * 1.25,
-            c.tile,
-            c.fade,
-            mode === 'overcast',
-          )
+          volume.place(i, x + c.dx, y + c.dy, z + c.dz, c.width * 1.25, c.tile, c.fade, c.grey, c.dark)
         }
         volume.finish(banks.length)
         return
@@ -156,12 +187,17 @@ export function cloudBanks(root: T.Group, invalidate?: () => void) {
         // One orientation per bank for both eyes. Tilting towards the viewer
         // keeps the cards readable from above and below the layer.
         pose.rotation.set(Math.asin(c.dy / c.distance), Math.atan2(-c.dx, -c.dz), 0, 'YXZ')
-        pose.scale.set(c.width * (mode === 'overcast' ? 1.5 : 1), c.width * c.aspect, 1)
+        pose.scale.set(c.width * (1 + 0.5 * c.grey), c.width * c.aspect, 1)
         pose.updateMatrix()
         mesh.setMatrixAt(i, pose.matrix)
+        // Steady weather colours all cards alike through `clear`.
+        tint.copy(clear)
+        if (front) tint.lerp(sullen, c.grey).multiplyScalar(1 - 0.42 * c.dark)
+        mesh.setColorAt(i, tint)
         data.setXYZW(i, c.tile % 2, Math.floor(c.tile / 2), c.index % 2 ? 1 : -1, c.fade)
       }
       data.needsUpdate = mesh.instanceMatrix.needsUpdate = true
+      mesh.instanceColor!.needsUpdate = true
     },
   }
 }
@@ -191,6 +227,14 @@ export function cloudFootprints() {
   map.needsUpdate = true
   return map
 }
+
+// Shade of a passing front on the ground, on top of `shadeGround`. `frontLight`
+// holds the loss of light below it and the gloom at the viewer, for whom the
+// lamps are dimmed already. Looking out from below, the land beyond is bright.
+export const shadeFront = `
+  if(frontLight.x>0.)
+    diffuseColor.rgb*=(1.-frontLight.x*frontAt(groundXZ,flowTime).x)/(1.-frontLight.x*frontLight.y);
+`
 
 // World positions in metres, +X east, +Z south. Move the projected shade
 // towards the bank on rising ground and attenuate it above the cloud deck.

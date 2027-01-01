@@ -38,7 +38,7 @@ async function loadClouds() {
 
 export function cloudVolume(root: T.Group, capacity: number, invalidate?: () => void) {
   const geo = new T.BoxGeometry()
-  const bank = new T.InstancedBufferAttribute(new Float32Array(capacity * 2), 2)
+  const bank = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
   bank.setUsage(T.DynamicDrawUsage)
   geo.setAttribute('bank', bank)
   const uniforms = {
@@ -57,9 +57,10 @@ export function cloudVolume(root: T.Group, capacity: number, invalidate?: () => 
     vertexShader: `
       #include <common>
       #include <logdepthbuf_pars_vertex>
-      attribute vec2 bank;
+      // Tile, opacity, overcast and rain of the bank.
+      attribute vec4 bank;
       varying vec3 ray, localEye, scaleM;
-      flat varying vec2 layer;
+      flat varying vec4 layer;
       #ifdef USE_REVERSED_DEPTH_BUFFER
         flat varying vec2 depthRange;
       #endif
@@ -89,10 +90,11 @@ export function cloudVolume(root: T.Group, capacity: number, invalidate?: () => 
   let started = false
   const pose = new T.Matrix4()
   return {
-    setDay(mode: Day, grey: boolean) {
+    /** `grey` is the overcast around the viewer. Each bank brings its own. */
+    setDay(mode: Day, grey: number, gloom = 0) {
       uniforms.sun.value.copy(lightDirection(mode))
-      uniforms.horizon.value.copy(skyColors(mode).lower)
-      uniforms.weather.value.set(Number(mode === 'sunset'), Number(mode === 'night'), Number(grey))
+      uniforms.horizon.value.copy(skyColors(mode, gloom).lower)
+      uniforms.weather.value.set(Number(mode === 'sunset'), Number(mode === 'night'), grey)
     },
     enable(requested: boolean, ultra: boolean) {
       if (requested && !started) {
@@ -117,12 +119,13 @@ export function cloudVolume(root: T.Group, capacity: number, invalidate?: () => 
       width: number,
       tile: number,
       fade: number,
-      grey: boolean,
+      grey: number,
+      dark: number,
     ) {
-      const span = width * (grey ? 1.55 : 1)
+      const span = width * (1 + 0.55 * grey)
       pose.makeScale(span, width * 0.375, span * 0.625).setPosition(x, y, z)
       mesh.setMatrixAt(i, pose)
-      bank.setXY(i, tile, fade)
+      bank.setXYZW(i, tile, fade, grey, dark)
     },
     finish(count: number) {
       mesh.count = count
