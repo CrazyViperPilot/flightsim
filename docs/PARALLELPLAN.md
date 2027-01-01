@@ -1,5 +1,7 @@
 # VIPER · Parallelplan für die F‑16C Block 50
 
+**Aktuell ist [Runde 3](#7-runde-3--wetter-formation-und-tiefflug)** mit den Paketen H, J, K, L und M. Die Abschnitte 1 bis 6 dokumentieren die abgeschlossenen Runden 1 und 2.
+
 **Ziel der ersten Runde** ist ein glaubwürdigeres Cockpit bei Tag, Abendrot, Nacht und Regen. Beschriftungen, Instrumente und die Sicht nach draußen müssen beim Fliegen gut lesbar bleiben.
 
 **Startpunkt** ist der geprüfte Spielstand `e62141c` mit dem Königssee-Tiefflug. Der Plan konkretisiert [P11, P15, P18 und P22–P25](../PROJECT_STATUS.md) und ergänzt die [Projektaufträge](PROMPTS.md). Auf dem Ausgangsstand bestanden die 23 Tests der sieben unten genannten Vitest-Dateien.
@@ -181,9 +183,9 @@ Vergleichsbilder mit Szene, Profil und Zeit
 Messwerte, bekannte Einschränkungen und offene Geräteprüfung
 ```
 
-## 6. Nächste parallele Runde
+## 6. Runde 2 · Landschaft, Rollverhalten und Schatten
 
-Für die nächste Runde gemeinsam eine neue Basis festlegen. Diese Folgeaufträge sind Vorschläge und können separat priorisiert werden.
+Alle Pakete sind integriert. Von Paket F steht noch der Lauf auf der echten Quest 3 aus, er gehört jetzt zu [Paket M](#paket-m--quest-leistung).
 
 | Paket | Eigener Bereich | Erstes überprüfbares Ergebnis |
 | --- | --- | --- |
@@ -265,3 +267,128 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 - **Grenzen** – An Hängen des Trainingsgebiets blendet der Schatten zwischen 5 % und 15 % Steigung aus, weil das gezeichnete Gelände dort von `terrainHeight` abweicht. Er liegt immer auf dem Boden, also unter Baumkronen, Dächern und Brücken.
 
 **Prüfungen** bestanden mit `npm test` (231 Tests, davon 8 in `tests/groundShadow.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check`. Alle 36 Browserfälle bestanden in Chromium mit SwiftShader, aufgeteilt auf zwei gleichzeitige Läufe.
+
+## 7. Runde 3 · Wetter, Formation und Tiefflug
+
+**Ziel** ist mehr Erlebnis beim Fliegen. Das Spiel soll gut aussehen und flüssig laufen. Im Zweifel gehen Optik und Bildrate vor Realismus. Gebäudekollisionen und eine zweite Physik-Engine gehören nicht zu dieser Runde.
+
+| Paket | Status | Eigener Bereich | Abhängigkeit |
+| --- | --- | --- | --- |
+| [H · Wetterfronten](#paket-h--wetterfronten) | **offen** | `src/world/weatherFront.ts` (neu), `rain.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl` und `lighting.ts` in `src/world/`, `src/aircraft/groundShadow.ts` | – |
+| [J · Gewitter](#paket-j--gewitter) | **offen** | `src/world/lightning.ts` (neu), `src/world/cloudVolume.ts`, `src/world/cloudVolume.glsl`, `src/audio/index.ts` | H integriert |
+| [K · Formationsflug](#paket-k--formationsflug) | **offen** | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
+| [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **offen** | `src/world/lowPass.ts` (neu) | – |
+| [M · Quest-Leistung](#paket-m--quest-leistung) | **offen** | `src/recording.ts`, `docs/quest-check.md` | M1 sofort, M2 braucht die Quest 3, M3 nach M2 |
+
+**Reihenfolge** – H, K und L können gleichzeitig starten, ebenso M1. J beginnt, sobald H auf `main` liegt.
+
+### Regeln für Runde 3
+
+- **Reservieren** – Vor der ersten Codeänderung `main` holen, in der Tabelle `offen` durch `aktiv (Name) · Basis <Commit>` ersetzen und nur diese Zeile nach `main` pushen. Wird der Push abgelehnt, neu holen und prüfen, ob das Paket noch frei ist.
+- **Gemeinsame Dateien** – `src/game.ts`, `src/main.ts`, `src/world/germanyTerrain.ts`, `src/hangar.ts` und `tests/browser.spec.ts` gehören keinem Paket. Die Logik liegt im eigenen Modul, dort stehen nur Aufruf und Verdrahtung. Vor dem Push `main` übernehmen und die Prüfungen auf dem gemeinsamen Stand wiederholen.
+- **Zeit** – Alle Effekte hängen von Simulationszeit, Position und festem Seed ab. Pause hält sie an. Die Wiederholung zeigt bei gleicher Zeit dasselbe Bild.
+- **Kosten** – Renderaufrufe, Dreiecke und Texturen vorher und nachher in derselben Szene angeben. Im Profil Performance und in WebXR keine zusätzlichen Renderdurchgänge.
+- **Fertig** ist ein Paket, wenn seine Abnahmepunkte erfüllt sind, ein Bildvergleich unter `docs/images/` liegt, der Bericht nach Abschnitt 5 hier ergänzt ist, [PROJECT_STATUS.md](../PROJECT_STATUS.md) stimmt und der Stand auf `main` liegt. Bei M1 entfällt der Bildvergleich.
+
+**Gemeinsame Prüfungen** für jedes Paket, zusätzlich zu den neuen Testdateien:
+
+```bash
+npm test
+npm run verify
+npm run validate
+VITE_BASE_PATH=/flightsim/ npm run build
+npm run hangar
+VITE_BASE_PATH=/flightsim/ npm run e2e
+git diff --check
+```
+
+**Startauftrag zum Kopieren**
+
+> Übernimm Paket [H, J, K, L oder M] aus Abschnitt 7 von `docs/PARALLELPLAN.md`. Lies `AGENTS.md`, die Regeln für Runde 3, deinen Paketabschnitt und die Aufrufer deiner Dateien. Reserviere das Paket auf `main`. Schreibe zuerst die Tests, setze dann um, prüfe auf dem aktuellen `main` und pushe das Ergebnis mit Bericht nach `main`.
+
+### Paket H · Wetterfronten
+
+**Ergebnis** – Auf der Deutschlandkarte zieht eine Regenfront auf. Du siehst sie als dunkle Wolkenwand, fliegst in Bewölkung und Regen hinein und auf der anderen Seite wieder ins Licht.
+
+**Ausgangslage** – Regen ist bisher ein Schalter. `configure()` in `src/game.ts` stellt damit Himmel, Licht, Wolken, Haube und Gelände für die ganze Karte auf einmal um. Die Geländeshader lesen `wetness` und `overcast` bereits als Gleitkommazahlen.
+
+- [ ] `weatherFront.ts` liefert mit `weatherAt(x, z, time)` die Werte `cover` und `rain`, jeweils von 0 bis 1. Die Front ist ein breites Band mit unregelmäßigem Rand, zieht mit dem Wolkenwind von 6,4 m/s nach Osten und 1,1 m/s nach Süden und wiederholt sich in großem Abstand.
+- [ ] Übergang bei 205 m/s über etwa 20 bis 40 s. Bewölkung setzt vor dem Regen ein.
+- [ ] Himmel, Sonnenlicht, Dunst, Nässe, Regentropfen, Haube und Flugzeugschatten folgen den Werten am Flugzeug stufenlos. Jede Wolkenbank nutzt den Wert an ihrer eigenen Position, damit die Front von Weitem sichtbar ist.
+- [ ] Die Himmelsreflexion der F‑16 nur in wenigen Stufen neu berechnen, nicht in jedem Bild.
+- [ ] Einstellung **Regen · Deutschland** durch **Wetter · Deutschland** mit Trocken, Regen und Wechselhaft ersetzen. Gespeicherte Optionen mit `rain: true` weiter als Regen lesen. Der bisherige Dauerregen bleibt unverändert.
+
+**Abnahme**
+
+- `tests/weatherFront.test.ts` prüft Wertebereich, Übergangsdauer, Bewölkung vor Regen, gleiche Ausgabe bei gleicher Zeit und höchstens kleine Änderungen zwischen zwei Bildern.
+- Ein Browsertest wählt Wechselhaft, fliegt ohne Seitenfehler und prüft danach wieder Trocken. Die vorhandenen Regentests bestehen mit der neuen Auswahl.
+- Bildreihe vor, in und hinter der Front aus Cockpit und Außenansicht, dazu Abendrot und Nacht.
+
+### Paket J · Gewitter
+
+**Ergebnis** – Im Kern einer Front blitzt es. Wolken, Landschaft und Cockpit leuchten kurz auf, der Donner folgt je nach Entfernung.
+
+**Voraussetzung** – `weatherAt()` aus Paket H. Gewitter gibt es nur bei **Wechselhaft** und dort, wo `rain` nahe 1 liegt.
+
+- [ ] `lightning.ts` berechnet aus Seed und Simulationszeit eine feste Folge von Einschlägen mit Ort, Zeitpunkt und Stärke. Die Zeitpunkte bleiben auch nach dem Zurückspulen gleich.
+- [ ] Jeder Blitz hellt die nahen Wolken von innen auf und hebt für Sekundenbruchteile das Umgebungslicht. Ein Teil zeigt zusätzlich einen verzweigten Blitzkanal, höchstens ein Zeichenaufruf.
+- [ ] Im Cockpit streift der Lichtschein Haube und Instrumentenbrett. HUD und Displays bleiben lesbar.
+- [ ] Donner als erzeugtes Geräusch ohne Audiodatei. Verzögerung ist die Entfernung geteilt durch 343 m/s, mit der Entfernung leiser und dumpfer. Pause und Lautstärke gelten auch für den Donner.
+- [ ] **Blitzschutz** – Höchstens zwei Helligkeitswechsel pro Sekunde, kein vollflächiges Weiß. Eine Einstellung schaltet Blitze ab. In WebXR sind sie anfangs aus.
+
+**Abnahme**
+
+- `tests/lightning.test.ts` prüft gleiche Folge bei gleichem Seed, Grenze der Helligkeitswechsel in jedem Zeitfenster von einer Sekunde, Verzögerung des Donners und keine Blitze außerhalb der Front.
+- Bildpaar mit und ohne Blitz bei Tag und Nacht, jeweils außen und im Cockpit.
+- Hörprobe am Desktop. Der Eindruck im Headset bleibt Teil von M2.
+
+### Paket K · Formationsflug
+
+**Ergebnis** – Eine zweite F‑16 fliegt mit. Im Freiflug begleitet sie dich als Flügelmann. In der neuen Mission **Formationsflug** hältst du deine Position an einem Führungsflugzeug und bekommst eine Wertung.
+
+**Ausgangslage** – `createAircraft()` lädt ein Modell mit beweglichen Teilen, Schatten und Nachbrenner. Zweimal geladen läge die Geometrie doppelt im Speicher. Missionen werden über ihre Nummer angesprochen, etwa `mission.id === 3` in `src/game.ts`. Auch die Bestwerte hängen an dieser Nummer.
+
+- [ ] **K1 Modell** – Das zweite Flugzeug teilt Geometrie und Texturen mit dem ersten. Fahrwerk, Klappen, Düse und Positionslichter bewegen sich unabhängig. In der Ferne genügt eine vereinfachte Darstellung.
+- [ ] **K2 Mission** – Das Führungsflugzeug folgt einer festen Bahn als Funktion der Simulationszeit, mit Geradeausflug, sanften Kurven und Höhenwechseln. Dauer rund drei Minuten im Trainingsgebiet. Ein zweiter JSBSim-Lauf ist nicht nötig.
+- [ ] Die Sollposition liegt versetzt hinter dem Führungsflugzeug. Hinweise für Abstand, Höhe und Seite erscheinen am Desktop und in VR. Gewertet wird die mittlere Abweichung, nach einer kurzen Zeit zum Aufschließen. Zu große Nähe beendet die Mission.
+- [ ] Die Mission am Ende der Liste ergänzen, damit Nummern und Bestwerte erhalten bleiben. Das Menü mit neun Karten im Quer- und Hochformat prüfen und die Karte mit eigenem Bild versehen. Die Browsertests erwarten derzeit acht Missionen.
+- [ ] **K3 Flügelmann** – Im Freiflug über eine Einstellung zuschaltbar. Er folgt deinem Flugweg leicht verzögert, hält Abstand und bleibt mindestens 30 m über dem Gelände. Am Boden und nach einem Absturz ist er ausgeblendet. In der Wiederholung fliegt er dieselbe Bahn.
+
+**Abnahme**
+
+- `tests/formation.test.ts` prüft eine ruckfreie Bahn innerhalb der Flugleistungen und über dem Gelände, Wertung in der Sollposition und daneben, Abbruch bei zu großer Nähe und die gleiche Flügelmannposition beim Zurückspulen.
+- Ein Browsertest startet die Mission und prüft den Hinweistext. Alte Bestwerte bleiben erhalten.
+- Bilder aus Cockpit und Außenansicht bei Tag und Nacht. Mehrkosten des zweiten Flugzeugs für alle drei Profile angeben.
+
+### Paket L · Tiefflugeffekte
+
+**Ergebnis** – Dicht über Wasser ziehst du Gischt hinter dir her, über trockenen Feldern eine Staubfahne.
+
+**Ausgangslage** – Auf der Deutschlandkarte unterscheiden `waterAt()` und `arable()` in `src/world/countryside.ts` Wasser und Äcker. `germanyTerrain()` gibt beide noch nicht nach außen. Im Trainingsgebiet kommen Fluss und Meer hinzu.
+
+- [ ] `germanyTerrain()` um `surfaceAt(x, z)` mit den Ergebnissen Wasser, Feld oder nichts erweitern. Im Trainingsgebiet liefert `lowPass.ts` dieselbe Auskunft.
+- [ ] Der Effekt beginnt unter etwa 40 m über Grund und wird mit Tempo, geringer Höhe und Schub stärker. Darüber und im Stand entfällt er.
+- [ ] Gischt ist hell und fällt schnell zurück. Staub nimmt die Farbe des Feldes an, steigt langsam und verweht mit dem Wind. Bei Regen gibt es keinen Staub.
+- [ ] Die Fahne bleibt am Ort ihrer Entstehung stehen, auch in Kurven. Sie entsteht aus Flugweg und Simulationszeit. Nach Neustart oder Sprung in der Wiederholung bleibt kein Rest zurück.
+- [ ] Ein Zeichenaufruf für alle Partikel, im Profil Performance und in WebXR deutlich weniger Partikel. Weiche Übergänge zum Boden und kein Partikel direkt vor dem Cockpit.
+
+**Abnahme**
+
+- `tests/lowPass.test.ts` prüft Höhengrenze, Wahl zwischen Gischt, Staub und nichts, Obergrenze der Partikel und gleiche Fahne bei gleicher Zeit.
+- Bildpaare über dem Königssee, der Börde und dem Meer im Trainingsgebiet, zusätzlich bei Abendrot und mit `?depth=log`.
+
+### Paket M · Quest-Leistung
+
+**Ergebnis** – Belastbare Messwerte von einer echten Quest 3 und danach gezielte Verbesserungen. Ziel sind 72 Hz und mindestens 95 % der Bilder innerhalb von 13,89 ms.
+
+**Ausgangslage** – Das [Geräteprotokoll](quest-check.md) aus Paket F liegt bereit. Der Export enthält nur Bildzähler pro Sekunde und den zuletzt gespeicherten Flug. Ein p95 lässt sich daraus nicht berechnen.
+
+- [ ] **M1 Vorbereitung, ohne Gerät** – `Recorder` zählt die Bildintervalle zusätzlich in Klassen von 1 ms. Daraus p95 und Anteil im Budget im Export angeben. Mehrere Flüge speichern und gemeinsam exportieren. Vorhandene Aufzeichnungen bleiben lesbar. Das Protokoll auf eine kurze Checkliste für den Testflug kürzen.
+- [ ] **M2 Messung durch Daniel** – Kurzprüfung in allen drei Profilen und 30 Minuten Dauerlauf nach Protokoll. Zusätzlich Sitzposition, Lesbarkeit, Reichweite, Haptik und Ton notieren. Export und Notizen an das Paket übergeben.
+- [ ] **M3 Auswertung** – Die größten Bremsen nach Messwerten ordnen und höchstens drei davon beheben. Jede Änderung einzeln am Gerät vergleichen. Eigene Dateien erst nach M2 festlegen und mit laufenden Paketen abstimmen.
+
+**Abnahme**
+
+- `tests/recording.test.ts` prüft Klassengrenzen, p95 an bekannten Zahlenreihen, Pausen ohne Einfluss auf die Messung und das Lesen alter Aufzeichnungen.
+- Ausgefülltes Protokoll mit Browserversion, Commit, Profil und Messwerten. SwiftShader- und IWER-Werte zählen nicht als Gerätemessung.
+- Paket M ist erst nach der Messung vom Gerät abgeschlossen. Bis dahin bleibt P22 in [PROJECT_STATUS.md](../PROJECT_STATUS.md) offen.
