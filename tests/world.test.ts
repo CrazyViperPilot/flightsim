@@ -67,3 +67,153 @@ describe('airport inspection', () => {
     expect(clear).toBe(true)
   })
 })
+
+import { createForest } from '../src/world/forest'
+import { bridge, roadEnd } from '../src/world/bridgeLayout'
+import { trainingTerrain } from '../src/world/trainingTerrain'
+import { gateRadius, valley } from '../src/missions/valley'
+import { Matrix4, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry, type LOD } from 'three'
+
+it('keeps the generated trees clear of the banks, road and both bridge ramps', () => {
+  const trees = createForest(),
+    matrix = new Matrix4()
+  expect(trees.count).toBeGreaterThan(7000)
+  for (let i = 0; i < trees.count; i++) {
+    trees.getMatrixAt(i, matrix)
+    const x = matrix.elements[12],
+      z = matrix.elements[14]
+    if (!clearOfCorridor(x, z)) throw Error('Tree inside the valley corridor at ' + [x, z])
+    const radius = 0.37 * Math.hypot(matrix.elements[0], matrix.elements[2])
+    if (
+      Math.abs(x - bridge.x) <= roadEnd + radius &&
+      Math.abs(z - bridge.z) <= bridge.halfWidth + radius
+    )
+      throw Error('Tree over the bridge or its ramps at ' + [x, z])
+  }
+})
+
+// Bin the indexed triangles by northing, then interpolate inside the faces actually drawn.
+function surfaceAt(tiles: LOD[], level: number) {
+  const rows = new Map<number, ((x: number, z: number) => number | undefined)[]>()
+  for (const tile of tiles) {
+    const geo: BufferGeometry = (tile.levels[level].object as Mesh).geometry
+    const p = geo.attributes.position,
+      indices = geo.index!.array
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i],
+        b = indices[i + 1],
+        c = indices[i + 2]
+      const x0 = p.getX(a) + tile.position.x,
+        z0 = p.getZ(a) + tile.position.z
+      const x1 = p.getX(b) + tile.position.x,
+        z1 = p.getZ(b) + tile.position.z
+      const x2 = p.getX(c) + tile.position.x,
+        z2 = p.getZ(c) + tile.position.z
+      if (Math.min(x0, x1, x2) > 800 || Math.max(x0, x1, x2) < -800) continue
+      const det = (x1 - x0) * (z2 - z0) - (x2 - x0) * (z1 - z0)
+      function height(x: number, z: number) {
+        const u = ((x - x0) * (z2 - z0) - (z - z0) * (x2 - x0)) / det
+        const v = ((z - z0) * (x1 - x0) - (x - x0) * (z1 - z0)) / det
+        if (u >= -1e-8 && v >= -1e-8 && u + v <= 1 + 1e-8)
+          return p.getY(a) + u * (p.getY(b) - p.getY(a)) + v * (p.getY(c) - p.getY(a))
+      }
+      for (
+        let j = Math.floor(Math.min(z0, z1, z2) / 200);
+        j <= Math.floor(Math.max(z0, z1, z2) / 200);
+        j++
+      ) {
+        if (!rows.has(j)) rows.set(j, [])
+        rows.get(j)!.push(height)
+      }
+    }
+  }
+  return (x: number, z: number) => {
+    for (const f of rows.get(Math.floor(z / 200)) ?? []) {
+      const y = f(x, z)
+      if (y !== undefined) return y
+    }
+    throw Error('missing terrain at ' + [x, z])
+  }
+}
+
+// Cancel opposite triangle edges. Remaining segments must match in both LODs
+// and pair up with a neighbour unless they form the outer 64 km map boundary.
+function perimeter(tile: LOD, level: number) {
+  const geo: BufferGeometry = (tile.levels[level].object as Mesh).geometry
+  const p = geo.attributes.position,
+    indices = geo.index!.array
+  const edges = new Set<number>()
+  for (let i = 0; i < indices.length; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      const a = indices[i + k],
+        b = indices[i + ((k + 1) % 3)]
+      if (!edges.delete(b * p.count + a)) edges.add(a * p.count + b)
+    }
+  }
+  const point = (i: number) =>
+    [tile.position.x + p.getX(i), p.getY(i), tile.position.z + p.getZ(i)].map((v) => Math.round(v * 100))
+  const result: string[] = []
+  for (const key of edges) {
+    const a = point(Math.floor(key / p.count)),
+      b = point(key % p.count)
+    if ([0, 2].some((axis) => Math.abs(a[axis]) === 3200000 && a[axis] === b[axis])) continue
+    result.push([a.join(','), b.join(',')].sort().join('/'))
+  }
+  return result.sort()
+}
+
+const profiles = [
+  ['Performance', 5.3, 6.6, -29378.787109375, 18435.080078125],
+  ['Balanced', 2.8, 5, -26567.50390625, 19780.541015625],
+  ['Ultra', 1.3, 3.6, -646.38427734375, -29801.73828125],
+] as const
+for (const [q, centerLimit, sideLimit, ridgeX, ridgeZ] of profiles)
+  it(
+    'checks both terrain levels in ' + q,
+    () => {
+      const tiles = trainingTerrain(q, new MeshBasicMaterial())
+      const near = surfaceAt(tiles, 0),
+        far = surfaceAt(tiles, 1)
+      for (const offset of [0, -gateRadius, gateRadius]) {
+        let maxError = 0,
+          maxChange = 0
+        let x0 = 0,
+          z0 = 0
+        for (const [x1, , z1] of valley) {
+          for (let z = z0; z >= z1; z -= 10) {
+            const x = x0 + ((x1 - x0) * (z - z0)) / (z1 - z0) + offset
+            const h = terrainHeight(x, z),
+              a = near(x, z),
+              b = far(x, z)
+            maxError = Math.max(maxError, Math.abs(a - h), Math.abs(b - h))
+            maxChange = Math.max(maxChange, Math.abs(a - b))
+          }
+          x0 = x1
+          z0 = z1
+        }
+        expect(maxError).toBeLessThan(offset === 0 ? centerLimit : sideLimit)
+        expect(maxChange).toBeLessThan(0.01)
+      }
+      // Landing practice and precision landing share the same approach to runway 36.
+      for (let z = 7000; z >= -1500; z -= 10) {
+        if (near(0, z) !== terrainHeight(0, z) || far(0, z) !== terrainHeight(0, z))
+          throw Error('Approach at z=' + z)
+      }
+
+      const unmatched = new Set<string>()
+      for (const tile of tiles) {
+        const edges = perimeter(tile, 0)
+        expect(perimeter(tile, 1)).toEqual(edges)
+        for (const edge of edges) if (!unmatched.delete(edge)) unmatched.add(edge)
+        tile.updateMatrixWorld()
+      }
+      expect(unmatched.size).toBe(0)
+
+      // Each position lost over 750 m of relief in the original coarse mesh.
+      const ray = new Raycaster(new Vector3(ridgeX, 6000, ridgeZ), new Vector3(0, -1, 0))
+      const ridge = (level: number) =>
+        ray.intersectObjects(tiles.map((t) => t.levels[level].object))[0].point.y
+      expect(Math.abs(ridge(0) - ridge(1))).toBeLessThan(0.1)
+    },
+    15000,
+  )

@@ -190,7 +190,7 @@ Für die nächste Runde gemeinsam eine neue Basis festlegen. Diese Folgeaufträg
 | D · Deutschlandkarte · **integriert** (Codex) | `src/world/countryside.glsl`, `src/world/regionalCover.ts`, `tests/forestMargin.test.ts` | [Waldkanten am Königssee und im Schwarzwald](#paket-d--deutschlandkarte) |
 | E · Rollverhalten · **integriert** (Codex) | `tests/roll.test.ts` | [Messwerte für axiale Rollen und Fassrolle](#paket-e--rollverhalten) |
 | F · Quest 3 · **Protokoll integriert** (Codex) | [Geräteprotokoll](quest-check.md) | Drei Browserprüfungen bestanden. 30-Minuten-Lauf auf echter Quest 3 offen, kein Gerät verfügbar |
-| P08 · Trainingsgelände · **aktiv** (Codex) | `src/world/index.ts`, Geländegeometrie, `src/world/forest.ts`, `tests/world.test.ts` | Höhenvergleich auf der Talroute und beiden Anflügen, Kachelgrenzen und Baumabstände gemäß [P08](PROMPTS.md#p08--terrain). Basis `ff860f3` |
+| P08 · Trainingsgelände · **integriert** (Codex) | `src/world/index.ts`, `src/world/trainingTerrain.ts`, `tests/world.test.ts` | [Höhenvergleich auf der Talroute und beiden Anflügen](#paket-p08--trainingsgelände) |
 | G · Flugzeugschatten · **aktiv** (Claude) | `src/aircraft/groundShadow.ts`, Aufruf in `src/game.ts`, `tests/groundShadow.test.ts` | Schatten der F‑16 folgt im Tiefflug dem Gelände auf beiden Karten, offener Punkt aus [P18](../PROJECT_STATUS.md). Basis `a87cf1c` |
 
 ### Paket D · Deutschlandkarte
@@ -230,3 +230,25 @@ Auch am Königssee bei 6 s und im Schwarzwald bei 12 s blieben die Anzahlen glei
 **Messverfahren** mit JSBSim-WASM bei 120 Hz. Der Test integriert die körperfeste Rollrate `velocities/p-rad_sec` in Steuerrichtung mit der Trapezregel und interpoliert den Zeitpunkt der 360°-Marke innerhalb des letzten Zeitschritts. Die mittlere Rate ist 360° geteilt durch diese Zeit. Spitzenrate und Flugzustände stammen aus den diskreten Schritten. So verfälscht der Sprung des Rollwinkels bei ±180° die Messung nicht.
 
 **Reproduktion** mit `npx vitest run tests/{roll,simulation,taxi,valley-flight}.test.ts --silent=false`. Der Rolltest vergleicht Geschwindigkeit und Höhe bei jeder Vierteldrehung und die Zeit für 360°. Der Anflugtest prüft den gemeinsamen Klappenwinkel bei neutralem und vollem seitlichem Ausschlag. Alle 17 Tests bestanden mit der Korrektur. Mit der vorherigen XML-Datei schlugen beide Richtungsvergleiche und beide Klappentests fehl.
+
+### Paket P08 · Trainingsgelände
+
+[Auftrag](PROMPTS.md#p08--terrain) auf Basis von `ff860f34932ad9818896ad04ce1e95797d92e74d`, reserviert mit `a87cf1c`. Das Gelände nutzt im Tal zusätzliche Höhenpunkte und behält dort dieselben Dreiecke in beiden Detailstufen. Im übrigen Gebiet bleiben Zwischenpunkte erhalten, wenn ihre Höhe um mehr als 220 m vom Mittel der Endpunkte abweicht. Beide Stufen teilen sich die Vertexattribute. Flugphysik, Baumstandorte und Deutschlandkarte bleiben unverändert.
+
+**Größte gemessene Höhendifferenz in Metern** auf der Geraden zwischen jeweils zwei Ringmitten, beginnend am Start. Alle 10 m in Z-Richtung vergleicht der Test die interpolierte Höhe des jeweiligen Dreiecks mit `terrainHeight`. Die letzte Spalte misst direkt die Differenz zwischen beiden Darstellungen.
+
+| Profil | Nah vorher | Fern vorher | Nah und fern jetzt | Wechsel vorher → jetzt |
+| --- | ---: | ---: | ---: | ---: |
+| Performance | 16,68 | 32,71 | 5,19 | 32,38 → 0,00 |
+| Ausgewogen | 10,72 | 29,08 | 2,75 | 28,73 → 0,00 |
+| Ultra | 5,20 | 16,68 | 1,24 | 15,35 → 0,00 |
+
+- Auf zwei weiteren Messlinien mit je 160 m seitlichem Versatz beträgt die größte Abweichung zur Simulation je Profil 6,53 m, 4,93 m und 3,55 m. Der Wechsel der Detailstufe bleibt dort unter 1 cm.
+- Landetraining und Präzisionslandung haben denselben Anflug auf Bahn 36. Auf der Mittellinie von Z = 7.000 bis −1.500 m stimmen beide Detailstufen in allen Profilen mit der Bodenhöhe von 20 m überein.
+- Der Test vergleicht die Randsegmente aller 16 Kacheln auf Zentimeter gerundet und prüft drei Bergpositionen, an denen die alte Fernstufe um mehr als 750 m von der Nahstufe abwich. Alle 7.600 Baumpositionen halten die Sperrbereiche an Ufern und Straße frei. An Brücke und Rampen berücksichtigt die Prüfung auch den Kronenradius.
+
+**[Bildvergleich](images/trainingsgelaende.webp)** mit altem Stand links und neuem Stand rechts. Oben ist die Nahstufe erzwungen, unten die Fernstufe. Kamera in Metern bei `(-175, 275, -10250)` mit Ziel `(210, 60, -10950)`, 54° vertikales Sichtfeld. Trainingswelt ohne Flugzeug bei Tag, 0 s, Performance, Chromium 158 mit SwiftShader, 896 × 504 Pixel je Ansicht.
+
+Beim Umschalten änderte sich in den unkomprimierten Aufnahmen an 13,43 % der Pixel mindestens ein RGB-Kanal um 10 oder mehr von 255 Stufen. Nach der Änderung waren es 1,98 %. Beide Ansichten benötigen weiterhin je neun Zeichenaufrufe. Die Dreieckszahl der Szene steigt nah von 80.736 auf 82.566 und fern von 61.976 auf 66.376. Die Bildzeit auf einer echten Quest 3 wurde nicht gemessen.
+
+**Prüfungen** bestanden mit `npm test` (223 Tests, davon 10 in `tests/world.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `npx prettier --check src/world/trainingTerrain.ts src/world/index.ts tests/world.test.ts` und `git diff --check`. Die vier Browserfälle mit `VITE_BASE_PATH=/flightsim/ npm run e2e -- --grep 'Talbrücke|Talflug|Alpenflug|Rolltraining ab'` bestanden mit Chromium 158 über `CHROMIUM_PATH`. Vite meldete für das Flugzeugmodul 853,11 kB bei einer Warngrenze von 850 kB.

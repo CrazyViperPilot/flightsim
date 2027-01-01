@@ -1,4 +1,5 @@
 import { cloudBanks, cloudFootprints, shadeGround } from './clouds'
+import { trainingTerrain } from './trainingTerrain'
 import { createForest } from './forest'
 import { crossing } from './crossing'
 import { pavement } from './pavement'
@@ -11,48 +12,6 @@ import { terrainHeight, noise, hash } from './height'
 import { surface } from '../cockpit/displays'
 import type { Quality } from '../contracts'
 export { terrainHeight }
-function ground(res: number) {
-  // Compress the central mesh interval to give the runway and valley finer detail.
-  const geo = new T.PlaneGeometry(1, 1, res, res)
-  geo.rotateX(-Math.PI / 2)
-  const p = geo.attributes.position,
-    uv = geo.attributes.uv
-  const color = new Float32Array(p.count * 3)
-  const stretch = (v: number) => v * 2 * (11200 + 20800 * Math.pow(2 * Math.abs(v), 3))
-  for (let i = 0; i < p.count; i++) {
-    const x = stretch(p.getX(i)),
-      z = stretch(p.getZ(i)),
-      h = terrainHeight(x, z)
-    p.setXYZ(i, x, h, z)
-    uv.setXY(i, x / 860, z / 860)
-  }
-  geo.computeVertexNormals()
-  const c = new T.Color(),
-    meadow = new T.Color(0x91a157),
-    fir = new T.Color(0x26493b),
-    stone = new T.Color(0x827d70),
-    snow = new T.Color(0xeeeef1),
-    sand = new T.Color(0xb9a67c)
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      z = p.getZ(i),
-      h = p.getY(i),
-      ny = geo.attributes.normal.getY(i)
-    const f = noise(x / 420, z / 420),
-      blend = T.MathUtils.clamp
-    c.copy(fir)
-      .lerp(meadow, f * 0.76)
-      .lerp(stone, blend((0.86 - ny) * 4 + h / 1600 - 0.27, 0, 1))
-    c.lerp(snow, blend((h - 1670 + f * 370) / 310, 0, 1) * blend((ny - 0.28) * 2, 0, 1))
-    if (h < 10) c.lerp(sand, blend(1 - h / 10, 0, 1))
-    // Multiscale ridges break up broad areas of bare rock without extra meshes.
-    const fault = noise((x + z * 0.37) / 153, (z - x * 0.37) / 405)
-    c.multiplyScalar(0.77 + 0.21 * fault + 0.15 * hash(i, 7))
-    c.toArray(color, i * 3)
-  }
-  geo.setAttribute('color', new T.BufferAttribute(color, 3))
-  return geo
-}
 function texture() {
   const { g, tex } = surface(512, 512)
   const pix = g.createImageData(512, 512)
@@ -70,68 +29,6 @@ function texture() {
   g.putImageData(pix, 0, 0)
   tex.wrapS = tex.wrapT = T.RepeatWrapping
   return tex
-}
-// A common boundary at full resolution prevents gaps when a neighbouring patch switches LOD.
-function patches(grid: T.PlaneGeometry, material: T.Material) {
-  const tiles: T.LOD[] = []
-  const size = grid.parameters.widthSegments,
-    side = size / 4,
-    stride = size + 1
-  const p = grid.attributes.position
-  for (let r = 0; r < size; r += side)
-    for (let c = 0; c < size; c += side) {
-      const lod = new T.LOD()
-      const origin = new T.Vector3(
-        (p.getX(c) + p.getX(c + side)) * 0.5,
-        0,
-        (p.getZ(r * stride) + p.getZ((r + side) * stride)) * 0.5,
-      )
-      lod.position.copy(origin)
-      for (const step of [1, 2]) {
-        const indices: number[] = []
-        const geo = new T.BufferGeometry()
-        for (const [key, attr] of Object.entries(grid.attributes)) {
-          const vals: number[] = []
-          for (let j = 0; j <= side; j++)
-            for (let i = 0; i <= side; i++) {
-              const n = (j + r) * stride + i + c
-              vals.push(attr.getX(n) - (key === 'position' ? origin.x : 0), attr.getY(n))
-              if (attr.itemSize === 3) vals.push(attr.getZ(n) - (key === 'position' ? origin.z : 0))
-            }
-          geo.setAttribute(key, new T.Float32BufferAttribute(vals, attr.itemSize))
-        }
-        const w = side + 1
-        for (let j = 0; j < side; j += step)
-          for (let i = 0; i < side; i += step) {
-            const a = j * w + i,
-              b = a + w * step,
-              d = a + step,
-              e = b + step
-            if (step === 1 || (i > 0 && j > 0 && i < side - step && j < side - step))
-              indices.push(a, b, d, b, e, d)
-            else {
-              const center = a + w + 1
-              const rim = [
-                a,
-                ...(i === 0 ? [a + w] : []),
-                b,
-                ...(j === side - step ? [b + 1] : []),
-                e,
-                ...(i === side - step ? [d + w] : []),
-                d,
-                ...(j === 0 ? [a + 1] : []),
-              ]
-              rim.forEach((v, k) => indices.push(center, v, rim[(k + 1) % rim.length]))
-            }
-          }
-        geo.setIndex(indices)
-        geo.computeBoundingSphere()
-        lod.addLevel(new T.Mesh(geo, material), step === 1 ? 0 : 18000, 0.1)
-      }
-      tiles.push(lod)
-    }
-  grid.dispose()
-  return tiles
 }
 // Paint one narrow decal directly into the terrain shader, so the water,
 // shore and road share terrain depth even at low-detail tile boundaries.
@@ -391,7 +288,7 @@ export function createWorld(scene: T.Scene, invalidate?: () => void) {
         root.remove(tile)
         tile.levels.forEach((l) => (l.object as T.Mesh).geometry.dispose())
       }
-      tiles = patches(ground(q === 'Performance' ? 208 : q === 'Balanced' ? 288 : 416), terrainMaterial)
+      tiles = trainingTerrain(q, terrainMaterial)
       root.add(...tiles)
       trees.count = q === 'Performance' ? Math.floor(n / 3) : n
       clouds.quality(q)
