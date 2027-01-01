@@ -1,5 +1,6 @@
 import sharp from 'sharp'
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
+import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
 
 test.beforeEach(({ page }) => {
@@ -12,10 +13,10 @@ test.beforeEach(({ page }) => {
 })
 test('Missionen, Audio, Einstellungen und Hilfe', async ({ page }) => {
   await page.goto('./')
-  await expect(page.locator('.mission')).toHaveCount(9)
+  await expect(page.locator('.mission')).toHaveCount(10)
   await page.locator('#prev').click()
-  await expect(page.locator('h1')).toHaveText('Formationsflug')
-  await expect(page.locator('#count')).toHaveText('09 / 09')
+  await expect(page.locator('h1')).toHaveText('Schießplatz')
+  await expect(page.locator('#count')).toHaveText('10 / 10')
   await expect(page.locator('#build')).toHaveText(
     /^Version \d+\.\d+\.\d+ · \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}:\d{2}$/,
   )
@@ -100,7 +101,8 @@ test('Quest 3 mit IWER · Neuzentrierung und beide Controller', async ({ page })
     const { testDevice: device, testSession: session } = window as any
     const { left, right } = device.controllers
     device.position.x += 0.45
-    right.position.set(device.position.x, device.position.y + 0.16, device.position.z - 0.3)
+    // The menu comes as much closer as the cockpit, by default to 75 %.
+    right.position.set(device.position.x, device.position.y + 0.162 * 0.75, device.position.z - 0.3)
     left.updateButtonValue('thumbstick', 0)
     left.updateButtonValue('y-button', 1)
     // The press requests calibration for the following XR frame.
@@ -113,6 +115,191 @@ test('Quest 3 mit IWER · Neuzentrierung und beide Controller', async ({ page })
   await expect(page.locator('#flight')).toHaveAttribute('data-paused', 'false')
   await page.evaluate(() => (window as any).testSession.end())
   await expect(page.locator('#menu')).toBeVisible()
+})
+
+test('Quest 3 mit IWER · Pausenmenü liegt über HUD und Wolken', async ({ page }) => {
+  await page.addInitScript({
+    content:
+      readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
+      `
+ const device=window.testDevice=new IWER.XRDevice(IWER.metaQuest3);
+ device.installRuntime({forceInstall:true});
+ device.stereoEnabled=true;
+ `,
+  })
+  await page.goto('./')
+  await page.locator('#vr').click()
+  await expect(page.locator('#stats')).toContainText('JSBSim')
+  await page.evaluate(() =>
+    (window as any).testDevice.controllers.left.updateButtonValue('thumbstick', 1),
+  )
+  await expect(page.locator('#flight')).toHaveAttribute('data-paused', 'true')
+  const { data, info } = await sharp(await page.locator('#flight').screenshot())
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true })
+  const pixel = (x: number, y: number) => {
+    const i = (Math.round(y) * info.width + Math.round(x)) * info.channels
+    return [data[i], data[i + 1], data[i + 2]]
+  }
+  // The menu's own background colour, #0a1926.
+  const background = (x: number, y: number) =>
+    pixel(x, y).every((value, i) => Math.abs(value - [10, 25, 38][i]) <= 3)
+  for (const left of [0, info.width / 2]) {
+    // Rows and columns of the menu: dark cockpit parts of the same colour
+    // never fill 100 pixels of one line.
+    const columns = new Map<number, number>(),
+      rows = new Map<number, number>()
+    for (let y = 0; y < info.height; y++)
+      for (let x = left; x < left + info.width / 2; x++)
+        if (background(x, y)) {
+          columns.set(x, (columns.get(x) ?? 0) + 1)
+          rows.set(y, (rows.get(y) ?? 0) + 1)
+        }
+    const long = (counts: Map<number, number>) =>
+      [...counts].filter(([, count]) => count >= 100).map(([place]) => place)
+    const xs = long(columns),
+      ys = long(rows),
+      x0 = Math.min(...xs),
+      y0 = Math.min(...ys),
+      width = Math.max(...xs) - x0 + 1,
+      height = Math.max(...ys) - y0 + 1
+    expect(width, 'Menü im Bild').toBeGreaterThan(200)
+    // The gaps between the five buttons show nothing but that colour. Places
+    // are in pixels of the 768 × 640 menu texture, whose top six are orange.
+    let covered = 0
+    for (const row of [197, 297, 397, 497])
+      for (let column = 60; column <= 708; column += 4)
+        if (!background(x0 + (column / 768) * width, y0 + ((row - 6) / 634) * height)) covered++
+    expect(covered, 'durchscheinende Punkte im Menü').toBe(0)
+  }
+})
+
+// Trigger pull of the right controller, held 15 cm in front of a point given
+// in metres from the recentred head.
+async function pullTrigger(page: Page, target: number[]) {
+  await page.evaluate(async ([x, y, z]) => {
+    const { testDevice: device, testSession: session } = window as any
+    const { right } = device.controllers
+    const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
+    const head = device.position
+    right.position.set(head.x + x, head.y + y, head.z + z + 0.15)
+    await frame()
+    await frame()
+    right.updateButtonValue('trigger', 1)
+    await frame()
+    await frame()
+    right.updateButtonValue('trigger', 0)
+    await frame()
+  }, target)
+}
+
+test('Quest 3 mit IWER · Cockpitgröße, Sitz und Zeigestrahl', async ({ page }) => {
+  await page.addInitScript({
+    content:
+      readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
+      `
+ const device=window.testDevice=new IWER.XRDevice(IWER.metaQuest3);
+ device.installRuntime({forceInstall:true});
+ const request=navigator.xr.requestSession.bind(navigator.xr);
+ navigator.xr.requestSession=async (...args)=>window.testSession=await request(...args);
+ // Options saved before the cockpit size existed, plus a moved seat.
+ if(!localStorage.getItem('viper.options'))
+   localStorage.setItem('viper.options', JSON.stringify({quality:'Performance',seatForward:0.1,seatHeight:0.05}));
+ `,
+  })
+  await page.goto('./')
+  const flight = page.locator('#flight')
+  await page.locator('#vr').click()
+  await expect(flight).toHaveAttribute('data-cockpit', '0.75 -0.05 0.1')
+  await expect(flight).toHaveAttribute('data-paused', 'false')
+  // Step aside and recentre with Y. The seat settings have to stay.
+  await page.evaluate(async () => {
+    const { testDevice: device, testSession: session } = window as any
+    const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
+    device.position.x += 0.3
+    device.controllers.left.updateButtonValue('y-button', 1)
+    await frame()
+    await frame()
+    device.controllers.left.updateButtonValue('y-button', 0)
+  })
+  // Right softkey of the right display, in metres from the design eye.
+  const systems = [0.442, -0.513, -0.662]
+  const seen = (p: number[], k: number, y: number, z: number) => [k * p[0], y + k * p[1], z + k * p[2]]
+  await pullTrigger(page, systems)
+  await expect(flight).not.toHaveAttribute('data-control')
+  await pullTrigger(page, seen(systems, 0.75, -0.05, 0.1))
+  await expect(flight).toHaveAttribute('data-control', 'systems')
+
+  // The session ends. The screen shows the cockpit as before.
+  await page.evaluate(() => (window as any).testSession.end())
+  await expect(page.locator('#menu')).toBeVisible()
+  await expect(flight).toHaveAttribute('data-cockpit', '1 0 0')
+  await page.locator('#start').click()
+  await expect(page.locator('#telemetry')).toContainText('kt')
+  await expect(flight).toHaveAttribute('data-cockpit', '1 0 0')
+  await page.keyboard.press('Escape')
+  await page.locator('#exit').click()
+
+  // Another size, chosen in the settings. The ray follows.
+  await page.locator('#settings').click()
+  await expect(page.locator('#cockpitScale')).toHaveValue('0.75')
+  await expect(page.locator('#seatForward')).toHaveValue('0.1')
+  await page.locator('#cockpitScale').fill('0.6')
+  await expect(page.locator('output[for=cockpitScale]')).toHaveText('60 %')
+  await expect(page.locator('output[for=seatHeight]')).toHaveText('+5 cm')
+  await page.locator('#ok').click()
+  await page.locator('#vr').click()
+  await expect(flight).toHaveAttribute('data-cockpit', '0.6 -0.05 0.1')
+  await expect(flight).toHaveAttribute('data-paused', 'false')
+  const engine = [0.258, -0.513, -0.662]
+  await pullTrigger(page, seen(engine, 0.6, -0.05, 0.1))
+  await expect(flight).toHaveAttribute('data-control', 'engine')
+})
+
+test('Cockpit sieht in jeder Größe vom Augenpunkt aus gleich aus', async ({ page }) => {
+  // The test page imports the sources, so it needs the dev server.
+  const server = await createServer({ server: { port: 0, host: '127.0.0.1' }, logLevel: 'error' })
+  await server.listen()
+  try {
+    await page.goto(new URL('tests/support/cockpitFit.html', server.resolvedUrls!.local[0]).href)
+    await page.waitForFunction(() => 'cockpitFitTest' in window)
+    const views = [
+      // Panel, HUD and canopy, head moved to the side.
+      { eye: [0.08, 0.02, 0.03], pitch: -0.3, yaw: 0 },
+      // Side console and canopy over the shoulder.
+      { eye: [-0.05, 0, 0], pitch: -0.5, yaw: 1.2 },
+    ]
+    // A high sun, a low one that grazes the finishes, and night.
+    const lights = [
+      { night: false, sun: [0.7, 0.2, 0.3] },
+      { night: false, sun: [-0.9, 0.07, -0.3] },
+      { night: true, sun: [0.7, 0.2, 0.3] },
+    ]
+    for (const view of views)
+      for (const light of lights) {
+        const changed = await page.evaluate(
+          ([view, light]) =>
+            (window as any).cockpitFitTest.difference(
+              view,
+              { cockpitScale: 0.6, seatForward: 0.1, seatHeight: -0.05 },
+              light,
+            ),
+          [view, light] as const,
+        )
+        // A few edge pixels round differently.
+        expect(changed, JSON.stringify({ ...view, ...light })).toBeLessThan(0.002)
+      }
+    // Symbols of the HUD lie at infinity: a smaller cockpit and a head moved
+    // to the side leave each of them on the same point of the landscape.
+    const hud = await page.evaluate(() =>
+      (window as any).cockpitFitTest.strayHud({ cockpitScale: 0.6 }, [0.06, 0.02, 0]),
+    )
+    expect(hud.lit).toBeGreaterThan(200)
+    expect(hud.stray).toBeLessThan(hud.lit * 0.01)
+  } finally {
+    await server.close()
+  }
 })
 
 test('Quest 3 mit Projektionsschicht · umgekehrter Tiefenpuffer ohne WebGL-Fehler', async ({ page }) => {
@@ -180,7 +367,7 @@ test('Hangar loads, animates, changes viewpoint and returns to missions', async 
   await expect(page.locator('#gear')).toHaveAttribute('aria-pressed', 'true')
   expect(shaderErrors).toEqual([])
   await page.locator('#back').click()
-  await expect(page.locator('.mission')).toHaveCount(9)
+  await expect(page.locator('.mission')).toHaveCount(10)
 })
 
 test('Cockpit im Hangar öffnet Anzeigen und kehrt zum Außenmodell zurück', async ({ page }) => {
@@ -846,7 +1033,7 @@ test('Formation · neunte Karte, Führung und bestehende Bestwerte', async ({ pa
     [800, 540],
   ]) {
     await page.setViewportSize({ width, height })
-    await page.locator('.mission').last().click()
+    await page.locator('.mission.formation').click()
     await expect(page.locator('#mission')).toHaveText('Formationsflug')
     await page.evaluate(() => document.fonts.ready)
     expect(
@@ -964,4 +1151,138 @@ test('Ton · Flug mit blockierten Audiodateien', async ({ page }) => {
   expect(blocked).toBeGreaterThan(0)
   await page.keyboard.press('Escape')
   await expect(page.locator('#resume')).toBeVisible()
+})
+
+test('Schießplatz · Waffenwechsel, Feuer, Pause, Wiederholung und Freiflug-Option', async ({ page }) => {
+  await page.goto('./')
+  await page.evaluate(() => localStorage.setItem('viper.best.8', '91'))
+  await page.locator('.mission.range').click()
+  await expect(page.locator('#mission')).toHaveText('Schießplatz')
+  await expect(page.locator('#demo')).toBeHidden()
+  await page.locator('#start').click()
+  const flight = page.locator('#flight')
+  await expect(flight).toHaveAttribute('data-weapons', 'true')
+  await expect(flight).toHaveAttribute('data-weapon', 'gun')
+  await expect(flight).toHaveAttribute('data-ammo', '510')
+  await expect(page.locator('#goal')).toContainText(/Schießplatz.*GUN 510.*Ziele 0\/9/)
+
+  // Bordkanone feuert im Flug und verringert den Vorrat
+  await page.keyboard.down('Space')
+  await expect
+    .poll(async () => Number((await flight.getAttribute('data-ammo')) ?? 510))
+    .toBeLessThan(510)
+  await page.keyboard.up('Space')
+  // In der Pause wird nicht weitergefeuert
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#resume')).toBeVisible()
+  await expect(flight).toHaveAttribute('data-paused', 'true')
+  const afterGun = Number(await flight.getAttribute('data-ammo'))
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
+  })
+  await page.waitForTimeout(250)
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }))
+  })
+  await expect(flight).toHaveAttribute('data-paused', 'true')
+  await expect(flight).toHaveAttribute('data-ammo', String(afterGun))
+
+  // Weiterfliegen, Waffe mit X auf AIM-9X wechseln und starten
+  await page.locator('#resume').click()
+  await page.keyboard.press('x')
+  await expect(flight).toHaveAttribute('data-weapon', 'aim9x')
+  await expect(flight).toHaveAttribute('data-ammo', '2')
+  await expect(page.locator('#goal')).toContainText('AIM-9X 2')
+  await page.keyboard.press('Space')
+  await expect(flight).toHaveAttribute('data-ammo', '1')
+
+  // Wiederholung abspielen und beenden
+  await page.keyboard.press('Escape')
+  await page.locator('#replay').click()
+  await expect(page.locator('#goal')).toContainText('Wiederholung')
+  await page.waitForTimeout(350)
+  await page.keyboard.press('Escape')
+  await page.locator('#exit').click()
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('viper.best.8'))).toBe('91')
+})
+
+test('Waffen · Freiflug merkt sich die Auswahl', async ({ page }) => {
+  await page.goto('./')
+  await page.locator('#settings').click()
+  await expect(page.locator('#weapons')).not.toBeChecked()
+  await page.locator('#weapons').check()
+  await page.locator('#ok').click()
+  await page.reload()
+  await page.locator('#start').click()
+  const flight = page.locator('#flight')
+  await expect(flight).toHaveAttribute('data-weapons', 'true')
+  await expect(page.locator('#goal')).toContainText('GUN 510')
+})
+
+test('Quest 3 mit IWER · Trigger am Schalter feuert nicht, freier Trigger feuert und wechselt Waffe', async ({
+  page,
+}) => {
+  await page.addInitScript({
+    content:
+      readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
+      `
+ const device=window.testDevice=new IWER.XRDevice(IWER.metaQuest3);
+ device.installRuntime({forceInstall:true});
+ const request=navigator.xr.requestSession.bind(navigator.xr);
+ navigator.xr.requestSession=async (...args)=>window.testSession=await request(...args);
+ `,
+  })
+  await page.goto('./?mission=range')
+  await page.locator('#vr').click()
+  const flight = page.locator('#flight')
+  await expect(flight).toBeVisible()
+  await expect(flight).toHaveAttribute('data-weapons', 'true')
+  await expect(flight).toHaveAttribute('data-weapon', 'gun')
+  await expect(flight).toHaveAttribute('data-ammo', '510')
+
+  // Rechter Strahl auf rechte MFD-Taste (attitude bei 75 %-VR-Cockpitgröße: x=0.2625, y=-0.385, z=-0.497): bedient nur Schalter, feuert NICHT
+  await page.evaluate(async () => {
+    const { testDevice: device, testSession: session } = window as any
+    const { right } = device.controllers
+    const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
+    await frame()
+    right.position.set(device.position.x + 0.2625, device.position.y - 0.385, device.position.z - 0.2)
+    await frame()
+    right.updateButtonValue('trigger', 1)
+    for (let i = 0; i < 6; i++) await frame()
+    right.updateButtonValue('trigger', 0)
+    await frame()
+  })
+  await expect(flight).toHaveAttribute('data-control', 'attitude')
+  await expect(flight).toHaveAttribute('data-ammo', '510')
+
+  // Rechter Strahl ins freie Sichtfeld (kein Schalter): Trigger feuert
+  await page.evaluate(async () => {
+    const { testDevice: device, testSession: session } = window as any
+    const { right } = device.controllers
+    const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
+    right.position.set(device.position.x, device.position.y + 0.15, device.position.z - 0.3)
+    await frame()
+    await frame()
+    right.updateButtonValue('trigger', 1)
+  })
+  await expect
+    .poll(async () => Number((await flight.getAttribute('data-ammo')) ?? 510))
+    .toBeLessThan(510)
+  await page.evaluate(async () => {
+    const { testDevice: device, testSession: session } = window as any
+    const { left, right } = device.controllers
+    const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
+    right.updateButtonValue('trigger', 0)
+    left.position.set(device.position.x - 0.15, device.position.y + 0.15, device.position.z - 0.3)
+    await frame()
+    left.updateButtonValue('trigger', 1)
+    await frame()
+    await frame()
+    left.updateButtonValue('trigger', 0)
+  })
+  await expect(flight).toHaveAttribute('data-weapon', 'aim9x')
+  await page.evaluate(() => (window as any).testSession.end())
+  await expect(page.locator('#menu')).toBeVisible()
 })

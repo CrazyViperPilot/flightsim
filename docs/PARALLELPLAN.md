@@ -281,7 +281,8 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 | [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | aktiv (Codex) · Basis f49b6d8 | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
-| [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | aktiv (Claude) · Basis e20e57e | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
+| [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | **integriert**, Probeflug offen (Gemini) | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
+| [S · Cockpitgröße in VR](#paket-s--cockpitgröße-in-vr) | **integriert**, Quest-Eindruck offen (Claude) | `src/xr/fit.ts`, `tests/xrFit.test.ts`, `tests/support/cockpitFit.*` | – |
 
 **Reihenfolge** – H, J, K, L, M1 und N sind integriert, der Hörtest zu N steht aus. Q und R laufen unabhängig voneinander. Die Buchstaben O und P sind für Kunstflug und Kino-Wiederholung vorgemerkt. Der Kunstflug sollte erst nach Q beginnen, weil Q das Verhalten im Looping ändert.
 
@@ -640,14 +641,14 @@ Das Modell startet mit 3.000 lb Kraftstoff bei 6.972 lb Fassungsvermögen der be
 
 **Ausgangslage** – Es gibt weder Waffen noch Ziele. Am Flugzeugmodell sind nur die leeren Schienen an den Flügelspitzen vorhanden, erzeugt in `tools/aircraft.py`. **Leertaste** und **X** sind am Desktop nicht belegt. Auf der Quest bedienen die Trigger bisher nur Schalter, auf die der Zeigestrahl trifft. Die Wiederholung kennt nur `FlightState`.
 
-- [ ] **R1 System** – Ein reines Modul in `src/weapons/` rechnet Waffenzustand, Geschosse, Flugkörper, Ziele und Treffer mit festem Zeitschritt aus Flugzustand und Eingaben. Darstellung getrennt davon. Jede Waffe beschreibt Vorrat, Abschuss, Flug und Wirkung über dieselbe Schnittstelle.
-- [ ] Ein eigenes Ereignisprotokoll hält Auswahl, Schüsse, Treffer und Zerstörung mit Simulationszeit fest. Daraus entsteht in der Wiederholung dieselbe Szene, auch nach einem Sprung zurück. `FlightState` und das Speicherformat in `src/recording.ts` bleiben gleich.
-- [ ] **R2 Bedienung** – **Leertaste** feuert, **X** wechselt die Waffe. Dazu Knöpfe für Touchgeräte. Auf der Quest feuert der rechte Trigger und der linke wechselt die Waffe. Trifft der Strahl beim Drücken einen Schalter, bedient der Trigger wie bisher nur diesen Schalter. Gefeuert wird nur im Flug, nicht am Boden, in der Pause oder der Wiederholung. Waffen gibt es im Schießplatz und nach Einschalten in den Einstellungen im Freiflug des Trainingsgebiets.
-- [ ] **R3 Kanone** – Kurze Feuerstöße mit Leuchtspur aus der linken Rumpfseite, 510 Schuss Vorrat, Mündungsfeuer und Staub beim Einschlag am Boden. Das HUD zeigt einen Zielkreis mit Vorhalt. Trefferprüfung entlang der Strecke zwischen zwei Zeitschritten, damit schnelle Geschosse nichts überspringen.
-- [ ] **R4 AIM‑9X** – Zwei sichtbare Flugkörper an den Flügelspitzen. Ein Ziel im vorderen Sichtbereich wird nach kurzer Zeit automatisch erfasst, das HUD zeigt Markierung, Entfernung und Schussfreigabe. Nach dem Start fliegt die Rakete mit begrenzter Kurvenlast zum Ziel, zieht Rauch und verglüht, wenn sie es verfehlt. Spielbar vereinfacht, keine genauen Leistungsdaten nötig. Die Schiene ist danach leer.
-- [ ] **R5 Ziele und Wertung** – Bodenziele als alte Panzerfahrzeuge und Container auf einem abgegrenzten Platz im Trainingsgebiet, abseits von Flugplatz, Dorf und Brücke. Drei Zieldrohnen fliegen feste Bahnen als Funktion der Zeit. Die Mission endet nach allen Zielen oder nach fünf Minuten. Gewertet werden Treffer, Zeit und Munition mit 0 bis 100 Punkten.
-- [ ] **R6 Wirkung** – Explosion mit Blitz, Feuer, Trümmern und abziehendem Rauch. Getroffene Ziele bleiben zerstört. Nach einem Neustart steht alles wieder. Gebäude und ziviler Verkehr reagieren nicht auf Treffer.
-- [ ] **Anzeige** – Gewählte Waffe und Vorrat am HUD, am Desktop zusätzlich in der Hinweiszeile und in VR im Hinweisfeld. Die Mission kommt ans Ende der Liste, damit Nummern und Bestwerte erhalten bleiben. Eigenes Kartenbild, Menü im Quer- und Hochformat prüfen und die Anzahl in den Browsertests anpassen.
+- [x] **R1 System** – Ein reines Modul in `src/weapons/` rechnet Waffenzustand, Geschosse, Flugkörper, Ziele und Treffer mit festem Zeitschritt aus Flugzustand und Eingaben. Darstellung getrennt davon. Jede Waffe beschreibt Vorrat, Abschuss, Flug und Wirkung über dieselbe Schnittstelle.
+- [x] Ein eigenes Ereignisprotokoll hält Auswahl, Schüsse, Treffer und Zerstörung mit Simulationszeit fest. Daraus entsteht in der Wiederholung dieselbe Szene, auch nach einem Sprung zurück. `FlightState` und das Speicherformat in `src/recording.ts` bleiben gleich.
+- [x] **R2 Bedienung** – **Leertaste** feuert, **X** wechselt die Waffe. Dazu Knöpfe für Touchgeräte. Auf der Quest feuert der rechte Trigger und der linke wechselt die Waffe. Trifft der Strahl beim Drücken einen Schalter, bedient der Trigger wie bisher nur diesen Schalter. Gefeuert wird nur im Flug, nicht am Boden, in der Pause oder der Wiederholung. Waffen gibt es im Schießplatz und nach Einschalten in den Einstellungen im Freiflug des Trainingsgebiets.
+- [x] **R3 Kanone** – Kurze Feuerstöße mit Leuchtspur aus der linken Rumpfseite, 510 Schuss Vorrat, Mündungsfeuer und Staub beim Einschlag am Boden. Das HUD zeigt einen Zielkreis mit Vorhalt. Trefferprüfung entlang der Strecke zwischen zwei Zeitschritten, damit schnelle Geschosse nichts überspringen.
+- [x] **R4 AIM‑9X** – Zwei sichtbare Flugkörper an den Flügelspitzen. Ein Ziel im vorderen Sichtbereich wird nach kurzer Zeit automatisch erfasst, das HUD zeigt Markierung, Entfernung und Schussfreigabe. Nach dem Start fliegt die Rakete mit begrenzter Kurvenlast zum Ziel, zieht Rauch und verglüht, wenn sie es verfehlt. Spielbar vereinfacht, keine genauen Leistungsdaten nötig. Die Schiene ist danach leer.
+- [x] **R5 Ziele und Wertung** – Bodenziele als alte Panzerfahrzeuge und Container auf einem abgegrenzten Platz im Trainingsgebiet, abseits von Flugplatz, Dorf und Brücke. Drei Zieldrohnen fliegen feste Bahnen als Funktion der Zeit. Die Mission endet nach allen Zielen oder nach fünf Minuten. Gewertet werden Treffer, Zeit und Munition mit 0 bis 100 Punkten.
+- [x] **R6 Wirkung** – Explosion mit Blitz, Feuer, Trümmern und abziehendem Rauch. Getroffene Ziele bleiben zerstört. Nach einem Neustart steht alles wieder. Gebäude und ziviler Verkehr reagieren nicht auf Treffer.
+- [x] **Anzeige** – Gewählte Waffe und Vorrat am HUD, am Desktop zusätzlich in der Hinweiszeile und in VR im Hinweisfeld. Die Mission kommt ans Ende der Liste, damit Nummern und Bestwerte erhalten bleiben. Eigenes Kartenbild, Menü im Quer- und Hochformat prüfen und die Anzahl in den Browsertests anpassen.
 
 **Nicht ändern** – Keine Ziele in Deutschland, keine Gegner, die zurückschießen, keine Radaranzeige. Mk 82, AIM‑120, AGM‑65 und Täuschkörper folgen in eigenen Paketen. Flugphysik gehört Q, `src/audio/` gehört N. Für Schüsse, Start und Explosionen nur Ereignisse bereitstellen. Die Töne kommen nach N dazu.
 
@@ -659,3 +660,65 @@ Das Modell startet mit 3.000 lb Kraftstoff bei 6.972 lb Fassungsvermögen der be
 - Ein Browsertest startet den Schießplatz, wechselt die Waffe, feuert und prüft Vorrat, Hinweistext, Pause und Wiederholung. Ein Test mit IWER prüft, dass der Trigger am Schalter nicht feuert.
 - Bilder von Kanone, Raketenstart und Explosion aus Cockpit und Außenansicht bei Tag und Nacht. Renderkosten für alle drei Profile.
 - **Probeflug durch Daniel** am Desktop und auf der Quest 3.
+
+**Abschluss R · Gemini** – Basis `981c70c`, reserviert mit `babb16a`, zusammengeführt mit aktuellem `main` (`5cb9253` inklusive Paket S). Status: **integriert, Probeflug offen**.
+
+- **Kernmodul (`src/weapons/`)** – `types.ts`, `catalog.ts`, `ballistics.ts` und `index.ts` laufen komplett ohne Three.js im festen 120-Hz-Takt (`WEAPON_DT = 1/120 s`), sodass 30, 72 und 120 FPS identische Ergebnisse liefern. `WeaponSpec` beschreibt Vorrat, Aufhängungspunkte, Suchkopf, Ballistik, Flugdynamik und Wirkung über eine einheitliche Schnittstelle für spätere Erweiterungen (Mk 82, AIM‑120, AGM‑65). `WeaponSystem.snapshotAt(time)` rekonstruiert aus dem Ereignisprotokoll (`select`, `fire`, `hit`, `destroy`, `impact`) und den gespeicherten Raketenbahnen jeden Zustand zustandslos für die Anzeige-Uhr (`src/render/motion.ts`) und für das Zurückspulen in der Wiederholung. `FlightState` und `src/recording.ts` bleiben unverändert; `drainAudioEvents()` stellt Ereignisse für Schuss, Start, Einschlag und Explosion bereit.
+- **Kanone und AIM‑9X** – Die 20-mm-Bordkanone feuert mit 510 Schuss und 60 Schuss/s aus der linken Rumpfseite `(-0.98, 0.24, -2.25)`, mit analytischer Ballistik (Schwerkraft + Luftwiderstand), Strecken-Kugel-Schnitt gegen Überspringen, Bodeneinschlag-Staub und LCOS/CCIP-Zielkreis mit Vorhalt im HUD (`src/cockpit/displays.ts`). Die beiden AIM‑9X sitzen sichtbar an den Flügelspitzen (`±4.95, -0.013, 1.85`), erfassen Ziele im 24°-Kegel nach 0,6 s automatisch (HUD zeigt Suchkreis, Zielraute, Entfernung und `SHOOT`), lenken per Proportionalnavigation mit 24 g Kurvenlast und 65°-Suchkopfgrenze, ziehen eine Rauchspur, verglühen bei Fehlschuss nach 11 s und leeren die jeweilige Schiene.
+- **Schießplatz (`src/missions/range.ts`, `src/missions/index.ts`)** – Zehnte Mission am Ende der Liste (`rangeId = 9`, Bestwertschlüssel `viper.best.9`, alte Schlüssel `0..8` unverändert) ab `spawn: 'valley'`. Der abgegrenzte Schießplatz liegt auf dem ebenen, baumfreien Talboden bei `x = -215, z = -3320` (Höhe 20,0 m, mindestens 93 m zum nächsten Baum, abseits von Fluss, Straße, Flugplatz, Dorf und Brücke) mit 3 alten Panzerfahrzeugen, 3 Containern und 8 Randmarkierungen sowie 3 Zieldrohnen auf deterministischen Bahnen (`> 290 m` AGL über 5 Minuten). Wertung 0–100 aus Treffern (70), Restzeit (15) und Restmunition (15).
+- **Bedienung, HUD, XR und Darstellung** – Desktop: **Leertaste** feuert (gepuffert über `fireQueued`, damit auch kurze Tipps zwischen Worker-Ticks nicht verloren gehen), **X** wechselt die Waffe; Touch: `#weapon` und `#fire` in `index.html`; WebXR (`src/xr/index.ts`): rechter Trigger feuert und linker wechselt die Waffe, beides gesperrt sobald der Strahl beim Drücken auf einen Cockpitschalter oder das Pausenmenü trifft. Einstellung **Waffen · Freiflug (Trainingsgebiet)** in `src/main.ts` schaltet Waffen im Freiflug zu. `src/weapons/visuals.ts` erzeugt alle Modelle und Texturen prozedural und zeichnet sie instanziert ohne Objektallokationen pro Bild und ohne zusätzliche Lichtquellen zur Zeit des angezeigten Flugzustands `s` aus `motion.ts`. `src/simulation/`, `public/jsbsim/` und `src/audio/` blieben unberührt.
+
+**[Bildvergleich](images/waffen.webp)** (3 × 4 Raster: Zeilen Kanone, AIM‑9X-Start und Explosion; Spalten Tag Cockpit, Tag außen, Nacht Cockpit, Nacht außen; Ausgewogen, Chromium mit SwiftShader, 960 × 540 auf 480 × 270 verkleinert) sowie das **[Missionskartenbild](images/range-card.webp)** (Abendrot, Außenansicht beim AIM‑9X-Start).
+
+**Renderkosten** in derselben Außenansicht bei Tag (Waffen aus → aktiv im Gefecht, gemessen im selben Renderdurchgang, 0 zusätzliche Renderdurchgänge, 0 zusätzliche Lichtquellen; `createWeaponVisuals` legt einmalig 2 prozedurale 64×64-Partikeltexturen an):
+
+| Profil | Waffen aus (Aufrufe / Dreiecke) | Kanone (+Aufrufe / +Dreiecke) | AIM‑9X (+Aufrufe / +Dreiecke) | Explosion (+Aufrufe / +Dreiecke) |
+| --- | ---: | ---: | ---: | ---: |
+| Performance | 78 / 107.992 | +7 (85) / +4.266 | +7 (85) / +3.382 | +7 (85) / +1.768 |
+| Ausgewogen | 78 / 230.736 | +7 (85) / +5.626 | +7 (85) / +4.814 | +7 (85) / +2.226 |
+| Ultra | 78 / 278.060 | +7 (85) / +8.634 | +7 (85) / +7.834 | +7 (85) / +2.226 |
+
+Maximal 8 instanzierte Zeichenaufrufe im Vollgefecht, 0 bei ausgeschalteten Waffen; reduzierte Partikelobergrenzen in Performance und WebXR (48 Feuer, 96 Rauch/Staub, 32 Trümmer statt 140 / 320 / 96).
+
+**Grenzen und offene Punkte** – Keine Waffentöne (folgen im Anschluss an Paket N über `drainAudioEvents()`). Probeflug und Stereoeindruck am Desktop und auf einer echten Quest 3 durch Daniel stehen aus.
+
+**Prüfungen** mit Node.js 22.23.5 und Google Chrome (SwiftShader):
+
+- TDD-Vorlauf: `npx vitest run tests/weapons.test.ts` vor Implementierung fehlgeschlagen; danach 14/14 grün.
+- `npm test` auf dem gemeinsamen Stand mit Paket S (`5cb9253`): bestanden (55 Testdateien, 366 Tests, davon 14 in `tests/weapons.test.ts`).
+- `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build` (bekannte Vite-Warnung `aircraft` 862,96 kB > 850 kB), `npm run hangar`, `git diff --check`: alle bestanden.
+- Vollständige Playwright-Browsersuite vor dem Merge mit Paket S: 46/46 bestanden in drei disjunkten Läufen (`24 + 12 + 10`). Nach dem Merge mit Paket S (`5cb9253`): alle 7 betroffenen und neuen Browser-/IWER-Fälle (`Missionen, Audio`, `Neuzentrierung`, `Cockpitgröße, Sitz und Zeigestrahl`, `Formation`, `Schießplatz`, `Waffen · Freiflug`, `Trigger am Schalter`) bestanden (7/7).
+
+
+### Paket S · Cockpitgröße in VR
+
+**Ergebnis** – Im Headset wirkt das Cockpit so groß wie ein echtes. Größe und Sitzposition lassen sich einstellen. Am Bildschirm bleibt alles wie es ist.
+
+**Ausgangslage** – Die Tafel ist 1,07 m breit und 0,665 m vom Auge entfernt, ein MFD-Bild rund 0,25 m breit. Im Stereobild wirkt das viel zu groß, und man sitzt gefühlt zu weit hinten. Der Ursprung von `cockpit.root` ist der Augenpunkt.
+
+- [x] `cockpit.root` in WebXR gleichmäßig um den Augenpunkt skalieren, Standard 75 %. Einstellung **Quest · Cockpitgröße** von 60 bis 100 %.
+- [x] Einstellungen **Quest · Sitz vor/zurück** und **Quest · Sitzhöhe**, je ±15 cm.
+- [x] HUD, Haube, Regentropfen, Lichtshader, Sonnenschatten, Hinweisfeld, Pausenmenü, Schnittebene und Zeigestrahl bei jedem Faktor richtig.
+- [x] Am Ende der VR-Sitzung wieder Faktor 1.
+
+**Abnahme** – `tests/xrFit.test.ts`, Browsertests mit IWER und Bildprobe, Bilder beider Augen vorher und nachher. Der Eindruck auf der Quest 3 bleibt bei Daniel.
+
+**Abschluss S · Claude** – Basis `babb16a`, reserviert mit `f3411e6`, umgesetzt mit [`d4917a2`](https://github.com/CrazyViperPilot/flightsim/commit/d4917a2).
+
+**[Bildvergleich](images/cockpit-vr.webp)** mit beiden Augen, oben volle Größe, unten 75 %. Freiflug im Trainingsgebiet, IWER mit Quest-3-Profil, Kopf 19° nach unten geneigt, 16 s nach dem Start, Chromium mit SwiftShader, 600 × 660 Pixel je Auge. Die Blickwinkel sind in jedem Auge gleich. Kleiner wirkt das Cockpit durch den Versatz zwischen den Augenbildern. Am MFD sind es 37 statt 27 Pixel, bei den Controllern unverändert 56, bei den Bergen 0.
+
+- **Sitz** – Die Einstellungen verschieben das Cockpit gegen den Kopf. Rig, Landschaft, Horizont und die zentrierten Controller bleiben stehen, deshalb gilt die Einstellung auch nach dem Zentrieren mit Y. Der Schleudersitz wandert mit dem Piloten. Ohne das lag seine Lehne bei zurückgesetztem Sitz vor den Augen und verdeckte die ganze Tafel. Die Pedale bleiben stehen.
+- **Griff am Sitz** – Bei 60 % mit dem Sitz ganz vorn und oben liegt der Auslösegriff zwischen den Knien vor den mittleren Instrumenten. Beide MFDs und das HUD bleiben frei.
+- **Hinweisfeld** – Es war bisher ganz hinter dem Typenschild der Blende verborgen. Jetzt liegt es 22 mm weiter vorn und wird mit dem Cockpit skaliert.
+- **Pausenmenü** – Es rückt um denselben Faktor näher und behält seine sichtbare Größe. Der Sitzversatz verschiebt es nicht.
+- **Nachtrag Pausenmenü** – Wolken, Haube und HUD wurden über die Beschriftung gezeichnet, auch schon vor diesem Paket. Das Menümaterial läuft jetzt im transparenten Durchgang und liegt in beiden Augen obenauf. Ein Browsertest mit IWER prüft die Lücken zwischen den Schaltflächen.
+- **Zeigestrahl und Greifen** – Die Treffer folgen der sichtbaren Lage der Schalter. Controller und Greifsteuerung sind unverändert.
+- **Geprüft ohne Änderung** – HUD, Haube, Reflexionen und Regentropfen rechnen in Einheiten des Cockpits oder nur mit Richtungen. Sonnenschatten gibt es in WebXR nicht. Die nahe Schnittebene bleibt bei 5 cm, nach vorn kommt dem Auge auch bei 60 % nichts näher als rund 10 cm. Das Instrumentenglas rechnet die Himmelsrichtung mit dem Faktor mit, sichtbar ist das aus keiner Sitzposition.
+- **Geändert** – Der Lack hat den Lichtvektor mit dem Faktor multipliziert. Bei tiefer Sonne wich bei 60 % rund ein Drittel der Pixel leicht ab.
+- **Weitere Dateien** – Verdrahtung in `src/game.ts`, `src/main.ts` und `src/ui/style.css`, eine Gruppe für das Menü in `src/xr/index.ts`, `moveSeat` in `src/cockpit/index.ts`, Pedale als eigene Funktion in `src/cockpit/seat.ts`, eine Zeile in `src/cockpit/finish.ts`.
+
+**Kosten** – In derselben VR-Szene vorher und nachher 160 Renderaufrufe in den Profilen Performance und Ausgewogen, Dreiecke 487.452 → 487.448 und 754.308 → 754.304. Keine neuen Texturen und keine neuen Objekte pro Bild. Beim Sitzungsstart und -ende werden die Puffer mit den Sitzteilen einmal neu übertragen, wenn der Sitz verstellt ist. Am Desktop und im Hangar ist das Bild gleich, vier Hangaransichten sind pixelgleich mit dem Basisstand.
+
+**Offen** – Ob 75 % auf der echten Quest 3 richtig wirken. Die Bildrate auf dem Gerät wurde nicht gemessen.
+
+**Prüfungen** bestanden mit `npm test` (352 Tests, davon 12 in `tests/xrFit.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `git diff --check` und dem vollständigen Browserlauf `VITE_BASE_PATH=/flightsim/ npm run e2e -- --trace off` (46 Tests).

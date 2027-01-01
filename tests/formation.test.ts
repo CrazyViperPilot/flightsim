@@ -11,7 +11,7 @@ import { wingmanAt } from '../src/aircraft/wingman'
 import { terrainHeight } from '../src/world/height'
 
 it('appends formation without shifting saved mission keys', () => {
-  expect(missions.map((m) => m.name)).toEqual([
+  expect(missions.slice(0, 9).map((m) => m.name)).toEqual([
     'Freiflug',
     'Starttraining',
     'Landetraining',

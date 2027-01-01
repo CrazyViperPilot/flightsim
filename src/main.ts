@@ -1,5 +1,6 @@
 import { version } from '../package.json'
 import { formationId } from './missions/formation'
+import { rangeId } from './missions/range'
 import { mountains, mountainNames } from './world/mountainSites'
 import { scenery, scenicNames, approachScenic, type Scenic } from './world/scenicSites'
 import './ui/style.css'
@@ -52,6 +53,7 @@ import type { Quality } from './contracts'
 import { FlightAudio } from './audio'
 import type { Game } from './game'
 import { exportTrace } from './recording'
+import { fitDefaults, fitRanges, type FitSettings } from './xr/fit'
 
 const icons: Record<string, IconNode> = {
   keys: Keyboard,
@@ -93,7 +95,9 @@ const defaults = {
   assistChosen: true,
   stats: false,
   grip: false,
+  ...fitDefaults,
   wingman: false,
+  weapons: false,
   sensitivity: 1,
   deadzone: 0.12,
 }
@@ -118,10 +122,11 @@ const tiles = missions.map((m, i) => {
   const b = document.createElement('button')
   b.className = m.spawn === 'apron' ? 'mission apron' : 'mission'
   if (m.spawn === 'germany') b.classList.add('germany')
-  if (m.name.length > 14) b.classList.add('compact')
+  if (m.name.length > 12) b.classList.add('compact')
   if (i === formationId) b.classList.add('formation')
+  if (i === rangeId) b.classList.add('range')
   b.style.setProperty('--pos', (i % 3) * 50 + '% ' + (i < 3 ? 0 : 100) + '%')
-  b.innerHTML = '<small>0' + (i + 1) + '</small><b>' + m.name + '</b>'
+  b.innerHTML = '<small>' + String(i + 1).padStart(2, '0') + '</small><b>' + m.name + '</b>'
   b.append(createElement(Check))
   b.onclick = () => select(i)
   el('missions').append(b)
@@ -131,11 +136,12 @@ function select(i: number) {
   id = (i + missions.length) % missions.length
   tiles.forEach((b, j) => b.setAttribute('aria-pressed', String(j === id)))
   el('pick').hidden = missions[id].spawn !== 'germany'
-  el('demo').hidden = missions[id].spawn !== 'valley'
+  el('demo').hidden = id !== 3
   el('mission').textContent = missions[id].name
   el('mission').classList.toggle('long', missions[id].name.length > 10)
   el('description').textContent = missions[id].description
-  el('count').innerHTML = '<b>0' + (id + 1) + '</b> / ' + String(missions.length).padStart(2, '0')
+  el('count').innerHTML =
+    '<b>' + String(id + 1).padStart(2, '0') + '</b> / ' + String(missions.length).padStart(2, '0')
 }
 const params = new URLSearchParams(location.search)
 const requested = params.get('mission')
@@ -147,7 +153,13 @@ const spawn =
       : requested === 'valley'
         ? 'valley'
         : 'air'
-select(requested === 'formation' ? formationId : missions.findIndex((m) => m.spawn === spawn))
+select(
+  requested === 'range'
+    ? rangeId
+    : requested === 'formation'
+      ? formationId
+      : missions.findIndex((m) => m.spawn === spawn),
+)
 el('hangar').onclick = () => location.assign(import.meta.env.BASE_URL + 'hangar.html')
 el('prev').onclick = () => select(id - 1)
 el('next').onclick = () => select(id + 1)
@@ -343,6 +355,7 @@ function help() {
     ['Rolltraining · Bugrad lenken', 'Q E oder ← →'],
     ['Schub erhöhen / senken', 'W / S'],
     ['Fahrwerk · Luftbremse · Radbremse', 'G · F · B halten'],
+    ['Feuern · Waffe wechseln', 'Leertaste · X'],
     ['Landelicht · Positionslichter', 'L · J'],
     ['Anzeigen und Licht zurücksetzen', 'V'],
     ['Blick · Zentrieren', 'Ziehen · Doppelklick'],
@@ -353,15 +366,27 @@ function help() {
   popup(
     'Steuerung',
     controls.map(([a, b]) => row(a, b)).join('') +
-      '<p class="modaltext"><b>Quest Touch</b><br>Rechter Stick für Nick und Roll, linker für Schub und Seitenruder. Im Greifmodus die Grifftasten halten und die Hände wie Stick und Schubhebel bewegen. Mit dem Trigger Schalter betätigen.</p>' +
+      '<p class="modaltext"><b>Quest Touch</b><br>Rechter Stick für Nick und Roll, linker für Schub und Seitenruder. Im Greifmodus die Grifftasten halten und die Hände wie Stick und Schubhebel bewegen. Mit dem Trigger Schalter betätigen; ohne Schalter im Strahl feuert der rechte Trigger und der linke wechselt die Waffe.</p>' +
       row('A · B · X · Y', 'Fahrwerk · Luftbremse · Bremse · Sitz') +
       row('Linken Stick drücken', 'Pause / Weiter'),
     back,
   )
 }
+function centimetres(metres: number) {
+  const cm = Math.round(metres * 100)
+  return (cm > 0 ? '+' : '') + cm + ' cm'
+}
 function options() {
   const slider = (key: string, min = 0, max = 1) =>
     '<input type="range" id="' + key + '" min="' + min + '" max="' + max + '" step=".01">'
+  // Size and seat show their value, or the default could not be found again.
+  const readouts: Record<string, (value: number) => string> = {
+    cockpitScale: (v) => Math.round(v * 100) + ' %',
+    seatForward: centimetres,
+    seatHeight: centimetres,
+  }
+  const fitting = (key: keyof FitSettings) =>
+    '<span>' + slider(key, ...fitRanges[key]) + ' <output for="' + key + '"></output></span>'
   const check = (key: string) => '<input type="checkbox" id="' + key + '">'
   const choices = (key: string, items: string[][]) =>
     '<select id="' +
@@ -401,10 +426,14 @@ function options() {
       field('Quest · Blitze bei Gewitter', check('lightningXR')) +
       field('Lautstärke', slider('volume')) +
       field('Flügelmann · Freiflug und Deutschland', check('wingman')) +
+      field('Waffen · Freiflug (Trainingsgebiet)', check('weapons')) +
       field('Flughilfen', check('assist')) +
       field('Turbulenz', check('turbulence')) +
       field('Grauschleier bei hoher Last', check('gVision')) +
       field('Quest · Greifsteuerung', check('grip')) +
+      field('Quest · Cockpitgröße', fitting('cockpitScale')) +
+      field('Quest · Sitz vor/zurück', fitting('seatForward')) +
+      field('Quest · Sitzhöhe', fitting('seatHeight')) +
       field('Empfindlichkeit', slider('sensitivity', 0.3, 1.5)) +
       field('Totzone', slider('deadzone', 0.02, 0.35)) +
       field('Leistungsdaten', check('stats')) +
@@ -415,6 +444,13 @@ function options() {
     const value = settings[n.id as keyof Options]
     if (n instanceof HTMLInputElement && n.type === 'checkbox') n.checked = Boolean(value)
     else n.value = String(value)
+    const readout = readouts[n.id]
+    if (readout && n instanceof HTMLInputElement) {
+      const output = el('content').querySelector('output[for=' + n.id + ']')!
+      const show = () => (output.textContent = readout(n.valueAsNumber))
+      n.oninput = show
+      show()
+    }
   }
   el('trace').onclick = async () => {
     if (!(await exportTrace().catch(() => false)))
@@ -532,7 +568,7 @@ function endReplay() {
 }
 async function start(vr: boolean, preview = false) {
   if (mode === 'loading' || (game?.xr() && mode === 'flying')) return
-  demo = preview && !vr && missions[id].spawn === 'valley'
+  demo = preview && !vr && id === 3
   audio.start()
   mode = 'loading'
   popup('Flugvorbereitung', '<p class="modaltext">Cockpit und Flugdynamik werden geladen …</p>')

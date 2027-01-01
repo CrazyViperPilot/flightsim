@@ -1,4 +1,5 @@
 import { Formation, formationId } from './formation'
+import { RangeMission, rangeId, type RangeProgress } from './range'
 import type { FlightState, Spawn } from '../contracts'
 import { valley, ceiling, crossGate, type Point } from './valley'
 export { valley, type Point } from './valley'
@@ -64,6 +65,12 @@ export const missions: { name: string; spawn: Spawn; description: string; goal: 
       'Bleibe drei Minuten links hinter der F-16. Nach 15 Sekunden zählt die mittlere Abweichung.',
     goal: '44 m zurück · 22 m links · 6 m tiefer · Mindestens 18 m Abstand',
   },
+  {
+    name: 'Schießplatz',
+    spawn: 'valley',
+    description: 'Bekämpfe Bodenziele und Zieldrohnen im Tal mit der 20-mm-Bordkanone und zwei AIM-9X.',
+    goal: 'Leertaste Feuer · X Waffe wechseln · 5 Minuten für alle Ziele',
+  },
 ]
 export const route: Point[] = [
   [0, 1100, 3300],
@@ -89,8 +96,10 @@ export class Mission {
   private lastSample?: FlightState
   readonly passes: { time: number; error: number; points: number }[] = []
   readonly formation?: Formation
+  readonly range?: RangeMission
   constructor(public id: number) {
     if (id === formationId) this.formation = new Formation()
+    if (id === rangeId) this.range = new RangeMission()
   }
   get points() {
     return this.id === 3 ? valley : this.id === 4 ? route : []
@@ -98,7 +107,7 @@ export class Mission {
   get target() {
     return this.points[this.index]
   }
-  step(s: FlightState, ground: number, obstacle?: ObstacleId) {
+  step(s: FlightState, ground: number, obstacle?: ObstacleId, rangeProgress?: RangeProgress) {
     if (this.done) return
     if (obstacle) {
       if (obstacle === 'bridge')
@@ -120,6 +129,11 @@ export class Mission {
     if (s.crashed) return this.finish('Flug beendet', 'Die Maschine wurde beschädigt.', 0)
     if (this.formation) {
       const result = this.formation.step(s)
+      if (result) return this.finish(result.title, result.text, result.score)
+      return
+    }
+    if (this.range) {
+      const result = this.range.step(s, rangeProgress)
       if (result) return this.finish(result.title, result.text, result.score)
       return
     }

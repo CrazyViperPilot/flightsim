@@ -27,14 +27,19 @@ export function makeXR(
   const ctx = panelCanvas.getContext('2d')!
   const tex = new T.CanvasTexture(panelCanvas)
   tex.colorSpace = T.SRGBColorSpace
+  // `transparent` although it covers fully: clouds, canopy and HUD are drawn in
+  // the transparent pass and would otherwise paint over the menu.
   const panel = new T.Mesh(
     new T.PlaneGeometry(0.72, 0.6),
-    new T.MeshBasicMaterial({ map: tex, toneMapped: false, depthTest: false }),
+    new T.MeshBasicMaterial({ map: tex, toneMapped: false, depthTest: false, transparent: true }),
   )
   panel.renderOrder = 199
   panel.position.set(0, 0, -0.8)
   panel.visible = false
-  rig.add(panel)
+  // At the design eye, so scaling it moves the panel along the sight lines.
+  const menu = new T.Group()
+  menu.add(panel)
+  rig.add(menu)
   const menuButtons = ['resume', 'restart', 'assist', 'grip', 'exit']
   function show(text: string) {
     panel.visible = true
@@ -99,19 +104,22 @@ export function makeXR(
     return { ctrl, line, grip, cursor }
   })
   let calibrate = true
+  let rightTriggerBlocked = false
   function recenter() {
     calibrate = true
   }
   const normal = (a = 0) =>
     (Math.sign(a) * Math.max(0, Math.abs(a) - prefs.deadzone)) / (1 - prefs.deadzone)
-  function update(frame: XRFrame, c: ControlInput, dt: number) {
+  function update(frame: XRFrame, c: ControlInput, dt: number): boolean {
+    let firing = false
     const ref = renderer.xr.getReferenceSpace()
-    if (!ref) return
+    if (!ref) return false
     const pose = frame.getViewerPose(ref)
     if (!pose) {
       grab.clear()
+      rightTriggerBlocked = false
       if (!panel.visible) action('pause')
-      return
+      return false
     }
     if (calibrate) {
       const t = pose.transform
@@ -148,7 +156,10 @@ export function makeXR(
       line.visible = panel.visible || !!hit
       cursor.visible = !!hit
       if (hit) cursor.position.z = -hit.distance
-      if (pressed(0) && hit) {
+      const triggerEdge = pressed(0)
+      if (right && !down(0)) rightTriggerBlocked = false
+      if (triggerEdge && hit) {
+        if (right) rightTriggerBlocked = true
         let cmd = hit.object.userData.action
         if (panel.visible && hit.uv) {
           const y = (1 - hit.uv.y) * 640 - 105
@@ -163,9 +174,11 @@ export function makeXR(
       }
       if (panel.visible) continue
       if (right) {
+        if (!hit && !rightTriggerBlocked && down(0)) firing = true
         if (pressed(4)) action('gear')
         if (pressed(5)) action('airbrake')
       } else {
+        if (!hit && triggerEdge) action('weapon')
         c.brakes = c.brakes || down(4)
         c.yaw = normal(pad.axes[2])
       }
@@ -193,9 +206,11 @@ export function makeXR(
       }
     }
     for (const h of grab.keys()) if (!held.has(h)) grab.delete(h)
+    return firing
   }
   return {
     space,
+    menu,
     update,
     show,
     hide() {
@@ -205,6 +220,7 @@ export function makeXR(
     async enter(session: XRSession) {
       old.clear()
       grab.clear()
+      rightTriggerBlocked = false
       recenter()
       const xr = renderer.xr
       xr.setFramebufferScaleFactor(prefs.quality === 'Performance' ? 0.8 : 1)
@@ -218,6 +234,7 @@ export function makeXR(
       space.rotation.set(0, 0, 0)
       panel.visible = false
       grab.clear()
+      rightTriggerBlocked = false
     },
   }
 }

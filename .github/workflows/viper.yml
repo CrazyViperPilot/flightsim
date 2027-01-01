@@ -3,6 +3,8 @@ name: VIPER CI and Pages
 on:
   push:
     branches: [main]
+    # Plan updates and reservations don't change the published game.
+    paths-ignore: ['docs/**', '**.md']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -12,7 +14,8 @@ permissions:
 
 concurrency:
   group: viper-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Let a running deployment finish. GitHub keeps only the newest waiting run.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
