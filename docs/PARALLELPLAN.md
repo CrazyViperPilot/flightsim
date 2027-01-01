@@ -191,6 +191,7 @@ Für die nächste Runde gemeinsam eine neue Basis festlegen. Diese Folgeaufträg
 | E · Rollverhalten · **integriert** (Codex) | `tests/roll.test.ts` | [Messwerte für axiale Rollen und Fassrolle](#paket-e--rollverhalten) |
 | F · Quest 3 · **Protokoll integriert** (Codex) | [Geräteprotokoll](quest-check.md) | Drei Browserprüfungen bestanden. 30-Minuten-Lauf auf echter Quest 3 offen, kein Gerät verfügbar |
 | P08 · Trainingsgelände · **aktiv** (Codex) | `src/world/index.ts`, Geländegeometrie, `src/world/forest.ts`, `tests/world.test.ts` | Höhenvergleich auf der Talroute und beiden Anflügen, Kachelgrenzen und Baumabstände gemäß [P08](PROMPTS.md#p08--terrain). Basis `ff860f3` |
+| G · Flugzeugschatten · **aktiv** (Claude) | `src/aircraft/groundShadow.ts`, Aufruf in `src/game.ts`, `tests/groundShadow.test.ts` | Schatten der F‑16 folgt im Tiefflug dem Gelände auf beiden Karten, offener Punkt aus [P18](../PROJECT_STATUS.md). Basis `a87cf1c` |
 
 ### Paket D · Deutschlandkarte
 
