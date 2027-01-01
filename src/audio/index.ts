@@ -1,5 +1,7 @@
 import type { FlightState } from '../contracts.js'
 import { hash } from '../world/height'
+import { flightEvents, flightLevels, remember, silent, type Before, type Surroundings } from './levels'
+import { loopRate, loops, shots } from './synth'
 
 /** Loudness 0 to 1, upper limit in Hz and seconds of swelling at a distance in metres. */
 export function thunderTone(distance: number, strength: number) {
@@ -38,212 +40,296 @@ function rollingThunder(c: BaseAudioContext) {
   return buffer
 }
 
-/** Procedural, original aircraft ambience and cockpit effects. Call start() from a user gesture. */
+// A parameter that ignores changes too small to hear, so that a steady flight
+// adds nothing to the automation of the audio thread.
+class Knob {
+  private last = NaN
+  constructor(private param: AudioParam) {}
+  to(value: number, time: number, glide: number) {
+    if (Math.abs(value - this.last) <= 0.004 * Math.abs(this.last)) return
+    this.last = value
+    this.param.setTargetAtTime(value, time, glide)
+  }
+}
+
+type Shot = { source: AudioBufferSourceNode; gain: GainNode }
+
+/** Simultaneous sources: the loops, which never stop, and the short sounds. */
+export const maxSources = 24
+// 95 % of a change within 0.2 s, also between cockpit and outside view.
+const glide = 0.065
+
+function createGraph(c: BaseAudioContext) {
+  const buffer = (data: Float32Array<ArrayBuffer>) => {
+    const b = c.createBuffer(1, data.length, loopRate)
+    b.copyToChannel(data, 0)
+    return b
+  }
+  const entries = <K extends string>(all: Record<K, Float32Array<ArrayBuffer>>) =>
+    Object.fromEntries(Object.entries(all).map(([k, v]) => [k, buffer(v as never)])) as Record<
+      K,
+      AudioBuffer
+    >
+  const sounds = entries(loops())
+  const gain = (to: AudioNode, value = 0) => {
+    const g = c.createGain()
+    g.gain.value = value
+    g.connect(to)
+    return g
+  }
+  // A limit that cannot overshoot: straight up to 0.6, then bending towards 0.97.
+  const clip = c.createWaveShaper()
+  clip.curve = Float32Array.from({ length: 4097 }, (_, i) => {
+    const x = i / 2048 - 1,
+      a = Math.abs(x) * 2
+    return Math.sign(x) * (a < 0.6 ? a : 0.6 + 0.37 * Math.tanh((a - 0.6) / 0.37))
+  })
+  clip.connect(c.destination)
+  const half = gain(clip, 0.5)
+  // Volume and pause hold for everything, warnings included.
+  const master = gain(half)
+  const gate = gain(master)
+  const duck = gain(gate, 1)
+  const limiter = c.createDynamicsCompressor()
+  limiter.threshold.value = -12
+  limiter.knee.value = 8
+  limiter.ratio.value = 8
+  limiter.attack.value = 0.004
+  limiter.release.value = 0.18
+  limiter.connect(duck)
+  const world = gain(limiter, 1)
+  const alerts = gain(gate, 1)
+
+  let sources = 0
+  const play = (sound: AudioBuffer, ...to: AudioNode[]) => {
+    const s = c.createBufferSource()
+    s.buffer = sound
+    s.loop = true
+    to.forEach((node) => s.connect(node))
+    s.start()
+    sources++
+    return s
+  }
+  const filter = (type: BiquadFilterType, frequency: number, q: number, to: AudioNode) => {
+    const f = c.createBiquadFilter()
+    f.type = type
+    f.frequency.value = frequency
+    f.Q.value = q
+    f.connect(to)
+    return f
+  }
+  const enginePan = c.createStereoPanner(),
+    escortPan = c.createStereoPanner()
+  enginePan.connect(world)
+  escortPan.connect(world)
+  const hull = filter('lowpass', 800, 0.5, enginePan),
+    far = filter('lowpass', 800, 0.5, escortPan)
+  const gains = {
+    idle: gain(hull),
+    thrust: gain(hull),
+    burner: gain(hull),
+    whine: gain(enginePan),
+    cabin: gain(world),
+    canopy: gain(world),
+    wind: gain(world),
+    buffet: gain(world),
+    airbrake: gain(world),
+    gear: gain(world),
+    roll: gain(world),
+    brakes: gain(world),
+    rain: gain(world),
+    escort: gain(far),
+  }
+  const stall = gain(alerts)
+  const air = filter('bandpass', 300, 0.5, gains.wind),
+    wheels = filter('lowpass', 100, 0.7, gains.roll)
+  const idle = play(sounds.idle, gains.idle),
+    thrust = play(sounds.thrust, gains.thrust),
+    whine = play(sounds.whine, gains.whine)
+  for (const name of ['burner', 'cabin', 'buffet', 'gear', 'brakes', 'rain'] as const)
+    play(sounds[name], gains[name])
+  play(sounds.stall, stall)
+  play(sounds.thrust, gains.escort)
+  play(
+    sounds.noise,
+    air,
+    wheels,
+    filter('bandpass', 1500, 0.5, gains.canopy),
+    filter('bandpass', 520, 0.7, gains.airbrake),
+  )
+  return {
+    master: master.gain,
+    gate: gate.gain,
+    world,
+    alerts,
+    sources,
+    shots: entries(shots()),
+    roll: rollingThunder(c),
+    levels: Object.entries(gains).map(
+      ([name, g]) => [name as keyof typeof gains, new Knob(g.gain)] as const,
+    ),
+    duck: new Knob(duck.gain),
+    stall: new Knob(stall.gain),
+    engineTone: new Knob(hull.frequency),
+    enginePan: new Knob(enginePan.pan),
+    escortTone: new Knob(far.frequency),
+    escortPan: new Knob(escortPan.pan),
+    windTone: new Knob(air.frequency),
+    rollTone: new Knob(wheels.frequency),
+    idleRate: new Knob(idle.playbackRate),
+    thrustRate: new Knob(thrust.playbackRate),
+    whineRate: new Knob(whine.playbackRate),
+  }
+}
+
+/** Engine, air, gear, rain and warnings of a flight. Call start() from a user gesture. */
 export class FlightAudio {
   private ctx?: AudioContext
-  private master?: GainNode
-  private limiter?: DynamicsCompressorNode
-  private engine?: PannerNode
-  private gains: Record<string, GainNode> = {}
-  private oscillators: OscillatorNode[] = []
-  private filters: BiquadFilterNode[] = []
-  private started = false
-  private paused = false
+  private graph?: ReturnType<typeof createGraph>
+  private voice?: AudioBuffer
+  private levels = silent()
+  private before?: Before
+  private slowing = 0
+  private playing: Shot[] = []
+  private paused = true
+  private sleep?: ReturnType<typeof setTimeout>
   private vol = 0.7
-  private lastGround = false
-  private lastGear = false
-  private lastStall = false
-  private nextAlert = 0
-  private roll?: AudioBuffer
+  private nextCall = 0
+  /** Begins a flight in silence. pause(false) opens the sound. */
   start(): void {
-    if (this.started) {
-      void this.ctx?.resume()
-      return
+    if (!this.ctx) {
+      const C =
+        (globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext }).AudioContext ||
+        (globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext })
+          .webkitAudioContext
+      if (!C) return
+      this.ctx = new C()
+      // Computed on the start button, where a short pause goes unnoticed.
+      this.graph = createGraph(this.ctx)
+      this.graph.master.value = this.vol
+      void this.load(this.ctx)
     }
-    const C =
-      (globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext }).AudioContext ||
-      (globalThis as typeof globalThis & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!C) return
-    this.ctx = new C()
-    const c = this.ctx
-    this.master = c.createGain()
-    this.master.gain.value = this.vol
-    this.limiter = c.createDynamicsCompressor()
-    this.limiter.threshold.value = -12
-    this.limiter.knee.value = 8
-    this.limiter.ratio.value = 8
-    this.limiter.attack.value = 0.004
-    this.limiter.release.value = 0.18
-    this.master.connect(this.limiter)
-    this.limiter.connect(c.destination)
-    const engine = c.createPanner()
-    engine.panningModel = 'equalpower'
-    engine.positionZ.value = 3
-    engine.refDistance = 3
-    engine.connect(this.master)
-    this.engine = engine
-    const makeGain = (name: string) => {
-      const g = c.createGain()
-      g.gain.value = 0
-      g.connect(['noise', 'idle', 'whine', 'afterburner'].includes(name) ? engine : this.master!)
-      this.gains[name] = g
-      return g
-    }
-    const osc = (type: OscillatorType, freq: number, name: string) => {
-      const o = c.createOscillator()
-      o.type = type
-      o.frequency.value = freq
-      const g = makeGain(name)
-      o.connect(g)
-      o.start()
-      this.oscillators.push(o)
-      return o
-    }
-    const idle = osc('sawtooth', 48, 'idle')
-    idle.detune.value = -7
-    const idle2 = osc('sine', 96, 'idle')
-    idle2.detune.value = 4
-    const whine = osc('sine', 480, 'whine')
-    const after = osc('triangle', 74, 'afterburner')
-    const noise = c.createBufferSource()
-    const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate)
-    const data = buf.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * 0.7
-    noise.buffer = buf
-    noise.loop = true
-    const filt = c.createBiquadFilter()
-    filt.type = 'lowpass'
-    filt.frequency.value = 700
-    const ng = makeGain('noise')
-    noise.connect(filt)
-    filt.connect(ng)
-    noise.start()
-    this.filters.push(filt)
-    const wind = c.createBiquadFilter()
-    wind.type = 'bandpass'
-    wind.frequency.value = 900
-    wind.Q.value = 0.7
-    const wg = makeGain('wind')
-    noise.connect(wind)
-    wind.connect(wg)
-    this.filters.push(wind)
-    const rumble = c.createBiquadFilter()
-    rumble.type = 'lowpass'
-    rumble.frequency.value = 120
-    const rg = makeGain('rumble')
-    noise.connect(rumble)
-    rumble.connect(rg)
-    this.filters.push(rumble)
-    const stall = osc('square', 880, 'stall')
-    stall.frequency.value = 880
-
-    // Computed on the start button, where a short pause goes unnoticed.
-    this.roll = rollingThunder(c)
-    this.started = true
-    this.lastGround = false
-    this.lastGear = false
-    this.lastStall = false
-    void c.resume()
+    this.paused = true
+    this.graph!.gate.setTargetAtTime(0, this.ctx.currentTime, 0.015)
+    this.cut()
+    this.before = undefined
+    clearTimeout(this.sleep)
+    void this.ctx.resume()
+  }
+  // Without the file, for example offline, the generated whoop stays in place.
+  private async load(c: BaseAudioContext) {
+    try {
+      const file = await fetch(import.meta.env.BASE_URL + 'audio/pull-up.mp3')
+      if (file.ok) this.voice = await c.decodeAudioData(await file.arrayBuffer())
+    } catch {}
   }
   volume(v: number): void {
     this.vol = Math.max(0, Math.min(1, v))
-    if (this.ctx && this.master) this.master.gain.setTargetAtTime(this.vol, this.ctx.currentTime, 0.04)
+    if (this.ctx) this.graph?.master.setTargetAtTime(this.vol, this.ctx.currentTime, 0.04)
   }
-  private set(name: string, value: number, time: number) {
-    const g = this.gains[name]
-    if (g) g.gain.setTargetAtTime(Math.max(0, Math.min(1, value)), time, 0.12)
-  }
-  update(s: FlightState, lookYaw = 0): void {
-    const c = this.ctx
-    if (!c || !this.started) return
-    if (this.engine) {
-      this.engine.positionX.setTargetAtTime(-Math.sin(lookYaw) * 3, c.currentTime, 0.08)
-      this.engine.positionZ.setTargetAtTime(Math.cos(lookYaw) * 3, c.currentTime, 0.08)
+  update(s: FlightState, around: Surroundings): void {
+    const c = this.ctx,
+      g = this.graph
+    if (!c || !g) return
+    const t = c.currentTime
+    const happened = this.before && flightEvents(this.before, s, around.burner)
+    const jump = !happened || happened.jump
+    if (jump) {
+      this.cut()
+      this.slowing = 0
+    } else {
+      const dt = s.time - this.before!.time
+      if (dt > 0)
+        this.slowing += ((this.before!.speed - s.speed) / dt - this.slowing) * (1 - Math.exp(-dt / 0.2))
+      const near = around.external ? 0.7 : 1
+      if (happened.touchdown) this.shot(g.shots.squeal, 0.75 * near * happened.touchdown)
+      if (happened.locked) this.shot(g.shots.clunk, 0.5 * near)
+      if (happened.ignition) this.shot(g.shots.ignition, around.external ? 0.9 : 0.6)
+      if (happened.crash) this.shot(g.shots.crash, 1)
     }
-    const t = c.currentTime,
-      r = Math.max(0, Math.min(1, s.rpm)),
-      speed = Math.max(0, s.speed),
-      thrust = Math.max(r, s.throttle * 0.7)
-    const idleHz = 42 + r * 78
-    this.oscillators[0]?.frequency.setTargetAtTime(idleHz, t, 0.16)
-    this.oscillators[1]?.frequency.setTargetAtTime(idleHz * 2.03, t, 0.16)
-    this.oscillators[2]?.frequency.setTargetAtTime(360 + r * 1550, t, 0.2)
-    this.oscillators[3]?.frequency.setTargetAtTime(55 + r * 35, t, 0.2)
-    this.set('idle', 0.045 + 0.08 * r, t)
-    this.set('whine', 0.018 + 0.12 * r * r, t)
-    this.set('noise', 0.025 + 0.18 * thrust, t)
-    this.set('afterburner', r > 0.88 ? (r - 0.88) * 0.62 : 0, t)
-    this.set('wind', Math.min(0.32, (speed / 420) * 0.3), t)
-    this.set('rumble', s.grounded ? 0.1 : 0, t)
-    this.set('stall', 0, t)
-    if (this.filters[0]) this.filters[0].frequency.setTargetAtTime(350 + thrust * 2200, t, 0.2)
-    if (this.filters[1]) this.filters[1].frequency.setTargetAtTime(250 + speed * 3, t, 0.25)
-    if (this.filters[2]) this.filters[2].frequency.setTargetAtTime(55 + speed * 0.22, t, 0.2)
-    const stallNow = s.aoa > Math.PI / 8 || (s.speed < 48 && !s.grounded)
-    if (stallNow && t >= this.nextAlert) {
-      this.pulse(880, 0.13, 0.06)
-      this.nextAlert = t + 0.55
-    }
-    this.lastStall = stallNow
-    if (s.gear !== this.lastGear) {
-      this.click()
-      this.lastGear = s.gear
-    }
-    if (s.grounded && !this.lastGround && speed > 18) this.pulse(110, 0.25, 0.16)
-    this.lastGround = s.grounded
-    if (s.crashed) {
-      this.set('idle', 0, t)
-      this.set('noise', 0, t)
-      this.pulse(72, 0.8, 0.32)
+    this.before = remember(this.before, s, around.burner)
+
+    const l = flightLevels(this.levels, s, around, this.slowing)
+    const pace = jump ? 0.01 : glide
+    for (const [name, knob] of g.levels) knob.to(l[name], t, pace)
+    g.engineTone.to(l.engineTone, t, pace)
+    g.enginePan.to(l.enginePan, t, pace)
+    g.escortTone.to(l.escortTone, t, pace)
+    g.escortPan.to(l.escortPan, t, pace)
+    g.windTone.to(l.windTone, t, pace)
+    g.rollTone.to(l.rollTone, t, pace)
+    // Each loop belongs to the revolutions noted in synth.ts.
+    g.idleRate.to(l.spool / 0.53, t, pace)
+    g.thrustRate.to(0.55 + 0.45 * l.spool, t, pace)
+    g.whineRate.to(l.spool, t, pace)
+
+    // Speech first, and everything else steps back behind a warning.
+    g.stall.to(l.stall && !l.pullUp ? 0.5 : 0, t, 0.01)
+    g.duck.to(l.pullUp ? 0.25 : l.stall ? 0.6 : 1, t, l.pullUp ? 0.015 : glide)
+    if (l.pullUp && t >= this.nextCall) {
+      const call = this.voice ?? g.shots.whoop
+      this.shot(call, 1.5, g.alerts)
+      this.nextCall = t + call.duration + 0.3
     }
   }
   pause(paused: boolean): void {
     this.paused = paused
-    if (!this.ctx) return
-    if (paused) {
-      this.master?.gain.setTargetAtTime(0, this.ctx.currentTime, 0.08)
-      void this.ctx.suspend()
-    } else {
-      void this.ctx.resume()
-      if (this.master) this.master.gain.setTargetAtTime(this.vol, this.ctx.currentTime, 0.1)
-    }
+    const c = this.ctx
+    if (!c) return
+    clearTimeout(this.sleep)
+    this.graph!.gate.setTargetAtTime(paused ? 0 : 1, c.currentTime, paused ? 0.015 : 0.05)
+    // Fade before the context stops, or its last sample would click.
+    if (paused) this.sleep = setTimeout(() => void c.suspend(), 90)
+    else void c.resume()
   }
   click(): void {
-    this.pulse(1250, 0.025, 0.08)
+    if (this.graph) this.shot(this.graph.shots.click, 0.15)
   }
   /** A clap that arrives now. Metres, 0 to 1, and -1 left to 1 right of the view. */
   thunder(distance: number, strength: number, pan: number): void {
     const c = this.ctx
-    if (!c || !this.started || c.state === 'closed' || this.paused) return
+    if (!c || this.paused) return
     const { gain, cutoff, swell } = thunderTone(distance, strength)
-    const source = c.createBufferSource(),
-      filter = c.createBiquadFilter(),
-      level = c.createGain(),
+    const filter = c.createBiquadFilter(),
       side = c.createStereoPanner()
-    source.buffer = this.roll!
-    source.playbackRate.value = 1.12 - 0.3 * strength
     filter.type = 'lowpass'
     filter.frequency.value = cutoff
-    level.gain.setValueAtTime(0, c.currentTime)
-    level.gain.linearRampToValueAtTime(gain, c.currentTime + swell)
     side.pan.value = 0.7 * Math.max(-1, Math.min(1, pan))
-    source.connect(filter).connect(level).connect(side).connect(this.master!)
-    source.onended = () => side.disconnect()
-    source.start()
+    filter.connect(side).connect(this.graph!.world)
+    const shot = this.shot(this.graph!.roll, 0, filter)!
+    shot.source.playbackRate.value = 1.12 - 0.3 * strength
+    shot.gain.gain.setValueAtTime(0, c.currentTime)
+    shot.gain.gain.linearRampToValueAtTime(gain, c.currentTime + swell)
   }
-  private pulse(freq: number, duration: number, level: number) {
+  private shot(sound: AudioBuffer, level: number, to: AudioNode = this.graph!.world): Shot | undefined {
     const c = this.ctx
-    if (!c || c.state === 'closed' || this.paused) return
-    const o = c.createOscillator(),
-      g = c.createGain()
-    o.type = 'sine'
-    o.frequency.setValueAtTime(freq, c.currentTime)
-    o.frequency.exponentialRampToValueAtTime(Math.max(35, freq * 0.6), c.currentTime + duration)
-    g.gain.setValueAtTime(level, c.currentTime)
-    g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + duration)
-    o.connect(g)
-    g.connect(this.master!)
-    o.start()
-    o.stop(c.currentTime + duration + 0.01)
+    if (!c || this.paused) return
+    // The oldest gives way, by then a fading roll of thunder in most cases.
+    if (this.playing.length >= maxSources - this.graph!.sources) this.stop(this.playing.shift()!)
+    const source = c.createBufferSource(),
+      gain = c.createGain()
+    source.buffer = sound
+    gain.gain.value = level
+    source.connect(gain).connect(to)
+    const shot = { source, gain }
+    source.onended = () => {
+      gain.disconnect()
+      const at = this.playing.indexOf(shot)
+      if (at >= 0) this.playing.splice(at, 1)
+    }
+    source.start()
+    this.playing.push(shot)
+    return shot
+  }
+  private stop({ source, gain }: Shot) {
+    const t = this.ctx!.currentTime
+    gain.gain.cancelScheduledValues(t)
+    gain.gain.setTargetAtTime(0, t, 0.006)
+    source.stop(t + 0.03)
+  }
+  /** Ends all short sounds, for a new flight or a leap in the replay. */
+  private cut() {
+    this.playing.splice(0).forEach((shot) => this.stop(shot))
+    this.nextCall = 0
   }
 }

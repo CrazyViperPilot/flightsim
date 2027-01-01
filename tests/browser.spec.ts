@@ -884,3 +884,81 @@ test('Flügelmann · Freiflug merkt sich die Auswahl', async ({ page }) => {
   await expect(page.locator('#flight')).toHaveAttribute('data-escort', 'wingman')
   await expect(page.locator('#telemetry')).toContainText('kt')
 })
+
+// Taps the mixed signal on its way to the speakers.
+async function listen(page: import('@playwright/test').Page) {
+  await page.addInitScript(() => {
+    const connect = AudioNode.prototype.connect as any
+    AudioNode.prototype.connect = function (this: AudioNode, to: any, ...rest: any[]) {
+      if (to === this.context.destination) {
+        const tap = ((window as any).testTap = this.context.createAnalyser())
+        tap.fftSize = 8192
+        connect.call(this, tap)
+      }
+      return connect.call(this, to, ...rest)
+    } as any
+  })
+  const read = () =>
+    page.evaluate(() => {
+      const tap = (window as any).testTap as AnalyserNode
+      const wave = new Float32Array(tap.fftSize),
+        bands = new Float32Array(tap.frequencyBinCount)
+      tap.getFloatTimeDomainData(wave)
+      tap.getFloatFrequencyData(bands)
+      const power = (from: number, to: number) => {
+        const hz = tap.context.sampleRate / tap.fftSize
+        let sum = 0
+        for (let i = Math.ceil(from / hz); i < to / hz; i++) sum += 10 ** (bands[i] / 10)
+        return sum
+      }
+      return {
+        state: tap.context.state,
+        rms: Math.hypot(...wave) / Math.sqrt(wave.length),
+        peak: wave.reduce((a, b) => Math.max(a, Math.abs(b)), 0),
+        // The canopy keeps the treble out.
+        treble: power(3000, 9000),
+      }
+    })
+  return read
+}
+test('Ton · Start, Ansicht, Stummschaltung, Pause und Wiederholung', async ({ page }) => {
+  const sound = await listen(page)
+  await page.goto('./')
+  await page.locator('#start').click()
+  await expect(page.locator('#telemetry')).toContainText('kt')
+  await expect.poll(async () => (await sound()).rms).toBeGreaterThan(0.01)
+  expect((await sound()).peak).toBeLessThan(1)
+  const inside = (await sound()).treble
+  await page.keyboard.press('c')
+  await expect(page.locator('#flight')).toHaveAttribute('data-view', 'external')
+  await expect.poll(async () => (await sound()).treble).toBeGreaterThan(2 * inside)
+  await page.keyboard.press('Escape')
+  await expect.poll(async () => (await sound()).state).toBe('suspended')
+  await page.locator('#replay').click()
+  await expect.poll(async () => (await sound()).state).toBe('running')
+  await expect.poll(async () => (await sound()).rms).toBeGreaterThan(0.01)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#resume')).toBeVisible()
+  await expect.poll(async () => (await sound()).state).toBe('suspended')
+  await page.locator('#exit').click()
+  await page.locator('#sound').click()
+  await page.locator('#start').click()
+  await expect(page.locator('#telemetry')).toContainText('kt')
+  await expect.poll(async () => (await sound()).state).toBe('running')
+  await expect.poll(async () => (await sound()).rms).toBeLessThan(1e-4)
+})
+test('Ton · Flug mit blockierten Audiodateien', async ({ page }) => {
+  let blocked = 0
+  await page.route('**/audio/**', (route) => {
+    blocked++
+    return route.abort()
+  })
+  const sound = await listen(page)
+  await page.goto('./')
+  await page.locator('#start').click()
+  await expect(page.locator('#telemetry')).toContainText('kt')
+  await expect.poll(async () => (await sound()).rms).toBeGreaterThan(0.01)
+  expect(blocked).toBeGreaterThan(0)
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#resume')).toBeVisible()
+})

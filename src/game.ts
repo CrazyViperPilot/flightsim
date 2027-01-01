@@ -2,7 +2,7 @@ import { formationHint, formationThrottle } from './missions/formation'
 import { createEscort, type Escort } from './aircraft/wingman'
 import { airportHint, fieldHeight } from './world/airports'
 import { coverBudget } from './world/regionalCover'
-import { rainfall } from './world/rain'
+import { rainfall, rainIntensity } from './world/rain'
 import { gloomAt, weatherAt } from './world/weatherFront'
 import { flashHaze, flashLight, lightning, thunderclaps } from './world/lightning'
 import { canvasTarget, depthMode, isReversed, reverseCamera } from './render/depth'
@@ -21,7 +21,7 @@ import * as T from 'three'
 import { finishing } from './render/finish'
 import { adaptiveResolution } from './render/resolution'
 import { coveredRows } from './cockpit/occlusion'
-import { nozzleExit } from './aircraft/exhaust'
+import { burner, nozzleExit } from './aircraft/exhaust'
 import { lowPass, paintSampler, trainingSurface } from './world/lowPass'
 import { groundShadow } from './aircraft/groundShadow'
 import { landingLight } from './aircraft/landingLight'
@@ -41,6 +41,7 @@ import { detectObstacleCollision } from './world/obstacles'
 import { Mission, missions, type Day } from './missions'
 import type { Options } from './main'
 import type { FlightAudio } from './audio'
+import type { Surroundings } from './audio/levels'
 export type Game = Awaited<ReturnType<typeof createGame>>
 type UI = {
   finish: (title: string, text: string, score: number) => void
@@ -125,6 +126,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const groundAt = (x: number, z: number) =>
     country?.mesh.visible ? elevation(country.heights, x, z) : Math.max(0, terrainHeight(x, z))
   const wake = lowPass(scene, groundAt)
+  const around: Surroundings = { external: false, look: 0, burner: 0, rain: 0, ground: groundAt }
   const valleySurface = trainingSurface(paintSampler(world.valleyPaint, 512, 2048))
   const input = neutral()
   const xr = makeXR(renderer, rig, cockpit, prefs, act)
@@ -628,11 +630,13 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     view(true)
     replayIndex = 0
     replayStart = performance.now()
+    audio.pause(false)
     return true
   }
   function endReplay() {
     view(priorView)
     replayStart = -1
+    audio.pause(true)
     ui.endReplay()
   }
   type Pass = { calls: number; triangles: number } | undefined
@@ -811,10 +815,14 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       if (low) ring.quaternion.identity()
       else ring.lookAt(0, 0, 0)
     }
-    if (!paused) {
-      const look = isXR() ? camera.rotation.y + xr.space.rotation.y : lookX
-      audio.update(s, look)
-      if (changeable) rumble(s, look)
+    if (!paused || replayStart >= 0) {
+      around.external = ext
+      around.look = isXR() ? camera.rotation.y + xr.space.rotation.y : lookX
+      around.burner = burner(s.throttle, s.rpm)
+      around.rain = local.rain * rainIntensity(s.y)
+      around.escort = escort?.root
+      audio.update(s, around)
+      if (changeable) rumble(s, around.look)
     }
     if (isXR() && mission.formation) guidance(formationHint(s, true))
     else if (isXR() && frames % 10 === 0) {

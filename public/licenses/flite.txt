@@ -1,0 +1,35 @@
+Spoken warning "Pull up" · public/audio/pull-up.mp3
+
+Generated for this project with CMU Flite 2.2 and its voice cmu_us_rms.
+http://cmuflite.org · https://github.com/festvox/flite
+Trimmed, filtered and compressed with FFmpeg and its built-in flite source:
+
+  ffmpeg -f lavfi -i "flite=text='Pull up! Pull up!':voice=rms" -af "silenceremove=start_periods=1:
+  start_threshold=-60dB,areverse,silenceremove=start_periods=1:start_threshold=-60dB,areverse,
+  highpass=f=150,equalizer=f=2400:t=q:w=0.8:g=3,acompressor=threshold=-20dB:ratio=3:attack=8:
+  release=90:makeup=3,alimiter=limit=0.85:level=true" -ac 1 -ar 24000 -b:a 48k pull-up.mp3
+
+Licence of Flite and its voices. The program itself is not part of this distribution.
+
+Copyright: Copyright (c) 1999-2001 by:
+      Language Technologies Institute
+      Carnegie Mellon University
+      All Rights Reserved.
+
+License:
+  Permission is hereby granted, free of charge, to use and distribute
+ this software and its documentation without restriction, including
+ without limitation the rights to use, copy, modify, merge, publish,
+ distribute, sublicense, and/or sell copies of this work, and to
+ permit persons to whom this work is furnished to do so, subject to
+ the following conditions:
+  1. The code must retain the above copyright notice, this list of
+     conditions and the following disclaimer.
+  2. Any modifications must be clearly marked as such.
+  3. Original authors' names are not deleted.
+  4. The authors' names are not used to endorse or promote products
+     derived from this software without specific prior written
+     permission.
+
+ CARNEGIE MELLON UNIVERSITY AND THE CONTRIBUTORS TO THIS WORK
+ DISCLAIM ALL WARRANTIES WITH REGARD TO THIS SOFTWARE, INCLUDING

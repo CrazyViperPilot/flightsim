@@ -594,4 +594,6 @@ modal.addEventListener('close', () => {
 })
 document.addEventListener('visibilitychange', () => {
   if (document.hidden && mode === 'flying' && !game?.xr()) pauseMenu()
+  // The picture of a replay stops in a hidden tab, its sound would go on.
+  if (document.hidden && mode === 'replay') game?.endReplay()
 })

@@ -136,6 +136,8 @@ export function createEscort(scene: T.Scene, plane: Awaited<ReturnType<typeof cr
   scene.add(root)
   let night = false
   return {
+    /** Position relative to the player's jet. Hidden while there is no second one. */
+    root,
     configure(mode: Day, wet: boolean, gloom: number) {
       night = mode === 'night'
       jet.setSky(mode, wet, gloom)
