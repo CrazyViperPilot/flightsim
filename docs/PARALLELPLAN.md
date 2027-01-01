@@ -280,12 +280,12 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **integriert** (Codex) | `src/world/lowPass.ts`, `tests/lowPass.test.ts` | – |
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
-| [P · Kino-Wiederholung](#paket-p--kino-wiederholung) | aktiv (Codex) · Basis a281bab | `src/replay*.ts`, `tests/replay.test.ts` | Desktop und Touch |
+| [P · Kino-Wiederholung](#paket-p--kino-wiederholung) | **integriert** (Codex) | `src/replay*.ts`, `tests/replay.test.ts` | Desktop und Touch |
 | [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | **integriert**, Probeflug offen (Codex) | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
 | [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | **integriert**, Probeflug offen (Gemini) | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
 | [S · Cockpitgröße in VR](#paket-s--cockpitgröße-in-vr) | **integriert**, Quest-Eindruck offen (Claude) | `src/xr/fit.ts`, `tests/xrFit.test.ts`, `tests/support/cockpitFit.*` | – |
 
-**Reihenfolge** – H, J, K, L, M1, N, Q, R und S sind integriert. Der Hörtest zu N und die persönlichen Abnahmen von Q, R und S stehen noch aus. P ist reserviert. Der Kunstflug O kann auf Q aufbauen.
+**Reihenfolge** – H, J, K, L, M1, N, Q, R und S sind integriert. Der Hörtest zu N und die persönlichen Abnahmen von Q, R und S stehen noch aus. P ist integriert. Der Kunstflug O kann auf Q aufbauen.
 
 ### Regeln für Runde 3
 
@@ -743,3 +743,17 @@ Maximal 8 instanzierte Zeichenaufrufe im Vollgefecht, 0 bei ausgeschalteten Waff
 ### Paket P · Kino-Wiederholung
 
 Deterministische Kameras und Schnitte, eigene Zeitachse mit Pause, Tempo und Spulen. Bedienleiste für Desktop und Touch, Rückkehr zum pausierten Flug oder Ergebnis. Speicherformat, VR, Simulation und Waffen bleiben unverändert.
+
+#### Abnahme P · Kino-Wiederholung
+
+**Basis** `a281bab`, Reservierung `56b6f95`, Tests `e6f3c94`, Umsetzung `d174afa`, gemeinsamer Stand mit Q (`ff32488`) in `595e59a` auf `feature/p-kino-wiederholung`.
+
+**Verhalten** – `src/replayClock.ts` führt eine eigene Uhr mit absoluter Flugzeit. Null auf der Leiste entspricht dem ersten verbliebenen Messpunkt. `src/replayCamera.ts` sucht die Nachbarn binär und interpoliert die Fluglage per Quaternion. Der Schnitt folgt alle fünf Sekunden. Beim Vorbeiflug bleibt der Standort während der Einstellung fest, die Brennweite folgt der Entfernung. Mindestabstand zum Flugzeugbezugspunkt 9,5 m, Mindesthöhe 2 m über Gelände oder Meeresspiegel.
+
+**Anbindung** – `src/replayPlayer.ts` und `src/replay.css` kapseln die Bedienung. `src/main.ts` trennt Flug- und Filmtasten. `src/game.ts` speist dieselbe Aufnahmezeit in Landschaft, Begleiter, Effekte und Schießplatz ein und stellt Ansicht und Zoom wieder her. Beim Spulen verwirft `src/audio/index.ts` kurze Geräusche und den letzten Ereigniszustand. Die Wiedergabe synthetisiert den Ton aus dem Flugzustand. Es gibt keine gespeicherte Tonspur. Keine Änderungen an Simulation, Waffen, VR oder Speicherformat.
+
+**Bildvergleich** – Freiflug am Tag, Performance, bei 0 s, Chromium 158 mit SwiftShader. Für den Vergleich wurde die alte Wiedergabe im Messaufbau am ersten Bild angehalten. [Bisher](images/p-before.jpg) · [Verfolger](images/p-after.jpg) · [Vorbeiflug](images/p-pass.jpg), jeweils 1080 × 608. [Flügelspitze im Hochformat](images/p-portrait.jpg), 390 × 844.
+
+**Kosten** – Erstes Cockpitbild desselben Freiflugs vor der Integration von Q bei 0 s, gemessen über die Renderstatistik der Durchgänge und `renderer.info.memory.textures`. Vorher und nachher jeweils 69 Renderaufrufe, 240.368 Dreiecke und 37 Texturen. Kein zusätzlicher Renderdurchgang. Die neuen Module verwenden dieselben Flugzustände, Vektoren und Quaternionen als Arbeitsspeicher für alle Bilder.
+
+**Prüfungen auf dem gemeinsamen Stand** – `npm test` mit zwei CPU-Kernen (384 Tests in 58 Dateien einschließlich `tests/replay.test.ts`), `npm run verify`, `npm run validate` (0 Fehler, 0 Warnungen), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `VITE_BASE_PATH=/flightsim/ npm run e2e` (50 von 50 in 20,1 Minuten) und `git diff --check origin/main` bestanden. Für Playwright war `CHROMIUM_PATH=/tmp/chromium` gesetzt. Der neue Test in `tests/browser.spec.ts` kombiniert Touch und Tastatur im Hochformat, prüft die gesperrten Flugtasten und setzt den Flug fort. Auch die bestehenden Tests für Schießplatz, Ton und Desktop-Wiederholung bestanden. Vite weist weiterhin auf das Flugzeugmodul über 850 kB hin. Offen bleibt der Eindruck auf einem physischen Touchgerät.
