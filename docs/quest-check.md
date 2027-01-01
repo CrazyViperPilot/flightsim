@@ -1,81 +1,167 @@
-# Quest 3 · Geräteprotokoll
+# Quest 3 · Testflug-Checkliste und Geräteprotokoll
 
-**Geräteabnahme offen.** Am 1. Januar 2027 stand für Paket F keine physische Quest 3 zur Verfügung. Der 30-Minuten-Lauf wurde nicht durchgeführt. Es liegen keine Messwerte für Bildzeiten, CPU, GPU, Speicher oder Temperatur am Gerät vor. Für P22–P25 bleibt die [Geräteabnahme](../PROJECT_STATUS.md#geräteabnahme) ausstehend.
+**Stand:** M1 vorbereitet, **Geräteabnahme (M2) offen.** Es liegen noch keine Messwerte von einer physischen Quest 3 vor. Emulator- oder Browserwerte zählen nicht als Gerätemessung. Für P22–P25 bleibt die [Geräteabnahme](../PROJECT_STATUS.md#geräteabnahme) offen.
 
-## Protokoll zum Ausfüllen
+## Checkliste für deinen Testflug (Schritt für Schritt)
 
-Je Durchlauf eine Kopie anlegen. Ein fehlender Messwert bleibt offen. Bei Unwohlsein abbrechen und die erreichte Dauer eintragen.
+Bei Unwohlsein sofort abbrechen und kurz notieren, nach wie vielen Minuten es auftrat.
+
+### 1. Starten und Eckdaten notieren
+
+1. Im Sitzen die Quest 3 aufsetzen und im Quest Browser [den Simulator über HTTPS](https://crazyviperpilot.github.io/flightsim/) öffnen.
+2. Kurz notieren: Datum, Uhrzeit, Quest-Systemversion, Browserversion und den aktuellen Commit der [Pages-Bereitstellung](https://github.com/CrazyViperPilot/flightsim/actions/workflows/viper.yml).
+
+### 2. Kurzprüfung in allen drei Profilen
+
+Für **Performance**, **Ausgewogen** und **Ultra** jeweils:
+
+1. Unter **Einstellungen** das Grafikprofil wählen und mit **Übernehmen** bestätigen.
+2. **Freiflug** im **VR-Modus** starten, geradeaus schauen und mit **Y** die Sitzposition zentrieren. Prüfen, ob Horizont und HUD in beiden Augen sauber liegen.
+3. **Tiefflug** (selbst fliegen) und **Landetraining** (Bahn 36, nach dem Aufsetzen mit **X** bremsen) kurz anfliegen.
+4. Jeden Flug über **Hauptmenü** beenden. Alle Flüge bleiben automatisch im Browser gespeichert.
+
+### 3. Cockpit, Steuerung und Komfort prüfen
+
+1. Im **Rolltraining** ab Halle 08 mit dem linken Stick Schub und Richtung steuern und mit **X** vor der Haltelinie anhalten.
+2. Im **Freiflug bei Nacht** beide Seitenkonsolen mit beiden Controllern testen: Schalter erreichen, HUD und Displays einzeln ausschalten und mit **RESET** wiederherstellen. Einmal zwischen Stick- und Greifsteuerung wechseln und einen Controller kurz ablegen.
+3. Kurz notieren: Sitzposition, Lesbarkeit der Instrumente, Erreichbarkeit der Schalter, Haptik und Ton.
+
+### 4. Dauerlauf (30 Minuten)
+
+1. Ein festes Profil wählen (z. B. **Ausgewogen**) und den **Freiflug bei Tag** im **VR-Modus** starten.
+2. 30 Minuten lang Platzrunden mit Links- und Rechtskurven, Anflügen, Aufsetzen und Durchstarten fliegen.
+3. Unterwegs einmal den linken Stick drücken (Pause), **Weiterfliegen** wählen und einmal **Neu starten** drücken. Pausen zählen nicht in die Messung hinein, und der Abschnitt vor dem Neustart bleibt erhalten.
+4. Nach 30 Minuten über **Hauptmenü** beenden. (Für einen Vergleich des Tiefenpuffers optional einen kurzen Gegenflug mit [`?depth=log`](https://crazyviperpilot.github.io/flightsim/?depth=log) anhängen.)
+
+### 5. Messdaten exportieren und übergeben
+
+1. Im Hauptmenü **Einstellungen → Flüge als JSON speichern** antippen. Alle gespeicherten Flüge landen gemeinsam in einer Datei `viper-telemetrie.json`.
+2. Die Datei `viper-telemetrie.json` zusammen mit deinen Notizen aus der Tabelle unten für M2/M3 übergeben.
+
+---
+
+## Protokoll zum Ausfüllen (M2)
 
 | Angabe | Eintrag |
 | --- | --- |
-| Datum, Uhrzeit, Tester, Quest 3, System- und Browserversion | — |
-| URL, ausgelieferter Commit, Profil, Tageszeit, Wetter, Flughilfen | — |
-| Mission, Startpunkt, Steuerung, Tiefenmodus, tatsächliche Hz | — |
-| Messwerkzeug, Rohdaten, Start, Ende, Pausen und Neustarts | — |
-| Gemessene Präsentationsintervalle gesamt, davon im Budget, Anteil, p95 und Maximum in ms | — |
-| CPU- und GPU-Zeit in ms, Speicher in MB, jeweils Anfang / Mitte / Ende | — |
-| Längste Einbrüche mit Zeitpunkt, Dauer und Hinweisen auf Drosselung | — |
-| App-Export je Flugabschnitt, Auffälligkeiten, Reproduktionsschritte | — |
+| Datum, Uhrzeit, Quest-System- und Browserversion | — |
+| URL und ausgelieferter Commit | — |
+| Dauerlauf: Profil, Tageszeit, Wetter, Tiefenmodus, tatsächliche Hz | — |
+| Externe Messung (falls genutzt): CPU/GPU in ms, Speicher, Hinweise auf Drosselung | — |
+| Sitzposition, Lesbarkeit (Tag & Nacht), Reichweite, Haptik, Ton | — |
+| Auffälligkeiten, Abbruchgrund oder Reproduktionsschritte | — |
 | Ergebnis und offene Punkte | offen |
-
-**Leistungsziel** sind 72 Hz und mindestens 95 % der Bildintervalle innerhalb von 1000 / 72 ms (rund 13,89 ms), ohne längere thermisch bedingte Einbrüche. Den Anteil aus den tatsächlich im Headset gemessenen Intervallen berechnen. Die [XR-Sitzung](../src/xr/index.ts) fordert 72 Hz nur bei gemeldeter Unterstützung an. Die erreichte Frequenz separat prüfen. Für jeden Abschnitt die Zahl der Intervalle im Budget durch die Gesamtzahl der gemessenen Intervalle teilen. Für das Gesamtergebnis die Zähler vor der Division addieren.
-
-## Ablauf auf dem Gerät
-
-1. Im Sitzen den [Simulator über HTTPS](https://crazyviperpilot.github.io/flightsim/) im Quest Browser öffnen. Den Commit der aktiven [Pages-Bereitstellung](https://github.com/CrazyViperPilot/flightsim/actions/workflows/viper.yml) festhalten. Profil und Atmosphäre unter **Einstellungen** wählen, Mission auswählen, **VR-Modus** starten, geradeaus blicken und mit **Y** zentrieren.
-2. **Kurzprüfungen** je Profil durchführen. Für jede Zelle Ergebnis und bei Fehlern Flugzeit, Eingabe und Beobachtung eintragen. Im Tiefflug selbst fliegen. Die Demo läuft nur am Desktop.
 
 | Mission und Beobachtung | Performance | Ausgewogen | Ultra |
 | --- | --- | --- | --- |
-| Freiflug · Horizont und HUD mit jedem Auge und bei Kopfdrehung, Zentrierung mit Y | offen | offen | offen |
-| Tiefflug · sechs Ringe, Sicht auf Talbrücke und Ufer in Kurven | offen | offen | offen |
-| Landetraining · Bahn 36, Ablesbarkeit bis zum Aufsetzen, Bremsen mit X | offen | offen | offen |
+| Freiflug · Horizont und HUD in beiden Augen, Zentrierung mit Y | offen | offen | offen |
+| Tiefflug · sechs Ringe, Sicht auf Talbrücke und Ufer | offen | offen | offen |
+| Landetraining · Bahn 36, Ablesbarkeit bis Stillstand, Bremsen mit X | offen | offen | offen |
 
-3. **Bedienung** im Rolltraining ab Halle 08 prüfen. Mit dem linken Stick Schub und Richtung steuern, den Pfeilen folgen und mit X vor der Haltelinie stoppen. Im Freiflug bei Nacht beide Konsolen mit beiden Controllern erreichen, HUD und Displays einzeln ausschalten und mit RESET wiederherstellen. Helligkeit, Haptik und Ton beurteilen. Beide Hände gleichzeitig verwenden, zwischen Sticks und Greifsteuerung wechseln, einen Controller ablegen und wieder aufnehmen. Auf hängenbleibende Eingaben achten.
-4. **Dauerlauf** mit einem dokumentierten Profil und durchgehender externer Aufzeichnung durchführen. Als reproduzierbare Variante im Freiflug bei Tag 30 Minuten in Platznähe bleiben. In jedem Zehn-Minuten-Abschnitt dieselbe Platzrunde mit Links- und Rechtskurven, Anflug, Aufsetzen und erneutem Start fliegen. Den linken Stick drücken, **Weiterfliegen** und einmal **Neu starten** prüfen. Pausen und Ladezeiten markieren und die Messung um diese Zeiten verlängern. Die Kurven und Landungen zu Beginn und am Ende bei vergleichbarer Szene gegenüberstellen. Nach dem letzten Abschnitt über **Hauptmenü** beenden.
-5. **Export** unter **Einstellungen → Letzten Flug als JSON speichern** sichern und pro Lauf eindeutig benennen. Vor dem nächsten Flug prüfen, ob Mission, Profil und `xr: true` passen. Der Standardname lautet `viper-telemetrie.json`.
+**Leistungsziel** sind 72 Hz und mindestens 95 % der Bildintervalle innerhalb von 1000 / 72 ms (rund 13,89 ms) ohne längere thermisch bedingte Einbrüche. Die [XR-Sitzung](../src/xr/index.ts) fordert 72 Hz an, sofern das Gerät sie meldet; die tatsächliche Präsentationsrate im Headset sollte bei Bedarf zusätzlich über das Geräte-Profiling geprüft werden.
 
-## Vorprüfung in Chromium
+## Aufbau des JSON-Exports
 
-Geprüfter Build [114a3e7](https://github.com/CrazyViperPilot/flightsim/commit/114a3e7e5ea21fb52db5c95ca4c67f8e6d6b6d65) mit Node.js 24.24.0, Chromium 158.0.8127.0, SwiftShader und IWER 2.10.0. Freiflug bei Tag, Ausgewogen, Browserfenster 800 × 540 Pixel. Alle drei ausgewählten [Playwright-Tests](../tests/browser.spec.ts) bestanden.
+[Der Recorder](../src/recording.ts) speichert abgeschlossene, beendete und neu gestartete Flüge automatisch in IndexedDB (nicht während des laufenden Flugs). Auch ein Neustart überschreibt den vorherigen Flug nicht mehr. Gespeichert werden höchstens **20 Flüge** und insgesamt höchstens **4 MB** (ältere Flüge entfallen zuerst; die Flugspur `frames` wird beim Speichern auf höchstens 180 Stützpunkte verdichtet). Ältere Einzel-Aufzeichnungen aus früheren Versionen bleiben lesbar und werden beim nächsten Speichern oder Export automatisch übernommen.
 
-- Ohne Projektionsschicht funktionierten Schub, Pause, Neuzentrierung mit Y nach 45 cm seitlicher Bewegung und Weiterfliegen mit dem rechten Trigger.
-- Mit emulierter Projektionsschicht waren Himmel und Instrumentenbrett in beiden Augen unterscheidbar. Beim umgekehrten Tiefenpuffer wurden keine WebGL-Fehler gemeldet.
-- Der Desktop-Test bei Nacht prüfte unter anderem Wiederholung, Neustart und JSON-Download.
+Die exportierte Datei `viper-telemetrie.json` hat das Format `version: 2`:
 
-In einem zusätzlichen emulierten Freiflug wurde nach Sitzungsende der Export aus dem Hauptmenü gelesen. Er enthielt `xr: true`, `quality: "Balanced"`, `depth: "logarithmic"` und sieben Messfenster. Dieser Test prüft den Datenweg. Aussagen zur Leistung oder Lesbarkeit auf der Quest sind damit nicht möglich.
+- Auf oberster Ebene stehen `version` (`2`), `exportedAt`, `budgetMs` (`1000 / 72`) und `flights` (alle gespeicherten Flüge in zeitlicher Reihenfolge).
+- Jeder Eintrag in `flights[]` enthält `mission`, `model`, `quality`, `xr`, `depth`, `recordedAt`, die verdichtete Flugspur `frames`, die Sekundenfenster `metrics[]` sowie `summary`:
+  - `summary.frames` – Gesamtzahl der gemessenen Bildintervalle ohne Pausen (auch der erste Übergangsframe direkt nach dem Weiterfliegen wird ausgeblendet).
+  - `summary.inBudget` und `summary.inBudgetRatio` – exakte Anzahl und exakter Anteil (`0..1`) der Bilder mit Intervall `<= 1000/72 ms`, direkt gezählt und nicht aus den 1-ms-Klassen geschätzt.
+  - `summary.p95Ms` – 95.-Perzentil in ms als Obergrenze der jeweiligen 1-ms-Klasse (`1..100`; `100` steht für die Sammelklasse `>= 100 ms`, `null` bei alten Aufzeichnungen ohne Histogramm).
+  - `summary.bucketMs` (`1`), `summary.overflowMs` (`100`) und `summary.histogram` – 101 Zähler für die Klassen `[0, 1) ms` bis `[99, 100) ms` sowie Index `100` als Sammelklasse für `>= 100 ms`.
 
-Zur Wiederholung der drei Browserprüfungen nach `npm ci` mit installiertem Chromium bei Bedarf `CHROMIUM_PATH` auf die ausführbare Datei setzen.
+Hinweis: Der Export misst App-Bildintervalle. Ein emulierter Browserlauf kann ebenfalls `xr: true` liefern, ersetzt aber keine Messung auf der Quest 3.
 
-```sh
-VITE_BASE_PATH=/flightsim/ npm run build
-VITE_BASE_PATH=/flightsim/ npm run e2e -- --grep 'Quest 3|Desktopflug, Schub'
-```
+## Auswertungsskript
 
-## Was der Export belegt
-
-[Das Spiel](../src/game.ts) beginnt bei jedem Neustart eine neue Aufzeichnung. [Der Recorder](../src/recording.ts) hält in IndexedDB nur den zuletzt gespeicherten Flug. Beim Beenden kann dieser den Abschnitt vor dem Neustart überschreiben. Für den gesamten Dauerlauf deshalb die externe Messung weiterlaufen lassen. Wer beide App-Exporte braucht, führt zusätzlich getrennte Flüge mit Export dazwischen durch.
-
-- `frames` auf oberster Ebene enthält eine begrenzte Flugspur. `metrics[].frames` zählt dagegen App-Intervalle pro Messfenster. `metrics[].overBudget` zählt davon alle über 1/72 s. Pausen unterbrechen die Messfenster. `time` ist Simulationszeit.
-- Für den Anteil innerhalb des Budgets alle Zähler über die Fenster summieren. Ein Mittelwert der gerundeten FPS oder der einzelnen Prozentwerte wäre bei unterschiedlich langen Fenstern irreführend. Einzelne Bildzeiten, p95 und die tatsächliche Präsentation im Headset lassen sich daraus nicht rekonstruieren.
-- Für einen Vergleich des Tiefenpuffers denselben Flug mit [`?depth=log`](https://crazyviperpilot.github.io/flightsim/?depth=log) wiederholen. Nur bei unterschiedlichen `depth`-Werten wurden zwei Modi verglichen.
-
-Mit Node.js 24 im Verzeichnis der exportierten Datei ausführen. Die Ausgabe beschreibt nur die App-Intervalle dieses Flugs. Auch eine emulierte Sitzung kann `xr: true` liefern.
+Mit Node.js im Verzeichnis der exportierten Datei `viper-telemetrie.json` ausführen. Das Skript liest das neue Mehrfach-Format (`version: 2`) und bleibt mit älteren Einzel-Exports kompatibel.
 
 ```bash
 node --input-type=module - viper-telemetrie.json <<'JS'
 import { readFileSync } from 'node:fs'
-const { xr, mission, quality, depth, metrics } = JSON.parse(readFileSync(process.argv[2], 'utf8'))
-if (xr !== true || !Array.isArray(metrics) || !metrics.length) throw Error('Keine XR-Messfenster')
-let gesamt = 0, langsam = 0
-for (const { frames, overBudget } of metrics) {
-  if (!Number.isSafeInteger(frames) || frames < 1 ||
-      !Number.isSafeInteger(overBudget) || overBudget < 0 || overBudget > frames)
-    throw Error('Ungültige Frame-Zähler')
-  gesamt += frames
-  langsam += overBudget
+
+const raw = JSON.parse(readFileSync(process.argv[2], 'utf8'))
+const flights = Array.isArray(raw?.flights) ? raw.flights : [raw]
+if (!flights.length) throw Error('Keine Flüge im Export')
+
+const p95FromHistogram = (hist, bucketMs = 1, overflowMs = 100) => {
+  if (!Array.isArray(hist) || !hist.length) return null
+  const total = hist.reduce((s, n) => s + (Number.isSafeInteger(n) && n > 0 ? n : 0), 0)
+  if (!total) return null
+  const target = Math.floor((total * 95 + 99) / 100)
+  let seen = 0
+  for (let i = 0; i < hist.length; i++) {
+    seen += hist[i] > 0 ? hist[i] : 0
+    if (seen >= target) return i >= overflowMs ? overflowMs : (i + 1) * bucketMs
+  }
+  return overflowMs
 }
-console.log({ mission, quality, depth, gesamt, langsam,
-  imBudgetProzent: 100 * (gesamt - langsam) / gesamt })
+
+const rows = []
+let xrFrames = 0
+let xrInBudget = 0
+let xrHistFrames = 0
+const xrHist = new Array(101).fill(0)
+
+for (const [i, f] of flights.entries()) {
+  const s = f.summary
+  let frames = s?.frames ?? 0
+  let inBudget = s?.inBudget ?? 0
+  if (!s && Array.isArray(f.metrics)) {
+    for (const m of f.metrics) {
+      if (Number.isSafeInteger(m.frames) && m.frames > 0 && Number.isSafeInteger(m.overBudget)) {
+        frames += m.frames
+        inBudget += m.frames - m.overBudget
+      }
+    }
+  }
+  const hist = Array.isArray(s?.histogram) ? s.histogram : []
+  const p95Ms = s?.p95Ms ?? p95FromHistogram(hist, s?.bucketMs ?? 1, s?.overflowMs ?? 100)
+  const ratio = frames > 0 ? inBudget / frames : null
+  rows.push({
+    flug: i + 1,
+    mission: f.mission,
+    quality: f.quality,
+    depth: f.depth,
+    xr: Boolean(f.xr),
+    frames,
+    imBudgetProzent: ratio === null ? null : +(ratio * 100).toFixed(2),
+    p95Ms,
+    ueber100ms: hist.length > 100 ? hist[100] : null,
+    ziel95: ratio === null ? null : ratio >= 0.95,
+  })
+  if (f.xr === true && frames > 0) {
+    xrFrames += frames
+    xrInBudget += inBudget
+    if (hist.length === xrHist.length) {
+      xrHistFrames += frames
+      for (let b = 0; b < xrHist.length; b++) xrHist[b] += hist[b]
+    }
+  }
+}
+
+console.table(rows)
+if (xrFrames > 0) {
+  console.log('XR gesamt:', {
+    frames: xrFrames,
+    inBudget: xrInBudget,
+    imBudgetProzent: +((xrInBudget / xrFrames) * 100).toFixed(2),
+    p95Ms: xrHistFrames === xrFrames ? p95FromHistogram(xrHist) : null,
+  })
+} else {
+  console.log('Hinweis: Kein Flug mit xr: true enthalten.')
+}
 JS
+```
+
+## Vorprüfung in Chromium (kein Geräteersatz)
+
+In Paket F wurden auf Build [114a3e7](https://github.com/CrazyViperPilot/flightsim/commit/114a3e7e5ea21fb52db5c95ca4c67f8e6d6b6d65) (Chromium mit SwiftShader und IWER 2.10.0) drei [Playwright-Tests](../tests/browser.spec.ts) für Neuzentrierung, Controller, Projektionsschicht/Tiefenpuffer und JSON-Download erfolgreich geprüft. Diese Tests prüfen den Datenweg und die Bedienung, liefern aber keine Leistungswerte für die Quest 3.
+
+```sh
+VITE_BASE_PATH=/flightsim/ npm run build
+VITE_BASE_PATH=/flightsim/ npm run e2e -- --grep 'Quest 3|Desktopflug, Schub'
 ```

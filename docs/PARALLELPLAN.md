@@ -278,7 +278,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [J · Gewitter](#paket-j--gewitter) | **offen** | `src/world/lightning.ts` (neu), `src/world/cloudVolume.ts`, `src/world/cloudVolume.glsl`, `src/audio/index.ts` | H integriert |
 | [K · Formationsflug](#paket-k--formationsflug) | **aktiv** (Codex) · Basis `82c055031aaf19e0bafb6849de63dbc429c3600c` | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **aktiv** (Codex) · Basis `cd81f4eb381e9b98ef8b37ce43897637e18c3333` | `src/world/lowPass.ts` (neu) | – |
-| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 aktiv** (Gemini) · Basis `c5413383d03ddd8811bc2bbd1b9f24273235f9d7` | `src/recording.ts`, `docs/quest-check.md` | M1 sofort, M2 braucht die Quest 3, M3 nach M2 |
+| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 
 **Reihenfolge** – H liegt auf `main`, J kann damit starten. K, L und M1 laufen unabhängig davon.
 
@@ -408,7 +408,7 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
 
 **Ausgangslage** – Das [Geräteprotokoll](quest-check.md) aus Paket F liegt bereit. Der Export enthält nur Bildzähler pro Sekunde und den zuletzt gespeicherten Flug. Ein p95 lässt sich daraus nicht berechnen.
 
-- [ ] **M1 Vorbereitung, ohne Gerät** – `Recorder` zählt die Bildintervalle zusätzlich in Klassen von 1 ms. Daraus p95 und Anteil im Budget im Export angeben. Mehrere Flüge speichern und gemeinsam exportieren. Vorhandene Aufzeichnungen bleiben lesbar. Das Protokoll auf eine kurze Checkliste für den Testflug kürzen.
+- [x] **M1 Vorbereitung, ohne Gerät** – `Recorder` zählt die Bildintervalle zusätzlich in Klassen von 1 ms. Daraus p95 und Anteil im Budget im Export angeben. Mehrere Flüge speichern und gemeinsam exportieren. Vorhandene Aufzeichnungen bleiben lesbar. Das Protokoll auf eine kurze Checkliste für den Testflug kürzen.
 - [ ] **M2 Messung durch Daniel** – Kurzprüfung in allen drei Profilen und 30 Minuten Dauerlauf nach Protokoll. Zusätzlich Sitzposition, Lesbarkeit, Reichweite, Haptik und Ton notieren. Export und Notizen an das Paket übergeben.
 - [ ] **M3 Auswertung** – Die größten Bremsen nach Messwerten ordnen und höchstens drei davon beheben. Jede Änderung einzeln am Gerät vergleichen. Eigene Dateien erst nach M2 festlegen und mit laufenden Paketen abstimmen.
 
@@ -417,3 +417,27 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
 - `tests/recording.test.ts` prüft Klassengrenzen, p95 an bekannten Zahlenreihen, Pausen ohne Einfluss auf die Messung und das Lesen alter Aufzeichnungen.
 - Ausgefülltes Protokoll mit Browserversion, Commit, Profil und Messwerten. SwiftShader- und IWER-Werte zählen nicht als Gerätemessung.
 - Paket M ist erst nach der Messung vom Gerät abgeschlossen. Bis dahin bleibt P22 in [PROJECT_STATUS.md](../PROJECT_STATUS.md) offen.
+
+**Abschluss M1 · Gemini** – Status `M1 integriert, M2 offen`. Basis `c541338`, reserviert mit `cea517f`, auf dem aktuellen `main` (`13d5b7e` nach Paket H) integriert und geprüft. Bei M1 entfällt ein Bildvergleich.
+
+- **Geänderte Dateien** – `src/recording.ts`, `tests/recording.test.ts` (neu), `docs/quest-check.md` sowie je eine Zeile Verdrahtung in `src/game.ts` (`recorder.pause(value)`) und `src/main.ts` (Schaltflächentext `Flüge als JSON speichern`).
+- **Messung und Format** – `Recorder` führt ein vorallokiertes `Uint32Array(101)` für 1-ms-Klassen (`0..99 ms`) und eine Sammelklasse ab `100 ms`. In `sample()` entstehen pro Bild keine neuen Objekte und es wird während des Flugs nicht gespeichert. `pause(true/false)` schließt Pausen sowie den ersten Übergangsframe nach dem Weiterfliegen aus. Pro Flug liefert `summary` neben dem Histogramm das `p95Ms` (Obergrenze der 95.-Perzentil-Klasse, begrenzt auf `100` für die Sammelklasse) und den exakt gezählten Budget-Anteil `inBudget` / `inBudgetRatio` für Intervalle `<= 1000/72 ms`.
+- **Mehrere Flüge und Kompatibilität** – IndexedDB speichert unter `traces` bis zu 20 Flüge und höchstens 4 MB (gespeicherte Flugspur auf maximal 180 Stützpunkte verdichtet, während `recorder.frames` im Speicher für Desktop-Replay unverändert bleibt). Neustarts und Mehrfachflüge überschreiben vorherige Flüge nicht mehr; doppelte `save()`-Aufrufe desselben beendeten Flugs werden vermieden. Alte Einzel-Aufzeichnungen unter `last` und im bisherigen Einzel-JSON-Format bleiben lesbar und werden beim Export bzw. nächsten Speichern übernommen. Der Export schreibt `viper-telemetrie.json` im Format `version: 2`.
+- **Checkliste und Skript** – [docs/quest-check.md](quest-check.md) beginnt mit einer kurzen Schritt-für-Schritt-Checkliste für den Testflug auf der Quest 3. Das Node.js-Auswertungsskript und die Exportbeschreibung sind auf `version: 2` (inklusive Altformat-Kompatibilität) umgestellt.
+- **Kosten und offene Punkte** – Keine neuen Renderaufrufe, Dreiecke, Texturen oder Renderdurchgänge. Keine Messwerte von einer echten Quest 3 vorhanden; M2 (Gerätemessung durch Daniel), M3 (Optimierung nach Messwerten) und P22 in [PROJECT_STATUS.md](../PROJECT_STATUS.md) bleiben offen.
+
+**Prüfungen** mit Node.js 22.23.5 und Google Chrome 158.0.8127.36 (SwiftShader) auf Stand `13d5b7e` + M1:
+
+- TDD-Vorlauf: `npx vitest run tests/recording.test.ts` vor Umsetzung wie erwartet fehlgeschlagen (11 von 11 Tests rot).
+- `npm test`: bestanden (48 Testdateien, 260 Tests, davon 11 in `tests/recording.test.ts` und 3 in `tests/mission.test.ts`).
+- `npm run verify`: bestanden (`loadModel(f16)= true`, `trim complete`, 10-s-Geradeausflug stabil).
+- `npm run validate`: bestanden (`public/f16.glb 1355416 bytes, 0 errors, 0 warnings`).
+- `VITE_BASE_PATH=/flightsim/ npm run build`: bestanden (`tsc && vite build` ohne Fehler; bekannte Vite-Chunk-Warnung bei `aircraft` 856,53 kB > 850 kB).
+- `npm run hangar`: bestanden.
+- `npx prettier --check src/recording.ts src/game.ts src/main.ts tests/recording.test.ts`: bestanden.
+- `git diff --check`: bestanden (ohne Ausgabe).
+- Browserprüfungen (alle 37 Tests aus `tests/browser.spec.ts` mit `CHROMIUM_PATH=/usr/bin/google-chrome`, in drei disjunkten Läufen gegen die 10-Minuten-Befehlsgrenze):
+  - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep-invert 'Deutschland'`: bestanden (16 / 16 in 4,8 min).
+  - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep 'Deutschland' --grep-invert 'blick'`: bestanden (11 / 11 in 5,4 min).
+  - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep 'Deutschland.*blick'`: bestanden (10 / 10 in 4,1 min).
+- Node-Auswertungsskript aus `docs/quest-check.md` gegen Beispiel-JSON im Format `version: 2` und Altformat ausgeführt: bestanden (Tabellenausgabe und `XR gesamt` korrekt).

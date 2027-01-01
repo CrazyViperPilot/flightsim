@@ -318,7 +318,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   }
   function pause(value: boolean) {
     paused = value
-    recorder.resetInterval()
+    recorder.pause(value)
     sim.pause(value)
     pressed.clear()
     audio.pause(value)

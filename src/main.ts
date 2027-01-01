@@ -390,7 +390,7 @@ function options() {
       field('Empfindlichkeit', slider('sensitivity', 0.3, 1.5)) +
       field('Totzone', slider('deadzone', 0.02, 0.35)) +
       field('Leistungsdaten', check('stats')) +
-      '<button class="full primary" id="ok">Übernehmen</button><button class="full" id="trace">Letzten Flug als JSON speichern</button>',
+      '<button class="full primary" id="ok">Übernehmen</button><button class="full" id="trace">Flüge als JSON speichern</button>',
     back,
   )
   for (const n of el('content').querySelectorAll<HTMLInputElement | HTMLSelectElement>('input,select')) {
