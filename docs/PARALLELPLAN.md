@@ -281,11 +281,11 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 | [P · Kino-Wiederholung](#paket-p--kino-wiederholung) | aktiv (Codex) · Basis a281bab | `src/replay*.ts`, `tests/replay.test.ts` | Desktop und Touch |
-| [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | aktiv (Codex) · Basis f49b6d8 | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
+| [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | **integriert**, Probeflug offen (Codex) | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
 | [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | **integriert**, Probeflug offen (Gemini) | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
 | [S · Cockpitgröße in VR](#paket-s--cockpitgröße-in-vr) | **integriert**, Quest-Eindruck offen (Claude) | `src/xr/fit.ts`, `tests/xrFit.test.ts`, `tests/support/cockpitFit.*` | – |
 
-**Reihenfolge** – H, J, K, L, M1 und N sind integriert, der Hörtest zu N steht aus. Q und R laufen unabhängig voneinander. Die Buchstaben O und P sind für Kunstflug und Kino-Wiederholung vorgemerkt. Der Kunstflug sollte erst nach Q beginnen, weil Q das Verhalten im Looping ändert.
+**Reihenfolge** – H, J, K, L, M1, N, Q, R und S sind integriert. Der Hörtest zu N und die persönlichen Abnahmen von Q, R und S stehen noch aus. P ist reserviert. Der Kunstflug O kann auf Q aufbauen.
 
 ### Regeln für Runde 3
 
@@ -618,11 +618,11 @@ Pro Bild entstehen im Audiomodul keine neuen Objekte und keine Knoten.
 
 Das Modell startet mit 3.000 lb Kraftstoff bei 6.972 lb Fassungsvermögen der beiden internen Tanks. `FlightState.fuel` teilt fest durch 3.000. Nach dem Leerfliegen zeigte die Drehzahl zeitweise 135 %. Der Steuerweg am Höhenruder ist in `model.ts` auf 68 % begrenzt. Wind und Turbulenz gibt es nicht.
 
-- [ ] **Tempo** – Höchstgeschwindigkeit über Widerstand oder Schubtabellen nach Mach und Höhe anpassen. Keine harte Grenze und kein Eingriff in die Position. Start, Steigen und Beschleunigen sollen sich bis Mach 0,9 kaum ändern.
-- [ ] **Lastgrenze** – Der Steuerbefehl wird vor 9 g weich begrenzt, bei mittlerem Tempo steht mehr Ruderweg zur Verfügung. Negative Last bis etwa −3 g. Feine Eingaben bleiben so sanft wie bisher.
-- [ ] **Kraftstoff** – Interne Tanks voll beginnen, Anzeige und Warnung auf die neue Füllmenge beziehen. Wird der Jet durch das Gewicht spürbar träge, mit weniger Füllung starten und den Verbrauch anpassen. Die Zielzeit gilt weiter. Drehzahl mit leerem Tank korrigieren.
-- [ ] **Turbulenz** – Böen über die Windwerte von JSBSim einspeisen, stetig und mit festem Seed aus Position und Simulationszeit berechnet. Ruhig in großer Höhe, leicht im Tiefflug über Bergen, stärker in den Fronten aus Paket H und im Gewitter aus Paket J. Am Boden und im Landetraining aus. Eine Einstellung schaltet sie ab, in VR ist sie schwächer voreingestellt.
-- [ ] **Grauschleier** – Bei anhaltend hoher Last wird der Bildrand grau und dunkel, kurz danach klärt sich die Sicht. Er setzt erst nach ein bis zwei Sekunden über etwa 7 g ein, nimmt nie die ganze Sicht und lässt sich abschalten. Der Verlauf folgt der Flugaufzeichnung und stimmt auch nach einem Sprung in der Wiederholung. Keine zusätzlichen Renderdurchgänge, in WebXR für beide Augen.
+- [x] **Tempo** – Höchstgeschwindigkeit über Widerstand oder Schubtabellen nach Mach und Höhe anpassen. Keine harte Grenze und kein Eingriff in die Position. Start, Steigen und Beschleunigen sollen sich bis Mach 0,9 kaum ändern.
+- [x] **Lastgrenze** – Der Steuerbefehl wird vor 9 g weich begrenzt, bei mittlerem Tempo steht mehr Ruderweg zur Verfügung. Negative Last bis etwa −3 g. Feine Eingaben bleiben so sanft wie bisher.
+- [x] **Kraftstoff** – Interne Tanks voll beginnen, Anzeige und Warnung auf die neue Füllmenge beziehen. Wird der Jet durch das Gewicht spürbar träge, mit weniger Füllung starten und den Verbrauch anpassen. Die Zielzeit gilt weiter. Drehzahl mit leerem Tank korrigieren.
+- [x] **Turbulenz** – Böen über die Windwerte von JSBSim einspeisen, stetig und mit festem Seed aus Position und Simulationszeit berechnet. Ruhig in großer Höhe, leicht im Tiefflug über Bergen, stärker in den Fronten aus Paket H und im Gewitter aus Paket J. Am Boden und im Landetraining aus. Eine Einstellung schaltet sie ab, in VR ist sie schwächer voreingestellt.
+- [x] **Grauschleier** – Bei anhaltend hoher Last wird der Bildrand grau und dunkel, kurz danach klärt sich die Sicht. Er setzt erst nach ein bis zwei Sekunden über etwa 7 g ein, nimmt nie die ganze Sicht und lässt sich abschalten. Der Verlauf folgt der Flugaufzeichnung und stimmt auch nach einem Sprung in der Wiederholung. Keine zusätzlichen Renderdurchgänge, in WebXR für beide Augen.
 
 **Nicht ändern** – Gewicht und Widerstand von Außenlasten gehören nicht zu diesem Paket. `src/audio/` gehört N, die Waffen gehören R.
 
@@ -635,6 +635,22 @@ Das Modell startet mit 3.000 lb Kraftstoff bei 6.972 lb Fassungsvermögen der be
 - Die Tests in `tests/roll.test.ts`, `tests/simulation.test.ts` und `tests/valley-flight.test.ts` bestehen weiter. Die Demo durchfliegt alle Ringe. Angepasste Grenzwerte einzeln begründen.
 - README und [ARCHITECTURE.md](ARCHITECTURE.md) nennen die geänderten Modellannahmen. Bilder des Grauschleiers aus dem Cockpit am Desktop und in emuliertem WebXR.
 - **Probeflug durch Daniel**: Kurven, Looping, Flug durch ein Gewitter und Landung. Danach wird das Gefühl bei Bedarf nachgestellt.
+
+#### Übergabe Q · Codex
+
+- **Stand** – Basis `f49b6d8`, Reservierung `e20e57e`, Tests `9d69ad0`, Umsetzung `2db3cb8`. Daniels Probeflug für Kurven, Looping, Gewitter und Landung steht aus.
+- **Änderungen** – `public/jsbsim/{f16,F110-GE-129}.xml` und `src/simulation/model.ts` ändern Wellenwiderstand, Verbrauch und Höhenruderbefehl. Mit 6.972 lb erreichte der Jet bei 220 m/s nur 5,91 g und hielt bei z = 1.530 m außerhalb der bisherigen Landegrenze. Daher 3.800 lb Startfüllung und ein spezifischer Nachbrennerverbrauch von 1,10 lb/(lbf·h). Die Anzeige nutzt die Startmenge, N2 bleibt bei höchstens 100 %. Keine Änderung an Außenlasten oder bestehenden Testgrenzen.
+- **Schnittstellen** – `src/contracts.ts`, `main.ts`, `game.ts` und `simulation/worker.ts` verbinden die Einstellungen mit `simulation/turbulence.ts` und `render/gVision.ts`. Die optionalen Eingabefelder heißen `turbulence` und `weather`. Das Aufzeichnungsformat bleibt gleich. Die Demo fliegt mit ihren bisherigen Steuereingaben ohne Böen.
+- **Messflug** – `tests/envelope.test.ts` verwendet JSBSim-WASM bei 120 Hz auf einer ebenen Deutschlandkarte. Ein Testpilot hält die Höhe mit normalen Steuereingaben ohne Flughilfe. Nach 180 s ab 205 m/s bei Vollschub ergeben sich Mach 1,184 in 1.000 m und Mach 2,014 in 11.000 m. Der Tank ist nach 402 s leer. Voll ziehen ergibt 8,53 g bei 438 m/s in 3.000 m und 6,21 g bei 220 m/s in 3.100 m, Drücken −2,75 g beim schnellen Eintritt. Der schnelle Versuch beginnt ungetrimmt, weil der Schub bei dieser Geschwindigkeit keinen stationären Horizontalflug zulässt. Abriss und Erholung, Looping aus 400 kt, Start und Landung bestanden.
+- **Kosten** – `model.step()` vor und nach Q im Median 37,2 und 35,9 µs auf derselben Cloud-CPU. Drei Vergleichsläufe pro Stand mit je 1.200 Schritten zum Warmlaufen und 12.000 Messschritten bei 42 % Schub über der ebenen Deutschlandkarte, nachher mit wechselhaftem Wetter und Böen. Die Bereiche überlappen, daraus folgt kein gesicherter Geschwindigkeitsgewinn.
+- **Bildvergleich** – Freiflug aus dem Cockpit bei Tag, Performance, Chromium 800 × 540. Pro Paar derselbe eingefrorene Flugzustand mit ausgeschaltetem und für den Bildvergleich auf volle Stärke gesetztem Schleier. `tests/turbulence.test.ts` prüft den zeitlichen Verlauf einschließlich Rücksprung sowie das Böenfeld. Kein zusätzlicher Renderdurchgang. IWER emuliert die Quest 3, eine Messung am Gerät steht aus.
+
+| Ansicht und Simulationszeit | Ohne | Mit | Zeichenaufrufe | Dreiecke | Texturen |
+| --- | --- | --- | --- | --- | --- |
+| Desktop, 0 s | [klar](images/q-desktop-0.jpg) | [Schleier](images/q-desktop-1.jpg) | 68 → 69 | 238.142 → 238.144 | 37 → 37 |
+| WebXR stereo, 0 s | [klar](images/q-xr-0.jpg) | [Schleier](images/q-xr-1.jpg) | 140 → 141 | 473.296 → 473.298 | 36 → 36 |
+
+**Prüfungen** – Gemeinsamer Stand `cfaefab` mit `main` bis `56b6f95`. `npm test` bestand mit 381 Tests in 57 Dateien, darunter Rollen, Landung und die Demo durch alle sechs Ringe. `npm run verify`, `npm run validate` (0 Fehler, 0 Warnungen), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check` bestanden. `VITE_BASE_PATH=/flightsim/ npm run e2e` bestand mit 49 Tests im installierten Chromium. Nach der reinen Planänderung für P bestätigte `diff -qr` den bytegleichen Neubau.
 
 ### Paket R · Waffen-Grundlage
 
