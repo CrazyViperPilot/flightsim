@@ -1,3 +1,5 @@
+import { formationHint, formationThrottle } from './missions/formation'
+import { createEscort, type Escort } from './aircraft/wingman'
 import { airportHint, fieldHeight } from './world/airports'
 import { coverBudget } from './world/regionalCover'
 import { rainfall } from './world/rain'
@@ -102,6 +104,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const cockpit = createCockpit(),
     plane = await createAircraft()
   rig.add(cockpit.root, plane.root)
+  let escort: ReturnType<typeof createEscort> | undefined
+  let role: Escort = 'off'
   const world = createWorld(scene)
   const rain = rainfall(scene)
   const storm = lightning(scene, world.flash),
@@ -246,6 +250,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     world.setDay(light, wet, gloom)
     cockpit.setRain(amount)
     outside.setSky(light, wet, gloom)
+    if (role !== 'off') escort?.configure(light, wet, gloom)
     country?.setWeather(light, amount, gloom, changeable)
     shadow.configure(light, wet, gloom)
     outdoorLighting(sun, ambient, light, gloom)
@@ -293,6 +298,13 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       resolution.reset()
       resize()
     }
+    role = mission.formation
+      ? 'leader'
+      : prefs.wingman && (mission.id === 0 || country?.mesh.visible)
+        ? 'wingman'
+        : 'off'
+    canvas.dataset.escort = role
+    if (role !== 'off') escort ??= createEscort(scene, plane)
     const weather = country?.mesh.visible ? prefs.weather : 'dry'
     const wet = weather === 'rain'
     light = mission.id === 5 ? 'sunset' : wet && prefs.day === 'day' ? 'overcast' : prefs.day
@@ -333,6 +345,16 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       lookX = -0.17
       lookY = 0.28
       orbitDistance = 19
+    }
+    if (ext && mission.formation) {
+      lookX = -0.085
+      lookY = 0.16
+      orbitDistance = 18
+    }
+    if (ext && prefs.wingman && (mission.id === 0 || country?.mesh.visible)) {
+      lookX = -1.52
+      lookY = 0.12
+      orbitDistance = 21
     }
     if (ext && demo) {
       lookX = 0
@@ -460,7 +482,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     Object.assign(input, neutral(), {
       assist: prefs.assist,
       gear: !!airport || spawn === 'runway' || spawn === 'approach' || spawn === 'apron',
-      throttle: spawns[airport ? 'runway' : spawn][3],
+      throttle: mission.formation ? formationThrottle : spawns[airport ? 'runway' : spawn][3],
     })
     power.value = String(input.throttle)
     configure()
@@ -754,6 +776,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     // The mesh of the training valley only follows terrainHeight on gentle ground.
     shadow.update(s, groundAt, germany ? undefined : valleySlope)
     plane.update(s)
+    escort?.update(role, s, records, groundAt, isXR() || prefs.quality === 'Performance')
     const low = mission.id === 3
     const index = low && replayStart >= 0 ? valleyIndex(s.z) : mission.index
     const target = low ? valley[index] : mission.target
@@ -790,7 +813,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       audio.update(s, look)
       if (changeable) rumble(s, look)
     }
-    if (isXR() && frames % 10 === 0) {
+    if (isXR() && mission.formation) guidance(formationHint(s, true))
+    else if (isXR() && frames % 10 === 0) {
       const course =
         (Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) % 360
       guidance(
@@ -817,7 +841,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       )
     }
     // Keep short turn cues and the moving map responsive at low frame rates.
-    if (!isXR() && (low || route.visible || germany || frames % 5 === 0 || replayStart >= 0)) {
+    if (
+      !isXR() &&
+      (mission.formation || low || route.visible || germany || frames % 5 === 0 || replayStart >= 0)
+    ) {
       const deg = (Math.round((s.heading * 180) / Math.PI) + 360) % 360
       if (germany && !el('overview').hidden) {
         const marker = el('aircraftMark')
@@ -870,7 +897,9 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
                     '°'
                   : mission.touchdown !== null
                     ? 'Bremse mit B bis zum Stillstand'
-                    : missions[mission.id].goal
+                    : mission.formation
+                      ? formationHint(s, false)
+                      : missions[mission.id].goal
     }
     rain.update(s, tracking ? sight : camera, isXR() || prefs.quality === 'Performance', night)
     const viewCamera = tracking ? sight : camera

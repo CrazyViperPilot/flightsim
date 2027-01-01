@@ -1,3 +1,4 @@
+import { Formation, formationId } from './formation'
 import type { FlightState, Spawn } from '../contracts'
 import { valley, ceiling, crossGate, type Point } from './valley'
 export { valley, type Point } from './valley'
@@ -56,6 +57,13 @@ export const missions: { name: string; spawn: Spawn; description: string; goal: 
     description: 'Starte an einem von 29 Flughäfen oder erkunde Deutschland aus der Luft.',
     goal: 'Deutschland · Freiflug',
   },
+  {
+    name: 'Formationsflug',
+    spawn: 'air',
+    description:
+      'Bleibe drei Minuten links hinter der F-16. Nach 15 Sekunden zählt die mittlere Abweichung.',
+    goal: '44 m zurück · 22 m links · 6 m tiefer · Mindestens 18 m Abstand',
+  },
 ]
 export const route: Point[] = [
   [0, 1100, 3300],
@@ -80,7 +88,10 @@ export class Mission {
   done = false
   private lastSample?: FlightState
   readonly passes: { time: number; error: number; points: number }[] = []
-  constructor(public id: number) {}
+  readonly formation?: Formation
+  constructor(public id: number) {
+    if (id === formationId) this.formation = new Formation()
+  }
   get points() {
     return this.id === 3 ? valley : this.id === 4 ? route : []
   }
@@ -107,6 +118,11 @@ export class Mission {
     if (missions[this.id].spawn === 'germany' && margin(s) < 0)
       return this.finish('Kartenrand erreicht', 'Du hast das Fluggebiet verlassen.', 0)
     if (s.crashed) return this.finish('Flug beendet', 'Die Maschine wurde beschädigt.', 0)
+    if (this.formation) {
+      const result = this.formation.step(s)
+      if (result) return this.finish(result.title, result.text, result.score)
+      return
+    }
     if (missions[this.id].spawn === 'apron') {
       if (Math.abs(s.x - taxi.lane) <= 12 && Math.abs(s.z - (taxi.start + taxi.turn) / 2) <= 9)
         this.index = 1

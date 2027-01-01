@@ -1,3 +1,4 @@
+import { formationId } from './missions/formation'
 import { mountains, mountainNames } from './world/mountainSites'
 import { scenery, scenicNames, approachScenic, type Scenic } from './world/scenicSites'
 import './ui/style.css'
@@ -89,6 +90,7 @@ const defaults = {
   assistChosen: true,
   stats: false,
   grip: false,
+  wingman: false,
   sensitivity: 1,
   deadzone: 0.12,
 }
@@ -113,6 +115,8 @@ const tiles = missions.map((m, i) => {
   const b = document.createElement('button')
   b.className = m.spawn === 'apron' ? 'mission apron' : 'mission'
   if (m.spawn === 'germany') b.classList.add('germany')
+  if (m.name.length > 14) b.classList.add('compact')
+  if (i === formationId) b.classList.add('formation')
   b.style.setProperty('--pos', (i % 3) * 50 + '% ' + (i < 3 ? 0 : 100) + '%')
   b.innerHTML = '<small>0' + (i + 1) + '</small><b>' + m.name + '</b>'
   b.append(createElement(Check))
@@ -140,7 +144,7 @@ const spawn =
       : requested === 'valley'
         ? 'valley'
         : 'air'
-select(missions.findIndex((m) => m.spawn === spawn))
+select(requested === 'formation' ? formationId : missions.findIndex((m) => m.spawn === spawn))
 el('hangar').onclick = () => location.assign(import.meta.env.BASE_URL + 'hangar.html')
 el('prev').onclick = () => select(id - 1)
 el('next').onclick = () => select(id + 1)
@@ -393,6 +397,7 @@ function options() {
       field('Blitze bei Gewitter', check('lightning')) +
       field('Quest · Blitze bei Gewitter', check('lightningXR')) +
       field('Lautstärke', slider('volume')) +
+      field('Flügelmann · Freiflug und Deutschland', check('wingman')) +
       field('Flughilfen', check('assist')) +
       field('Quest · Greifsteuerung', check('grip')) +
       field('Empfindlichkeit', slider('sensitivity', 0.3, 1.5)) +

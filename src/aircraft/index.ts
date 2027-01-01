@@ -20,6 +20,51 @@ type Pose = Undercarriage &
 
 export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v=block50-glass') {
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url)
+  const { g, tex } = surface(64, 64)
+  const gradient = g.createRadialGradient(32, 32, 0, 32, 32, 32)
+  gradient.addColorStop(0, '#ffffffff')
+  gradient.addColorStop(0.14, '#ffffffaa')
+  gradient.addColorStop(0.4, '#ffffff2c')
+  gradient.addColorStop(1, '#ffffff00')
+  g.fillStyle = gradient
+  g.fillRect(0, 0, 64, 64)
+
+  // Keep the unposed GLB hierarchy as the template. Object3D.clone shares
+  // geometry and maps, but creates separate pivots and morph weights.
+  const { glass, ...aircraft } = bindAircraft(scene.clone(), tex)
+  function companion() {
+    const copy = scene.clone()
+    // The local shadow projection and beacon intensities belong to one jet.
+    const materials = new Map<T.MeshStandardMaterial, T.MeshStandardMaterial>()
+    copy.traverse((node) => {
+      if (!(node instanceof T.Mesh)) return
+      const source = node.material as T.MeshStandardMaterial
+      if (!materials.has(source)) {
+        const m = source.clone()
+        reflectSky(m)
+        materials.set(source, m)
+      }
+      node.material = materials.get(source)!
+    })
+    const jet = bindAircraft(copy, tex, glass)
+    return {
+      model: jet.model,
+      lights: jet.lights,
+      update: jet.update,
+      lighting: jet.lighting,
+      setSky(mode: Day, wet: boolean, gloom: number) {
+        jet.atmosphere(mode, wet, gloom)
+        for (const [source, m] of materials) {
+          m.envMap = source.envMap
+          m.envMapIntensity = source.envMapIntensity
+        }
+      },
+    }
+  }
+  return { ...aircraft, companion }
+}
+
+function bindAircraft(scene: T.Group, tex: T.Texture, sharedGlass?: ReturnType<typeof glazing>) {
   const root = new T.Group()
   root.add(scene)
   scene.position.copy(pilotEye).negate()
@@ -31,7 +76,7 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
   const surfaces: T.Object3D[] = [],
     brakes: T.Object3D[] = [],
     interiorHide: T.Object3D[] = []
-  const glass = glazing()
+  const glass = sharedGlass ?? glazing()
   const beacons: T.MeshStandardMaterial[] = []
   const rudder = scene.getObjectByName('Rudder')!
   scene.traverse((o) => {
@@ -41,21 +86,13 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
       interiorHide.push(o)
     if (!(o instanceof T.Mesh)) return
     const m = o.material as T.MeshStandardMaterial
-    if (m.map) m.map.anisotropy = 4
+    if (m.map) m.map.anisotropy = Math.max(4, m.map.anisotropy)
     if (m.name === 'Canopy glass') {
       o.material = glass.material
       o.renderOrder = 1
     }
     if (m.name.endsWith('beacon')) beacons.push(m)
   })
-  const { g, tex } = surface(64, 64)
-  const gradient = g.createRadialGradient(32, 32, 0, 32, 32, 32)
-  gradient.addColorStop(0, '#ffffffff')
-  gradient.addColorStop(0.14, '#ffffffaa')
-  gradient.addColorStop(0.4, '#ffffff2c')
-  gradient.addColorStop(1, '#ffffff00')
-  g.fillStyle = gradient
-  g.fillRect(0, 0, 64, 64)
   function halo(color: number, x: number, y: number, z: number, size: number) {
     const glow = new T.Sprite(
       new T.SpriteMaterial({
@@ -87,7 +124,8 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
   scene.add(plume.group, vapor.group)
   let exterior = true
   function update(s: Pose & Partial<Pick<FlightState, 'x' | 'y' | 'z' | 'g' | 'speed'>>) {
-    glass.origin.set((s.x ?? 0) - s.time * 6.4, s.y ?? 0, (s.z ?? 0) - s.time * 1.1)
+    // Both jets sample the same cloud field around the camera.
+    if (!sharedGlass) glass.origin.set((s.x ?? 0) - s.time * 6.4, s.y ?? 0, (s.z ?? 0) - s.time * 1.1)
     if (exterior) {
       gear(s)
       const opening = aperture(s.rpm, s.throttle)
@@ -103,6 +141,17 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
     for (const b of brakes) b.rotation.x = (b.name.startsWith('Lower') ? 1 : -1) * s.brakePosition * 1.04
     plume.update(s.time, exterior ? burner(s.throttle, s.rpm) : 0)
     vapor.update(s.time, exterior ? condensation(s.g, s.speed, s.y) : 0)
+  }
+  function atmosphere(mode: Day, wet: boolean, gloom: number) {
+    glass.setSky(mode, wet, false, gloom)
+    plume.setNight(mode === 'night')
+    const { upper, lower } = skyColors(mode, gloom)
+    vapor.setTint(
+      lower
+        .clone()
+        .lerp(upper, 0.12)
+        .multiplyScalar(mode === 'night' ? 0.5 : 1.12),
+    )
   }
   // Flight only. The hangar brings its own studio lights and shadow map.
   function outdoors(renderer: T.WebGLRenderer) {
@@ -129,15 +178,7 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
     return {
       prepare: reflection.prepare,
       setSky(mode: Day, wet: boolean, gloom = 0) {
-        glass.setSky(mode, wet, false, gloom)
-        plume.setNight(mode === 'night')
-        const { upper, lower } = skyColors(mode, gloom)
-        vapor.setTint(
-          lower
-            .clone()
-            .lerp(upper, 0.12)
-            .multiplyScalar(mode === 'night' ? 0.5 : 1.12),
-        )
+        atmosphere(mode, wet, gloom)
         sun.copy(lightDirection(mode))
         strength = wet || mode === 'overcast' || mode === 'night' ? 0 : 0.94 * (1 - gloom)
         const environment = reflection.capture(mode, wet, gloom)
@@ -153,9 +194,12 @@ export async function createAircraft(url = import.meta.env.BASE_URL + 'f16.glb?v
   return {
     root,
     model: scene,
+    glass,
+    lights: [port, starboard],
     update,
     lighting,
     outdoors,
+    atmosphere,
     setSky: glass.setSky,
     external: (ext: boolean) => {
       exterior = ext

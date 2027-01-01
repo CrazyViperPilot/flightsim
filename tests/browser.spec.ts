@@ -12,10 +12,10 @@ test.beforeEach(({ page }) => {
 })
 test('Missionen, Audio, Einstellungen und Hilfe', async ({ page }) => {
   await page.goto('./')
-  await expect(page.locator('.mission')).toHaveCount(8)
+  await expect(page.locator('.mission')).toHaveCount(9)
   await page.locator('#prev').click()
-  await expect(page.locator('h1')).toHaveText('Deutschland')
-  await expect(page.locator('#count')).toHaveText('08 / 08')
+  await expect(page.locator('h1')).toHaveText('Formationsflug')
+  await expect(page.locator('#count')).toHaveText('09 / 09')
   await page.locator('#next').click()
   await page.locator('#sound').click()
   await page.locator('#settings').click()
@@ -176,7 +176,7 @@ test('Hangar loads, animates, changes viewpoint and returns to missions', async 
   await expect(page.locator('#gear')).toHaveAttribute('aria-pressed', 'true')
   expect(shaderErrors).toEqual([])
   await page.locator('#back').click()
-  await expect(page.locator('.mission')).toHaveCount(8)
+  await expect(page.locator('.mission')).toHaveCount(9)
 })
 
 test('Cockpit im Hangar öffnet Anzeigen und kehrt zum Außenmodell zurück', async ({ page }) => {
@@ -831,3 +831,55 @@ for (const [start, place, height, course] of [
     expect(errors).toEqual([])
   })
 }
+
+test('Formation · neunte Karte, Führung und bestehende Bestwerte', async ({ page }) => {
+  await page.goto('./')
+  await page.evaluate(() => localStorage.setItem('viper.best.7', '83'))
+  for (const [width, height] of [
+    [390, 844],
+    [1024, 768],
+    [1280, 720],
+    [800, 540],
+  ]) {
+    await page.setViewportSize({ width, height })
+    await page.locator('.mission').last().click()
+    await expect(page.locator('#mission')).toHaveText('Formationsflug')
+    await page.evaluate(() => document.fonts.ready)
+    expect(
+      await page.locator('.mission').evaluateAll((cards) =>
+        cards.every((c) => {
+          // The background zooms on hover, so check the label itself.
+          const title = c.querySelector('b')!
+          const text = title.getBoundingClientRect()
+          const box = c.getBoundingClientRect()
+          return (
+            title.scrollWidth <= title.clientWidth &&
+            text.left >= box.left &&
+            text.right <= box.right &&
+            text.top >= box.top &&
+            text.bottom <= box.bottom &&
+            box.left >= 0 &&
+            box.top >= 0 &&
+            box.right <= innerWidth &&
+            box.bottom <= innerHeight + 1
+          )
+        }),
+      ),
+    ).toBe(true)
+  }
+  await page.locator('#start').click()
+  await expect(page.locator('#goal')).toContainText(/Formation.*Abstand.*Höhe.*Seite/)
+  await expect(page.locator('#flight')).toHaveAttribute('data-escort', 'leader')
+  expect(await page.evaluate(() => localStorage.getItem('viper.best.7'))).toBe('83')
+})
+test('Flügelmann · Freiflug merkt sich die Auswahl', async ({ page }) => {
+  await page.goto('./')
+  await page.locator('#settings').click()
+  await expect(page.locator('#wingman')).not.toBeChecked()
+  await page.locator('#wingman').check()
+  await page.locator('#ok').click()
+  await page.reload()
+  await page.locator('#start').click()
+  await expect(page.locator('#flight')).toHaveAttribute('data-escort', 'wingman')
+  await expect(page.locator('#telemetry')).toContainText('kt')
+})
