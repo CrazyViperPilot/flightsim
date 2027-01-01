@@ -189,7 +189,7 @@ Für die nächste Runde gemeinsam eine neue Basis festlegen. Diese Folgeaufträg
 | --- | --- | --- |
 | D · Deutschlandkarte · **integriert** (Codex) | `src/world/countryside.glsl`, `src/world/regionalCover.ts`, `tests/forestMargin.test.ts` | [Waldkanten am Königssee und im Schwarzwald](#paket-d--deutschlandkarte) |
 | E · Rollverhalten · **integriert** (Codex) | `tests/roll.test.ts` | [Messwerte für axiale Rollen und Fassrolle](#paket-e--rollverhalten) |
-| F · Quest 3 · **aktiv** (Codex) | Geräteprotokoll in `docs/quest-check.md` | 30-Minuten-Lauf mit Profil, Browser, Build und Bildzeiten dokumentieren oder fehlendes Gerät ausdrücklich festhalten |
+| F · Quest 3 · **Protokoll integriert** (Codex) | [Geräteprotokoll](quest-check.md) | Drei Browserprüfungen bestanden. 30-Minuten-Lauf auf echter Quest 3 offen, kein Gerät verfügbar |
 
 ### Paket D · Deutschlandkarte
 
