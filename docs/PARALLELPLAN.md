@@ -190,6 +190,7 @@ Für die nächste Runde gemeinsam eine neue Basis festlegen. Diese Folgeaufträg
 | D · Deutschlandkarte · **integriert** (Codex) | `src/world/countryside.glsl`, `src/world/regionalCover.ts`, `tests/forestMargin.test.ts` | [Waldkanten am Königssee und im Schwarzwald](#paket-d--deutschlandkarte) |
 | E · Rollverhalten · **integriert** (Codex) | `tests/roll.test.ts` | [Messwerte für axiale Rollen und Fassrolle](#paket-e--rollverhalten) |
 | F · Quest 3 · **Protokoll integriert** (Codex) | [Geräteprotokoll](quest-check.md) | Drei Browserprüfungen bestanden. 30-Minuten-Lauf auf echter Quest 3 offen, kein Gerät verfügbar |
+| P08 · Trainingsgelände · **aktiv** (Codex) | `src/world/index.ts`, Geländegeometrie, `src/world/forest.ts`, `tests/world.test.ts` | Höhenvergleich auf der Talroute und beiden Anflügen, Kachelgrenzen und Baumabstände gemäß [P08](PROMPTS.md#p08--terrain). Basis `ff860f3` |
 
 ### Paket D · Deutschlandkarte
 
