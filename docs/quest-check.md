@@ -1,6 +1,6 @@
 # Quest 3 · Testflug-Checkliste und Geräteprotokoll
 
-**Stand:** M1 vorbereitet, **Geräteabnahme (M2) offen.** Es liegen noch keine Messwerte von einer physischen Quest 3 vor. Emulator- oder Browserwerte zählen nicht als Gerätemessung. Für P22–P25 bleibt die [Geräteabnahme](../PROJECT_STATUS.md#geräteabnahme) offen.
+**Stand:** M1 vorbereitet und korrigiert, **Geräteabnahme (M2) offen.** Es liegen noch keine Messwerte von einer physischen Quest 3 vor. Emulator- oder Browserwerte zählen nicht als Gerätemessung. Für P22–P25 bleibt die [Geräteabnahme](../PROJECT_STATUS.md#geräteabnahme) offen.
 
 ## Checkliste für deinen Testflug (Schritt für Schritt)
 
@@ -58,26 +58,26 @@ Für **Performance**, **Ausgewogen** und **Ultra** jeweils:
 | Tiefflug · sechs Ringe, Sicht auf Talbrücke und Ufer | offen | offen | offen |
 | Landetraining · Bahn 36, Ablesbarkeit bis Stillstand, Bremsen mit X | offen | offen | offen |
 
-**Leistungsziel** sind 72 Hz und mindestens 95 % der Bildintervalle innerhalb von 1000 / 72 ms (rund 13,89 ms) ohne längere thermisch bedingte Einbrüche. Die [XR-Sitzung](../src/xr/index.ts) fordert 72 Hz an, sofern das Gerät sie meldet; die tatsächliche Präsentationsrate im Headset sollte bei Bedarf zusätzlich über das Geräte-Profiling geprüft werden.
+**Leistungsziel** sind 72 Hz (bzw. die gemeldete Bildrate der XR-Sitzung) und **mindestens 95 % pünktliche Bilder** ohne längere thermisch bedingte Einbrüche. Ein Bild gilt als **verspätet**, wenn sein Intervall größer als das **1,5-Fache des Sollintervalls** ist (bei 72 Hz also > 20,83 ms, bei 90 Hz > 16,67 ms). Ein gleichmäßiger 72-Hz-Lauf mit normaler Streuung um das Sollintervall gilt so als pünktlich, während ausgelassene Takte und 36-Hz-Einbrüche sicher als verspätet gezählt werden. Die [XR-Sitzung](../src/xr/index.ts) fordert 72 Hz an, sofern das Gerät sie meldet; die tatsächliche Präsentationsrate im Headset sollte bei Bedarf zusätzlich über das Geräte-Profiling geprüft werden.
 
 ## Aufbau des JSON-Exports
 
-[Der Recorder](../src/recording.ts) speichert abgeschlossene, beendete und neu gestartete Flüge automatisch in IndexedDB (nicht während des laufenden Flugs). Auch ein Neustart überschreibt den vorherigen Flug nicht mehr. Gespeichert werden höchstens **20 Flüge** und insgesamt höchstens **4 MB** (ältere Flüge entfallen zuerst; die Flugspur `frames` wird beim Speichern auf höchstens 180 Stützpunkte verdichtet). Ältere Einzel-Aufzeichnungen aus früheren Versionen bleiben lesbar und werden beim nächsten Speichern oder Export automatisch übernommen.
+[Der Recorder](../src/recording.ts) speichert abgeschlossene, beendete und neu gestartete Flüge automatisch in IndexedDB (nicht während des laufenden Flugs). Auch ein Neustart überschreibt den vorherigen Flug nicht mehr. Gespeichert werden höchstens **20 Flüge** und insgesamt höchstens **4 MB** (ältere Flüge entfallen zuerst; die Flugspur `frames` wird beim Speichern auf höchstens 180 Stützpunkte verdichtet). Aufzeichnungen aus Version 2 und ältere Einzel-Aufzeichnungen bleiben lesbar; fehlende Werte bleiben dabei `null` und werden nicht geschätzt.
 
-Die exportierte Datei `viper-telemetrie.json` hat das Format `version: 2`:
+Die exportierte Datei `viper-telemetrie.json` hat das Format `version: 3`:
 
-- Auf oberster Ebene stehen `version` (`2`), `exportedAt`, `budgetMs` (`1000 / 72`) und `flights` (alle gespeicherten Flüge in zeitlicher Reihenfolge).
-- Jeder Eintrag in `flights[]` enthält `mission`, `model`, `quality`, `xr`, `depth`, `recordedAt`, die verdichtete Flugspur `frames`, die Sekundenfenster `metrics[]` sowie `summary`:
+- Auf oberster Ebene stehen `version` (`3`), `exportedAt`, `defaultTargetHz` (`72`), `lateMultiplier` (`1.5`) und `flights` (alle gespeicherten Flüge in zeitlicher Reihenfolge).
+- Jeder Eintrag in `flights[]` enthält `mission`, `model`, `quality`, `xr`, `depth`, `recordedAt`, die gemeldete XR-Bildrate (`frameRate` als Zahl in Hz oder `null`, `frameRates` als chronologische Folge der gemeldeten Bildraten und `frameRateChanged` als Kennzeichen für Bildratenwechsel während des Flugs), die verdichtete Flugspur `frames`, die Sekundenfenster `metrics[]` (mit `overBudget` als Zahl verspäteter Bilder `> 1,5 × Sollintervall` in diesem Fenster und `frameRate`) sowie `summary`:
   - `summary.frames` – Gesamtzahl der gemessenen Bildintervalle ohne Pausen (auch der erste Übergangsframe direkt nach dem Weiterfliegen wird ausgeblendet).
-  - `summary.inBudget` und `summary.inBudgetRatio` – exakte Anzahl und exakter Anteil (`0..1`) der Bilder mit Intervall `<= 1000/72 ms`, direkt gezählt und nicht aus den 1-ms-Klassen geschätzt.
-  - `summary.p95Ms` – 95.-Perzentil in ms als Obergrenze der jeweiligen 1-ms-Klasse (`1..100`; `100` steht für die Sammelklasse `>= 100 ms`, `null` bei alten Aufzeichnungen ohne Histogramm).
-  - `summary.bucketMs` (`1`), `summary.overflowMs` (`100`) und `summary.histogram` – 101 Zähler für die Klassen `[0, 1) ms` bis `[99, 100) ms` sowie Index `100` als Sammelklasse für `>= 100 ms`.
+  - `summary.lateFrames`, `summary.onTimeFrames` und `summary.onTimeRatio` – exakt gezählte verspätete (`Intervall > 1,5 × Sollintervall`) und pünktliche Bilder sowie deren Anteil (`0..1`), direkt gezählt und nicht aus den 1-ms-Klassen geschätzt (`null` bei alten v1/v2-Dateien). Das Sollintervall ist `1000 / frameRate` ms oder `1000 / 72` ms, wenn die XR-Sitzung keine Bildrate meldet.
+  - `summary.p95Ms` und `summary.histogram` – 95.-Perzentil der Bildintervalle in ms (Obergrenze der jeweiligen 1-ms-Klasse `1..100`; `100` steht für die Sammelklasse `>= 100 ms`) und 101 Zähler für `[0, 1) ms` bis `[99, 100) ms` plus `>= 100 ms` an Index `100` (`null` bei v1-Aufzeichnungen ohne Histogramm).
+  - `summary.cpuP95Ms` und `summary.cpuHistogram` – **reine CPU-Zeit der Renderfunktion `render()` in [`src/game.ts`](../src/game.ts) ohne GPU-Zeit**, in denselben 1-ms-Klassen (`0..99 ms` + Sammelklasse `>= 100 ms`) mit `p95` (`null` bei v1/v2-Aufzeichnungen). Sie zeigt, wie viel Zeit JavaScript und das Einreichen der WebGL-Befehle auf der CPU benötigen; die eigentliche GPU-Ausführungszeit ist darin ausdrücklich nicht enthalten.
 
-Hinweis: Der Export misst App-Bildintervalle. Ein emulierter Browserlauf kann ebenfalls `xr: true` liefern, ersetzt aber keine Messung auf der Quest 3.
+Hinweis: Der Export misst App-Bildintervalle und Render-CPU-Zeit ohne GPU-Zeit. Ein emulierter Browserlauf kann ebenfalls `xr: true` liefern, ersetzt aber keine Messung auf der Quest 3.
 
 ## Auswertungsskript
 
-Mit Node.js im Verzeichnis der exportierten Datei `viper-telemetrie.json` ausführen. Das Skript liest das neue Mehrfach-Format (`version: 2`) und bleibt mit älteren Einzel-Exports kompatibel.
+Mit Node.js im Verzeichnis der exportierten Datei `viper-telemetrie.json` ausführen. Das Skript liest `version: 3`, `version: 2` und ältere Einzel-Exports; fehlende Werte bleiben `null` und werden nicht geschätzt.
 
 ```bash
 node --input-type=module - viper-telemetrie.json <<'JS'
@@ -102,54 +102,80 @@ const p95FromHistogram = (hist, bucketMs = 1, overflowMs = 100) => {
 
 const rows = []
 let xrFrames = 0
-let xrInBudget = 0
+let xrLateFrames = 0
+let xrLateCounted = 0
 let xrHistFrames = 0
+let xrCpuFrames = 0
 const xrHist = new Array(101).fill(0)
+const xrCpuHist = new Array(101).fill(0)
 
 for (const [i, f] of flights.entries()) {
   const s = f.summary
   let frames = s?.frames ?? 0
-  let inBudget = s?.inBudget ?? 0
   if (!s && Array.isArray(f.metrics)) {
     for (const m of f.metrics) {
-      if (Number.isSafeInteger(m.frames) && m.frames > 0 && Number.isSafeInteger(m.overBudget)) {
-        frames += m.frames
-        inBudget += m.frames - m.overBudget
-      }
+      if (Number.isSafeInteger(m.frames) && m.frames > 0) frames += m.frames
     }
   }
-  const hist = Array.isArray(s?.histogram) ? s.histogram : []
-  const p95Ms = s?.p95Ms ?? p95FromHistogram(hist, s?.bucketMs ?? 1, s?.overflowMs ?? 100)
-  const ratio = frames > 0 ? inBudget / frames : null
+  const lateFrames =
+    typeof s?.lateFrames === 'number' && Number.isSafeInteger(s.lateFrames) ? s.lateFrames : null
+  const onTimeRatio =
+    lateFrames !== null && frames > 0 ? (frames - lateFrames) / frames : null
+  const hist = Array.isArray(s?.histogram) && s.histogram.length ? s.histogram : null
+  const cpuHist = Array.isArray(s?.cpuHistogram) && s.cpuHistogram.length ? s.cpuHistogram : null
+  const p95Ms = s?.p95Ms ?? (hist ? p95FromHistogram(hist, s?.bucketMs ?? 1, s?.overflowMs ?? 100) : null)
+  const cpuP95Ms =
+    s?.cpuP95Ms ?? (cpuHist ? p95FromHistogram(cpuHist, s?.bucketMs ?? 1, s?.overflowMs ?? 100) : null)
+  const rates = Array.isArray(f.frameRates) && f.frameRates.length
+    ? f.frameRates
+    : typeof f.frameRate === 'number'
+      ? [f.frameRate]
+      : []
+  const hz = rates.length > 1 ? rates.join('->') : (rates[0] ?? null)
+
   rows.push({
     flug: i + 1,
     mission: f.mission,
     quality: f.quality,
     depth: f.depth,
     xr: Boolean(f.xr),
+    hz,
+    hzGeaendert: Boolean(f.frameRateChanged || rates.length > 1),
     frames,
-    imBudgetProzent: ratio === null ? null : +(ratio * 100).toFixed(2),
+    verspaetet: lateFrames,
+    puenktlichProzent: onTimeRatio === null ? null : +(onTimeRatio * 100).toFixed(2),
     p95Ms,
-    ueber100ms: hist.length > 100 ? hist[100] : null,
-    ziel95: ratio === null ? null : ratio >= 0.95,
+    cpuP95MsOhneGpu: cpuP95Ms,
+    ueber100ms: hist && hist.length > 100 ? hist[100] : null,
+    ziel95: onTimeRatio === null ? null : onTimeRatio >= 0.95,
   })
+
   if (f.xr === true && frames > 0) {
     xrFrames += frames
-    xrInBudget += inBudget
-    if (hist.length === xrHist.length) {
+    if (lateFrames !== null) {
+      xrLateFrames += lateFrames
+      xrLateCounted += frames
+    }
+    if (hist && hist.length === xrHist.length) {
       xrHistFrames += frames
       for (let b = 0; b < xrHist.length; b++) xrHist[b] += hist[b]
+    }
+    if (cpuHist && cpuHist.length === xrCpuHist.length) {
+      xrCpuFrames += frames
+      for (let b = 0; b < xrCpuHist.length; b++) xrCpuHist[b] += cpuHist[b]
     }
   }
 }
 
 console.table(rows)
 if (xrFrames > 0) {
-  console.log('XR gesamt:', {
+  const allLateKnown = xrLateCounted === xrFrames
+  console.log('XR gesamt (cpuP95MsOhneGpu = Render-CPU-Zeit ohne GPU-Zeit):', {
     frames: xrFrames,
-    inBudget: xrInBudget,
-    imBudgetProzent: +((xrInBudget / xrFrames) * 100).toFixed(2),
+    verspaetet: allLateKnown ? xrLateFrames : null,
+    puenktlichProzent: allLateKnown ? +(((xrFrames - xrLateFrames) / xrFrames) * 100).toFixed(2) : null,
     p95Ms: xrHistFrames === xrFrames ? p95FromHistogram(xrHist) : null,
+    cpuP95MsOhneGpu: xrCpuFrames === xrFrames ? p95FromHistogram(xrCpuHist) : null,
   })
 } else {
   console.log('Hinweis: Kein Flug mit xr: true enthalten.')
