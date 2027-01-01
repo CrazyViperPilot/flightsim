@@ -281,7 +281,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 | [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | aktiv (Codex) · Basis f49b6d8 | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
-| [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | aktiv (Claude) · Basis e20e57e | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
+| [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | offen | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
 
 **Reihenfolge** – H, J, K, L, M1 und N sind integriert, der Hörtest zu N steht aus. Q und R laufen unabhängig voneinander. Die Buchstaben O und P sind für Kunstflug und Kino-Wiederholung vorgemerkt. Der Kunstflug sollte erst nach Q beginnen, weil Q das Verhalten im Looping ändert.
 
