@@ -34,7 +34,8 @@ export function enamel(
       #include <begin_vertex>
       enamelPoint=position;
       enamelNormal=normal;
-      localLight=keyDirection*mat3(modelMatrix);
+      // Without the size of the cockpit in the headset, see xr/fit.ts.
+      localLight=keyDirection*mat3(modelMatrix)/length(modelMatrix[0].xyz);
     `,
       )
     shader.fragmentShader =

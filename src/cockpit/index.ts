@@ -8,7 +8,7 @@ import { canopy, coaming, enamel, hudGlass, panelFinish } from './finish'
 import type { Point } from '../missions/valley'
 import { grips } from './hotas'
 import { standby } from './standby'
-import { addSeat } from './seat'
+import { addPedals, addSeat } from './seat'
 import { addConsoles } from './consoles'
 import { instruments } from './dataEntry'
 import { dataKeys, commands } from './avionics'
@@ -111,7 +111,12 @@ export function createCockpit(separateAssemblies = false) {
   }
   const kit = { part, box, black, metal, charcoal, pale, red }
   addSeat(kit)
-  if (separateAssemblies) batch('Seat and pedals')
+  // The seat comes first in its batches, so its vertices can be moved later.
+  const seated = [...parts].map(
+    ([m, geos]) => [m, geos.reduce((n, g) => n + g.attributes.position.count, 0)] as const,
+  )
+  addPedals(kit)
+  const seatBatch = separateAssemblies ? batch('Seat and pedals') : undefined
   coaming(kit)
   const instrument = cluster()
   const controls = instrument.controls
@@ -287,7 +292,27 @@ export function createCockpit(separateAssemblies = false) {
     box(0.022, 0.017, 0.84, 0.511 * s, -0.297, -0.016, black, 0.003)
     box(0.006, 0.007, 0.822, 0.498 * s, -0.298, -0.016, stripLight)
   }
-  batch('Airframe and instrument panel')
+  const frame = batch('Airframe and instrument panel')
+  // Where the seat was built, to put it back exactly.
+  const seat = seated.map(([material, count]) => {
+    const mesh = (seatBatch ?? frame).children.find((o) => (o as T.Mesh).material === material) as T.Mesh
+    const position = mesh.geometry.attributes.position as T.BufferAttribute
+    return { geometry: mesh.geometry, position, built: position.array.slice(0, count * 3) }
+  })
+  let seatY = 0,
+    seatZ = 0
+  /** Shift of the seat in cockpit metres, for the seat settings of the headset. */
+  function moveSeat(y: number, z: number) {
+    if (y === seatY && z === seatZ) return
+    seatY = y
+    seatZ = z
+    for (const { geometry, position, built } of seat) {
+      for (let i = 0; i < built.length; i += 3)
+        position.setXYZ(i / 3, built[i], built[i + 1] + y, built[i + 2] + z)
+      position.needsUpdate = true
+      geometry.boundingSphere = geometry.boundingBox = null
+    }
+  }
   const { stick, throttle } = grips(kit, batch)
   let prev = -1
   // Emissive spill on cockpit finishes stays local to the aircraft and avoids
@@ -367,6 +392,7 @@ export function createCockpit(separateAssemblies = false) {
     }
   }
   return {
+    moveSeat,
     root,
     update,
     stick,

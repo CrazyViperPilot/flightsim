@@ -415,6 +415,11 @@ h2 {
   text-align: right;
   color: #c3d1db;
 }
+.row output {
+  display: inline-block;
+  min-width: 3.6em;
+  vertical-align: top;
+}
 .modaltext {
   line-height: 1.6;
   font-size: 15px;
