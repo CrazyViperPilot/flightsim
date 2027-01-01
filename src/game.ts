@@ -20,6 +20,7 @@ import { outdoorLighting } from './world/lighting'
 import * as T from 'three'
 import { finishing } from './render/finish'
 import { adaptiveResolution } from './render/resolution'
+import { displayClock } from './render/motion'
 import { coveredRows } from './cockpit/occlusion'
 import { burner, nozzleExit } from './aircraft/exhaust'
 import { lowPass, paintSampler, trainingSurface } from './world/lowPass'
@@ -120,7 +121,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const outside = plane.outdoors(renderer),
     shadePanels = cockpit.outdoors(renderer)
   const finish = finishing(renderer),
-    resolution = adaptiveResolution()
+    resolution = adaptiveResolution(),
+    motion = displayClock(mix)
   const shadow = groundShadow(scene)
   // Visible surface for the shadow. The sea of the training area is drawn at 0 m.
   const groundAt = (x: number, z: number) =>
@@ -168,7 +170,6 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     playing = false,
     latest: FlightState | undefined,
     before: FlightState | undefined,
-    received = 0,
     status = '',
     ready: (() => void) | undefined
   let recorder = new Recorder(),
@@ -195,7 +196,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       const hit = country?.mesh.visible ? undefined : before && detectObstacleCollision(before, s)
       if (hit && before) s = { ...mix(before, s, hit.time), crashed: true }
       latest = s
-      received = performance.now()
+      motion.push(s, performance.now())
       if (ready) {
         ready()
         ready = undefined
@@ -376,6 +377,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     paused = value
     recorder.pause(value)
     sim.pause(value)
+    motion.hold()
     pressed.clear()
     audio.pause(value)
     touchX = touchY = 0
@@ -478,6 +480,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     records = recorder.frames
     wasXR = isXR()
     before = latest = undefined
+    motion.reset()
     pressed.clear()
     buttonBrake = false
     const { spawn } = missions[id]
@@ -694,13 +697,15 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       interval = (now - last) / 1000,
       dt = clamp(interval, 0, 0.1)
     last = now
+    // The frame time follows the display, performance.now() the load before it.
+    const at = Math.abs(time - now) < 100 ? time : now
     // Spread the vegetation of the next kilometre over the preceding frames,
     // in proportion to the frame time so slow devices finish in time as well.
     coverBudget.ms = clamp(dt * 120, 1.5, 12)
     controls(dt, frame)
     let s = latest
     if (replayStart >= 0) {
-      const t = records[0].time + (now - replayStart) / 1000
+      const t = records[0].time + Math.max(0, at - replayStart) / 1000
       while (replayIndex + 1 < records.length && records[replayIndex + 1].time < t) replayIndex++
       if (replayIndex === records.length - 1) {
         endReplay()
@@ -709,12 +714,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       const a = records[replayIndex],
         b = records[replayIndex + 1]
       s = mix(a, b, (t - a.time) / (b.time - a.time))
-    } else if (before && !paused)
-      s = mix(
-        before,
-        latest,
-        clamp((now - received) / Math.max(1, (latest.time - before.time) * 1000), 0, 1),
-      )
+    } else s = motion.sample(at) ?? latest
     if (route.visible) route.position.set(-s.x, -s.y, -s.z)
     const germany = country?.mesh.visible ? country : undefined
     const site = germany?.update(
