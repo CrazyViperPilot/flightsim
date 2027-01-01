@@ -46,6 +46,8 @@ type UI = {
 }
 const el = (s: string) => document.getElementById(s)!
 const clamp = T.MathUtils.clamp
+// Rise over run up to which the rendered training valley matches terrainHeight.
+const valleySlope = 0.15
 export function mix(a: FlightState, b: FlightState, f: number) {
   const s = { ...b }
   for (const k of [
@@ -110,6 +112,9 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const finish = finishing(renderer),
     resolution = adaptiveResolution()
   const shadow = groundShadow(scene)
+  // Visible surface for the shadow. The sea of the training area is drawn at 0 m.
+  const groundAt = (x: number, z: number) =>
+    country?.mesh.visible ? elevation(country.heights, x, z) : Math.max(0, terrainHeight(x, z))
   const input = neutral()
   const xr = makeXR(renderer, rig, cockpit, prefs, act)
   xr.space.add(camera)
@@ -239,7 +244,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     finish.configure(mode, prefs.quality)
     country?.setWeather(mode, wet)
     canvas.dataset.rain = String(wet)
-    shadow.configure(mode)
+    shadow.configure(mode, wet)
     const night = mode === 'night'
     canvas.dataset.light = mode
     cockpit.setNight(night)
@@ -686,18 +691,14 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     const { switches, night } = cockpit.controls
     plane.lighting(night, switches.position, switches.landing && s.gearPosition >= 0.95)
-    const runwayGround = germany
-      ? fieldHeight(s)
-      : Math.abs(s.x) < 320 && Math.abs(s.z) < 1650
-        ? 20
-        : undefined
     const lightGround = germany
-      ? runwayGround
+      ? fieldHeight(s)
       : Math.abs(s.x) < 300 && s.z > -1800 && s.z < 7200
         ? 20
         : undefined
     illuminate(s, switches.landing, night, lightGround)
-    shadow.update(s, runwayGround)
+    // The mesh of the training valley only follows terrainHeight on gentle ground.
+    shadow.update(s, groundAt, germany ? undefined : valleySlope)
     plane.update(s)
     const low = mission.id === 3
     const index = low && replayStart >= 0 ? valleyIndex(s.z) : mission.index
