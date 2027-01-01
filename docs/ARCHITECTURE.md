@@ -133,6 +133,14 @@ Bei **Wechselhaft** ruft `game.ts` in jedem Bild `passFront()` auf und verteilt 
 
 Jede Wolkenbank fragt das Wetter an ihrer eigenen Position ab. Weil Bank und Front mit demselben Wind ziehen, bleibt ihr Aussehen unterwegs gleich. `sky.glsl` tastet die Front in sechs Abständen von 7 bis 32 km ab und zeichnet daraus eine dunkle Wand, die zum Horizont hin in den Dunst übergeht. `shadeFront` verdunkelt den Boden unter der Front im Verhältnis zum Licht am Flugzeug. Von der Himmelsreflexion der F-16 entstehen vier Stufen beim Start, im Flug wird nur umgeschaltet.
 
+### Gewitter
+
+`lightning.ts` leitet alle Einschläge aus einem festen Seed und der Simulationszeit ab. Die Zeit ist in Abschnitte von 2,4 s geteilt. Jeder Abschnitt hat für die ganze Karte einen gemeinsamen Zeitpunkt, zwei Blitze beginnen deshalb immer mindestens 1,3 s nacheinander. Ein Blitz steigt einmal an und klingt einmal ab, zusammen in 0,62 s. Die Front ist entlang ihres Verlaufs in Stücke von 12 km geteilt. `frontCore()` aus `weatherFront.ts` legt jeden Einschlag in den Bereich mit über 90 % Regen.
+
+`update()` schreibt Position relativ zum Flugzeug und Helligkeit in `world.flash`. Wolken und Himmel lesen diesen Vektor direkt im Shader, `w = 0` bedeutet kein Blitz. `strike()` in `game.ts` hebt dazu Himmelslicht und Dunst an und gibt Richtung und Stärke an die Haube weiter. Der Blitzkanal besteht aus höchstens 150 Instanzen eines Bands und wird beim Einschlag aus seinem Startwert neu gefüllt.
+
+`thunderclaps()` hält die Einschläge fest, deren Schall noch unterwegs ist, und meldet sie, sobald er das Flugzeug mit 343 m/s erreicht. Nach einem Zeitsprung, etwa beim Start einer Wiederholung, sucht die Funktion die noch ausstehenden neu heraus. `FlightAudio.thunder()` spielt ein einmal erzeugtes Rauschen durch einen Tiefpass ab. Es hängt am gemeinsamen Lautstärkeregler und hält mit dem Audiokontext an.
+
 ### Stadtmodelle
 
 `src/world/citySites.ts` definiert die ungefähren Koordinaten der Wahrzeichen, die Blickhöhe und den Bildausschnitt. `landmarks.ts` fasst die handmodellierten Formen je Standort in einem farbigen Mesh zusammen. `cityscape.ts` legt eine 5,12 km breite lokale Textur auf das bestehende Höhengitter. Die Straßen, Parks und Wasserläufe sind schematisch gezeichnet. Häuser und Bäume entstehen mithilfe von Instanzen mit reproduzierbarer Verteilung.

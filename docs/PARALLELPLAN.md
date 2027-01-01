@@ -275,12 +275,12 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | Paket | Status | Eigener Bereich | Abhängigkeit |
 | --- | --- | --- | --- |
 | [H · Wetterfronten](#paket-h--wetterfronten) | **integriert** (Claude) | `src/world/weatherFront.ts`, `rain.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl` und `lighting.ts` in `src/world/`, `src/aircraft/groundShadow.ts` | – |
-| [J · Gewitter](#paket-j--gewitter) | **aktiv** (Claude) · Basis `d0adfad304fbe96a810d8049dac41bb01ad02b91` | `src/world/lightning.ts` (neu), `src/world/cloudVolume.ts`, `src/world/cloudVolume.glsl`, `src/audio/index.ts` | H integriert |
+| [J · Gewitter](#paket-j--gewitter) | **integriert** (Claude) | `src/world/lightning.ts`, `weatherFront.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl`, `src/audio/index.ts`, `src/cockpit/canopy.glsl` | H integriert |
 | [K · Formationsflug](#paket-k--formationsflug) | **aktiv** (Codex) · Basis `82c055031aaf19e0bafb6849de63dbc429c3600c` | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **aktiv** (Codex) · Basis `cd81f4eb381e9b98ef8b37ce43897637e18c3333` | `src/world/lowPass.ts` (neu) | – |
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 Korrektur aktiv** (Gemini) · Basis `6c8ceb475d184f12c73ef04ffbb579f927a56ff1` | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 
-**Reihenfolge** – H liegt auf `main`, J kann damit starten. K, L und M1 laufen unabhängig davon.
+**Reihenfolge** – H und J liegen auf `main`. K, L und M1 laufen unabhängig davon.
 
 ### Regeln für Runde 3
 
@@ -355,17 +355,33 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
 
 **Voraussetzung** – `weatherAt()` aus Paket H. Gewitter gibt es nur bei **Wechselhaft** und dort, wo `rain` nahe 1 liegt.
 
-- [ ] `lightning.ts` berechnet aus Seed und Simulationszeit eine feste Folge von Einschlägen mit Ort, Zeitpunkt und Stärke. Die Zeitpunkte bleiben auch nach dem Zurückspulen gleich.
-- [ ] Jeder Blitz hellt die nahen Wolken von innen auf und hebt für Sekundenbruchteile das Umgebungslicht. Ein Teil zeigt zusätzlich einen verzweigten Blitzkanal, höchstens ein Zeichenaufruf.
-- [ ] Im Cockpit streift der Lichtschein Haube und Instrumentenbrett. HUD und Displays bleiben lesbar.
-- [ ] Donner als erzeugtes Geräusch ohne Audiodatei. Verzögerung ist die Entfernung geteilt durch 343 m/s, mit der Entfernung leiser und dumpfer. Pause und Lautstärke gelten auch für den Donner.
-- [ ] **Blitzschutz** – Höchstens zwei Helligkeitswechsel pro Sekunde, kein vollflächiges Weiß. Eine Einstellung schaltet Blitze ab. In WebXR sind sie anfangs aus.
+- [x] `lightning.ts` berechnet aus Seed und Simulationszeit eine feste Folge von Einschlägen mit Ort, Zeitpunkt und Stärke. Die Zeitpunkte bleiben auch nach dem Zurückspulen gleich.
+- [x] Jeder Blitz hellt die nahen Wolken von innen auf und hebt für Sekundenbruchteile das Umgebungslicht. Ein Teil zeigt zusätzlich einen verzweigten Blitzkanal, höchstens ein Zeichenaufruf.
+- [x] Im Cockpit streift der Lichtschein Haube und Instrumentenbrett. HUD und Displays bleiben lesbar.
+- [x] Donner als erzeugtes Geräusch ohne Audiodatei. Verzögerung ist die Entfernung geteilt durch 343 m/s, mit der Entfernung leiser und dumpfer. Pause und Lautstärke gelten auch für den Donner.
+- [x] **Blitzschutz** – Höchstens zwei Helligkeitswechsel pro Sekunde, kein vollflächiges Weiß. Eine Einstellung schaltet Blitze ab. In WebXR sind sie anfangs aus.
 
 **Abnahme**
 
 - `tests/lightning.test.ts` prüft gleiche Folge bei gleichem Seed, Grenze der Helligkeitswechsel in jedem Zeitfenster von einer Sekunde, Verzögerung des Donners und keine Blitze außerhalb der Front.
 - Bildpaar mit und ohne Blitz bei Tag und Nacht, jeweils außen und im Cockpit.
 - Hörprobe am Desktop. Der Eindruck im Headset bleibt Teil von M2.
+
+**Abschluss J · Claude** – Basis `d0adfad`, reserviert mit `6c8ceb4`, umgesetzt mit [`089b9ae`](https://github.com/CrazyViperPilot/flightsim/commit/089b9ae1a683c8ebf0efb21e4d4db8f11e4a4a79).
+
+**[Bildpaare](images/gewitter.webp)** links ohne und rechts mit Blitz. Zeilen von oben: Außenansicht bei Tag, Cockpit bei Tag, Außenansicht bei Nacht, Cockpit bei Nacht. Spielszene im Profil Ausgewogen, 900 m über dem Meer, Einschlag 4,5 km voraus, 0,08 s nach Beginn. Flugzustand fest gesetzt, Chromium mit SwiftShader, 960 × 540 Pixel, im Bild auf 800 × 450 verkleinert.
+
+- **Folge** – Alle Einschläge liegen bei über 90 % Regen und hängen nur von Seed und Simulationszeit ab. In einer Front sind es im Umkreis von 12 km 6 bis 20 pro Minute, gut 40 % davon mit Blitzkanal bis zum Boden.
+- **Blitzschutz** – Ein Blitz steigt in 0,07 s an und klingt in 0,55 s ab. Zwischen zwei Blitzen liegen mindestens 1,3 s, auch wenn mehrere Orte gleichzeitig getroffen werden. Bei einem Einschlag in 800 m Entfernung waren höchstens 0,36 % der Pixel weiß (alle Kanäle ab 245), geprüft bei Tag, Abendrot und Nacht, innen und außen.
+- **Einstellungen** – **Blitze bei Gewitter** gilt am Bildschirm und ist anfangs an. **Quest · Blitze bei Gewitter** gilt in WebXR und ist anfangs aus. Beide schalten nur das Licht, der Donner bleibt.
+- **Donner** – Er kommt an, sobald der Schall mit 343 m/s das fliegende Flugzeug erreicht, und ist bis 18 km zu hören. Am Ausgang gemessen hebt er den Pegel gegenüber dem Triebwerk bei 82 % Drehzahl aus 500 m um rund 12 dB, aus 3,5 km um 7 dB und aus 10 km um 1 dB an. Das Geräusch entsteht beim Druck auf den Startknopf in rund 0,1 s.
+- **Kosten** – Ein Zeichenaufruf mit höchstens 300 Dreiecken, solange ein Blitzkanal leuchtet, sonst keiner. Den Aufwand der Shader habe ich nicht gemessen.
+- **Bestehendes Wetter** – Trocken, Bewölkt und Dauerregen sind in 21 Bildern pixelgleich mit dem Stand vor H.
+- **Weitere Dateien** – Verdrahtung in `src/game.ts`, `src/main.ts`, `src/world/index.ts`, `src/cockpit/index.ts` und `src/cockpit/finish.ts`.
+
+**Grenzen** – Das Umgebungslicht steigt in der ganzen Szene gleichmäßig nach der Entfernung zum Flugzeug. Nur Wolken und Himmel leuchten am Ort des Einschlags. Schlagen mehrere Blitze gleichzeitig ein, ist der für das Flugzeug hellste zu sehen. Spiegelungen auf Wasser und F‑16 zeigen den Blitz nicht. Den Donner habe ich nur gemessen, nicht gehört. Die Hörprobe am Desktop und der Eindruck im Headset (M2) stehen aus.
+
+**Prüfungen** bestanden mit `npm test` (273 Tests, davon 13 in `tests/lightning.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check`. Alle 38 Browserfälle bestanden in Chromium mit SwiftShader, aufgeteilt auf zwei gleichzeitige Läufe. Danach entstand nur noch das Donnergeräusch früher, vier betroffene Fälle bestanden erneut. Der neue Browserfall wartet im Flug auf einen Blitz und schaltet die Blitze danach ab. `?depth=log` ist zusätzlich im Profil Performance geprüft. Vite meldet für das Flugzeugmodul weiterhin mehr als 850 kB.
 
 ### Paket K · Formationsflug
 
