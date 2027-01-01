@@ -682,6 +682,7 @@ Das Modell startet mit 3.000 lb Kraftstoff bei 6.972 lb Fassungsvermögen der be
 - **Griff am Sitz** – Bei 60 % mit dem Sitz ganz vorn und oben liegt der Auslösegriff zwischen den Knien vor den mittleren Instrumenten. Beide MFDs und das HUD bleiben frei.
 - **Hinweisfeld** – Es war bisher ganz hinter dem Typenschild der Blende verborgen. Jetzt liegt es 22 mm weiter vorn und wird mit dem Cockpit skaliert.
 - **Pausenmenü** – Es rückt um denselben Faktor näher und behält seine sichtbare Größe. Der Sitzversatz verschiebt es nicht.
+- **Nachtrag Pausenmenü** – Wolken, Haube und HUD wurden über die Beschriftung gezeichnet, auch schon vor diesem Paket. Das Menümaterial läuft jetzt im transparenten Durchgang und liegt in beiden Augen obenauf. Ein Browsertest mit IWER prüft die Lücken zwischen den Schaltflächen.
 - **Zeigestrahl und Greifen** – Die Treffer folgen der sichtbaren Lage der Schalter. Controller und Greifsteuerung sind unverändert.
 - **Geprüft ohne Änderung** – HUD, Haube, Reflexionen und Regentropfen rechnen in Einheiten des Cockpits oder nur mit Richtungen. Sonnenschatten gibt es in WebXR nicht. Die nahe Schnittebene bleibt bei 5 cm, nach vorn kommt dem Auge auch bei 60 % nichts näher als rund 10 cm. Das Instrumentenglas rechnet die Himmelsrichtung mit dem Faktor mit, sichtbar ist das aus keiner Sitzposition.
 - **Geändert** – Der Lack hat den Lichtvektor mit dem Faktor multipliziert. Bei tiefer Sonne wich bei 60 % rund ein Drittel der Pixel leicht ab.
@@ -689,6 +690,6 @@ Das Modell startet mit 3.000 lb Kraftstoff bei 6.972 lb Fassungsvermögen der be
 
 **Kosten** – In derselben VR-Szene vorher und nachher 160 Renderaufrufe in den Profilen Performance und Ausgewogen, Dreiecke 487.452 → 487.448 und 754.308 → 754.304. Keine neuen Texturen und keine neuen Objekte pro Bild. Beim Sitzungsstart und -ende werden die Puffer mit den Sitzteilen einmal neu übertragen, wenn der Sitz verstellt ist. Am Desktop und im Hangar ist das Bild gleich, vier Hangaransichten sind pixelgleich mit dem Basisstand.
 
-**Offen** – Ob 75 % auf der echten Quest 3 richtig wirken. Die Bildrate auf dem Gerät wurde nicht gemessen. Wolken und HUD-Zeichen erscheinen im VR-Pausenmenü über der Beschriftung, das war schon vorher so und ist nicht Teil dieses Pakets.
+**Offen** – Ob 75 % auf der echten Quest 3 richtig wirken. Die Bildrate auf dem Gerät wurde nicht gemessen.
 
-**Prüfungen** bestanden mit `npm test` (352 Tests, davon 12 in `tests/xrFit.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check`. Der vollständige Browserlauf läuft noch.
+**Prüfungen** bestanden mit `npm test` (352 Tests, davon 12 in `tests/xrFit.test.ts`), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `git diff --check` und dem vollständigen Browserlauf `VITE_BASE_PATH=/flightsim/ npm run e2e -- --trace off` (46 Tests).
