@@ -12,10 +12,10 @@ test.beforeEach(({ page }) => {
 })
 test('Missionen, Audio, Einstellungen und Hilfe', async ({ page }) => {
   await page.goto('./')
-  await expect(page.locator('.mission')).toHaveCount(9)
+  await expect(page.locator('.mission')).toHaveCount(10)
   await page.locator('#prev').click()
-  await expect(page.locator('h1')).toHaveText('Formationsflug')
-  await expect(page.locator('#count')).toHaveText('09 / 09')
+  await expect(page.locator('h1')).toHaveText('Schießplatz')
+  await expect(page.locator('#count')).toHaveText('10 / 10')
   await expect(page.locator('#build')).toHaveText(
     /^Version \d+\.\d+\.\d+ · \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}:\d{2}$/,
   )
@@ -180,7 +180,7 @@ test('Hangar loads, animates, changes viewpoint and returns to missions', async 
   await expect(page.locator('#gear')).toHaveAttribute('aria-pressed', 'true')
   expect(shaderErrors).toEqual([])
   await page.locator('#back').click()
-  await expect(page.locator('.mission')).toHaveCount(9)
+  await expect(page.locator('.mission')).toHaveCount(10)
 })
 
 test('Cockpit im Hangar öffnet Anzeigen und kehrt zum Außenmodell zurück', async ({ page }) => {
@@ -846,7 +846,7 @@ test('Formation · neunte Karte, Führung und bestehende Bestwerte', async ({ pa
     [800, 540],
   ]) {
     await page.setViewportSize({ width, height })
-    await page.locator('.mission').last().click()
+    await page.locator('.mission.formation').click()
     await expect(page.locator('#mission')).toHaveText('Formationsflug')
     await page.evaluate(() => document.fonts.ready)
     expect(
@@ -964,4 +964,138 @@ test('Ton · Flug mit blockierten Audiodateien', async ({ page }) => {
   expect(blocked).toBeGreaterThan(0)
   await page.keyboard.press('Escape')
   await expect(page.locator('#resume')).toBeVisible()
+})
+
+test('Schießplatz · Waffenwechsel, Feuer, Pause, Wiederholung und Freiflug-Option', async ({ page }) => {
+  await page.goto('./')
+  await page.evaluate(() => localStorage.setItem('viper.best.8', '91'))
+  await page.locator('.mission.range').click()
+  await expect(page.locator('#mission')).toHaveText('Schießplatz')
+  await expect(page.locator('#demo')).toBeHidden()
+  await page.locator('#start').click()
+  const flight = page.locator('#flight')
+  await expect(flight).toHaveAttribute('data-weapons', 'true')
+  await expect(flight).toHaveAttribute('data-weapon', 'gun')
+  await expect(flight).toHaveAttribute('data-ammo', '510')
+  await expect(page.locator('#goal')).toContainText(/Schießplatz.*GUN 510.*Ziele 0\/9/)
+
+  // Bordkanone feuert im Flug und verringert den Vorrat
+  await page.keyboard.down('Space')
+  await expect
+    .poll(async () => Number((await flight.getAttribute('data-ammo')) ?? 510))
+    .toBeLessThan(510)
+  await page.keyboard.up('Space')
+  // In der Pause wird nicht weitergefeuert
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#resume')).toBeVisible()
+  await expect(flight).toHaveAttribute('data-paused', 'true')
+  const afterGun = Number(await flight.getAttribute('data-ammo'))
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Space' }))
+  })
+  await page.waitForTimeout(250)
+  await page.evaluate(() => {
+    window.dispatchEvent(new KeyboardEvent('keyup', { code: 'Space' }))
+  })
+  await expect(flight).toHaveAttribute('data-paused', 'true')
+  await expect(flight).toHaveAttribute('data-ammo', String(afterGun))
+
+  // Weiterfliegen, Waffe mit X auf AIM-9X wechseln und starten
+  await page.locator('#resume').click()
+  await page.keyboard.press('x')
+  await expect(flight).toHaveAttribute('data-weapon', 'aim9x')
+  await expect(flight).toHaveAttribute('data-ammo', '2')
+  await expect(page.locator('#goal')).toContainText('AIM-9X 2')
+  await page.keyboard.press('Space')
+  await expect(flight).toHaveAttribute('data-ammo', '1')
+
+  // Wiederholung abspielen und beenden
+  await page.keyboard.press('Escape')
+  await page.locator('#replay').click()
+  await expect(page.locator('#goal')).toContainText('Wiederholung')
+  await page.waitForTimeout(350)
+  await page.keyboard.press('Escape')
+  await page.locator('#exit').click()
+  await expect(page.locator('#menu')).toBeVisible()
+  expect(await page.evaluate(() => localStorage.getItem('viper.best.8'))).toBe('91')
+})
+
+test('Waffen · Freiflug merkt sich die Auswahl', async ({ page }) => {
+  await page.goto('./')
+  await page.locator('#settings').click()
+  await expect(page.locator('#weapons')).not.toBeChecked()
+  await page.locator('#weapons').check()
+  await page.locator('#ok').click()
+  await page.reload()
+  await page.locator('#start').click()
+  const flight = page.locator('#flight')
+  await expect(flight).toHaveAttribute('data-weapons', 'true')
+  await expect(page.locator('#goal')).toContainText('GUN 510')
+})
+
+test('Quest 3 mit IWER · Trigger am Schalter feuert nicht, freier Trigger feuert und wechselt Waffe', async ({
+  page,
+}) => {
+  await page.addInitScript({
+    content:
+      readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
+      `
+ const device=window.testDevice=new IWER.XRDevice(IWER.metaQuest3);
+ device.installRuntime({forceInstall:true});
+ const request=navigator.xr.requestSession.bind(navigator.xr);
+ navigator.xr.requestSession=async (...args)=>window.testSession=await request(...args);
+ `,
+  })
+  await page.goto('./?mission=range')
+  await page.locator('#vr').click()
+  const flight = page.locator('#flight')
+  await expect(flight).toBeVisible()
+  await expect(flight).toHaveAttribute('data-weapons', 'true')
+  await expect(flight).toHaveAttribute('data-weapon', 'gun')
+  await expect(flight).toHaveAttribute('data-ammo', '510')
+
+  // Rechter Strahl auf rechte MFD-Taste (attitude bei x=0.35, y=-0.513, z=-0.662): bedient nur Schalter, feuert NICHT
+  await page.evaluate(async () => {
+    const { testDevice: device, testSession: session } = window as any
+    const { right } = device.controllers
+    const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
+    await frame()
+    right.position.set(device.position.x + 0.35, device.position.y - 0.513, device.position.z - 0.3)
+    await frame()
+    right.updateButtonValue('trigger', 1)
+    for (let i = 0; i < 6; i++) await frame()
+    right.updateButtonValue('trigger', 0)
+    await frame()
+  })
+  await expect(flight).toHaveAttribute('data-control', 'attitude')
+  await expect(flight).toHaveAttribute('data-ammo', '510')
+
+  // Rechter Strahl ins freie Sichtfeld (kein Schalter): Trigger feuert
+  await page.evaluate(async () => {
+    const { testDevice: device, testSession: session } = window as any
+    const { right } = device.controllers
+    const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
+    right.position.set(device.position.x, device.position.y + 0.15, device.position.z - 0.3)
+    await frame()
+    await frame()
+    right.updateButtonValue('trigger', 1)
+  })
+  await expect
+    .poll(async () => Number((await flight.getAttribute('data-ammo')) ?? 510))
+    .toBeLessThan(510)
+  await page.evaluate(async () => {
+    const { testDevice: device, testSession: session } = window as any
+    const { left, right } = device.controllers
+    const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
+    right.updateButtonValue('trigger', 0)
+    left.position.set(device.position.x - 0.15, device.position.y + 0.15, device.position.z - 0.3)
+    await frame()
+    left.updateButtonValue('trigger', 1)
+    await frame()
+    await frame()
+    left.updateButtonValue('trigger', 0)
+  })
+  await expect(flight).toHaveAttribute('data-weapon', 'aim9x')
+  await page.evaluate(() => (window as any).testSession.end())
+  await expect(page.locator('#menu')).toBeVisible()
 })

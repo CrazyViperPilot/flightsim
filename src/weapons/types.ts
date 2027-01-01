@@ -172,6 +172,13 @@ export interface EffectEventSnapshot {
   kind?: TargetKind
 }
 
+export interface MissileTrailSnapshot {
+  id: number
+  fireTime: number
+  endTime: number
+  samples: readonly MissileSample[]
+}
+
 export interface WeaponSnapshot {
   time: number
   selected: WeaponId
@@ -182,6 +189,7 @@ export interface WeaponSnapshot {
   targets: TargetSnapshot[]
   projectiles: ActiveProjectileSnapshot[]
   missiles: ActiveMissileSnapshot[]
+  missileTrails: MissileTrailSnapshot[]
   effects: EffectEventSnapshot[]
 }
 

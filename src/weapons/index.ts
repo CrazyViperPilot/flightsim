@@ -298,9 +298,7 @@ export class WeaponSystem {
       if (cosAng < cosLimit) continue
       // Drones get priority bonus; sticking to current tracked target avoids oscillation.
       const score =
-        cosAng +
-        (rt.spec.kind === 'drone' ? 0.5 : 0) +
-        (rt.spec.id === this.seekerTargetId ? 0.05 : 0)
+        cosAng + (rt.spec.kind === 'drone' ? 0.5 : 0) + (rt.spec.id === this.seekerTargetId ? 0.05 : 0)
       if (score > bestScore) {
         bestScore = score
         bestId = rt.spec.id
@@ -921,6 +919,12 @@ export class WeaponSystem {
     const destroyedAt = new Map<string, number>()
     const projectiles: ActiveProjectileSnapshot[] = []
     const missiles: ActiveMissileSnapshot[] = []
+    const missileTrails: {
+      id: number
+      fireTime: number
+      endTime: number
+      samples: readonly MissileSample[]
+    }[] = []
     const effects: EffectEventSnapshot[] = []
     let muzzleFlash = 0
 
@@ -948,17 +952,27 @@ export class WeaponSystem {
           }
         } else if (ev.weapon === 'aim9x') {
           const rec = this.missileRecords.get(ev.id)
-          if (rec && time < rec.endTime && rec.samples.length > 0) {
-            const pose = sampleMissileTrack(rec.samples, time)
-            missiles.push({
-              id: ev.id,
-              position: [pose.x, pose.y, pose.z],
-              forward: [pose.fx, pose.fy, pose.fz],
-              age,
-              burning: pose.burning,
-              fireTime: ev.time,
-              samples: rec.samples,
-            })
+          if (rec && rec.samples.length > 0) {
+            if (time <= rec.endTime + 4.0) {
+              missileTrails.push({
+                id: ev.id,
+                fireTime: rec.fireTime,
+                endTime: rec.endTime,
+                samples: rec.samples,
+              })
+            }
+            if (time < rec.endTime) {
+              const pose = sampleMissileTrack(rec.samples, time)
+              missiles.push({
+                id: ev.id,
+                position: [pose.x, pose.y, pose.z],
+                forward: [pose.fx, pose.fy, pose.fz],
+                age,
+                burning: pose.burning,
+                fireTime: ev.time,
+                samples: rec.samples,
+              })
+            }
           }
         }
       } else if (ev.type === 'destroy') {
@@ -1024,6 +1038,7 @@ export class WeaponSystem {
       targets,
       projectiles,
       missiles,
+      missileTrails,
       effects,
     }
   }

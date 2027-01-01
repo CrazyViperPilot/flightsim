@@ -1,5 +1,6 @@
 import { version } from '../package.json'
 import { formationId } from './missions/formation'
+import { rangeId } from './missions/range'
 import { mountains, mountainNames } from './world/mountainSites'
 import { scenery, scenicNames, approachScenic, type Scenic } from './world/scenicSites'
 import './ui/style.css'
@@ -92,6 +93,7 @@ const defaults = {
   stats: false,
   grip: false,
   wingman: false,
+  weapons: false,
   sensitivity: 1,
   deadzone: 0.12,
 }
@@ -116,10 +118,11 @@ const tiles = missions.map((m, i) => {
   const b = document.createElement('button')
   b.className = m.spawn === 'apron' ? 'mission apron' : 'mission'
   if (m.spawn === 'germany') b.classList.add('germany')
-  if (m.name.length > 14) b.classList.add('compact')
+  if (m.name.length > 12) b.classList.add('compact')
   if (i === formationId) b.classList.add('formation')
+  if (i === rangeId) b.classList.add('range')
   b.style.setProperty('--pos', (i % 3) * 50 + '% ' + (i < 3 ? 0 : 100) + '%')
-  b.innerHTML = '<small>0' + (i + 1) + '</small><b>' + m.name + '</b>'
+  b.innerHTML = '<small>' + String(i + 1).padStart(2, '0') + '</small><b>' + m.name + '</b>'
   b.append(createElement(Check))
   b.onclick = () => select(i)
   el('missions').append(b)
@@ -129,11 +132,12 @@ function select(i: number) {
   id = (i + missions.length) % missions.length
   tiles.forEach((b, j) => b.setAttribute('aria-pressed', String(j === id)))
   el('pick').hidden = missions[id].spawn !== 'germany'
-  el('demo').hidden = missions[id].spawn !== 'valley'
+  el('demo').hidden = id !== 3
   el('mission').textContent = missions[id].name
   el('mission').classList.toggle('long', missions[id].name.length > 10)
   el('description').textContent = missions[id].description
-  el('count').innerHTML = '<b>0' + (id + 1) + '</b> / ' + String(missions.length).padStart(2, '0')
+  el('count').innerHTML =
+    '<b>' + String(id + 1).padStart(2, '0') + '</b> / ' + String(missions.length).padStart(2, '0')
 }
 const params = new URLSearchParams(location.search)
 const requested = params.get('mission')
@@ -145,7 +149,13 @@ const spawn =
       : requested === 'valley'
         ? 'valley'
         : 'air'
-select(requested === 'formation' ? formationId : missions.findIndex((m) => m.spawn === spawn))
+select(
+  requested === 'range'
+    ? rangeId
+    : requested === 'formation'
+      ? formationId
+      : missions.findIndex((m) => m.spawn === spawn),
+)
 el('hangar').onclick = () => location.assign(import.meta.env.BASE_URL + 'hangar.html')
 el('prev').onclick = () => select(id - 1)
 el('next').onclick = () => select(id + 1)
@@ -341,6 +351,7 @@ function help() {
     ['Rolltraining · Bugrad lenken', 'Q E oder ← →'],
     ['Schub erhöhen / senken', 'W / S'],
     ['Fahrwerk · Luftbremse · Radbremse', 'G · F · B halten'],
+    ['Feuern · Waffe wechseln', 'Leertaste · X'],
     ['Landelicht · Positionslichter', 'L · J'],
     ['Anzeigen und Licht zurücksetzen', 'V'],
     ['Blick · Zentrieren', 'Ziehen · Doppelklick'],
@@ -351,7 +362,7 @@ function help() {
   popup(
     'Steuerung',
     controls.map(([a, b]) => row(a, b)).join('') +
-      '<p class="modaltext"><b>Quest Touch</b><br>Rechter Stick für Nick und Roll, linker für Schub und Seitenruder. Im Greifmodus die Grifftasten halten und die Hände wie Stick und Schubhebel bewegen. Mit dem Trigger Schalter betätigen.</p>' +
+      '<p class="modaltext"><b>Quest Touch</b><br>Rechter Stick für Nick und Roll, linker für Schub und Seitenruder. Im Greifmodus die Grifftasten halten und die Hände wie Stick und Schubhebel bewegen. Mit dem Trigger Schalter betätigen; ohne Schalter im Strahl feuert der rechte Trigger und der linke wechselt die Waffe.</p>' +
       row('A · B · X · Y', 'Fahrwerk · Luftbremse · Bremse · Sitz') +
       row('Linken Stick drücken', 'Pause / Weiter'),
     back,
@@ -399,6 +410,7 @@ function options() {
       field('Quest · Blitze bei Gewitter', check('lightningXR')) +
       field('Lautstärke', slider('volume')) +
       field('Flügelmann · Freiflug und Deutschland', check('wingman')) +
+      field('Waffen · Freiflug (Trainingsgebiet)', check('weapons')) +
       field('Flughilfen', check('assist')) +
       field('Quest · Greifsteuerung', check('grip')) +
       field('Empfindlichkeit', slider('sensitivity', 0.3, 1.5)) +
@@ -528,7 +540,7 @@ function endReplay() {
 }
 async function start(vr: boolean, preview = false) {
   if (mode === 'loading' || (game?.xr() && mode === 'flying')) return
-  demo = preview && !vr && missions[id].spawn === 'valley'
+  demo = preview && !vr && id === 3
   audio.start()
   mode = 'loading'
   popup('Flugvorbereitung', '<p class="modaltext">Cockpit und Flugdynamik werden geladen …</p>')

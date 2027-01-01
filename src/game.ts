@@ -1,4 +1,7 @@
 import { formationHint, formationThrottle } from './missions/formation'
+import { rangeHint, rangeId, rangeTargets } from './missions/range'
+import { WeaponSystem } from './weapons'
+import { createWeaponVisuals } from './weapons/visuals'
 import { createEscort, type Escort } from './aircraft/wingman'
 import { airportHint, fieldHeight } from './world/airports'
 import { coverBudget } from './world/regionalCover'
@@ -128,6 +131,13 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const groundAt = (x: number, z: number) =>
     country?.mesh.visible ? elevation(country.heights, x, z) : Math.max(0, terrainHeight(x, z))
   const wake = lowPass(scene, groundAt)
+  const weapons = new WeaponSystem(rangeTargets(), groundAt)
+  const weaponVisuals = createWeaponVisuals(scene)
+  let weaponsActive = false,
+    buttonFire = false,
+    xrFiring = false,
+    fireQueued = false,
+    switchQueued = false
   const around: Surroundings = { external: false, look: 0, burner: 0, rain: 0, ground: groundAt }
   const valleySurface = trainingSurface(paintSampler(world.valleyPaint, 512, 2048))
   const input = neutral()
@@ -203,10 +213,27 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       }
       if (paused) return
       recorder.record(s)
+      if (weaponsActive) {
+        weapons.step(s, {
+          fire: !demo && (pressed.has('Space') || buttonFire || xrFiring || fireQueued),
+          switchWeapon: switchQueued,
+        })
+        fireQueued = false
+        switchQueued = false
+      }
+      const ammo = weaponsActive ? weapons.ammo() : undefined
       const result = mission.step(
         s,
         country?.mesh.visible ? elevation(country.heights, s.x, s.z) : terrainHeight(s.x, s.z),
         hit?.id,
+        mission.range && ammo
+          ? {
+              destroyed: weapons.destroyedCount(),
+              total: weapons.totalTargets(),
+              gunLeft: ammo.gun,
+              missilesLeft: ammo.aim9x,
+            }
+          : undefined,
       )
       if (result) {
         saveFlight()
@@ -310,6 +337,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         ? 'wingman'
         : 'off'
     canvas.dataset.escort = role
+    weaponsActive = mission.id === rangeId || (mission.id === 0 && prefs.weapons)
+    weaponVisuals.setEnabled(weaponsActive)
+    canvas.dataset.weapons = String(weaponsActive)
+    el('weapon').hidden = el('fire').hidden = !weaponsActive || demo
     if (role !== 'off') escort ??= createEscort(scene, plane)
     const weather = country?.mesh.visible ? prefs.weather : 'dry'
     const wet = weather === 'rain'
@@ -382,6 +413,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     audio.pause(value)
     touchX = touchY = 0
     buttonBrake = false
+    buttonFire = false
+    xrFiring = false
+    fireQueued = false
+    switchQueued = false
     if (!value) {
       last = performance.now()
       xr.hide()
@@ -408,6 +443,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     if (action === 'gear' && !latest?.grounded) input.gear = !input.gear
     if (action === 'airbrake') input.airbrake = !input.airbrake
     if (action === 'brakes') buttonBrake = !buttonBrake
+    if (action === 'weapon' && weaponsActive && !paused && replayStart < 0) switchQueued = true
     if (action === 'assist') input.assist = prefs.assist = !prefs.assist
     if (action === 'grip') prefs.grip = !prefs.grip
     if (action === 'assist' || action === 'grip') {
@@ -465,10 +501,12 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     el('mapToggle').hidden = !germany
     el('overview').hidden = !germany || innerWidth < 760
     el('mapToggle').setAttribute('aria-pressed', String(!el('overview').hidden))
-    demo = preview && !isXR() && missions[id].spawn === 'valley'
+    demo = preview && !isXR() && id === 3
     canvas.dataset.demo = String(demo)
     el('mobile').hidden = demo
     mission = new Mission(id)
+    weapons.reset()
+    weaponVisuals.reset()
     cockpit.reset()
     paused = true
     playing = true
@@ -483,6 +521,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     motion.reset()
     pressed.clear()
     buttonBrake = false
+    buttonFire = false
+    xrFiring = false
+    fireQueued = false
+    switchQueued = false
     const { spawn } = missions[id]
     mDown = stickDown = false
     touchX = touchY = 0
@@ -524,15 +566,23 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const key = (name: string) => Number(pressed.has(name))
   window.addEventListener('keydown', (e) => {
     if (!playing || paused || isXR() || e.repeat) return
+    if (e.code === 'Space') {
+      e.preventDefault()
+      if (weaponsActive && replayStart < 0) fireQueued = true
+    }
     pressed.add(e.code)
     if (e.code === 'KeyG') act('gear')
     if (e.code === 'KeyF') act('airbrake')
+    if (e.code === 'KeyX') act('weapon')
     if (e.code === 'KeyL') act('landing')
     if (e.code === 'KeyJ') act('position')
     if (e.code === 'KeyV') act('restore')
   })
   window.addEventListener('keyup', (e) => pressed.delete(e.code))
-  window.addEventListener('blur', () => pressed.clear())
+  window.addEventListener('blur', () => {
+    pressed.clear()
+    buttonFire = false
+  })
   window.addEventListener('resize', resize)
   const pointerRay = new T.Raycaster()
   let pressedControl: T.Object3D | undefined
@@ -600,6 +650,12 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     stickDown = false
     joy.firstElementChild!.removeAttribute('style')
   }
+  el('weapon').onclick = () => act('weapon')
+  el('fire').onpointerdown = () => {
+    buttonFire = true
+    if (weaponsActive && !paused && replayStart < 0) fireQueued = true
+  }
+  el('fire').onpointerup = el('fire').onpointercancel = () => (buttonFire = false)
   el('gear').onclick = () => act('gear')
   el('brake').onpointerdown = () => (buttonBrake = true)
   el('brake').onpointerup = el('brake').onpointercancel = () => (buttonBrake = false)
@@ -618,7 +674,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     input.throttle += dt * (key('KeyW') - key('KeyS')) * 0.55
     input.brakes = pressed.has('KeyB') || buttonBrake
-    if (frame) xr.update(frame, input, dt)
+    xrFiring = frame ? xr.update(frame, input, dt) : false
+    if (xrFiring && weaponsActive && !paused && replayStart < 0) fireQueued = true
     canvas.dataset.power = String(Math.round(input.throttle * 100))
     if (paused) return
     input.throttle = clamp(input.throttle, 0, 1)
@@ -787,8 +844,21 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     const low = mission.id === 3
     const index = low && replayStart >= 0 ? valleyIndex(s.z) : mission.index
     const target = low ? valley[index] : mission.target
+    const weaponSnap = weaponsActive ? weapons.snapshotAt(s.time) : undefined
+    const weaponHud = weaponsActive ? weapons.hudState(s) : undefined
+    if (weaponHud) {
+      canvas.dataset.weapon = weaponHud.selected
+      canvas.dataset.ammo = String(weaponHud.ammo)
+      canvas.dataset.targets = weaponHud.targetsAlive + '/' + weaponHud.targetsTotal
+      canvas.dataset.lock = weaponHud.shoot ? 'shoot' : weaponHud.locked ? 'lock' : 'none'
+    } else {
+      delete canvas.dataset.weapon
+      delete canvas.dataset.ammo
+      delete canvas.dataset.targets
+      delete canvas.dataset.lock
+    }
     if (!ext && (Math.abs(s.time - lastHud) >= 0.033 || lastHud < 0)) {
-      cockpit.update(s, input, false, low ? target : undefined, germany?.chart)
+      cockpit.update(s, input, false, low ? target : undefined, germany?.chart, weaponHud)
       lastHud = s.time
     }
     const next = low && valley[index + 1]
@@ -825,6 +895,17 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       if (changeable) rumble(s, around.look)
     }
     if (isXR() && mission.formation) guidance(formationHint(s, true))
+    else if (isXR() && weaponHud)
+      guidance(
+        rangeHint(
+          weaponHud,
+          weaponHud.targetsAlive,
+          weaponHud.targetsTotal,
+          s.time,
+          true,
+          mission.id === 0,
+        ),
+      )
     else if (isXR() && frames % 10 === 0) {
       const course =
         (Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) % 360
@@ -854,7 +935,13 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     // Keep short turn cues and the moving map responsive at low frame rates.
     if (
       !isXR() &&
-      (mission.formation || low || route.visible || germany || frames % 5 === 0 || replayStart >= 0)
+      (mission.formation ||
+        weaponsActive ||
+        low ||
+        route.visible ||
+        germany ||
+        frames % 5 === 0 ||
+        replayStart >= 0)
     ) {
       const deg = (Math.round((s.heading * 180) / Math.PI) + 360) % 360
       if (germany && !el('overview').hidden) {
@@ -910,7 +997,16 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
                     ? 'Bremse mit B bis zum Stillstand'
                     : mission.formation
                       ? formationHint(s, false)
-                      : missions[mission.id].goal
+                      : weaponHud
+                        ? rangeHint(
+                            weaponHud,
+                            weaponHud.targetsAlive,
+                            weaponHud.targetsTotal,
+                            s.time,
+                            false,
+                            mission.id === 0,
+                          )
+                        : missions[mission.id].goal
     }
     rain.update(s, tracking ? sight : camera, isXR() || prefs.quality === 'Performance', night)
     const viewCamera = tracking ? sight : camera
@@ -920,6 +1016,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     const detailed = !isXR() && prefs.quality !== 'Performance'
     const passes = [reflection, outside.draw(scene, detailed), shadePanels(scene, detailed && !ext)]
     wake(s, records, germany?.surfaceAt ?? valleySurface, local.rain, !detailed)
+    if (weaponSnap) {
+      rig.updateMatrixWorld()
+      weaponVisuals.update(s, weaponSnap, viewCamera, groundAt, !detailed, night)
+    }
     draw(viewCamera, passes)
     if (detailed) {
       finish.jet(viewCamera, ext ? plane.model : undefined, nozzleExit, clamp(s.rpm * 1.6 - 0.75, 0, 1))

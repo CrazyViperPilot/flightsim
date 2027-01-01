@@ -13,7 +13,7 @@ import {
 import { clearOfCorridor, hash, riverAxis, terrainHeight } from '../src/world/height'
 import { bridge } from '../src/world/bridgeLayout'
 import { WeaponSystem } from '../src/weapons'
-import { aim9xSpec, gunSpec, weaponCatalog, type WeaponId } from '../src/weapons/catalog'
+import { aim9xSpec, gunSpec, weaponCatalog } from '../src/weapons/catalog'
 import { computeGunPipper, projectilePositionAt } from '../src/weapons/ballistics'
 import type { TargetSpec } from '../src/weapons/types'
 
@@ -162,7 +162,10 @@ describe('R3 · Bordkanone, Flugbahn, Vorhalt und schnelle Treffer', () => {
       const s = fly({ time: t, x: 0, y: 120, z: -150 * t, pitch: -0.25 })
       sys.step(s, { fire: t <= 0.1, switchWeapon: false })
     }
-    const fires = sys.events.filter((e) => e.type === 'fire' && e.weapon === 'gun')
+    const fires = sys.events.filter(
+      (e): e is Extract<(typeof sys.events)[number], { type: 'fire' }> =>
+        e.type === 'fire' && e.weapon === 'gun',
+    )
     expect(fires.length).toBeGreaterThanOrEqual(4)
     expect(sys.ammo().gun).toBe(510 - fires.length)
     // Linke Rumpfseite (X < 0)
@@ -180,7 +183,16 @@ describe('R3 · Bordkanone, Flugbahn, Vorhalt und schnelle Treffer', () => {
   it('überspringt bei hoher Geschossgeschwindigkeit kein kleines Ziel (Streckenprüfung)', () => {
     // 1050 + 250 = 1300 m/s -> 10.8 m pro 120Hz-Schritt, Zielradius 2.2 m
     const targets: TargetSpec[] = [
-      { id: 'small', kind: 'container', hp: 1, radius: 2.2, irSignature: 0, x: -0.92, y: 399.5, z: -500 },
+      {
+        id: 'small',
+        kind: 'container',
+        hp: 1,
+        radius: 2.2,
+        irSignature: 0,
+        x: -0.98,
+        y: 399.5,
+        z: -500,
+      },
     ]
     const sys = new WeaponSystem(targets, () => 20)
     for (let i = 0; i <= 120; i++) {
@@ -194,12 +206,7 @@ describe('R3 · Bordkanone, Flugbahn, Vorhalt und schnelle Treffer', () => {
 
   it('berechnet Vorhalt für ein quer fliegendes Luftziel', () => {
     const s = fly({ x: 0, y: 400, z: 0, heading: 0, pitch: 0, speed: 150 })
-    const pipper = computeGunPipper(
-      s,
-      { x: 0, y: 400, z: -800 },
-      { x: 80, y: 0, z: 0 },
-      () => 20,
-    )
+    const pipper = computeGunPipper(s, { x: 0, y: 400, z: -800 }, { x: 80, y: 0, z: 0 }, () => 20)
     // Wenn das Ziel nach rechts (+X) fliegt, liegt der Zielkreis links (-X),
     // sodass die Nase vorhalten muss, um den Zielkreis aufs Ziel zu legen.
     expect(pipper.point[0]).toBeLessThan(-30)
@@ -221,7 +228,8 @@ describe('R4 · AIM-9X Erfassung, Treffer und Fehlschuss', () => {
     expect(sys.hudState(fly({ time: 20 / 120 })).locked).toBe(false)
     expect(sys.hudState(fly({ time: 20 / 120 })).lockProgress).toBeGreaterThan(0)
 
-    for (let i = 21; i <= 100; i++) sys.step(fly({ time: i / 120 }), { fire: false, switchWeapon: false })
+    for (let i = 21; i <= 100; i++)
+      sys.step(fly({ time: i / 120 }), { fire: false, switchWeapon: false })
     const lockedHud = sys.hudState(fly({ time: 100 / 120 }))
     expect(lockedHud.locked).toBe(true)
     expect(lockedHud.shoot).toBe(true)
@@ -365,7 +373,10 @@ describe('R5 & R6 · Schießplatz, Ziele, Drohnen, Wertung und Wirkung', () => {
       // Abseits von Flugplatz (z >= -1500), Dorf (z >= -912) und Brücke (z = -5500)
       expect(t.z!).toBeLessThan(-2200)
       expect(Math.hypot(t.x! - bridge.x, t.z! - bridge.z)).toBeGreaterThan(1500)
-      const minTree = trees.reduce((m, [tx, tz]) => Math.min(m, Math.hypot(tx - t.x!, tz - t.z!)), Infinity)
+      const minTree = trees.reduce(
+        (m, [tx, tz]) => Math.min(m, Math.hypot(tx - t.x!, tz - t.z!)),
+        Infinity,
+      )
       expect(minTree).toBeGreaterThan(40)
     }
 

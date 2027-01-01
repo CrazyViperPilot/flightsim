@@ -68,8 +68,7 @@ export const missions: { name: string; spawn: Spawn; description: string; goal: 
   {
     name: 'Schießplatz',
     spawn: 'valley',
-    description:
-      'Bekämpfe Bodenziele und Zieldrohnen im Tal mit der 20-mm-Bordkanone und zwei AIM-9X.',
+    description: 'Bekämpfe Bodenziele und Zieldrohnen im Tal mit der 20-mm-Bordkanone und zwei AIM-9X.',
     goal: 'Leertaste Feuer · X Waffe wechseln · 5 Minuten für alle Ziele',
   },
 ]

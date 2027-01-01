@@ -60,7 +60,13 @@ export function aircraftVelocity(s: FlightSample, basis = aircraftBasis(s)): Vec
 }
 
 /** Deterministic small angular spread around forward for cannon bursts. */
-export function applySpread(forward: Vec3, right: Vec3, up: Vec3, spreadRad: number, seed: number): Vec3 {
+export function applySpread(
+  forward: Vec3,
+  right: Vec3,
+  up: Vec3,
+  spreadRad: number,
+  seed: number,
+): Vec3 {
   if (spreadRad <= 0) return forward
   const angle = hash(seed, 3137) * Math.PI * 2
   const mag = Math.sqrt(hash(seed, 7919)) * spreadRad
@@ -98,7 +104,11 @@ export function projectileVelocityAt(velocity: Vec3, age: number, drag: number):
   if (age <= 0) return velocity
   if (drag <= 1e-6) return [velocity[0], velocity[1] - GRAVITY * age, velocity[2]]
   const decay = Math.exp(-drag * age)
-  return [velocity[0] * decay, (velocity[1] + GRAVITY / drag) * decay - GRAVITY / drag, velocity[2] * decay]
+  return [
+    velocity[0] * decay,
+    (velocity[1] + GRAVITY / drag) * decay - GRAVITY / drag,
+    velocity[2] * decay,
+  ]
 }
 
 /**
@@ -155,7 +165,10 @@ export function computeGunPipper(
     // Two fixed-point iterations converge time-of-flight accurately even for crossing drones.
     const d0 = Math.hypot(targetPos.x - origin[0], targetPos.y - origin[1], targetPos.z - origin[2])
     range = d0
-    tof = Math.max(0.05, Math.min(gunSpec.maxFlightTime, d0 / (gunSpec.muzzleSpeed + Math.max(0, s.speed))))
+    tof = Math.max(
+      0.05,
+      Math.min(gunSpec.maxFlightTime, d0 / (gunSpec.muzzleSpeed + Math.max(0, s.speed))),
+    )
     for (let i = 0; i < 2; i++) {
       const px = targetPos.x + tvx * tof
       const py = targetPos.y + tvy * tof

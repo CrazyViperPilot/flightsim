@@ -12,7 +12,7 @@ export const gunSpec: WeaponSpec = {
   capacity: 510,
   burst: true,
   cooldownTicks: 2, // 60 rounds/s at 120 Hz fixed tick -> ~8.5 s total burst time
-  mountOffsets: [[-0.92, 0.34, -1.65]],
+  mountOffsets: [[-0.98, 0.24, -2.25]],
   guidance: 'ballistic',
   seekerHalfAngle: 0,
   minRange: 60,

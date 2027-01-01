@@ -6,6 +6,7 @@ import { terrainHeight } from '../world/height'
 import { type Avionics, avionics, commands, gearLabel, runwaySymbol } from './avionics'
 import * as T from 'three'
 import type { FlightState, ControlInput } from '../contracts'
+import type { WeaponHudState } from '../weapons/types'
 export const green = '#85ff9c'
 export function surface(w: number, h: number) {
   const canvas = document.createElement('canvas')
@@ -83,7 +84,7 @@ export function hud(controls: Avionics) {
   const bearing = new T.Vector3(),
     orientation = new T.Quaternion(),
     angles = new T.Euler()
-  function draw(s: FlightState, gate?: Point) {
+  function draw(s: FlightState, gate?: Point, weaponHud?: WeaponHudState) {
     const sw = controls.switches
     plane.visible = sw.hud
     if (!sw.hud) return
@@ -147,16 +148,22 @@ export function hud(controls: Avionics) {
       for (let i = -5; i <= 5; i++) line(g, 512 + i * 50, 665, 512 + i * 50, 665 + (i % 2 ? 13 : 24))
       words(heading(s) + '°', 512, 730, 40)
     }
+    const project = (wx: number, wy: number, wz: number) => {
+      orientation.setFromEuler(angles.set(s.pitch, -s.heading, -s.roll, 'YXZ')).invert()
+      bearing.set(wx - s.x, wy - s.y, wz - s.z).applyQuaternion(orientation)
+      if (bearing.z >= -5) return undefined
+      return {
+        dx: (bearing.x * 1803) / -bearing.z,
+        dy: (-bearing.y * 1803) / -bearing.z,
+      }
+    }
     if (gate) {
       // Project from world space into the same angular coordinates as the HUD ladder.
-      orientation.setFromEuler(angles.set(s.pitch, -s.heading, -s.roll, 'YXZ')).invert()
-      bearing.set(gate[0] - s.x, gate[1] - s.y, gate[2] - s.z).applyQuaternion(orientation)
-      if (bearing.z < -15) {
-        const dx = (bearing.x * 1803) / -bearing.z,
-          dy = (-bearing.y * 1803) / -bearing.z
-        const scale = Math.max(1, Math.abs(dx) / 258, Math.abs(dy) / 172)
-        const x = 512 + dx / scale,
-          y = 384 + dy / scale
+      const proj = project(gate[0], gate[1], gate[2])
+      if (proj && bearing.z < -15) {
+        const scale = Math.max(1, Math.abs(proj.dx) / 258, Math.abs(proj.dy) / 172)
+        const x = 512 + proj.dx / scale,
+          y = 384 + proj.dy / scale
         g.save()
         g.translate(x, y)
         g.rotate(Math.PI / 4)
@@ -166,6 +173,107 @@ export function hud(controls: Avionics) {
       }
       const height = Math.round(s.y - terrainHeight(s.x, s.z))
       text(g, 'AGL ' + height + ' M', 512, 603, 34, height > 455 || height < 65 ? '#ffb34e' : ink)
+    }
+    if (weaponHud) {
+      const amber = '#ffb84d'
+      const ammoInk = weaponHud.ammo > 0 ? ink : amber
+      text(g, weaponHud.label + ' ' + weaponHud.ammo, 134, 710, 30, ammoInk)
+      if (weaponHud.targetsTotal > 0) {
+        text(
+          g,
+          'TGT ' + weaponHud.targetsAlive + '/' + weaponHud.targetsTotal,
+          894,
+          710,
+          28,
+          weaponHud.targetsAlive > 0 ? ink : '#7efaff',
+        )
+      }
+      // Subtle target markers in the forward HUD glass
+      for (const mk of weaponHud.markers) {
+        const p = project(mk.x, mk.y, mk.z)
+        if (!p || Math.abs(p.dx) > 275 || Math.abs(p.dy) > 220) continue
+        const mx = 512 + p.dx,
+          my = 384 + p.dy
+        g.save()
+        g.strokeStyle = mk.kind === 'drone' ? '#7efaff' : ink
+        g.lineWidth = 3
+        g.strokeRect(mx - 11, my - 11, 22, 22)
+        g.restore()
+      }
+      if (weaponHud.selected === 'gun') {
+        // Gun boresight cross at center
+        g.save()
+        g.lineWidth = 4
+        line(g, 498, 384, 506, 384)
+        line(g, 518, 384, 526, 384)
+        line(g, 512, 370, 512, 378)
+        line(g, 512, 390, 512, 398)
+        if (weaponHud.pipper) {
+          const p = project(weaponHud.pipper[0], weaponHud.pipper[1], weaponHud.pipper[2])
+          if (p) {
+            const scale = Math.max(1, Math.abs(p.dx) / 258, Math.abs(p.dy) / 185)
+            const px = 512 + p.dx / scale,
+              py = 384 + p.dy / scale
+            g.strokeStyle = weaponHud.ammo > 0 ? ink : amber
+            oval(g, px, py, 28)
+            oval(g, px, py, 3, weaponHud.ammo > 0 ? ink : amber)
+            line(g, px - 38, py, px - 28, py)
+            line(g, px + 28, py, px + 38, py)
+            line(g, px, py - 38, px, py - 28)
+            line(g, px, py + 28, px, py + 38)
+            if (weaponHud.pipperRange !== undefined) {
+              const rTxt =
+                weaponHud.pipperRange >= 1000
+                  ? (weaponHud.pipperRange / 1000).toFixed(1) + 'K'
+                  : Math.round(weaponHud.pipperRange) + 'M'
+              text(g, rTxt, px, py + 52, 24, ink)
+            }
+          }
+        }
+        g.restore()
+      } else if (weaponHud.selected === 'aim9x') {
+        g.save()
+        // AIM-9X seeker FOV circle
+        g.setLineDash([14, 12])
+        g.lineWidth = 3
+        g.strokeStyle = weaponHud.ammo > 0 ? ink : amber
+        oval(g, 512, 384, 150)
+        g.setLineDash([])
+        if (weaponHud.ammo <= 0) {
+          text(g, 'NO MSL', 512, 210, 34, amber)
+        } else if (weaponHud.lockPosition) {
+          const p = project(
+            weaponHud.lockPosition[0],
+            weaponHud.lockPosition[1],
+            weaponHud.lockPosition[2],
+          )
+          if (p) {
+            const scale = Math.max(1, Math.abs(p.dx) / 258, Math.abs(p.dy) / 185)
+            const lx = 512 + p.dx / scale,
+              ly = 384 + p.dy / scale
+            g.save()
+            g.translate(lx, ly)
+            g.rotate(Math.PI / 4)
+            g.lineWidth = 4
+            g.strokeStyle = weaponHud.shoot ? '#ffdf6b' : weaponHud.locked ? ink : amber
+            if (!weaponHud.locked) g.setLineDash([8, 6])
+            g.strokeRect(-18, -18, 36, 36)
+            if (weaponHud.locked) g.strokeRect(-26, -26, 52, 52)
+            g.restore()
+            if (weaponHud.lockRange !== undefined) {
+              const distText =
+                weaponHud.lockRange >= 1000
+                  ? (weaponHud.lockRange / 1000).toFixed(1) + ' KM'
+                  : Math.round(weaponHud.lockRange) + ' M'
+              text(g, distText, lx, ly + 48, 26, weaponHud.shoot ? '#ffdf6b' : ink)
+            }
+          }
+          if (weaponHud.shoot) text(g, 'SHOOT', 512, 198, 38, '#ffdf6b')
+          else if (weaponHud.locked) text(g, 'LOCK', 512, 198, 32, ink)
+          else text(g, 'ACQ', 512, 198, 30, amber)
+        }
+        g.restore()
+      }
     }
     if (s.airbrake) words('SPD BRK', 510, 94)
     if (s.aoa > 0.35 && !s.grounded) words('AOA', 510, 145)

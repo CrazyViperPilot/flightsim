@@ -145,14 +145,17 @@ export interface RangeScoreInput {
  * Scores the shooting range from 0 to 100 based on targets destroyed (70),
  * speed (15), and remaining ammunition (15).
  */
-export function rangeScore({ destroyed, total, elapsed, gunLeft, missilesLeft }: RangeScoreInput): number {
+export function rangeScore({
+  destroyed,
+  total,
+  elapsed,
+  gunLeft,
+  missilesLeft,
+}: RangeScoreInput): number {
   if (total <= 0 || destroyed <= 0) return 0
   const hitRatio = Math.max(0, Math.min(1, destroyed / total))
   const timeRatio = Math.max(0, Math.min(1, 1 - elapsed / rangeDuration))
-  const ammoRatio = Math.max(
-    0,
-    Math.min(1, 0.65 * (gunLeft / 510) + 0.35 * (missilesLeft / 2)),
-  )
+  const ammoRatio = Math.max(0, Math.min(1, 0.65 * (gunLeft / 510) + 0.35 * (missilesLeft / 2)))
   const raw = 70 * hitRatio + 15 * hitRatio * timeRatio + 15 * hitRatio * ammoRatio
   return Math.max(0, Math.min(100, Math.round(raw)))
 }
@@ -174,7 +177,9 @@ export function rangeHint(
   const lockStr =
     hud.selected === 'aim9x' && hud.lockRange !== undefined
       ? hud.shoot
-        ? (vr ? 'FEUER ' : 'Schussfreigabe ') + (hud.lockRange / 1000).toFixed(1).replace('.', ',') + ' km'
+        ? (vr ? 'FEUER ' : 'Schussfreigabe ') +
+          (hud.lockRange / 1000).toFixed(1).replace('.', ',') +
+          ' km'
         : (vr ? 'SUCHE ' : 'Erfassung ') + Math.round(hud.lockProgress * 100) + '%'
       : ''
   if (freeFlight) {

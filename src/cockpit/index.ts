@@ -351,13 +351,14 @@ export function createCockpit(separateAssemblies = false) {
     force = false,
     gate?: Point,
     germany?: HTMLImageElement,
+    weaponHud?: import('../weapons/types').WeaponHudState,
   ) {
     stick.rotation.set(c.pitch * 0.064, 0, -c.roll * 0.064)
     throttle.position.set(-0.329, -0.41, -0.132 - c.throttle * 0.241)
     canopyWeather(glass.weather.value, rain, s)
     updateStandby(s, force)
     updateLanding(s, c)
-    display.draw(s, gate)
+    display.draw(s, gate, weaponHud)
     if (force || Math.abs(s.time - prev) > 0.095) {
       prev = s.time
       instrument.display(s, c, gate, germany)
