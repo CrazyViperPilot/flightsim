@@ -284,6 +284,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | **integriert**, Probeflug offen (Codex) | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
 | [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | **integriert**, Probeflug offen (Gemini) | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
 | [S · Cockpitgröße in VR](#paket-s--cockpitgröße-in-vr) | **integriert**, Quest-Eindruck offen (Claude) | `src/xr/fit.ts`, `tests/xrFit.test.ts`, `tests/support/cockpitFit.*` | – |
+| [T · Waffentöne](#paket-t--waffentöne) | aktiv (Gemini) · Basis fca0658 | `src/audio/weapons.ts` (neu), `src/audio/synth.ts`, `src/audio/index.ts`, `src/weapons/index.ts`, `src/weapons/types.ts`, `tests/weaponAudio.test.ts` (neu) | N, P und R integriert |
 
 **Reihenfolge** – H, J, K, L, M1, N, Q, R und S sind integriert. Der Hörtest zu N und die persönlichen Abnahmen von Q, R und S stehen noch aus. P ist integriert. Der Kunstflug O kann auf Q aufbauen.
 
@@ -757,3 +758,7 @@ Deterministische Kameras und Schnitte, eigene Zeitachse mit Pause, Tempo und Spu
 **Kosten** – Erstes Cockpitbild desselben Freiflugs vor der Integration von Q bei 0 s, gemessen über die Renderstatistik der Durchgänge und `renderer.info.memory.textures`. Vorher und nachher jeweils 69 Renderaufrufe, 240.368 Dreiecke und 37 Texturen. Kein zusätzlicher Renderdurchgang. Die neuen Module verwenden dieselben Flugzustände, Vektoren und Quaternionen als Arbeitsspeicher für alle Bilder.
 
 **Prüfungen auf dem gemeinsamen Stand** – `npm test` mit zwei CPU-Kernen (384 Tests in 58 Dateien einschließlich `tests/replay.test.ts`), `npm run verify`, `npm run validate` (0 Fehler, 0 Warnungen), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `VITE_BASE_PATH=/flightsim/ npm run e2e` (50 von 50 in 20,1 Minuten) und `git diff --check origin/main` bestanden. Für Playwright war `CHROMIUM_PATH=/tmp/chromium` gesetzt. Der neue Test in `tests/browser.spec.ts` kombiniert Touch und Tastatur im Hochformat, prüft die gesperrten Flugtasten und setzt den Flug fort. Auch die bestehenden Tests für Schießplatz, Ton und Desktop-Wiederholung bestanden. Vite weist weiterhin auf das Flugzeugmodul über 850 kB hin. Offen bleibt der Eindruck auf einem physischen Touchgerät.
+
+### Paket T · Waffentöne
+
+Erzeugte Waffentöne für Bordkanone, AIM-9X-Start, Suchton im Cockpit, Waffenwechsel, Einschläge und Explosionen, live und in der Kino-Wiederholung (inklusive Spulen und 0,25× bis 2×). Reine Auswahlfunktion in `src/audio/weapons.ts` aus Ereignisprotokoll, Simulationszeit `s.time` und Position des Jets mit 340 m/s Schallverzögerung für entfernte Ereignisse. Trefferlogik, Waffendaten und Optik bleiben unverändert; `src/game.ts` enthält nur die Verdrahtung.
