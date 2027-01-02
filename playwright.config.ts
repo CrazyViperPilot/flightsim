@@ -5,6 +5,9 @@ export default defineConfig({
   testDir: 'tests',
   testMatch: 'browser.spec.ts',
   workers: 1,
+  // Lets --shard split the single spec file by test. One worker still runs them one at a time.
+  fullyParallel: true,
+  reporter: 'list',
   timeout: 110000,
   expect: { timeout: 35000 },
   use: {
