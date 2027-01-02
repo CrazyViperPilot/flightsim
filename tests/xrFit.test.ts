@@ -186,4 +186,3 @@ it('hits COM 1 accurately at 60, 75 and 100 % cockpit scale and moved seat', () 
         expect(hit?.object.userData.action, `${cockpitScale} ${seatForward} ${seatHeight}`).toBe('com1')
       }
 })
-

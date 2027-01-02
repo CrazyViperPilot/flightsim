@@ -241,7 +241,7 @@ Das ZIP enthält unter `Modelle/` zusätzlich **Viper-Cockpit.glb** und **Viper-
 | Schalter | Anklicken | Trigger mit Zeiger |
 | Außenansicht / Neustart | C / R | Neustart im VR-Pausenmenü |
 | Kunstflugrauch | O oder **Rauch** auf Touch | Rechten Stick drücken |
-| Funk anfragen / bestätigen | U oder Funkknopf | Automatische Freigaben (keine freie Taste) |
+| Funk anfragen / bestätigen | U oder Funkknopf | Cockpit-Taste **COM 1** |
 | Hilfe / Leistungsdaten | H / T | Optionen vor dem Einstieg |
 
 Schiebe den Schub am Desktop ganz nach vorn und wechsle mit **C** in die Außenansicht. Dann siehst du den **Nachbrenner**. In engen Kurven bei hohem Tempo und geringer Höhe bildet sich Kondensation über den Flügelwurzeln. Lichthöfe, Hitzeflimmern und Schatten im Cockpit zeigen **Ausgewogen** und **Ultra**.
@@ -265,7 +265,7 @@ Im Trainingsgebiet beendet eine Kollision mit einer Halle, dem Tower, der Talbr�
 
 ## [Kunstflug](https://crazyviperpilot.github.io/flightsim/?mission=aerobatics)
 
-Du hast drei Minuten für fünf Figuren im Trainingstal. Die Flughilfe setzt für diesen Flug aus. Deine Einstellung bleibt gespeichert. Die Hinweise zeigen die nächste Figur und nach jedem Erfolg kurz die Punkte. Misslingt ein Versuch, richte den Jet wieder aus und versuche dieselbe Figur erneut.
+Du hast drei Minuten für fünf Figuren im Trainingstal. Die Flughilfe setzt für diesen Flug aus. Deine Einstellung bleibt gespeichert. Die Hinweise zeigen die nächste Figur und nach jedem Erfolg kurz die Punkte. Misslingt ein Versuch, richte den Jet wieder aus und versuche dieselbe Figur erneut. Gelingt eine der ersten vier Figuren innerhalb von 35 Sekunden nicht, geht es automatisch mit der nächsten weiter (mit 0 Punkten und kurzer Rückmeldung wie „Looping ausgelassen“); ein bereits laufender Versuch wird zuerst abgewartet. Der abschließende Überflug bleibt bis zum Zeitende offen.
 
 | Figur | Tipp für den ersten Versuch |
 |---|---|
@@ -275,19 +275,19 @@ Du hast drei Minuten für fünf Figuren im Trainingstal. Die Flughilfe setzt fü
 | Immelmann | Fliege zunächst etwa 20 Sekunden weiter ins Tal, damit du Platz zum Sinken hast. Ziehe einen halben Looping und rolle oben aus der Rückenlage um 180°. |
 | Überflug | Nimm Schub zurück und folge dem angezeigten Kurs zur Bahn. Bleibe mindestens 300 m entlang der Bahn unter 180 m über Grund. Ziele auf 60 m Höhe über der Mittellinie. |
 
-Jede Figur bringt bis zu 100 Punkte. Das Ergebnis ist der gerundete Mittelwert aller fünf Noten. Bei Zeitablauf zählen offene Figuren als null. Bei einer Kollision endet der Lauf wie in den anderen Missionen mit null Gesamtpunkten.
+Jede Figur bringt bis zu 100 Punkte. Das Ergebnis ist der gerundete Mittelwert aller fünf Noten. Ausgelassene oder bei Zeitablauf offene Figuren zählen als null. Bei einer Kollision endet der Lauf wie in den anderen Missionen mit null Gesamtpunkten.
 
 Der [rot-blaue Rauch](docs/images/o-day-ext.webp) ist beim Kunstflug schon an. Du kannst ihn auch im Freiflug im Trainingsgebiet und über Deutschland einschalten. **O**, die Touch-Taste **Rauch** oder ein Druck auf den rechten Quest-Stick schalten ihn um. Wechsle mit **C** nach außen und ziehe die Kamera vor die F-16, um beide Spuren zu sehen. Nach dem Ausschalten verweht der letzte Rauch innerhalb von 15 Sekunden. Die Kino-Wiederholung zeigt die Spur auch beim Zurückspulen.
 
 ## Funkverkehr
 
-Mit **U** oder dem [Funkknopf](docs/images/funkverfahren.webp) (Desktop und [Touch](docs/images/radio-v-touch.jpg)) sendest du ohne Menü immer die gerade passende Meldung: **Rollfreigabe anfragen**, **Startfreigabe anfragen**, **Landefreigabe anfragen** (Fahrwerk ausgefahren), **Tiefen Überflug anfragen** (Fahrwerk eingefahren) oder **Bahn verlassen melden** nach dem Verlassen der Piste. Der Knopf zeigt die nächste Meldung vorab an. Liegt eine offene Freigabe oder Anweisung vor, liest der Pilot sie mit derselben Taste zurück.
+Mit **U**, dem [Funkknopf](docs/images/funkverfahren.webp) (Desktop und [Touch](docs/images/radio-v-touch.jpg)) oder dem Cockpit-Knopf **[COM 1 in VR](docs/images/vr-com1.webp)** sendest du ohne Menü immer die gerade passende Meldung: **Rollfreigabe anfragen**, **Startfreigabe anfragen**, **Landefreigabe anfragen** (Fahrwerk ausgefahren), **Tiefen Überflug anfragen** (Fahrwerk eingefahren) oder **Bahn verlassen melden** nach dem Verlassen der Piste. Der Knopf bzw. die zweite Zeile des VR-Hinweisfelds zeigt die nächste Meldung vorab an. Liegt eine offene Freigabe oder Anweisung vor, liest der Pilot sie mit derselben Taste zurück.
 
-Der Tower antwortet im Trainingsgebiet und an allen 29 deutschen Flughäfen nach ein bis zwei Sekunden mit Bahnkennung und Anweisung. Manchmal heißt es zunächst **Warten** oder **Anflug fortsetzen**; die eigentliche Freigabe folgt spätestens nach 15 Sekunden von selbst. Wer nicht funkt, erhält die Freigaben weiterhin automatisch, aber erst nach einer kurzen Wartezeit, damit Raum für die eigene Anfrage bleibt. Start oder Landung ohne Freigabe lösen nur einen freundlichen Hinweis aus — ohne Sperre und ohne Punktabzug. Nach einem Durchstarten ist eine neue Landefreigabe möglich, nach der Landung auch ein weiterer Start. Das Flugmodell simuliert am Boden keinen horizontalen Wind.
+Der Tower antwortet im Trainingsgebiet und an allen 29 deutschen Flughäfen nach ein bis zwei Sekunden mit Bahnkennung und Anweisung. Manchmal heißt es zunächst **Warten** oder **Anflug fortsetzen**; die eigentliche Freigabe folgt spätestens nach 15 Sekunden von selbst. Wer nicht funkt, erhält die Freigaben weiterhin automatisch, aber erst nach einer kurzen Wartezeit, damit Raum für die eigene Anfrage bleibt. Start oder Landung ohne Freigabe lösen höchstens einmal pro Flug einen freundlichen Hinweis aus — ohne Sperre und ohne Punktabzug. Nach einem Durchstarten ist eine neue Landefreigabe möglich, nach der Landung auch ein weiterer Start. Das Flugmodell simuliert am Boden keinen horizontalen Wind.
 
 Achte im Anflug ohne Überflugfreigabe auf die Fahrwerkswarnung. Der Flügelmann meldet Position, zu geringen Abstand und den Abschluss des Formationsflugs. Am Schießplatz bestätigt die Bodenstelle Treffer; beim letzten Ziel erscheint „Platz leer“ im Ergebnisfenster (im bewaffneten Freiflug auch hörbar). Im Kunstflug ruht der Tower-Funk.
 
-**Funkverkehr** schaltet die englischen Stimmen, **Funk-Untertitel** die deutschen Texte. Beide sind anfangs aktiv. In VR steht der Text unter dem Missionshinweis; da alle Quest-Touch-Tasten bereits belegt sind, laufen dort weiterhin die automatischen Freigaben. Bei fehlender Audiodatei bleiben die Untertitel verfügbar. Die Wiederholung folgt der aufgezeichneten Funkfolge einschließlich deiner Anfragen und Rückmeldungen. Bei verändertem Tempo bleibt der Funk stumm.
+**Funkverkehr** schaltet die englischen Stimmen, **Funk-Untertitel** die deutschen Texte. Beide sind anfangs aktiv. In VR steht der Funkspruch — und solange keiner läuft, die mögliche Meldung mit **COM 1** — als zweite Zeile auf dem Hinweisfeld; **COM 1** wird mit dem Controller-Strahl und Trigger samt kurzem Vibrieren ausgelöst. Bei fehlender Audiodatei bleiben die Untertitel verfügbar. Die Wiederholung folgt der aufgezeichneten Funkfolge einschließlich deiner Anfragen und Rückmeldungen. Bei verändertem Tempo bleibt der Funk stumm.
 
 Die [Flite-Stimmen](public/licenses/flite.txt) entstehen offline mit `node tools/radio.mjs` und FFmpeg mit aktiviertem Flite-Filter. Der Befehl erzeugt die MP3 und den zugehörigen Index gemeinsam.
 
