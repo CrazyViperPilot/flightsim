@@ -1,3 +1,4 @@
+import { RadioSound } from './radio'
 import type { FlightState } from '../contracts.js'
 import { hash } from '../world/height'
 import { flightEvents, flightLevels, remember, silent, type Before, type Surroundings } from './levels'
@@ -234,6 +235,7 @@ function createGraph(c: BaseAudioContext) {
 
 /** Engine, air, gear, rain, weapons and warnings of a flight. Call start() from a user gesture. */
 export class FlightAudio {
+  radio?: RadioSound
   private ctx?: AudioContext
   private graph?: ReturnType<typeof createGraph>
   private voice?: AudioBuffer
@@ -270,9 +272,11 @@ export class FlightAudio {
       this.ctx = new C()
       // Computed on the start button, where a short pause goes unnoticed.
       this.graph = createGraph(this.ctx)
+      this.radio = new RadioSound(this.ctx, this.graph.world)
       this.graph.master.value = this.vol
       void this.load(this.ctx)
     }
+    this.radio?.load()
     this.paused = true
     this.graph!.gate.setTargetAtTime(0, this.ctx.currentTime, 0.015)
     this.cut()
@@ -389,6 +393,7 @@ export class FlightAudio {
     this.before = undefined
   }
   pause(paused: boolean): void {
+    if (paused) this.radio?.stop()
     this.paused = paused
     const c = this.ctx
     if (!c) return
@@ -464,8 +469,8 @@ export class FlightAudio {
     const c = this.ctx
     if (!c || this.paused) return
     const isAlert = to === this.graph!.alerts
-    // The oldest non-alert sound gives way so spoken warnings are never cut short.
-    const limit = maxSources - swapping - this.graph!.sources
+    // Reserve one slot for radio speech; oldest non-alert sound gives way so spoken warnings stay intact.
+    const limit = maxSources - 1 - swapping - this.graph!.sources
     if (this.playing.length >= limit) {
       const victimIdx = isAlert ? 0 : this.playing.findIndex((s) => !s.alert)
       if (victimIdx < 0) return
@@ -496,6 +501,7 @@ export class FlightAudio {
   }
   /** Ends all short sounds and silences continuous weapon loops on restart or seek. */
   private cut() {
+    this.radio?.stop()
     this.playing.splice(0).forEach((shot) => this.stop(shot))
     this.nextCall = 0
     if (this.ctx && this.graph) {

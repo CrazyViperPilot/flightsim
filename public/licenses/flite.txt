@@ -1,3 +1,9 @@
+English radio · public/audio/radio.mp3
+
+Generated offline with CMU Flite (slt tower, rms wingman, awb pilot and traffic).
+Run node tools/radio.mjs to regenerate the mono atlas and sample index.
+FFmpeg trims, filters and compresses the voices. The licence below applies.
+
 Spoken warning "Pull up" · public/audio/pull-up.mp3
 
 Generated for this project with CMU Flite 2.2 and its voice cmu_us_rms.

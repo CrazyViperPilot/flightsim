@@ -89,6 +89,7 @@ export function replayPlayer(
     }
   }
   speed.onchange = () => {
+    audio.radio?.stop()
     clock.rate(Number(speed.value), performance.now())
     sync()
   }
@@ -107,6 +108,9 @@ export function replayPlayer(
     toggle,
     get playing() {
       return clock.playing
+    },
+    get normalSpeed() {
+      return speed.value === '1'
     },
     get free() {
       return mode.value === 'free'
