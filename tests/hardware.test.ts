@@ -35,7 +35,7 @@ it('rotates a bank of cockpit levers from their original positions without movin
   expect(normal.array).toEqual(originalNormals)
 })
 
-it('lights exactly three keys per powered MFD and follows the key backlight at night', () => {
+it('lights the twenty keys of each powered MFD and follows the key backlight at night', () => {
   const controls = avionics()
   const paint = new T.MeshStandardMaterial()
   const bars: T.MeshBasicMaterial[] = []
@@ -60,12 +60,12 @@ it('lights exactly three keys per powered MFD and follows the key backlight at n
   )
   controls.setNight(true)
   update()
-  expect(bars).toHaveLength(6)
+  expect(bars).toHaveLength(40)
   const lit = bars[0].color.getHex()
   controls.select('leftMfd')
   update()
-  expect(bars.slice(0, 3).every((m) => m.color.getHex() !== lit)).toBe(true)
-  expect(bars.slice(3).every((m) => m.color.getHex() === lit)).toBe(true)
+  expect(bars.slice(0, 20).every((m) => m.color.getHex() !== lit)).toBe(true)
+  expect(bars.slice(20).every((m) => m.color.getHex() === lit)).toBe(true)
   controls.select('keys')
   update()
   expect(bars.every((m) => m.color.getHex() !== lit)).toBe(true)

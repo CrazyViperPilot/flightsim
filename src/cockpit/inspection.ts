@@ -48,17 +48,18 @@ export function inspectCockpit(scene: T.Scene, canvas: HTMLCanvasElement, invali
       new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
       camera,
     )
-    return ray.intersectObjects(cabin.buttons, false)[0]?.object.userData
+    return cabin.aim(ray)
   }
-  function feedback(target: T.Object3D['userData'] | undefined) {
-    const label = target?.label,
-      action = target?.action
-    canvas.style.cursor = action ? 'pointer' : ''
-    if (!label) {
+  function feedback(target: ReturnType<typeof cabin.aim>) {
+    const label = target?.label
+    canvas.style.cursor = target ? 'pointer' : ''
+    cabin.hover(target?.object, target?.spot)
+    if (!target || !label) {
       readout.textContent = ''
       return
     }
     const { switches, dials, range } = cabin.controls
+    const { action } = target
     const dial = action.slice(0, -1)
     let value = ''
     if (Object.hasOwn(switches, action)) value = switches[action as keyof typeof switches] ? 'An' : 'Aus'
@@ -154,7 +155,9 @@ export function inspectCockpit(scene: T.Scene, canvas: HTMLCanvasElement, invali
     cabin.update(state, input, force || !test)
     force = false
     canvas.dataset.ded = cabin.controls.ded
-    canvas.dataset.mfd = cabin.controls.switches.rightMfd ? cabin.controls.page : 'off'
+    const { mfd, switches } = cabin.controls
+    canvas.dataset.mfd = switches.rightMfd ? mfd.page('right') : 'off'
+    canvas.dataset.leftMfd = switches.leftMfd ? mfd.page('left') : 'off'
     canvas.dataset.hud = String(cabin.controls.switches.hud)
     canvas.dataset.flood = String(cabin.controls.dials.flood)
     canvas.dataset.range = String(cabin.controls.range)

@@ -156,10 +156,12 @@ describe('cockpit displays', () => {
     const s = { ...sampleState(), time: 50 }
     update(s)
     for (const [action, names] of [
-      ['rangeUp', ['Left MFD']],
+      ['mfdL19', ['Left MFD']],
       ['orientation', ['Left MFD']],
-      ['attitude', ['Right MFD']],
-      ['systems', ['Right MFD']],
+      ['mfdR13', ['Right MFD']],
+      ['mfdR12', ['Right MFD']],
+      ['mfdLbrt-', ['Left MFD']],
+      ['mfdRcon+', ['Right MFD']],
       ['leftMfd', ['Left MFD']],
       ['rightMfd', ['Right MFD']],
       ['icp8', ['DED']],
@@ -171,13 +173,38 @@ describe('cockpit displays', () => {
       ['hud', ['HUD']],
       ['leftMfd', ['Left MFD']],
       ['rightMfd', ['Right MFD']],
-      ['filter', ['Left MFD', 'Right MFD']],
-      ['mfdLevel-', ['Left MFD', 'Right MFD']],
     ] as const) {
       expect(cockpit.select(action)).toBe(true)
       // The clock stands still, as in the paused headset.
       expect(update(s), action).toEqual(names)
     }
+  })
+
+  it('spreads a switch that concerns both screens over two frames', () => {
+    const { cockpit, update } = observed()
+    const s = { ...sampleState(), time: 50 }
+    update(s)
+    for (const action of ['mfdL15', 'filter', 'mfdLevel-']) {
+      cockpit.select(action)
+      expect([update(s), update(s), update(s)], action).toEqual([['Left MFD'], ['Right MFD'], []])
+    }
+  })
+
+  it('draws contacts at most twice a second and no other page more often than before', () => {
+    const { cockpit } = observed()
+    cockpit.select('mfdL12')
+    const left = [...Array(1)].map(() => 0)
+    let last = ''
+    for (let i = 0; i <= 288; i++) {
+      const s = turning(i / 144)
+      cockpit.update(s, neutral(), false, undefined, undefined, undefined, () => 0, () => [
+        { id: 'a', name: 'A', x: s.x + 300 * Math.sin(s.heading + i / 200), y: s.y, z: s.z - 2000, speed: 90 },
+      ])
+      const shown = cockpit.controls.mfd.contacts.map((c) => c.u.toFixed(3) + c.v.toFixed(3)).join()
+      if (shown !== last) left[0]++
+      last = shown
+    }
+    expect(left[0]).toBeLessThanOrEqual(5)
   })
 
   it('uploads the instrument scales once and never again', () => {
@@ -251,6 +278,17 @@ describe('refresh queue', () => {
     expect([a.painted, b.painted]).toEqual([2, 1])
     queue(0.21)
     expect([a.painted, b.painted]).toEqual([2, 2])
+  })
+  it('paints one display per frame even if a switch concerns several', () => {
+    const list = [display(), display(), display()]
+    const queue = refreshQueue(list)
+    queue(0, { force: true })
+    for (const d of list) d.now = 'pressed'
+    const sum = () => list.reduce((n, d) => n + d.painted, 0)
+    for (const expected of [4, 5, 6, 6]) {
+      queue(0)
+      expect(sum()).toBe(expected)
+    }
   })
   it('checks unchanged content again after its interval only', () => {
     const a = display()

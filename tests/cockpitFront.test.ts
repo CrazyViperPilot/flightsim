@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as T from 'three'
 import { displayFrames } from '../src/cockpit/bezels'
-import { avionics, commands } from '../src/cockpit/avionics'
+import { avionics } from '../src/cockpit/avionics'
 import { keys } from '../src/cockpit/ufc'
 import { mounts, places, type Mount } from '../src/cockpit/layout'
 import { fitCockpit } from '../src/xr/fit'
@@ -40,7 +40,6 @@ describe('controls on the cockpit front', () => {
   it('keep every action of the front and the displays', () => {
     const wanted = [
       ...front,
-      ...commands.flat(),
       ...Object.keys(keys),
       'com1',
       ...Object.keys(avionics().switches),
@@ -142,8 +141,8 @@ describe('sight lines', () => {
       for (let i = -2; i <= 2; i++)
         for (const sign of [-1, 1])
           points.push(
-            [x + i * 0.046, -0.396 + sign * 0.156, -0.638],
-            [x + sign * 0.153, -0.396 + i * 0.046, -0.638],
+            [x + i * 0.06, -0.396 + sign * 0.156, -0.638],
+            [x + sign * 0.153, -0.396 + i * 0.06, -0.638],
           )
     }
     for (const x of [-0.13, 0, 0.13]) for (const y of [-0.27, -0.35, -0.43]) points.push([x, y, -0.655])
@@ -200,7 +199,7 @@ it('frames each screen with five keys per side', () => {
       red: paint,
       part() {},
       box(w, h, _d, x, _y, _z, _m, r) {
-        if (r === 0.004 && Math.max(w, h) < 0.04) caps.push(x)
+        if (r === 0.004 && Math.max(w, h) === 0.032) caps.push(x)
       },
     },
     avionics(),

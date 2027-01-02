@@ -1,5 +1,6 @@
 import * as T from 'three'
 import type { Avionics } from './avionics'
+import type { Side } from './pages'
 
 // Screen brightness is applied in the sRGB canvas. Convert to linear light
 // before using the same dimmer for the light bouncing onto the frame.
@@ -9,11 +10,11 @@ export function panelLighting() {
   const sources = { value: new T.Vector4() }
   const caution = { value: 0 }
   const gauges = { value: 0 }
-  function refresh({ switches: sw, dials, night }: Avionics) {
-    const mfd = mfdBrightness[dials.mfdLevel] ** 2.2
+  function refresh({ switches: sw, dials, night, mfd }: Avionics) {
+    const light = (side: Side) => mfdBrightness[mfd.brightness(side)] ** 2.2
     sources.value.set(
-      sw.leftMfd ? mfd : 0,
-      sw.rightMfd ? mfd : 0,
+      sw.leftMfd ? light('left') : 0,
+      sw.rightMfd ? light('right') : 0,
       night && sw.keys && sw.panel ? 1 : 0,
       dials.flood / 4,
     )

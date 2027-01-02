@@ -1,7 +1,7 @@
 import { annunciators } from './annunciators'
 import { cockpitLayer, sunShadow } from '../aircraft/sunShadow'
 import { panelLighting, wearTile } from './lighting'
-import { displayFrames } from './bezels'
+import { bezelPads, displayFrames } from './bezels'
 import { dialGlass } from './dialGlass'
 import { frontPanels, panelFaces } from './front'
 import { canopyWeather } from '../world/rain'
@@ -11,7 +11,7 @@ import { grips } from './hotas'
 import { addPedals, addSeat } from './seat'
 import { addConsoles } from './consoles'
 import { instruments } from './dataEntry'
-import { commands } from './avionics'
+import { highlight } from './highlight'
 import { addKeypad } from './keypad'
 import type { Plan } from './ufc'
 import { flightPlan } from './waypoints'
@@ -20,6 +20,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { FlightState, ControlInput } from '../contracts'
 import { hud, cluster } from './displays'
+import type { Craft } from './radar'
 import { refreshQueue, type Scene } from './refresh'
 
 export function createCockpit(separateAssemblies = false) {
@@ -143,28 +144,9 @@ export function createCockpit(separateAssemblies = false) {
     -0.665,
   )
   const updateMarkers = displayFrames(kit, controls)
-  // The six lower softkeys accept hits on the illuminated legend and on
-  // the raised bezel below it. Hit planes are not submitted for drawing.
-  const pads: T.Mesh[] = []
-  const touch = new T.MeshBasicMaterial({ visible: false })
-  for (const [side, actions] of commands.entries()) {
-    for (const [i, action] of actions.entries()) {
-      const pad = mesh(
-        mergeGeometries([
-          new T.PlaneGeometry(0.088, 0.043).translate(0, -0.513, -0.662),
-          new T.PlaneGeometry(0.046, 0.036).translate(0, -0.552, -0.637),
-        ]),
-        touch,
-        (side ? 0.35 : -0.35) + (i - 1) * 0.092,
-        0,
-        0,
-      )
-      pad.userData.action = action
-      pads.push(pad)
-      buttons.push(pad)
-    }
-  }
-  const hover = addKeypad(kit, root, buttons, instrument.tex)
+  const light = highlight(root)
+  const screens = bezelPads(root, buttons, controls, light)
+  addKeypad(kit, root, buttons, instrument.tex, light)
   const front = frontPanels(kit, root, buttons, controls, faces, rim, dialGlass(daylight, lights))
   // Panel joints and recessed fasteners add scale around the instruments.
   for (const x of [-0.522, -0.18, 0.18, 0.522]) {
@@ -289,19 +271,19 @@ export function createCockpit(separateAssemblies = false) {
   const { stick, throttle } = grips(kit, batch)
   const refreshHud = refreshQueue([display.display])
   const refreshDisplays = refreshQueue([...instrument.displays, data.display])
-  // After a restart the displays show the new flight at once.
+  // After a restart or a change of the daylight all displays follow at once.
   let restarted = false
   // Emissive spill on cockpit finishes stays local to the aircraft and avoids
   // adding dynamic point lights to the terrain and clouds.
   function refresh() {
     refreshConsoles()
     updateMarkers()
-    const { switches: sw, dials } = controls
+    const { dials } = controls
     const level = dials.flood / 4
     stripLight.color.setHex(0xff9641).multiplyScalar(level * 1.35 + 0.008)
     lights.refresh(controls)
     display.refresh()
-    for (const [i, pad] of pads.entries()) pad.layers.mask = (i < 3 ? sw.leftMfd : sw.rightMfd) ? 1 : 0
+    screens.refresh()
   }
   refresh()
   function setNight(enabled: boolean) {
@@ -309,6 +291,7 @@ export function createCockpit(separateAssemblies = false) {
     daylight.value = enabled ? 0.09 : 1
     controls.setNight(enabled)
     refresh()
+    restarted = true
   }
   controls.ufc.load(flightPlan(0))
   /** Before every flight. `plan` is what the mission offers to steer to. */
@@ -350,12 +333,23 @@ export function createCockpit(separateAssemblies = false) {
         false,
       )
   }
+  /** What a ray points at: a control, or a target on the map or the radar. */
+  function aim(ray: T.Raycaster) {
+    const [hit] = ray.intersectObjects(buttons, false)
+    const target = screens.target(ray)
+    if (target && !(hit && hit.distance < target.distance)) return target
+    if (!hit) return undefined
+    const { object, distance } = hit
+    const { action, label } = object.userData as { action: string; label?: string }
+    return { object, distance, action, label, spot: undefined }
+  }
   let rain = 0
   /**
    * Call on every frame. The instruments, levers and warnings follow directly. The
    * HUD and the displays decide themselves when to draw, see refresh.ts.
    * `force` brings all of them up to date in this frame. `elevation` gives the
-   * height of the ground in metres for the limits and marks of the keypad.
+   * height of the ground in metres for the limits and marks of the keypad and for the
+   * radar, `traffic` all other aircraft in the air.
    */
   function update(
     s: FlightState,
@@ -365,6 +359,7 @@ export function createCockpit(separateAssemblies = false) {
     germany?: HTMLImageElement,
     weaponHud?: import('../weapons/types').WeaponHudState,
     elevation?: (x: number, z: number) => number,
+    traffic?: () => readonly Craft[],
   ) {
     stick.rotation.set(c.pitch * 0.064, 0, -c.roll * 0.064)
     throttle.position.set(-0.329, -0.41, -0.132 - c.throttle * 0.241)
@@ -383,7 +378,9 @@ export function createCockpit(separateAssemblies = false) {
     if (nav.steer && elevation) nav.steer.y ??= elevation(nav.steer.x, nav.steer.z)
     const busy = refreshHud(s.time, { force }, { s, gate, weaponHud, nav })
     const taken = annunciate(s, c)
-    const scene: Scene = { s, c, gate, germany, nav }
+    const scene: Scene = { s, c, gate, germany, nav, weaponHud, traffic, ground: elevation }
+    controls.mfd.update(scene)
+    screens.refresh()
     front.update(scene)
     refreshDisplays(s.time, { force, busy, taken }, scene)
     return nav
@@ -396,8 +393,9 @@ export function createCockpit(separateAssemblies = false) {
     throttle,
     buttons,
     select,
-    /** Highlights the key of the keypad behind a touch field, or none. */
-    hover,
+    aim,
+    /** Highlights what `aim` has found, or nothing. */
+    hover: light.show,
     controls,
     setNight,
     reset,

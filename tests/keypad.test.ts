@@ -13,10 +13,9 @@ import { neutral, type FlightState } from '../src/contracts'
 import { fitCockpit } from '../src/xr/fit'
 import { builtCockpit } from './support/cockpitStub'
 
-vi.mock('../src/cockpit/movingMap', async (original) => ({
+vi.mock('../src/world/height', async (original) => ({
   ...(await original<object>()),
-  terrainChart: vi.fn(),
-  paintChart: vi.fn(),
+  terrainHeight: () => 0,
 }))
 
 const cockpit = builtCockpit()
@@ -171,17 +170,17 @@ it('moves the camera closer and gives it back exactly', () => {
     return [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov]
   }
   const usual = frame()
-  near.on = true
+  near.view = 'keypad'
   const first = frame()
   expect(first).not.toEqual(usual)
   for (let i = 0; i < 3; i++) frame()
   const { position, fov } = closeUpPose(390 / 844, 844)
   expect(camera.position.distanceTo(position)).toBeLessThan(1e-9)
   expect(camera.fov).toBeCloseTo(fov, 9)
-  near.on = false
+  near.view = undefined
   for (let i = 0; i < 3; i++) frame()
   expect(frame()).toEqual(usual)
-  near.on = true
+  near.view = 'keypad'
   frame()
   near.reset()
   expect(camera.fov).toBe(64)
@@ -201,6 +200,8 @@ describe('what the displays make of it', () => {
             if (key in own) return own[key]
             if (key === 'canvas') return canvas
             if (key === 'fillText') return (word: string) => words.push(word)
+            if (key === 'createImageData')
+              return (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) })
             return () => ({ addColorStop() {} })
           },
         })
@@ -275,6 +276,7 @@ describe('what the displays make of it', () => {
     const gate: [number, number, number] = [0, 350, -1600]
     const scene = () => ({ s, c: neutral(), gate, nav: controls.ufc.nav() })
     const [, left] = panel.displays
+    controls.mfd.update(scene())
     expect(readings(scene(), controls).bearing).toBeCloseTo(bearingTo(s, { x: 0, z: -1600 }).angle)
     const before = left.content(scene())
     enter(controls, 'icp4', '25')

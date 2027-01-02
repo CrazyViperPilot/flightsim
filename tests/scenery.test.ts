@@ -3,7 +3,7 @@ import { cardsPerBank, cloudLayout, cloudBudget } from '../src/world/clouds'
 import { alpinePose, lapDuration } from '../src/world/tour'
 import { terrainHeight } from '../src/world/height'
 import { createVillage } from '../src/world/village'
-import { offset } from '../src/cockpit/movingMap'
+import { mapView } from '../src/cockpit/scope'
 import { runwaySymbol } from '../src/cockpit/avionics'
 
 it('sorts visible clouds by depth, preserves the replay on seek and bounds the instance count', () => {
@@ -36,12 +36,17 @@ it('keeps the alpine orbit clear of the terrain, continuous and tangent to the a
 })
 it('matches HSD chart north, range and runway coordinates', () => {
   const s = { x: 1250, z: 5450 }
-  const [x, y] = offset(s, 0, 0, 5)
+  const north = (range: number) => mapView({ ...s, heading: 1 }, range, true, false)
+  const [x, y] = north(5).project(0, 0)
   const runway = runwaySymbol(s, 5)
   expect(x).toBeCloseTo(runway.x * 151)
   expect(y).toBeCloseTo(runway.y * 151)
-  expect(offset(s, s.x, s.z - 1852 * 2, 2)).toEqual([0, -151])
-  expect(offset(s, s.x + 1852 * 40, s.z, 40)).toEqual([151, 0])
+  const ahead = north(2).project(s.x, s.z - 1852 * 2)
+  expect(ahead[0]).toBeCloseTo(0)
+  expect(ahead[1]).toBeCloseTo(-151)
+  const east = north(40).project(s.x + 1852 * 40, s.z)
+  expect(east[0]).toBeCloseTo(151)
+  expect(east[1]).toBeCloseTo(0)
 })
 it('switches lit windows without rebuilding the houses', () => {
   const { root, setDay } = createVillage()

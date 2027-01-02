@@ -1,5 +1,7 @@
 import type { FlightState, ControlInput } from '../contracts'
 import type { Point } from '../missions/valley'
+import type { WeaponHudState } from '../weapons/types'
+import type { Craft } from './radar'
 import type { Navigation } from './ufc'
 
 /** What the pilot sees on the displays at one moment. */
@@ -10,11 +12,19 @@ export interface Scene {
   germany?: HTMLImageElement
   /** Entries of the up-front controls. */
   nav?: Navigation
+  weaponHud?: WeaponHudState
+  /** All other aircraft in the air, asked for only when the radar looks. */
+  traffic?: () => readonly Craft[]
+  /** Height of the ground in metres. */
+  ground?: (x: number, z: number) => number
 }
 export interface Display<View> {
   /** Shortest time between two scheduled pictures in seconds. */
   interval: number
-  /** Switches, dials and night lighting. A change shows in the same frame. */
+  /**
+   * Switches, dials and night lighting. A change shows in the same frame. If it
+   * concerns several displays, they follow one per frame.
+   */
   settings(view: View): string
   /** Everything else on the display, rounded to what the eye can see. */
   content(view: View): string
@@ -50,6 +60,7 @@ export function refreshQueue<View = undefined>(displays: Display<View>[]) {
     wasBusy = !!turn.busy
     let painted = false
     for (const item of shown) {
+      if (painted && !all) break
       const settings = item.display.settings(view)
       if (!all && settings === item.settings) continue
       const content = item.display.content(view)

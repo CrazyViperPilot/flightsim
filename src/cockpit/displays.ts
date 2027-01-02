@@ -1,16 +1,15 @@
 import { mfdBrightness } from './lighting'
 import { steps, type Display, type Scene } from './refresh'
-import { locationHint } from '../world/germany'
 import type { Point } from '../missions/valley'
-import { offset, paintChart, terrainChart } from './movingMap'
 import { paintKeypad, plate as keypadPlate } from './keypad'
 import type { Navigation } from './ufc'
 import { terrainHeight } from '../world/height'
-import { type Avionics, avionics, commands, gearLabel, runwaySymbol } from './avionics'
+import { type Avionics, avionics, gearLabel } from './avionics'
+import type { Side } from './pages'
+import { green, heading, line, oval, paintLabel, screenPages, text, wayTo } from './screens'
 import * as T from 'three'
-import type { FlightState, ControlInput } from '../contracts'
+import type { FlightState } from '../contracts'
 import type { WeaponHudState } from '../weapons/types'
-export const green = '#85ff9c'
 export function surface(w: number, h: number, name = '') {
   const canvas = document.createElement('canvas')
   canvas.width = w
@@ -23,39 +22,9 @@ export function surface(w: number, h: number, name = '') {
   return { g, tex }
 }
 type Context = CanvasRenderingContext2D
-function text(g: Context, s: string, x: number, y: number, size: number, color = '#e1e2d5') {
-  g.textAlign = 'center'
-  g.textBaseline = 'middle'
-  g.fillStyle = color
-  g.font = 'bold ' + size + 'px monospace'
-  g.fillText(s, x, y)
-}
-function line(g: Context, x: number, y: number, x2: number, y2: number) {
-  g.beginPath()
-  g.moveTo(x, y)
-  g.lineTo(x2, y2)
-  g.stroke()
-}
-function oval(g: Context, x: number, y: number, r: number, fill?: string) {
-  g.beginPath()
-  g.arc(x, y, r, 0, Math.PI * 2)
-  if (fill) {
-    g.fillStyle = fill
-    g.fill()
-  } else g.stroke()
-}
-function heading(s: FlightState) {
-  return ((Math.round((s.heading * 180) / Math.PI) + 360) % 360).toString().padStart(3, '0')
-}
 type HudScene = { s: FlightState; gate?: Point; weaponHud?: WeaponHudState; nav?: Navigation }
 /** Warnings flash in flight time. */
 const flash = (s: FlightState) => Math.floor(s.time * 4) % 2 === 0
-/** Course in degrees and distance of a steerpoint. */
-const wayTo = ({ bearing, miles }: { bearing: number; miles: number }) =>
-  String((Math.round((bearing * 180) / Math.PI) + 360) % 360).padStart(3, '0') +
-  '° ' +
-  miles.toFixed(1) +
-  'NM'
 export function hud(controls: Avionics) {
   const { g, tex } = surface(1024, 768, 'HUD')
   const plane = new T.Mesh(
@@ -409,6 +378,15 @@ export const pickScreen = (pick: (sampler: string, rect: string) => string) =>
     .map(([name, rect]) => `if(within(p,${vec(rect)})){ ${pick(name, vec(rect))} }`)
     .join('\n      else ')
 
+/** Middle and rim of the glowing glass by contrast. */
+const backlight = [
+  ['#2c5147', '#1a302b'],
+  ['#1d3e35', '#0d1f1b'],
+  ['#102c26', '#03100e'],
+  ['#081a16', '#010706'],
+  ['#020907', '#000202'],
+] as const
+
 export function cluster() {
   const panel = surface(...atlas, 'Panel')
   const base = surface(...atlas).g
@@ -416,10 +394,7 @@ export function cluster() {
     leftScreen: surface(512, 512, 'Left MFD'),
     rightScreen: surface(512, 512, 'Right MFD'),
   }
-  // Every canvas is painted in atlas pixels.
-  for (const key of ['leftScreen', 'rightScreen'] as const)
-    live[key].g.translate(-screens[key][0], -screens[key][1])
-  let g = panel.g
+  const { g } = panel
   const rect = (
     c: Context,
     x: number,
@@ -441,190 +416,9 @@ export function cluster() {
   }
   paintKeypad(base)
   const controls = avionics()
-  const map = terrainChart()
-  const t = (str: string, x: number, y: number, sz = 26, ink = green) => text(g, str, x, y, sz, ink)
-  const white = '#e5ffec',
-    cyan = '#75e6fa',
-    amber = '#ffca64'
-  function drawNavigation({ s, gate, germany, nav }: Scene) {
-    const sw = controls.switches
-    const runway = runwaySymbol(s, controls.range)
-    t('HSD', 177, 135, 28, white)
-    t(controls.range + ' NM', 510, 135, 26, cyan)
-    t(heading(s) + '°', 353, 135, 28)
-    g.save()
-    g.translate(353, 333)
-    if (sw.grid) {
-      g.save()
-      g.beginPath()
-      g.arc(0, 0, 151, 0, Math.PI * 2)
-      g.clip()
-      g.rotate(controls.northUp ? 0 : -s.heading)
-      paintChart(g, map, s, controls.range, gate, germany)
-      g.restore()
-    }
-    g.strokeStyle = '#509a79'
-    oval(g, 0, 0, 151)
-    g.setLineDash([6, 8])
-    oval(g, 0, 0, 75.5)
-    g.setLineDash([])
-    g.rotate(controls.northUp ? 0 : -s.heading)
-    for (let i = 0; i < 36; i++) {
-      g.strokeStyle = green
-      line(g, 0, -151, 0, i % 3 ? -144 : -137)
-      if (i % 3 === 0) t(i % 9 ? String(i) : 'NESW'[i / 9], 0, -121, 21, i % 9 ? green : cyan)
-      g.rotate(Math.PI / 18)
-    }
-    if (sw.runway && !germany) {
-      const rx = runway.x * 151,
-        ry = runway.y * 151
-      g.strokeStyle = amber
-      g.setLineDash([6, 6])
-      line(g, 0, 0, rx, ry)
-      g.setLineDash([])
-      if (runway.offScale) oval(g, rx, ry, 9)
-      else {
-        const half = Math.max(8, (151 * 1500) / (1852 * controls.range))
-        rect(g, rx - 5, ry - half, 10, 2 * half, amber, 1)
-      }
-    }
-    if (nav?.steer) {
-      // Steerpoint, held on the edge of the scope beyond the selected range.
-      const [x, y] = offset(s, nav.steer.x, nav.steer.z, controls.range)
-      const scale = Math.max(1, Math.hypot(x, y) / 151)
-      const [u, v] = [x / scale, y / scale]
-      g.strokeStyle = white
-      g.lineWidth = 3
-      line(g, 0, 0, u, v)
-      oval(g, u, v, 9, '#061d28')
-      oval(g, u, v, 9)
-      if (scale === 1) oval(g, u, v, 3, white)
-    }
-    if (controls.northUp) g.rotate(s.heading)
-    g.strokeStyle = white
-    g.lineWidth = 5
-    line(g, 0, 16, 0, -20)
-    line(g, -19, -2, 19, -2)
-    line(g, -7, 11, 7, 11)
-    g.restore()
-    if (nav?.steer) t(nav.steer.name.slice(0, 11) + '  ' + wayTo(nav.steer), 353, 517, 21, white)
-    else if (germany) t(locationHint(s), 353, 517, 20, amber)
-    else if (sw.runway)
-      t(
-        'RWY 36   ' + runway.distance.toFixed(1) + ' NM' + (runway.offScale ? '  OUT' : ''),
-        353,
-        517,
-        24,
-        amber,
-      )
-  }
-  function drawPage(s: FlightState, c: ControlInput) {
-    const page = controls.page
-    if (page === 'engine') {
-      t('ENGINE  /  FUEL', 1695, 136, 26, white)
-      for (const [i, [msg, val]] of (
-        [
-          ['N2', s.rpm],
-          ['FUEL', s.fuel],
-          ['THR', s.throttle],
-        ] as const
-      ).entries()) {
-        const y = 191 + i * 85
-        const ink = i === 1 && val < 0.15 ? amber : green
-        t(msg, 1540, y, 26, cyan)
-        t(Math.round(val * 100) + ' %', 1844, y, 28, ink)
-        for (let j = 0; j < 25; j++)
-          rect(g, 1500 + j * 16, y + 22, 12, 19, j < Math.round(val * 25) ? ink : '#274e44', 1)
-      }
-      t('AOA ' + (s.aoa * 57.296).toFixed(1) + '°    ' + s.g.toFixed(1) + ' G', 1695, 452)
-      t(gearLabel(s.gearPosition) + '    ' + (c.assist ? 'ASSIST' : 'MANUAL'), 1695, 505, 25, white)
-    } else if (page === 'attitude') {
-      t('ATTITUDE   ' + heading(s) + '°', 1695, 136, 26, white)
-      g.save()
-      g.translate(1695, 328)
-      oval(g, 0, 0, 151, '#0e4363')
-      g.clip()
-      g.rotate(-s.roll)
-      g.translate(0, s.pitch * 286.48)
-      g.fillStyle = '#704531'
-      g.fillRect(-160, 0, 320, 660)
-      g.strokeStyle = white
-      for (let deg = -90; deg <= 90; deg += 5) {
-        const y = -deg * 5
-        const width = deg === 0 ? 165 : deg % 10 ? 24 : 60
-        line(g, -width, y, width, y)
-        if (deg && deg % 10 === 0) t(String(deg), 90, y, 21, white)
-      }
-      g.restore()
-      g.strokeStyle = amber
-      g.lineWidth = 7
-      for (const sign of [-1, 1]) {
-        line(g, 1695 + 25 * sign, 328, 1695 + 85 * sign, 328)
-        line(g, 1695 + 25 * sign, 328, 1695 + 25 * sign, 343)
-      }
-      oval(g, 1695, 328, 5, amber)
-      t(
-        Math.round(s.speed * 1.94384) + ' KT    ' + Math.round(s.y * 3.28084) + ' FT',
-        1695,
-        513,
-        25,
-        white,
-      )
-    } else {
-      t('SYSTEMS', 1695, 136, 26, white)
-      for (const [i, [name, val]] of systems(s, c).entries()) {
-        const y = 196 + 58 * i
-        t(name, 1569, y, 25, cyan)
-        t(val, 1816, y, 26, val === 'TRANSIT' ? amber : green)
-      }
-    }
-  }
-  const systems = (s: FlightState, c: ControlInput) => [
-    ['GEAR', gearLabel(s.gearPosition).replace('GEAR ', '')],
-    ['SPD BRK', Math.round(s.brakePosition * 100) + ' %'],
-    ['BRAKES', c.brakes ? 'ON' : 'OFF'],
-    ['ASSIST', c.assist ? 'ON' : 'OFF'],
-    ['NWS', Math.round((s.noseSteer * 180) / Math.PI) + '°'],
-    ['LOAD', s.g.toFixed(2) + ' G'],
-  ]
-  // What a page shows, to a quarter of a pixel or the last digit.
-  function navigationContent({ s, gate, germany, nav }: Scene) {
-    const { grid, runway } = controls.switches
-    const metres = (1852 * controls.range) / 151 / 4
-    return [
-      heading(s),
-      steps(s.heading, 1 / 600),
-      !!germany,
-      grid && gate?.join(),
-      (grid || nav?.steer || (runway && !germany)) && [steps(s.x, metres), steps(s.z, metres)].join(),
-      nav?.steer && nav.steer.number + wayTo(nav.steer),
-      germany ? locationHint(s) : runway && runwaySymbol(s, controls.range).distance.toFixed(1),
-    ].join()
-  }
-  function pageContent({ s, c }: Scene) {
-    const gear = gearLabel(s.gearPosition)
-    if (controls.page === 'engine')
-      return [
-        ...[s.rpm, s.fuel, s.throttle].flatMap((v) => [Math.round(v * 100), Math.round(v * 25)]),
-        s.fuel < 0.15,
-        (s.aoa * 57.296).toFixed(1),
-        s.g.toFixed(1),
-        gear,
-        c.assist,
-      ].join()
-    if (controls.page === 'attitude')
-      return [
-        heading(s),
-        steps(s.roll, 1 / 600),
-        steps(s.pitch, 1 / 1146),
-        Math.round(s.speed * 1.94384),
-        Math.round(s.y * 3.28084),
-      ].join()
-    return systems(s, c).join()
-  }
+  const pages = screenPages(controls)
   function paintPanel() {
     const sw = controls.switches
-    g = panel.g
     g.drawImage(base.canvas, 0, 0)
     if (controls.night) {
       g.fillStyle = 'rgba(0,7,13,0.73)'
@@ -644,92 +438,73 @@ export function cluster() {
     }
     panel.tex.needsUpdate = true
   }
-  // Bezel, phosphor and softkeys of a screen, repainted with its settings only.
-  function plate(cx: number) {
-    const sw = controls.switches
-    const left = cx === 353
-    const [x, y, w, h] = left ? screens.leftScreen : screens.rightScreen
-    g.drawImage(panel.g.canvas, x, y, w, h, x, y, w, h)
-    if (!(left ? sw.leftMfd : sw.rightMfd)) {
-      g.fillStyle = '#020708'
-      g.fillRect(cx - 237, 107, 474, 484)
-      return
-    }
-    g.save()
-    g.beginPath()
-    g.rect(cx - 237, 107, 474, 484)
-    g.clip()
-    const field = g.createRadialGradient(cx, 345, 20, cx, 345, 345)
-    field.addColorStop(0, '#102c26')
-    field.addColorStop(1, '#03100e')
-    g.fillStyle = field
-    g.fillRect(cx - 237, 107, 474, 484)
-    g.lineWidth = 3
-    g.strokeStyle = '#22493f'
-    if (!left && sw.grid)
-      for (let i = 0; i < 9; i++) {
-        line(g, cx - 200 + i * 50, 154, cx - 200 + i * 50, 536)
-        line(g, cx - 220, 161 + i * 47, cx + 220, 161 + i * 47)
-      }
-    const labels = left
-      ? ['RNG −', controls.northUp ? 'N UP' : 'HDG UP', 'RNG +']
-      : ['ENG', 'ADI', 'SYS']
-    labels.forEach((v, i) => {
-      const x = cx + (i - 1) * 176
-      const lit = !left && commands[1][i] === controls.page
-      rect(g, x - 58, 544, 116, 43, lit ? '#85ff9c' : '#18382d', 4)
-      t(v, x, 567, 25, lit ? '#082719' : green)
-    })
-    g.restore()
-  }
-  function screen(
-    key: 'leftScreen' | 'rightScreen',
-    settings: () => string,
-    content: (scene: Scene) => string,
-    draw: (scene: Scene) => void,
-  ): Display<Scene> {
-    const left = key === 'leftScreen'
-    const cx = left ? 353 : 1695
-    const [x, y] = screens[key]
+  const glass = [-237, -242, 474, 484] as const
+  /** Every page draws from the middle of the glass, here in atlas pixels. */
+  const middle = { left: [353, 349], right: [1695, 349] } as const
+  function screen(side: Side): Display<Scene> {
+    const { mfd, switches } = controls
+    const name = side === 'left' ? 'leftScreen' : 'rightScreen'
+    const [x, y, w, h] = screens[name]
+    const [cx, cy] = middle[side]
+    const { g, tex } = live[name]
     const back = surface(512, 512).g
-    back.translate(-x, -y)
-    const powered = () => (left ? controls.switches.leftMfd : controls.switches.rightMfd)
-    const state = () =>
-      [
-        controls.night,
-        powered() && [controls.switches.filter, controls.dials.mfdLevel, settings()].join(),
-      ].join()
+    for (const c of [g, back]) c.translate(cx - x, cy - y)
+    const page = () => pages[mfd.menu(side) ? 'menu' : mfd.page(side)]
+    const powered = () => (side === 'left' ? switches.leftMfd : switches.rightMfd)
+    const state = () => [controls.night, switches.filter, mfd.signature(side)].join()
+    /** Content stays inside the phosphor. Long labels must never reach the bezel. */
+    const clip = (c: Context) => {
+      c.save()
+      c.beginPath()
+      c.rect(...glass)
+      c.clip()
+      c.lineWidth = 3
+    }
+    // Bezel, phosphor, softkeys and the fixed part of the page, repainted with
+    // their settings only.
+    function plate(scene: Scene) {
+      back.drawImage(panel.g.canvas, x, y, w, h, x - cx, y - cy, w, h)
+      if (!powered()) {
+        back.fillStyle = '#020708'
+        back.fillRect(...glass)
+        return
+      }
+      clip(back)
+      const field = back.createRadialGradient(0, -4, 20, 0, -4, 345)
+      const [inner, rim] = backlight[mfd.contrast(side)]
+      field.addColorStop(0, inner)
+      field.addColorStop(1, rim)
+      back.fillStyle = field
+      back.fillRect(...glass)
+      page().frame?.(back, scene, side)
+      for (const key of mfd.keys(side)) paintLabel(back, key)
+      back.restore()
+    }
     let painted = ''
     return {
       interval: 0.095,
       settings: state,
-      content: (scene) => (powered() ? content(scene) : ''),
+      content: (scene) => (powered() ? page().content(scene, side) : ''),
       paint(scene) {
-        if (painted !== state()) {
-          painted = state()
-          g = back
-          plate(cx)
+        const wanted = state()
+        if (painted !== wanted) {
+          painted = wanted
+          plate(scene)
         }
-        g = live[key].g
-        g.drawImage(back.canvas, x, y)
-        live[key].tex.needsUpdate = true
+        g.drawImage(back.canvas, x - cx, y - cy)
+        tex.needsUpdate = true
         if (!powered()) return
-        // Clip page content to the phosphor. Long labels must never reach the bezel.
-        g.save()
-        g.beginPath()
-        g.rect(cx - 237, 107, 474, 484)
-        g.clip()
-        g.lineWidth = 3
-        draw(scene)
-        if (controls.switches.filter) {
+        clip(g)
+        page().paint(g, scene, side)
+        if (switches.filter) {
           g.globalCompositeOperation = 'multiply'
           g.fillStyle = '#61ff91'
-          g.fillRect(cx - 237, 107, 474, 484)
+          g.fillRect(...glass)
           g.globalCompositeOperation = 'source-over'
         }
-        g.globalAlpha = 1 - mfdBrightness[controls.dials.mfdLevel]
+        g.globalAlpha = 1 - mfdBrightness[mfd.brightness(side)]
         g.fillStyle = '#020708'
-        g.fillRect(cx - 237, 107, 474, 484)
+        g.fillRect(...glass)
         g.restore()
       },
     }
@@ -745,18 +520,8 @@ export function cluster() {
       content: () => '',
       paint: paintPanel,
     },
-    screen(
-      'leftScreen',
-      () => [controls.range, controls.northUp, controls.switches.grid, controls.switches.runway].join(),
-      navigationContent,
-      drawNavigation,
-    ),
-    screen(
-      'rightScreen',
-      () => [controls.page, controls.switches.grid].join(),
-      pageContent,
-      ({ s, c }) => drawPage(s, c),
-    ),
+    screen('left'),
+    screen('right'),
   ]
   const textures: Screens = {
     leftScreen: live.leftScreen.tex,

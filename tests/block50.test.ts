@@ -23,7 +23,7 @@ it('uses simulation time and the appropriate coordinates on the DED', () => {
   }
   a.ufc.load(flightPlan(missions.findIndex((m) => m.spawn === 'germany')))
   expect(page()).toMatch(/270/)
-  a.select('systems')
+  a.select('mfdR12')
   a.select('icp8')
   expect(page()).toContain('51.200')
   expect(page()).toContain('10.500')
@@ -40,7 +40,7 @@ it('uses simulation time and the appropriate coordinates on the DED', () => {
   a.select('icpList')
   a.select('icp3')
   expect(page()).toContain('311 KT')
-  expect(a.page).toBe('systems')
+  expect(a.mfd.page('right')).toBe('SYS')
   a.reset()
   expect(a.ded).toBe('CNI')
 })

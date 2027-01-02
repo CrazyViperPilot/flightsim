@@ -7,7 +7,7 @@ import { formationHint, formationThrottle } from './missions/formation'
 import { rangeHint, rangeId, rangeTargets } from './missions/range'
 import { WeaponSystem } from './weapons'
 import { createWeaponVisuals } from './weapons/visuals'
-import { createEscort, type Escort } from './aircraft/wingman'
+import { createEscort, wingmanAt, type Escort } from './aircraft/wingman'
 import { airportHint, fieldHeight } from './world/airports'
 import { coverBudget } from './world/regionalCover'
 import { rainfall, rainIntensity } from './world/rain'
@@ -42,7 +42,8 @@ import { spawns } from './simulation/model'
 import { neutral, type FlightState, type ControlInput } from './contracts'
 import { createWorld, terrainHeight } from './world'
 import { createCockpit } from './cockpit'
-import { closeUp } from './cockpit/closeUp'
+import { closeUp, closeUps, type CloseUp } from './cockpit/closeUp'
+import { airTraffic } from './cockpit/radar'
 import { flightPlan } from './cockpit/waypoints'
 import { createAircraft, pilotEye } from './aircraft'
 import { makeXR } from './xr'
@@ -402,23 +403,25 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     viewTitle = 'Stadtblick'
   function cityView(on = !tracking) {
     tracking = on
-    if (on) keypadView(false)
+    if (on) closer()
     cityButton.setAttribute('aria-pressed', String(on))
   }
-  // A closer look at the keypad and the data display. The flight goes on.
+  // A closer look at the keypad, the left or the right screen. The flight goes on.
   const near = closeUp(camera)
-  function keypadView(on = !near.on) {
-    if (on && (isXR() || film || demo || !playing)) return
-    if (on && ext) view(false)
-    if (on) cityView(false)
-    near.on = on
+  function closer(target?: CloseUp) {
+    if (target && (isXR() || film || demo || !playing)) return
+    if (target && ext) view(false)
+    if (target) cityView(false)
+    near.view = target
     cockpit.hover()
-    canvas.dataset.closeUp = String(on)
-    el('icpView').setAttribute('aria-pressed', String(on))
+    canvas.dataset.closeUp = target ?? 'false'
+    el('icpView').setAttribute('aria-pressed', String(!!target))
   }
+  /** One after the other, then back to the pilot. */
+  const nextCloseUp = () => closer(closeUps[near.view ? closeUps.indexOf(near.view) + 1 : 0])
   function view(outside: boolean) {
     cityView(false)
-    keypadView(false)
+    closer()
     near.reset()
     ext = outside && !isXR()
     hint.visible = isXR()
@@ -671,7 +674,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   })
   window.addEventListener('resize', resize)
   const pointerRay = new T.Raycaster()
-  let pressedControl: T.Object3D | undefined
+  let pressedControl: ReturnType<typeof cockpit.aim>
   let pressX = 0,
     pressY = 0
   function aim(e: PointerEvent) {
@@ -680,7 +683,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       new T.Vector2((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2),
       camera,
     )
-    return pointerRay.intersectObjects(cockpit.buttons, false)[0]?.object
+    return cockpit.aim(pointerRay)
   }
   canvas.onpointerdown = (e) => {
     if (film && !film.free) return
@@ -688,26 +691,30 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     pressX = e.clientX
     pressY = e.clientY
     pressedControl = aim(e)
-    cockpit.hover(pressedControl)
+    cockpit.hover(pressedControl?.object, pressedControl?.spot)
     mDown = true
   }
   canvas.onpointermove = (e) => {
     if (!mDown) {
       const target = aim(e)
       canvas.style.cursor = target ? 'pointer' : ''
-      canvas.title = target?.userData.label ?? ''
-      cockpit.hover(target)
+      canvas.title = target?.label ?? ''
+      cockpit.hover(target?.object, target?.spot)
       return
     }
-    // A press on the keypad never turns the view, however far it slides.
-    if (near.on || pressedControl?.userData.keypad) return
+    // A press on a key or a target never turns the view, however far it slides.
+    if (near.view || pressedControl?.spot || pressedControl?.object.userData.keypad) return
     if (pressedControl && Math.hypot(e.clientX - pressX, e.clientY - pressY) < 6) return
     pressedControl = undefined
     lookX -= e.movementX * 0.005
     lookY = clamp(lookY + e.movementY * 0.005, -1.35, 1.35)
   }
   canvas.onpointerup = (e) => {
-    if (mDown && pressedControl && pressedControl === aim(e)) act(pressedControl.userData.action)
+    if (mDown && pressedControl) {
+      // The map moves below the pointer. The target under the press counts.
+      const { object, action } = pressedControl
+      if (aim(e)?.object === object) act(action)
+    }
     mDown = false
     pressedControl = undefined
     if (e.pointerType !== 'mouse') cockpit.hover()
@@ -725,7 +732,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   }
   // Two quick taps on a key are two entries.
   canvas.ondblclick = (e) => {
-    if (!near.on && !aim(e as PointerEvent)) view(ext)
+    if (!near.view && !aim(e as PointerEvent)) view(ext)
   }
   const joy = el('joy')
   joy.onpointerdown = (e) => {
@@ -963,7 +970,15 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     if (!ext) {
       const gate = low ? target : undefined
-      const { steer, low: below } = cockpit.update(s, input, false, gate, germany?.chart, weaponHud, groundAt)
+      const traffic = () =>
+        airTraffic(s, {
+          targets: weaponSnap?.targets,
+          leader: role === 'leader',
+          wingman: role === 'wingman' ? wingmanAt(s, records, groundAt) : undefined,
+          germany: !!germany,
+        })
+      const scene = [s, input, false, gate, germany?.chart, weaponHud, groundAt, traffic] as const
+      const { steer, low: below } = cockpit.update(...scene)
       canvas.dataset.ded = cockpit.controls.ded
       canvas.dataset.steer = steer?.name ?? ''
       canvas.dataset.alow = String(below)
@@ -1194,7 +1209,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     stop,
     configure,
     cityView,
-    keypadView,
+    nextCloseUp,
     xr: isXR,
     camera: () => view(!ext),
     replay,

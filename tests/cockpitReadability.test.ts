@@ -6,9 +6,11 @@ import { avionics } from '../src/cockpit/avionics'
 import { cluster } from '../src/cockpit/displays'
 import { sampleState } from '../src/cockpit/inspection'
 import { panelLighting } from '../src/cockpit/lighting'
-import { paintChart } from '../src/cockpit/movingMap'
 
-vi.mock('../src/cockpit/movingMap', () => ({ terrainChart: vi.fn(), paintChart: vi.fn() }))
+vi.mock('../src/world/height', async (original) => ({
+  ...(await original<object>()),
+  terrainHeight: () => 0,
+}))
 
 // Record what the panel actually paints, independently of the switch state.
 const legends: string[] = []
@@ -21,6 +23,8 @@ beforeEach(() => {
           if (key in own) return own[key]
           if (key === 'canvas') return canvas
           if (key === 'fillText') return (label: string) => legends.push(label)
+          if (key === 'createImageData')
+            return (w: number, h: number) => ({ data: new Uint8ClampedArray(w * h * 4) })
           if (key === 'createLinearGradient' || key === 'createRadialGradient')
             return () => ({ addColorStop() {} })
           return () => {}
@@ -40,7 +44,7 @@ it('skips content on each unpowered screen', () => {
   const { controls, displays } = cluster()
   const scene = { s: sampleState(), c: neutral() }
   controls.setNight(true)
-  controls.select('systems')
+  controls.select('mfdR12')
   controls.select('filter')
   for (const [command, left, right] of [
     ['leftMfd', false, true],
@@ -50,11 +54,9 @@ it('skips content on each unpowered screen', () => {
   ] as const) {
     controls.select(command)
     legends.length = 0
-    vi.mocked(paintChart).mockClear()
     for (const display of displays) display.paint(scene)
-    expect(paintChart).toHaveBeenCalledTimes(Number(left))
     expect(legends.includes('HSD')).toBe(left)
-    expect(legends.includes('SYSTEMS') || legends.includes('ENGINE  /  FUEL')).toBe(right)
+    expect(legends.includes('NWS') || legends.includes('THR')).toBe(right)
   }
 })
 

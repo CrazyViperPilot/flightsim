@@ -622,7 +622,7 @@ el('mapToggle').onclick = () => {
 }
 el('cityView').onclick = () => game?.cityView()
 el('icpView').onclick = () => {
-  game?.keypadView()
+  game?.nextCloseUp()
   // Keys for flying go to the flight again, not to the button.
   el('flight').focus()
 }
@@ -646,7 +646,7 @@ document.addEventListener('keydown', (e) => {
     }
     if (e.code === 'KeyM' && !el('mapToggle').hidden) el('mapToggle').click()
     if (e.code === 'KeyZ' && !el('cityView').hidden) game?.cityView()
-    if (e.code === 'KeyI') game?.keypadView()
+    if (e.code === 'KeyI') game?.nextCloseUp()
     if (e.code === 'KeyC') game?.camera()
     if (e.code === 'KeyR') void start(false, demo)
     if (e.code === 'KeyH' && mode === 'flying') {

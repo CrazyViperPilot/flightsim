@@ -1,4 +1,5 @@
 import * as T from 'three'
+import type { Highlight } from './highlight'
 import type { CockpitKit } from './kit'
 import { keys, type Key } from './ufc'
 
@@ -167,12 +168,13 @@ export function paintKeypad(g: CanvasRenderingContext2D) {
   }
 }
 
-/** Raised keys with the lettering of the atlas on them, touch fields and the highlight. */
+/** Raised keys with the lettering of the atlas on them, and their touch fields. */
 export function addKeypad(
   { part, box, black, metal, charcoal }: CockpitKit,
   root: T.Object3D,
   buttons: T.Object3D[],
   atlas: T.Texture,
+  light: Highlight,
 ) {
   // A surface of its own on each raised key keeps the lettering legible from the side.
   const faces = new T.MeshBasicMaterial({ map: atlas })
@@ -193,22 +195,6 @@ export function addKeypad(
     box(0.024 - Math.abs(i) * 0.003, 0.0016, 0.0017, cx, cy + i * 0.0045, -0.6443, black)
 
   const touch = new T.MeshBasicMaterial({ visible: false })
-  const glow = new T.Mesh<T.BufferGeometry, T.Material>(
-    new T.PlaneGeometry(0.047, 0.041),
-    new T.MeshBasicMaterial({
-      color: 0xa9f5cb,
-      transparent: true,
-      opacity: 0.2,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-      toneMapped: false,
-    }),
-  )
-  glow.name = 'Key highlight'
-  glow.position.z = front
-  glow.visible = false
-  root.add(glow)
-  const shapes = new Map<T.Object3D, T.BufferGeometry>()
   for (const cap of caps) {
     let field: T.BufferGeometry = new T.PlaneGeometry(pitch, pitch)
     if (cap.hub) {
@@ -238,14 +224,6 @@ export function addKeypad(
     }
     root.add(pad)
     buttons.push(pad)
-    shapes.set(pad, new T.PlaneGeometry(cap.w, cap.h))
-  }
-  /** Highlights the key behind a touch field, or none. */
-  return (pad?: T.Object3D) => {
-    const shape = pad && shapes.get(pad)
-    glow.visible = !!shape
-    if (!shape) return
-    glow.geometry = shape
-    glow.position.copy(pad.position)
+    light.add(pad, new T.PlaneGeometry(cap.w, cap.h))
   }
 }

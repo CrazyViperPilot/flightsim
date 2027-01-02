@@ -136,7 +136,7 @@ export function makeXR(
       grab.clear()
     }
     held.clear()
-    let aimed: T.Object3D | undefined
+    let aimed: ReturnType<typeof cockpit.aim>
     for (const input of frame.session.inputSources) {
       const pad = input.gamepad,
         hand = input.handedness,
@@ -158,19 +158,21 @@ export function makeXR(
       ctrl.getWorldPosition(v)
       ctrl.getWorldQuaternion(q)
       ray.set(v, axis.set(0, 0, -1).applyQuaternion(q))
-      const hit = ray.intersectObjects(panel.visible ? [panel] : cockpit.buttons, false)[0]
+      const aim = panel.visible ? undefined : cockpit.aim(ray)
+      const sheet = panel.visible ? ray.intersectObject(panel, false)[0] : undefined
+      const hit = sheet ?? aim
       line.scale.z = hit?.distance ?? 0.35
       line.visible = panel.visible || !!hit
       cursor.visible = !!hit
       if (hit) cursor.position.z = -hit.distance
-      if (hit?.object.userData.keypad) aimed = hit.object
+      if (aim?.spot || aim?.object.userData.keypad) aimed = aim
       const triggerEdge = pressed(0)
       if (right && !down(0)) rightTriggerBlocked = false
       if (triggerEdge && hit) {
         if (right) rightTriggerBlocked = true
-        let cmd = hit.object.userData.action
-        if (panel.visible && hit.uv) {
-          const y = (1 - hit.uv.y) * 640 - 105
+        let cmd = aim?.action
+        if (sheet?.uv) {
+          const y = (1 - sheet.uv.y) * 640 - 105
           cmd = y >= 0 && y % 100 < 84 ? menuButtons[Math.floor(y / 100)] : undefined
         }
         if (cmd) {
@@ -214,7 +216,7 @@ export function makeXR(
         }
       }
     }
-    cockpit.hover(aimed)
+    cockpit.hover(aimed?.object, aimed?.spot)
     for (const h of grab.keys()) if (!held.has(h)) grab.delete(h)
     return firing
   }
