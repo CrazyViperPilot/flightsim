@@ -1,3 +1,4 @@
+import { RadioSound } from './radio'
 import type { FlightState } from '../contracts.js'
 import { hash } from '../world/height'
 import { flightEvents, flightLevels, remember, silent, type Before, type Surroundings } from './levels'
@@ -212,6 +213,7 @@ function createGraph(c: BaseAudioContext) {
 
 /** Engine, air, gear, rain and warnings of a flight. Call start() from a user gesture. */
 export class FlightAudio {
+  radio?: RadioSound
   private ctx?: AudioContext
   private graph?: ReturnType<typeof createGraph>
   private voice?: AudioBuffer
@@ -234,9 +236,11 @@ export class FlightAudio {
       this.ctx = new C()
       // Computed on the start button, where a short pause goes unnoticed.
       this.graph = createGraph(this.ctx)
+      this.radio = new RadioSound(this.ctx, this.graph.world)
       this.graph.master.value = this.vol
       void this.load(this.ctx)
     }
+    this.radio?.load()
     this.paused = true
     this.graph!.gate.setTargetAtTime(0, this.ctx.currentTime, 0.015)
     this.cut()
@@ -318,6 +322,7 @@ export class FlightAudio {
     this.before = undefined
   }
   pause(paused: boolean): void {
+    if (paused) this.radio?.stop()
     this.paused = paused
     const c = this.ctx
     if (!c) return
@@ -350,7 +355,7 @@ export class FlightAudio {
     const c = this.ctx
     if (!c || this.paused) return
     // The oldest gives way, by then a fading roll of thunder in most cases.
-    if (this.playing.length >= maxSources - swapping - this.graph!.sources)
+    if (this.playing.length >= maxSources - 1 - swapping - this.graph!.sources)
       this.stop(this.playing.shift()!)
     const source = c.createBufferSource(),
       gain = c.createGain()
@@ -375,6 +380,7 @@ export class FlightAudio {
   }
   /** Ends all short sounds, for a new flight or a leap in the replay. */
   private cut() {
+    this.radio?.stop()
     this.playing.splice(0).forEach((shot) => this.stop(shot))
     this.nextCall = 0
   }

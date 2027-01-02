@@ -10,8 +10,8 @@ function flight(fps: number) {
   const radio = new Radio('training')
   for (let i = 0; i <= 40 * fps; i++) {
     const time = i / fps
-    const state = time < 10 ? start : time < 20 ? { ...inbound, verticalSpeed: 10 }
-      : time < 32 ? inbound : start
+    const state =
+      time < 10 ? start : time < 20 ? { ...inbound, verticalSpeed: 10 } : time < 32 ? inbound : start
     radio.step({ ...state, time })
   }
   return radio
@@ -19,8 +19,8 @@ function flight(fps: number) {
 
 test('departure, climb, approach and rollout are independent of frame rate', () => {
   const log = flight(30).log
-  expect(log.map(m => m.kind)).toEqual(['takeoff', 'depart', 'land', 'welcome'])
-  for (const fps of [72,120]) expect(flight(fps).log).toEqual(log)
+  expect(log.map((m) => m.kind)).toEqual(['takeoff', 'depart', 'land', 'welcome'])
+  for (const fps of [72, 120]) expect(flight(fps).log).toEqual(log)
 })
 test('scrubbing in either direction restores the active phrase only', () => {
   const r = flight(72)
@@ -31,44 +31,45 @@ test('scrubbing in either direction restores the active phrase only', () => {
 })
 test('gear warning beats pending reply and landing clearance, with spacing', () => {
   const r = new Radio('training')
-  for (let i=0;i<300;i++) {
-    r.step({...inbound, time:i/10, gear:false, y:i<15?220:70, z:i<15?5000:2000})
-    if(i===12) r.reply()
+  for (let i = 0; i < 300; i++) {
+    r.step({ ...inbound, time: i / 10, gear: false, y: i < 15 ? 220 : 70, z: i < 15 ? 5000 : 2000 })
+    if (i === 12) r.reply()
   }
-  expect(r.log.map(m=>m.kind)).toEqual(['land','around'])
-  expect(r.log[1].time-r.log[0].time).toBeGreaterThanOrEqual(5)
+  expect(r.log.map((m) => m.kind)).toEqual(['land', 'around'])
+  expect(r.log[1].time - r.log[0].time).toBeGreaterThanOrEqual(5)
 })
-test('taxi and optional readback only once',()=>{
-  const r=new Radio('training')
-  for(let i=0;i<240;i++){
-    r.step({...start,x:191,time:i/10})
-    if(i===20||i===21) r.reply()
+test('taxi and optional readback only once', () => {
+  const r = new Radio('training')
+  for (let i = 0; i < 240; i++) {
+    r.step({ ...start, x: 191, time: i / 10 })
+    if (i === 20 || i === 21) r.reply()
   }
-  expect(r.log.map(m=>m.kind)).toEqual(['taxi','roger'])
+  expect(r.log.map((m) => m.kind)).toEqual(['taxi', 'roger'])
 })
-test('both ends of every German runway, including parallel runways',()=>{
-  expect(runwayWords('07L')).toEqual(['0','7','left'])
-  expect(runwayWords('25R')).toEqual(['2','5','right'])
+test('both ends of every German runway, including parallel runways', () => {
+  expect(runwayWords('07L')).toEqual(['0', '7', 'left'])
+  expect(runwayWords('25R')).toEqual(['2', '5', 'right'])
   expect(airportCodes.length).toBe(29)
-  for(const code of airportCodes) for(const strip of airports[code].strips){
-    for(const reverse of [false,true]){
-      const [x,z]=reverse?strip.finish:strip.start
-      const heading=axis(strip).heading+(reverse?Math.PI:0)
-      const r=new Radio('germany')
-      r.step({...start,x,z,heading,time:1})
-      expect(r.log[0]?.text).toContain(reverse?strip.high:strip.low)
+  for (const code of airportCodes)
+    for (const strip of airports[code].strips) {
+      for (const reverse of [false, true]) {
+        const [x, z] = reverse ? strip.finish : strip.start
+        const heading = axis(strip).heading + (reverse ? Math.PI : 0)
+        const r = new Radio('germany')
+        r.step({ ...start, x, z, heading, time: 1 })
+        expect(r.log[0]?.text).toContain(reverse ? strip.high : strip.low)
+      }
     }
-  }
 })
-test('formation calls and range events use mission data',()=>{
-  const r=new Radio('formation')
-  for (let time=0;time<=180;time++){
-    const p=leaderAt(time)
-    r.step({...inbound,...(time>=10&&time<20?{...p,y:p.y-24}:station(p)),time})
+test('formation calls and range events use mission data', () => {
+  const r = new Radio('formation')
+  for (let time = 0; time <= 180; time++) {
+    const p = leaderAt(time)
+    r.step({ ...inbound, ...(time >= 10 && time < 20 ? { ...p, y: p.y - 24 } : station(p)), time })
   }
-  expect(r.log.map(m=>m.kind)).toEqual(['position','close','position','end'])
-  const range=new Radio('range')
-  const events=[{type:'hit',time:8}]
-  for(let time=0;time<=20;time++)range.step({...inbound,time},events,time===20)
-  expect(range.log.map(m=>m.kind)).toEqual(['range','hit','clear'])
+  expect(r.log.map((m) => m.kind)).toEqual(['position', 'close', 'position', 'end'])
+  const range = new Radio('range')
+  const events = [{ type: 'hit', time: 8 }]
+  for (let time = 0; time <= 20; time++) range.step({ ...inbound, time }, events, time === 20)
+  expect(range.log.map((m) => m.kind)).toEqual(['range', 'hit', 'clear'])
 })

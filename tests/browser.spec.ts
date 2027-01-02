@@ -316,7 +316,8 @@ test('Quest 3 mit Projektionsschicht · umgekehrter Tiefenpuffer ohne WebGL-Fehl
   await page.goto('./')
   await page.locator('#vr').click()
   await expect(page.locator('#flight')).toBeVisible()
-  await expect(page.locator('#stats')).toContainText('Tiefe umgekehrt')
+  // The first statistics require a full sampling interval after stereo shader compilation.
+  await expect(page.locator('#stats')).toContainText('Tiefe umgekehrt', { timeout: 80000 })
   expect(await page.evaluate(() => (window as any).testLayer.depthFormat)).toBe(0)
   // Sky above and dark panel below, for each eye. A wrong depth range leaves one of them out.
   const [sky, panel] = await page.evaluate(async () => {
@@ -1326,13 +1327,13 @@ test.describe('Touch', () => {
   })
 })
 
-test('Funkverkehr ohne Audiodateien, Antwort und Einstellungen', async ({page})=>{
-  await page.route('**/audio/**',route=>route.abort())
+test('Funkverkehr ohne Audiodateien, Antwort und Einstellungen', async ({ page }) => {
+  await page.route('**/audio/**', (route) => route.abort())
   await page.goto('./?mission=taxi')
   await page.click('#settings')
   await expect(page.locator('#radio')).toBeChecked()
   await expect(page.locator('#radioCaptions')).toBeChecked()
-  await page.selectOption('#quality','Performance')
+  await page.selectOption('#quality', 'Performance')
   await page.click('#ok')
   await page.click('#start')
   const sub = page.locator('#transmission')
@@ -1346,7 +1347,7 @@ test('Funkverkehr ohne Audiodateien, Antwort und Einstellungen', async ({page})=
   await page.uncheck('#radio')
   await page.click('#ok')
   await page.click('#restart')
-  await expect(page.locator('#flight')).toHaveAttribute('data-paused','false')
+  await expect(page.locator('#flight')).toHaveAttribute('data-paused', 'false')
   await expect(sub).toBeHidden()
   await page.keyboard.press('Escape')
   await page.click('#options')

@@ -96,6 +96,8 @@ const defaults = {
   stats: false,
   grip: false,
   ...fitDefaults,
+  radio: true,
+  radioCaptions: true,
   wingman: false,
   weapons: false,
   sensitivity: 1,
@@ -355,6 +357,7 @@ function help() {
     ['Rolltraining · Bugrad lenken', 'Q E oder ← →'],
     ['Schub erhöhen / senken', 'W / S'],
     ['Fahrwerk · Luftbremse · Radbremse', 'G · F · B halten'],
+    ['Funk bestätigen', 'U · optional'],
     ['Feuern · Waffe wechseln', 'Leertaste · X'],
     ['Landelicht · Positionslichter', 'L · J'],
     ['Anzeigen und Licht zurücksetzen', 'V'],
@@ -425,6 +428,8 @@ function options() {
       field('Blitze bei Gewitter', check('lightning')) +
       field('Quest · Blitze bei Gewitter', check('lightningXR')) +
       field('Lautstärke', slider('volume')) +
+      field('Funkverkehr', check('radio')) +
+      field('Funk-Untertitel', check('radioCaptions')) +
       field('Flügelmann · Freiflug und Deutschland', check('wingman')) +
       field('Waffen · Freiflug (Trainingsgebiet)', check('weapons')) +
       field('Flughilfen', check('assist')) +

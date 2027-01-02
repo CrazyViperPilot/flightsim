@@ -1,0 +1,36 @@
+#radio-panel {
+  position: fixed;
+  top: max(76px, 15vh);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+  gap: 6px;
+  width: max-content;
+  max-width: 96vw;
+  z-index: 3;
+}
+#transmission {
+  background: #04141ee8;
+  border-left: 3px solid #6be6ca;
+  color: #fff;
+  padding: 8px 12px;
+  font: 600 clamp(14px, 2vw, 17px)/1.3 system-ui;
+  text-wrap: balance;
+  border-radius: 4px;
+}
+#radio-panel button {
+  display: none;
+}
+@media (any-pointer: coarse) {
+  #radio-panel button {
+    display: block;
+    pointer-events: auto;
+    background: #073730ed;
+    color: #acffdd;
+    padding: 0 9px;
+    height: 44px;
+    touch-action: manipulation;
+  }
+}
