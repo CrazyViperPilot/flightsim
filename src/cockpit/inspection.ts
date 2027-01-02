@@ -6,8 +6,8 @@ export const stations = ['pilot', 'panel', 'analog', 'left', 'right', 'seat']
 const views: Record<string, [number, number, number, number, number, number, number]> = {
   // Camera and focus in the same pilot-relative coordinates as the simulation.
   pilot: [0, 0, 0, 0, -0.203, -0.82, 71],
-  panel: [0, -0.264, -0.07, 0, -0.365, -0.665, 60],
-  analog: [0, -0.478, -0.345, 0, -0.523, -0.65, 43],
+  panel: [0, -0.07, 0.03, 0, -0.42, -0.665, 62],
+  analog: [0, -0.27, -0.27, 0, -0.606, -0.574, 54],
   left: [-0.445, 0.245, 0.22, -0.463, -0.474, 0.09, 83],
   right: [0.445, 0.245, 0.22, 0.463, -0.474, 0.09, 83],
   leftWide: [-0.328, 0.11, 0.19, -0.463, -0.474, 0.09, 70],
@@ -15,7 +15,7 @@ const views: Record<string, [number, number, number, number, number, number, num
   seat: [-0.105, 0.33, -0.64, 0.015, -0.226, 0.09, 86],
 }
 
-const horizontalFit: Record<string, number> = { analog: 0.61, panel: 1.03, pilot: 0.78 }
+const horizontalFit: Record<string, number> = { analog: 0.48, panel: 1.17, pilot: 0.78 }
 
 export function inspectCockpit(scene: T.Scene, canvas: HTMLCanvasElement, invalidate: () => void) {
   const cabin = createCockpit()

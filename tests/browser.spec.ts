@@ -385,20 +385,20 @@ test('Cockpit im Hangar öffnet Anzeigen und kehrt zum Außenmodell zurück', as
   await expect(canvas).toHaveAttribute('data-range', '5')
   // Projected centres of the raised ICP and display keys at 16:10.
   for (const [x, y, mode] of [
-    [500, 205, 'dedList'],
-    [479, 273, 'dedCruise'],
-    [533, 273, 'dedTime'],
-    [479, 305, 'dedFix'],
-    [426, 336, 'dedNav'],
+    [495, 209, 'dedList'],
+    [479, 257, 'dedCruise'],
+    [518, 257, 'dedTime'],
+    [479, 278, 'dedFix'],
+    [443, 298, 'dedNav'],
   ] as const) {
     await page.mouse.click(x, y)
     await expect(canvas).toHaveAttribute('data-ded', mode)
   }
-  await page.mouse.click(748, 424)
+  await page.mouse.click(656, 342)
   await expect(canvas).toHaveAttribute('data-mfd', 'attitude')
-  await page.mouse.click(282, 424)
+  await page.mouse.click(350, 342)
   await expect(canvas).toHaveAttribute('data-range', '10')
-  await page.mouse.click(818, 424)
+  await page.mouse.click(702, 342)
   await expect(canvas).toHaveAttribute('data-mfd', 'systems')
   await page.locator('#seat').click()
   await expect(page.locator('#seat')).toHaveAttribute('aria-pressed', 'true')
@@ -414,7 +414,7 @@ test('Fahrwerkshebel, Kontrolllampen und Rahmentasten im Hangar', async ({ page 
   // Only the three telltales, excluding the handle and the printed legends.
   const lights = async () => {
     const pixels = await sharp(
-      await page.screenshot({ clip: { x: 494, y: 742, width: 55, height: 49 } }),
+      await page.screenshot({ clip: { x: 199, y: 398, width: 68, height: 48 } }),
     )
       .removeAlpha()
       .raw()
@@ -430,24 +430,26 @@ test('Fahrwerkshebel, Kontrolllampen und Rahmentasten im Hangar', async ({ page 
     return green > 40 ? 'green' : red > 40 ? 'red' : 'off'
   }
   await expect.poll(lights).toBe('green')
-  await page.mouse.click(442, 812)
+  await page.mouse.click(150, 440)
   await expect(page.locator('#gear')).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('#percent')).toHaveText('0 %')
   await expect.poll(lights).toBe('off')
   await page.locator('#travel').fill('40')
   await expect.poll(lights).toBe('red')
   for (const [x, y, action] of [
-    [615, 810, 'airbrake'],
-    [780, 764, 'assist'],
-    [947, 810, 'brakes'],
+    [172, 520, 'airbrake'],
+    [260, 494, 'assist'],
+    [195, 572, 'brakes'],
+    [280, 542, 'landing'],
+    [800, 726, 'fuelTest'],
   ] as const) {
     await page.mouse.click(x, y)
     await expect(canvas).toHaveAttribute('data-control', action)
   }
   await expect(page.locator('#brakes')).toHaveAttribute('aria-pressed', 'true')
-  await page.mouse.click(423, 666)
+  await page.mouse.click(526, 514)
   await expect(canvas).toHaveAttribute('data-range', '10')
-  await page.mouse.click(1122, 666)
+  await page.mouse.click(984, 514)
   await expect(canvas).toHaveAttribute('data-mfd', 'attitude')
 })
 
@@ -508,7 +510,7 @@ test('MFD BRT · fünf sichtbare Stufen und RESET auf die Nachtstufe', async ({ 
   // Sample the RPM and fuel bars, excluding the illuminated bezel.
   async function brightness() {
     await page.locator('#panel').click()
-    const clip = { x: 685, y: 265, width: 118, height: 52 }
+    const clip = { x: 622, y: 256, width: 103, height: 24 }
     const { channels } = await sharp(await page.screenshot({ clip })).stats()
     return channels[1].mean
   }
@@ -900,12 +902,12 @@ test('Nacht im Cockpit · Lampentest beleuchtet die Warnung und ihren Rahmen', a
   await page.locator('#night').click()
   const red = async (y: number) => {
     const pixels = await sharp(
-      await page.screenshot({ clip: { x: 211, y, width: 36, height: 4 } }),
+      await page.screenshot({ clip: { x: 268, y, width: 36, height: 4 } }),
     ).stats()
     return pixels.channels[0].mean
   }
-  const off = await red(129)
-  const surround = await red(115)
+  const off = await red(142)
+  const surround = await red(158)
   async function toggleTest() {
     await page.locator('#right').click()
     await page.mouse.click(233, 115)
@@ -913,10 +915,10 @@ test('Nacht im Cockpit · Lampentest beleuchtet die Warnung und ihren Rahmen', a
     await page.locator('#panel').click()
   }
   await toggleTest()
-  await expect.poll(() => red(129)).toBeGreaterThan(off + 80)
-  await expect.poll(() => red(115)).toBeGreaterThan(surround + 16)
+  await expect.poll(() => red(142)).toBeGreaterThan(off + 80)
+  await expect.poll(() => red(158)).toBeGreaterThan(surround + 16)
   await toggleTest()
-  await expect.poll(() => red(129)).toBeLessThan(off + 10)
+  await expect.poll(() => red(142)).toBeLessThan(off + 10)
   expect(shaderErrors).toEqual([])
 })
 

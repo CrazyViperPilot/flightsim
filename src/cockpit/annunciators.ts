@@ -2,7 +2,8 @@ import * as T from 'three'
 import { gearLabel, type Avionics } from './avionics'
 import { surface } from './displays'
 import type { CockpitKit } from './kit'
-import type { FlightState } from '../contracts'
+import type { ControlInput, FlightState } from '../contracts'
+import { signals } from './signals'
 import type { PanelLighting } from './lighting'
 
 // Keep the two existing warning windows on one atlas. Replace its pixels
@@ -36,9 +37,9 @@ export function annunciators(
   }
   let previous = ''
   // A warning must not wait for its turn. Returns whether the legends changed.
-  return (s: FlightState) => {
+  return (s: FlightState, c: ControlInput) => {
     const test = controls.switches.lampTest
-    const caution = test || s.fuel < 0.15 || (s.aoa > 0.35 && !s.grounded) || s.crashed
+    const caution = signals(s, c, controls).master
     const status = test ? 'LAMP TEST' : s.brakePosition > 0.015 ? 'SPD BRK' : gearLabel(s.gearPosition)
     const night = controls.night
     const state = Number(caution) + status + night

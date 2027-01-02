@@ -32,6 +32,7 @@ const initial = {
   grid: true,
   filter: false,
   lampTest: false,
+  fuelTest: false,
 }
 export type Toggle = keyof typeof initial
 const levels = { hudLevel: 4, range: 1, mfdLevel: 4, flood: 0 }

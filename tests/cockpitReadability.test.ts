@@ -36,7 +36,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it('skips content on each unpowered screen while keeping the standby readouts live', () => {
+it('skips content on each unpowered screen', () => {
   const { controls, displays } = cluster()
   const scene = { s: sampleState(), c: neutral() }
   controls.setNight(true)
@@ -55,7 +55,6 @@ it('skips content on each unpowered screen while keeping the standby readouts li
     expect(paintChart).toHaveBeenCalledTimes(Number(left))
     expect(legends.includes('HSD')).toBe(left)
     expect(legends.includes('SYSTEMS') || legends.includes('ENGINE  /  FUEL')).toBe(right)
-    expect(legends).toContain('311 KT')
   }
 })
 
@@ -71,19 +70,19 @@ it('clears lamp test on reset but keeps a real low-fuel caution lit', () => {
   const state = sampleState()
   controls.setNight(true)
   controls.select('lampTest')
-  update(state)
+  update(state, neutral())
   expect(legends).toContain('LAMP TEST')
   expect(lights.caution.value).toBe(1)
   legends.length = 0
   controls.select('restore')
-  update(state)
+  update(state, neutral())
   expect(legends).toContain('GEAR DN')
   expect(lights.caution.value).toBe(0)
   state.fuel = 0.1
-  update(state)
+  update(state, neutral())
   controls.select('lampTest')
-  update(state)
+  update(state, neutral())
   controls.select('restore')
-  update(state)
+  update(state, neutral())
   expect(lights.caution.value).toBe(1)
 })

@@ -55,6 +55,8 @@ export function addConsoles(
     grid: ['GRID', 'Geländekarte und Raster'],
     filter: ['GRN', 'Grünfilter'],
     lampTest: ['LAMP TEST', 'Lampentest'],
+    // On the fuel panel of the pedestal.
+    fuelTest: ['TEST', 'Tankanzeige prüfen'],
   }
   const dials: [Dial, string, string][][] = [
     [
@@ -88,7 +90,8 @@ export function addConsoles(
       part(new T.CylinderGeometry(0.005, 0.005, 0.003, 8), rail, -0.473, z, metal)
       box(0.006, 0.001, 0.001, rail, -0.471, z, black)
     }
-    // Clamped cable bundle below the sill. Keep clear of the moving levers.
+    // Clamped cable bundle below the sill. Keep clear of the moving levers and
+    // of the view to the auxiliary consoles ahead.
     for (let j = 0; j < 3; j++) {
       const points = []
       for (let i = 0; i < 13; i++) {
@@ -96,7 +99,7 @@ export function addConsoles(
           new T.Vector3(
             side * (0.502 + 0.004 * Math.cos(i * 0.72)),
             -0.344 - 0.012 * j - 0.009 * (i % 2),
-            -0.427 + i * 0.079,
+            -0.362 + i * 0.0736,
           ),
         )
       }
@@ -109,7 +112,7 @@ export function addConsoles(
       }
     }
     for (let i = 0; i <= 6; i++) {
-      const z = -0.427 + i * 0.158
+      const z = -0.362 + i * 0.1472
       box(0.024, 0.068, 0.009, side * 0.513, -0.355, z, metal, 0.003)
       for (const y of [-0.383, -0.327])
         part(
@@ -196,9 +199,10 @@ export function addConsoles(
       si ? 'lampTest' : 'restore',
       si ? 'Lampentest' : 'Anzeigen zurücksetzen',
       x,
-      toZ(128),
+      // The reset field ends at its cap, clear of the wheel brake on the panel ahead.
+      si ? toZ(128) : toZ(155),
       0.094,
-      0.088,
+      si ? 0.088 : 0.062,
     )
     for (let j = 0; j < 9; j++) {
       g.fillStyle = j % 2 ? '#e4ad43' : '#162025'

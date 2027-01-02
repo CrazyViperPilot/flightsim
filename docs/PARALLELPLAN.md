@@ -295,9 +295,9 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [G2 · Übungstal](#paket-g2--übungstal) | **integriert** (Claude), Messung auf PC und Quest offen | `trainingTerrain.ts`, `forest.ts`, `landscape.ts`, `index.ts` und neu `valleyPlan.ts`, `valleyRelief.ts`, `valleyGround.ts`, `valleyGround.glsl`, `valleyLamps.ts`, `stars.ts` in `src/world/`, `tests/trainingValley.test.ts` (neu) | G1 und Y integriert, unabhängig von X |
 | [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **integriert** (Gemini), Probeflug offen | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, `tests/lightsAndWires.test.ts` (neu) | unabhängig von X und G1 |
 | [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **integriert** (Claude), Nachmessung am PC offen | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl`, `refresh.ts` (neu) und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
-| [CP1 · Cockpitfront nach Vorbild](#paket-cp1--cockpitfront-nach-vorbild) | **aktiv** (Claude) · Basis `4dea3d2` | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*` | S und Y integriert, unabhängig von G2, M3 und X |
+| [CP1 · Cockpitfront nach Vorbild](#paket-cp1--cockpitfront-nach-vorbild) | **integriert** (Claude), Quest-Eindruck offen | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*`, `tools/export-cockpit.mjs` | S und Y integriert, unabhängig von G2, M3 und X |
 
-**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W, Y, G1, G2 und Z sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S, W, Y, G1, G2 und Z stehen noch aus.
+**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W, Y, G1, G2, Z und CP1 sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S, W, Y, G1, G2, Z und CP1 stehen noch aus.
 
 ### Regeln für Runde 3
 
@@ -1041,6 +1041,61 @@ Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, b
 ### Paket CP1 · Cockpitfront nach Vorbild
 
 Aus dem Pilotensitz soll man sofort das Cockpit einer F-16C Block 50 erkennen. Mittelkonsole mit Fahrtmesser, Höhenmesser, Anstellwinkelskala, künstlichem Horizont, Variometer, HSI und Kraftstofffeld. Linkes vorderes Pult mit Fahrwerk, Luftbremse, Flughilfe, Radbremse und Landelicht, rechtes mit Triebwerksanzeigen, Warnleuchtenfeld und Borduhr. Anstellwinkel-Anzeige und Bugradlenkung neben dem HUD, Warnleuchten am oberen Rand, je 20 Tasten um die beiden Bildschirme. Alles selbst modelliert, ohne fremde Bilder oder Texte. Zeiger sind Meshes, Skalen liegen in einer einmal hochgeladenen Textur, keine zusätzlichen Uploads im Flug. Höchstens 6 zusätzliche Renderaufrufe je Auge und 25 % mehr Cockpit-Dreiecke. Augenpunkt, HUD, Sicht nach vorn, beide MFDs, alle Bedienwege und die Seitenpulte bleiben erhalten. Keine Änderungen an Dateien der Pakete G2, M3 und X.
+
+#### Abnahme CP1 · Cockpitfront nach Vorbild
+
+**Stand** – Status **integriert, Eindruck auf der Quest 3 offen** (Claude). Basis `4dea3d2`, Reservierung `393e38f`, Umsetzung auf `claude/gifted-curie-8r4069`.
+
+- **Sichtbare Wirkung** – Mittelkonsole, zwei schräge Pulte, Warnleuchten über dem rechten Display, Bugradlenkung neben dem HUD und ein Radarwarngerät ohne Funktion. Hellgraue Rahmen, schwarze Bedienfelder, Schrauben, Gebrauchsspuren. Augenpunkt, HUD, beide MFDs und ICP sind unverändert. Alles ist selbst modelliert und gezeichnet.
+- **Umsetzung in `src/cockpit/`**
+  - `gauges.ts` (neu) enthält Skalen und abgeleitete Werte, `signals.ts` (neu) alle Zeigerstellungen und Lampenzustände, `layout.ts` (neu) Lage und Größe aller Teile.
+  - `dials.ts` (neu) fasst Skalen, Zeiger, Zählwerke und Lampen zu **einem Mesh mit einem Renderaufruf** zusammen. Jeder Zeiger ist eigene Geometrie und dreht sich im Vertex-Shader. Die Textur (2048 × 1024) wird einmal hochgeladen, im Flug ändern sich nur Uniforms. `front.ts` (neu) baut damit die Front.
+  - `landingPanel.ts` ist auf das linke Pult umgezogen. `standby.ts` entfällt, damit auch die Zahlenfenster von 640 × 64, die Y im Flug noch hochgeladen hat. Die Verteilung aus Y gilt unverändert für HUD, beide MFDs und DED.
+  - `src/game.ts` blieb unverändert.
+- **Abgeleitete Werte** – Das Flugmodell liefert Drehzahl N2 und Schub, aber weder Öldruck noch Temperatur oder Düse.
+
+  | Anzeige | Herleitung |
+  | --- | --- |
+  | Öldruck | 0 psi im Stand, 15 psi im Leerlauf (53 % N2), 65 psi bei 100 %, dazwischen linear |
+  | Turbinentemperatur | 15 °C, 450 °C und 850 °C bei denselben Drehzahlen, dazu bis 80 °C mit Nachbrenner |
+  | Schubdüse | Öffnung der Düse am Außenmodell (`aperture` aus `src/aircraft/nozzle.ts`) |
+  | Machzahl | Wahre Fluggeschwindigkeit und Höhe in der Normatmosphäre |
+  | Tankuhr | Treibstoffanteil × 3.800 lb |
+  | Kompass | Nächstes Tor, sonst die Bahn. Im Deutschlandflug ohne Ziel Striche statt Werten |
+  | Borduhr | Flugzeit seit Missionsbeginn |
+
+- **Warnleuchten**
+
+  | Leuchte | Bedingung |
+  | --- | --- |
+  | ENGINE | N2 unter 50 % |
+  | OIL PRESS | Abgeleiteter Öldruck unter 10 psi |
+  | LDG CONFIG | In der Luft ohne verriegeltes Fahrwerk, unter 190 kt und 10.000 ft, mehr als 250 ft/min Sinken |
+  | HIGH AOA · OVER G | Anstellwinkel über 0,35 rad in der Luft · ab 9 G |
+  | FUEL LOW | Tank unter 15 % oder Tankanzeige auf TEST |
+  | GEAR TRANSIT · SPEED BRAKE · WHEEL BRAKE | Fahrwerk fährt · Luftbremse offen · Radbremse betätigt |
+  | HUD OFF · DISPLAY OFF · NAV LT OFF · ASSIST OFF | Der jeweilige Schalter steht auf Aus |
+  | NWS | Am Boden |
+
+  MASTER CAUTION folgt den roten Warnungen, dem Tankinhalt und einem Absturz. RDY und DISC bleiben immer dunkel, weil das Spiel diese Zustände nicht kennt.
+- **Bedienung** – Alle bisherigen Aktionen sind vorhanden, neu ist nur der Prüfschalter der Tankuhr. Das Landelicht auf dem Pult und **LAND** auf der linken Konsole sind derselbe Schalter. Die Flächen antworten aus jeder Sitzeinstellung bei 75 und 100 % und messen bei 75 % mindestens 4,5 cm. Zwei Anpassungen an den Seitenwänden waren dafür nötig: Das unsichtbare Tastfeld von **RESET** ist kürzer, weil es die Radbremse überdeckte. Lichtleiste und Kabelhalter beginnen 6 cm weiter hinten, weil sie Schalter und Uhr verdeckten. Die Bedienfelder der Seitenkonsolen selbst sind unverändert.
+- **Kosten** (Cockpit allein, gleicher Zustand, `tests/support/cockpitViews.html`)
+
+  | Ansicht | Renderaufrufe vorher → nachher | Dreiecke vorher → nachher |
+  | --- | --- | --- |
+  | Blick im Flug | 33 → 29 | 108.008 → 109.494 |
+  | Pilot im Hangar | 40 → 36 | 112.900 → 114.386 |
+  | VR 75 %, geradeaus, beide Augen | 66 → 58 | 216.016 → 218.988 |
+  | VR 75 %, Blick nach unten, beide Augen | 78 → 70 | 226.176 → 229.148 |
+  | Texturen im Speicher | 17 → 13 | – |
+
+  Je Auge also vier Renderaufrufe weniger und höchstens 1,4 % mehr Dreiecke. Diese Zahlen sind gezählt. Bildzeiten auf einer Grafikkarte ließen sich hier nicht messen.
+- **Bilder** – [Pilotensicht vorher und nachher, Tag und Nacht](images/cockpitfront-vergleich.webp) · [Linkes und rechtes Pult, Tag und Nacht](images/cockpitfront-pulte.webp) · [VR bei 75 %: vorher, nachher, Nacht](images/cockpitfront-vr.webp) · [Panel bei Tag](images/block50-panel.jpg) · [Panel bei Nacht](images/block50-panel-night.jpg) · [Mittelkonsole](images/block50-analog.jpg) · [im Flug bei Abendrot](images/block50-dusk.jpg). Die VR-Bilder sind am Rechner gerendert, nicht im Headset aufgenommen.
+- **Prüfungen** (Node.js 22, Chromium mit SwiftShader)
+  - Neu: `tests/cockpitGauges.test.ts` (21 Tests für Skalen, Ableitungen und Leuchten) und `tests/cockpitFront.test.ts` (10 Tests für Bedienflächen, freie Sicht aus allen Sitzstellungen, geschlossene Front, Kosten). `tests/standby.test.ts` ist darin aufgegangen. `cockpitRefresh` prüft zusätzlich, dass die Instrumententextur nie erneut hochgeladen wird.
+  - Auf dem gemeinsamen Stand mit G2 (`cbeb6f5`): `npm test` (68 Dateien, 517 Tests), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `node tools/export-cockpit.mjs` und `git diff --check` bestanden.
+  - Browsertests mit `VITE_BASE_PATH=/flightsim/`: 56/56 bestanden, in zwei gleichzeitigen Teilen (`28 + 28`) mit eigener Portnummer je Teil statt über `npm run e2e`. Klickpunkte und Messflächen in `tests/browser.spec.ts` folgen der neuen Anordnung und Kamera, dazu kommen Landelicht und Tankprüfung.
+- **Offen** – Lesbarkeit der kleinen Instrumente, Reichweite zum linken Pult und Eindruck auf der Quest 3. Bildzeiten auf der RTX 4070 Ti Super. Aus der Pilotensicht verdeckt der Schubhebel je nach Stellung einen Teil der Beschriftung **BRAKES**, der Schalter bleibt erreichbar. Geprüft ist die Exportdatei `Viper-Cockpit.glb`, `Viper-Cockpit.blend` wurde ohne Blender nicht neu erzeugt.
 
 ### Paket Y · Ruckelfreie Cockpit-Anzeigen
 

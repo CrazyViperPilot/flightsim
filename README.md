@@ -159,17 +159,28 @@ Im ZIP liegen `Modelle/Viper-Airport.blend` und `Modelle/Viper-Airport.glb`. Die
 
 ## Cockpit erkunden
 
-![Cockpit der F-16C Block 50 im Kurvenflug bei Abendrot](docs/images/block50-dusk.jpg)
+![Cockpit der F-16C Block 50 über dem Übungstal bei Abendrot](docs/images/block50-dusk.jpg)
 
-Im Hangar oben **Cockpit** wählen. **Pilot** zeigt den Blick aus Augenhöhe, **Panel** richtet die Kamera auf die Instrumente. **Analog** öffnet die drei Rundinstrumente. **Links**, **Rechts** und **Sitz** öffnen weitere Detailansichten. Ziehen schwenkt die Kamera, das Mausrad zoomt. Ein erneuter Klick auf die Ansicht stellt die Kamera zurück. Der Funktionstest bewegt die Instrumente und Steuergriffe mit Beispieldaten.
+Im Hangar oben **Cockpit** wählen. **Pilot** zeigt den Blick aus Augenhöhe, **Panel** zeigt die ganze Front mit beiden Pulten. **Analog** öffnet die Mittelkonsole. **Links**, **Rechts** und **Sitz** öffnen weitere Detailansichten. Ziehen schwenkt die Kamera, das Mausrad zoomt. Ein erneuter Klick auf die Ansicht stellt die Kamera zurück. Der Funktionstest bewegt die Instrumente und Steuergriffe mit Beispieldaten.
 
-[Instrumentenbrett im Hangar](https://crazyviperpilot.github.io/flightsim/hangar.html?view=panel) · [Rundinstrumente im Hangar](https://crazyviperpilot.github.io/flightsim/hangar.html?view=analog) · [Schubhebel](https://crazyviperpilot.github.io/flightsim/hangar.html?view=left) · [Sidestick](https://crazyviperpilot.github.io/flightsim/hangar.html?view=right) · [Sitz](https://crazyviperpilot.github.io/flightsim/hangar.html?view=seat)
+[Instrumentenbrett im Hangar](https://crazyviperpilot.github.io/flightsim/hangar.html?view=panel) · [Mittelkonsole im Hangar](https://crazyviperpilot.github.io/flightsim/hangar.html?view=analog) · [Schubhebel](https://crazyviperpilot.github.io/flightsim/hangar.html?view=left) · [Sidestick](https://crazyviperpilot.github.io/flightsim/hangar.html?view=right) · [Sitz](https://crazyviperpilot.github.io/flightsim/hangar.html?view=seat)
 
-![Fahrtmesser, künstlicher Horizont und Höhenmesser bei Tag](docs/images/block50-analog.jpg)
+![Mittelkonsole mit Fahrtmesser, Höhenmesser, künstlichem Horizont und Kompass bei Tag](docs/images/block50-analog.jpg)
 
-Die drei Rundinstrumente bleiben auch bei ausgeschalteten Multifunktionsdisplays ablesbar. Der linke Zeiger zeigt die wahre Fluggeschwindigkeit in Hunderten Knoten. Am rechten Instrument entspricht eine Umdrehung 1.000 Fuß. Die vollständige Höhe steht im Fenster darunter. Der künstliche Horizont in der Mitte zeigt die Fluglage, das Fenster darunter die Steigrate in Fuß pro Minute. Mit **Nacht** und dem Schalter **INST** auf der rechten Konsole lässt sich die Instrumentenbeleuchtung prüfen.
+Die Front ist der F-16C Block 50 nachempfunden ([vorher und nachher](docs/images/cockpitfront-vergleich.webp) · [beide Pulte bei Tag und Nacht](docs/images/cockpitfront-pulte.webp) · [Ansicht in VR](docs/images/cockpitfront-vr.webp)). Alle Instrumente bleiben auch bei ausgeschalteten Multifunktionsdisplays ablesbar.
 
-Die Zeiger werfen Schatten auf die Skalen. Beim Schwenken wandert der Lichtreflex über die gewölbten Gläser. Für die [Nachtansicht der Rundinstrumente](docs/images/block50-analog-night.jpg) wähle **Analog → Nacht → Funktionstest**. Beim Blick nach rechts siehst du im Flug die [Spiegelung der Datenanzeige in der Haube](docs/images/block50-canopy-inside.jpg).
+| Bereich | Anzeigen und Bedienung |
+|---|---|
+| Mittelkonsole oben | Links die wahre Fluggeschwindigkeit in Hunderten Knoten mit der Machzahl im Fenster. Rechts der Höhenmesser, eine Umdrehung entspricht 1.000 Fuß, die Höhe steht im Fenster. |
+| Mittelkonsole Mitte | Anstellwinkel in Grad, künstlicher Horizont und Steigrate in Tausend Fuß pro Minute |
+| Mittelkonsole unten | Kompass: Der Pfeil zeigt zum nächsten Tor oder zur Bahn, die Fenster Entfernung in Seemeilen und Kurs. Im Deutschlandflug gibt es kein Ziel, dort stehen Striche. **FUEL QTY** auf **TEST** stellt die Tankuhr zur Probe auf 2.000 Pfund und schaltet **FUEL LOW** ein. |
+| Linkes Pult | Fahrwerkshebel mit drei Lampen, Luftbremse, Flughilfe, Radbremse und Landelicht |
+| Rechtes Pult | Öldruck, Schubdüse, Drehzahl, Turbinentemperatur, Tankuhr und Flugzeit, darunter acht gelbe Leuchten |
+| Neben dem HUD | Links der Anstellwinkel, rechts **NWS** für die Bugradlenkung am Boden. Das kleine runde Radarwarngerät ganz links ist Dekoration. |
+
+Rot über dem rechten Display leuchten **ENGINE** (Drehzahl unter 50 %), **OIL PRESS**, **LDG CONFIG** (tief, langsam und sinkend ohne Fahrwerk), **HIGH AOA** und **OVER G** (ab 9 G). Jede dieser Warnungen und ein Tankinhalt unter 15 % schalten auch **MASTER CAUTION** ein. Öldruck, Turbinentemperatur und Düsenstellung berechnet das Spiel aus Drehzahl und Schub. Mit **Nacht** und dem Schalter **INST** auf der rechten Konsole lässt sich die Instrumentenbeleuchtung prüfen.
+
+Die Zeiger werfen Schatten auf die Skalen. Beim Schwenken wandert der Lichtreflex über die gewölbten Gläser. Für die [Nachtansicht der Mittelkonsole](docs/images/block50-analog-night.jpg) wähle **Analog → Nacht → Funktionstest**. Beim Blick nach rechts siehst du im Flug die [Spiegelung der Datenanzeige in der Haube](docs/images/block50-canopy-inside.jpg).
 
 **Beleuchtung ausprobieren** – Im Hangar unter **Rechts** regelt **FLOOD** das warme Innenlicht. **MFD BRT** dimmt die beiden Displays samt ihrem Licht auf den Rahmen. Schalte **LEFT** oder **RIGHT** aus und prüfe den Unterschied unter **Panel**. Der rote Schalter **LAMP TEST** lässt auch **MASTER CAUTION** aufleuchten. Erneut drücken, um den Lampentest zu beenden.
 
@@ -184,7 +195,7 @@ Pro Display sind die drei unteren beschrifteten Felder und die drei darunter mit
 | Rechts · ADI | Künstlicher Horizont mit Kurs, wahrer Fluggeschwindigkeit und Höhe |
 | Rechts · SYS | Fahrwerk, Luftbremse, Radbremsen, Flughilfe, Bugradlenkung und Lastvielfaches |
 
-Unter den Rundinstrumenten sitzen der Fahrwerkshebel und drei Kippschalter für Luftbremse, Flughilfe und Radbremse. Diese Anordnung ist eine Vereinfachung für den Simulator. Die übrigen Rahmentasten und der Sitzgriff sind dekorativ.
+Der Fahrwerkshebel und die vier Kippschalter sitzen auf dem linken Pult neben dem Kartendisplay. **LDG LIGHT** schaltet dasselbe Licht wie **LAND** auf der linken Konsole. Die übrigen Rahmentasten und der Sitzgriff sind dekorativ.
 
 **Fahrwerk im Hangar prüfen** – Öffne [Panel](https://crazyviperpilot.github.io/flightsim/hangar.html?view=panel) und klicke auf den weißen Radgriff. Der Hebel bewegt sich sofort. Die drei Lampen zeigen gemeinsam den Fahrwerkszustand an. Beim Ein- oder Ausfahren leuchten sie rot, ab 95 % Ausfahrweg grün. Bei eingefahrenem Fahrwerk sind sie aus. Die Kontrolllampe neben **SPD BRK** bleibt an, bis die Luftbremse wieder eingefahren ist.
 

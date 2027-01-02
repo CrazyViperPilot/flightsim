@@ -58,8 +58,7 @@ try {
           'Landing controls',
           'Throttle',
           'Side stick',
-          'Airspeed needle',
-          'Altimeter needle',
+          'Flight instruments',
           'Airframe and instrument panel',
         ]
   for (const name of required) {
@@ -87,7 +86,7 @@ try {
     max[2] < 0.5 ||
     max[0] > 0.7 ||
     min[0] < -0.7 ||
-    root.listTextures().length < 6
+    root.listTextures().length < 5
   )
     throw Error('Cockpit extents or textures')
   const { issues } = await validateBytes(bytes)

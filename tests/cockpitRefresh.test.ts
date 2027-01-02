@@ -60,7 +60,7 @@ function observed() {
   }
   return { cockpit, update, textures }
 }
-const live = ['Left MFD', 'Right MFD', 'Readouts', 'Attitude', 'DED']
+const live = ['Left MFD', 'Right MFD', 'DED']
 const extra = (names: string[]) => names.filter((name) => name !== 'HUD')
 /** Everything on the panel changes all the time. */
 const turning = (t: number): FlightState => ({
@@ -164,7 +164,8 @@ describe('cockpit displays', () => {
       ['rightMfd', ['Right MFD']],
       ['dedFix', ['DED']],
       ['keys', ['Panel']],
-      ['gauges', ['Panel', 'Readouts']],
+      // Their lighting is a uniform.
+      ['gauges', []],
       ['ladder', ['HUD']],
       ['hud', []],
       ['hud', ['HUD']],
@@ -177,6 +178,21 @@ describe('cockpit displays', () => {
       // The clock stands still, as in the paused headset.
       expect(update(s), action).toEqual(names)
     }
+  })
+
+  it('uploads the instrument scales once and never again', () => {
+    const { cockpit, update, textures } = observed()
+    expect([...textures].map((t) => t.name)).toContain('Instruments')
+    const seen = new Set<string>(update(turning(0)))
+    for (let i = 1; i < 300; i++) {
+      const moving = { ...turning(i / 30), gearPosition: (i % 60) / 60, brakePosition: (i % 40) / 40 }
+      for (const name of update({ ...moving, crashed: i > 280 })) seen.add(name)
+      if (i % 50 === 0)
+        cockpit.select(['lampTest', 'gauges', 'panel', 'landing', 'fuelTest'][i / 50 - 1])
+      if (i === 150) cockpit.setNight(true)
+    }
+    expect([...seen]).not.toContain('Instruments')
+    expect([...seen].sort()).toEqual(['HUD', 'Panel', 'Warnings', ...live].sort())
   })
 
   it('lights warnings in the frame in which they occur', () => {
@@ -194,9 +210,7 @@ describe('cockpit displays', () => {
     const { cockpit, update } = observed()
     update(turning(0))
     cockpit.setNight(true)
-    expect(update(turning(1 / 144))).toEqual(
-      expect.arrayContaining(['Panel', ...live.filter((n) => n !== 'Attitude')]),
-    )
+    expect(update(turning(1 / 144))).toEqual(expect.arrayContaining(['Panel', ...live]))
     expect(update(turning(3))).toEqual(expect.arrayContaining(['HUD', ...live]))
     expect(update(turning(1))).toEqual(expect.arrayContaining(['HUD', ...live]))
     cockpit.reset()

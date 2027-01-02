@@ -261,7 +261,7 @@ export function canopy(
   grain: T.Texture,
   day: { value: number },
   sun: { value: T.Vector3 },
-  live: Screens = { leftScreen: panel, rightScreen: panel, readouts: panel },
+  live: Screens = { leftScreen: panel, rightScreen: panel },
 ) {
   const weather = { value: new T.Vector3() }
   // Direction to a strike in world axes and its light at the cockpit.
@@ -276,7 +276,6 @@ export function canopy(
       panel: { value: panel },
       leftScreen: { value: live.leftScreen },
       rightScreen: { value: live.rightScreen },
-      readouts: { value: live.readouts },
       readout: { value: data },
       grain: { value: grain },
       day,
