@@ -107,7 +107,6 @@ export function addSeat({ part, box, black, metal, charcoal, pale, red }: Cockpi
   const yellow = new T.MeshStandardMaterial({ color: 0xf9bc24, roughness: 0.65 })
   block(0.55, 0.78, 0.096, 0, 0.409, 0.142, charcoal, 0.032)
   block(0.48, 0.65, 0.081, 0, 0.328, 0.079, edge, 0.035)
-  pad(0.99, 0.53, 0.065, 0, -0.504, 0.552, charcoal, 0.016)
   pad(0.645, 0.7, 0.084, 0, -0.238, 0.469, black, 0.018)
   for (let i = 0; i < 5; i++) {
     const h = 0.085 + i * 0.115

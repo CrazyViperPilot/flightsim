@@ -1,5 +1,5 @@
 // Comparison pictures of the cockpit on a Vite dev server, see
-// docs/PARALLELPLAN.md, package CP1. Open tests/support/cockpitViews.html and
+// docs/PARALLELPLAN.md, packages CP1 and CP2. Open tests/support/cockpitViews.html and
 // call `cockpitViews.show('pilot')` in the console. Every picture uses the same
 // aircraft state, so two revisions can be laid side by side.
 import * as T from 'three'
@@ -31,6 +31,11 @@ const views: Record<string, [number, number, number, number, number, number, num
   centre: [0, -0.3, -0.2, 0, -0.58, -0.62, 62],
   left: [0, 0.056, 0, -0.42, -0.45, -0.62, 50],
   right: [0, 0.056, 0, 0.42, -0.45, -0.62, 50],
+  // The head turned down to each side console, and the camera of the hangar.
+  consoleLeft: [0, 0.056, 0, -0.43, -0.47, -0.06, 66],
+  consoleRight: [0, 0.056, 0, 0.43, -0.47, -0.06, 66],
+  hangarLeft: [-0.328, 0.11, 0.19, -0.463, -0.474, 0.09, 70],
+  hangarRight: [0.328, 0.11, 0.19, 0.463, -0.474, 0.09, 70],
 }
 type Setup = {
   night?: boolean

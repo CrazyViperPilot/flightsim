@@ -3,7 +3,7 @@ import { cockpitLayer, sunShadow } from '../aircraft/sunShadow'
 import { panelLighting, wearTile } from './lighting'
 import { displayFrames } from './bezels'
 import { dialGlass } from './dialGlass'
-import { frontPanels } from './front'
+import { frontPanels, panelFaces } from './front'
 import { canopyWeather } from '../world/rain'
 import { canopy, coaming, enamel, hudGlass, panelFinish } from './finish'
 import type { Point } from '../missions/valley'
@@ -124,7 +124,10 @@ export function createCockpit(separateAssemblies = false) {
   const data = instruments(kit, controls)
   const glass = canopy(instrument.tex, data.tex, grain, daylight, sun, instrument.screens)
   root.add(glass.mesh)
-  const refreshConsoles = addConsoles(kit, root, buttons, controls)
+  // Light grey paint around the black panels, and the lettering of all of them.
+  const rim = paint(0xe3e7df)
+  const faces = panelFaces(controls)
+  const refreshConsoles = addConsoles(kit, rim, root, buttons, controls, faces)
   if (separateAssemblies) batch('Side consoles')
   box(1.21, 0.13, 1.76, 0, -0.86, -0.25, black)
   box(1.36, 0.59, 0.22, 0, -0.51, -0.82, charcoal, 0.042)
@@ -207,7 +210,7 @@ export function createCockpit(separateAssemblies = false) {
         box(0.026 - Math.abs(j) * 0.002, 0.0016, 0.0017, cx, cy + j * 0.0037, -0.635, black)
       box(0.003, 0.008, 0.0018, cx - 0.004, cy + 0.008, -0.634, pale, 0, 0.4)
     }
-  const front = frontPanels(kit, root, buttons, controls, paint(0xe3e7df), dialGlass(daylight, lights))
+  const front = frontPanels(kit, root, buttons, controls, faces, rim, dialGlass(daylight, lights))
   // Panel joints and recessed fasteners add scale around the instruments.
   for (const x of [-0.522, -0.18, 0.18, 0.522]) {
     box(0.0025, 0.345, 0.003, x, -0.415, -0.663, metal)
@@ -216,6 +219,8 @@ export function createCockpit(separateAssemblies = false) {
   // Sculpted glare shield and a recessed projector, above the instrument stack.
   box(0.5, 0.04, 0.32, 0, -0.197, -0.809, black, 0.017)
   box(0.44, 0.014, 0.28, 0, -0.17, -0.825, charcoal, 0.007)
+  // Bulkhead behind the seat. It closes the gap behind the side consoles.
+  box(0.99, 0.53, 0.065, 0, -0.504, 0.552, charcoal, 0.016)
   for (const side of [-1, 1]) {
     const k = side
     box(0.115, 0.47, 1.03, k * 0.582, -0.505, 0.085, charcoal, 0.027)
@@ -287,6 +292,7 @@ export function createCockpit(separateAssemblies = false) {
   // Gated throttle track with a recessed scale and a boot under the side stick.
   box(0.064, 0.012, 0.345, -0.329, -0.494, -0.25, metal, 0.004)
   box(0.034, 0.009, 0.318, -0.329, -0.486, -0.25, black, 0.003)
+  for (const z of [-0.403, -0.094]) box(0.051, 0.025, 0.013, -0.329, -0.477, z, charcoal, 0.003)
   for (let n = 0; n < 11; n++)
     box(n % 5 ? 0.011 : 0.019, 0.002, 0.003, -0.303, -0.487, -0.132 - n * 0.0241, pale)
   for (let i = 0; i < 5; i++)
