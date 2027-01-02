@@ -162,7 +162,7 @@ async function run({ seconds = 6, hz = 144, night = false, germany = true, view 
   }
 }
 /** The game called update at 30 Hz before package Y and on every frame since. */
-let everyFrame = false
+let everyFrame = true
 
 function picture(time: number, options: { night?: boolean; germany?: boolean; pose?: number[] } = {}) {
   const [x, y, z, pitch, yaw, fov] = options.pose ?? [0, 0.056, 0, -0.3, 0, 64]
