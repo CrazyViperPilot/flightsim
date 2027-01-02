@@ -240,6 +240,7 @@ Das ZIP enthält unter `Modelle/` zusätzlich **Viper-Cockpit.glb** und **Viper-
 | Pause | Esc oder P | Linken Stick drücken |
 | Schalter | Anklicken | Trigger mit Zeiger |
 | Außenansicht / Neustart | C / R | Neustart im VR-Pausenmenü |
+| Funk bestätigen | U oder Roger auf Touch | Nur zuhören |
 | Hilfe / Leistungsdaten | H / T | Optionen vor dem Einstieg |
 
 Schiebe den Schub am Desktop ganz nach vorn und wechsle mit **C** in die Außenansicht. Dann siehst du den **Nachbrenner**. In engen Kurven bei hohem Tempo und geringer Höhe bildet sich Kondensation über den Flügelwurzeln. Lichthöfe, Hitzeflimmern und Schatten im Cockpit zeigen **Ausgewogen** und **Ultra**.
@@ -259,6 +260,16 @@ Bei **Greifsteuerung** die rechte Grifftaste halten und die Hand seitlich oder v
 - **Navigation** führt durch fünf Kontrollpunkte. Steige früh über die Berge.
 
 Im Trainingsgebiet beendet eine Kollision mit einer Halle, dem Tower, der Talbrücke oder einem der beiden Servicefahrzeuge den Flug. Die Kollisionserkennung verwendet vereinfachte Körper für Rumpf, Flügel und Leitwerk. Die Autos auf der Brücke, Bäume und Wohnhäuser haben keine Kollisionskörper.
+
+## Funkverkehr
+
+Im [Rolltraining](https://crazyviperpilot.github.io/flightsim/?mission=taxi) erteilt der Tower die Rollfreigabe. **U** oder **Roger** antwortet mit „Roger, Viper One“. Die Antwort ist freiwillig und hat keinen Einfluss auf die Wertung. Im Starttraining nennt der Tower die Bahn und meldet Windstille. Das Flugmodell simuliert am Boden keinen horizontalen Wind.
+
+Im Trainingsgebiet und an den 29 deutschen Flughäfen richten sich die Freigaben nach Position und Flugrichtung. Achte im Anflug auf die Fahrwerkswarnung. Der Flügelmann meldet Position, zu geringen Abstand und den Abschluss des Formationsflugs. Am Schießplatz bestätigt die Bodenstelle Treffer. Beim letzten Ziel erscheint „Platz leer“ im Ergebnisfenster. Im bewaffneten Freiflug hörst du die Meldung auch, da der Flug weiterläuft.
+
+**Funkverkehr** schaltet die englischen Stimmen, **Funk-Untertitel** die deutschen Texte. Beide sind anfangs aktiv. In VR steht der Text unter dem Missionshinweis. Bei fehlender Audiodatei bleiben die Untertitel verfügbar. Die Wiederholung folgt der aufgezeichneten Funkfolge einschließlich deiner Antworten. Bei verändertem Tempo bleibt der Funk stumm.
+
+Die [Flite-Stimmen](public/licenses/flite.txt) entstehen offline mit `node tools/radio.mjs` und FFmpeg mit aktiviertem Flite-Filter. Der Befehl erzeugt die MP3 und den zugehörigen Index gemeinsam.
 
 ## Kino-Wiederholung
 

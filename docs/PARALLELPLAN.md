@@ -767,3 +767,15 @@ Erzeugte Waffentöne für Bordkanone, AIM-9X-Start, Suchton im Cockpit, Waffenwe
 ### Paket U · Funkverkehr
 
 Tower, Flügelmann und Schießplatz mit vorab erzeugten Flite-Stimmen, deutschen Untertiteln, optionaler Antwort und zeitgenauer Kino-Wiederholung. Gemeinsame Dateien dienen nur der Anbindung.
+
+#### Abnahme U · Funkverkehr
+
+**Stand** – Basis `a569308`, Reservierung `7ff6c92`, Tests `1b3590e`, Umsetzung `4c6891a` und `074fe4c` auf `feature/u-funkverkehr`. Die erste Vitest-Ausführung scheiterte wie erwartet am fehlenden Funkmodul.
+
+**Logik und Bedienung** – `src/radio/index.ts` entscheidet auf dem Zehntelsekundenraster der Simulation. Der Tower berücksichtigt Querabstand, Bahnende, Kurs, Höhe und Fahrwerk. Die parallelen Bahnen übernehmen ihre Kennung aus den Flughafendaten. Der horizontale Bodenwind ist im Flugmodell null. Die Formation nutzt Führung und Sollposition. Die Bodenstelle liest Treffer aus dem Ereignisprotokoll, ohne die Audioereignisse von T zu verbrauchen. Das letzte Ziel beendet die gewertete Mission sofort. „Platz leer“ steht daher im Ergebnis, im bewaffneten Freiflug ist es auch zu hören. Keine Änderung an Physik, Wertung oder Waffen.
+
+**Wiedergabe** – `src/game.ts` übergibt die Flugzustände und fragt das fluglokale Protokoll per binärer Suche ab. Die Pilotenantwort mit U oder Roger ist darin enthalten. Das Telemetrieformat bleibt unverändert. `src/main.ts` verdrahtet Hilfe und zwei unabhängige Einstellungen. `src/radio/panel.ts` und `panel.css` zeigen den Text, in WebXR bleibt die erste Zeile der vorhandenen Textur für die Mission reserviert. `src/replayPlayer.ts` meldet Normaltempo und stoppt die Sprache beim Tempowechsel.
+
+**Ton** – `node tools/radio.mjs` erzeugt mit FFmpeg und Flite die drei Stimmen slt, rms und awb. `public/audio/radio.mp3` belegt 191.024 Byte, die Samplepositionen stehen in `src/radio/clips.json`, die Lizenz in `public/licenses/flite.txt`. `src/audio/radio.ts` mischt gefilterte Sprache, Rauschen und Knacken in eine Quelle. `src/audio/index.ts` reserviert dafür einen der 24 Plätze. Der bestehende Signalweg regelt Warnvorrang, Begrenzer und Lautstärke. Chromium OfflineAudioContext mit 44,1 kHz ergab für die Startfreigabe Bahn 36 vor dem Mischer eine Spitze von 0,5603 und bei Sprüngen auf 1,25 und 2,40 s jeweils 0 Sampleabweichung gegenüber fortlaufendem Ton.
+
+**Bildvergleich** – Starttraining am Tag, stehender Jet auf Bahn 36, Performance, Touch 390 × 844, Chromium 158 mit SwiftShader. [Ohne Funk bei 7,57 s](images/radio-off.jpg) und [mit Funk bei 5,89 s](images/radio-on.jpg). Jeweils 61 Aufrufe, 232.664 Dreiecke und 37 Texturen, gemessen über die Renderdurchgänge und `renderer.info.memory.textures`. Kein zusätzlicher Renderdurchgang. Persönlicher Hörtest, echte Touch-Bedienung und Lesbarkeit auf einer physischen Quest 3 bleiben offen.
