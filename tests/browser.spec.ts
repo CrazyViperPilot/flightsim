@@ -13,10 +13,10 @@ test.beforeEach(({ page }) => {
 })
 test('Missionen, Audio, Einstellungen und Hilfe', async ({ page }) => {
   await page.goto('./')
-  await expect(page.locator('.mission')).toHaveCount(10)
+  await expect(page.locator('.mission')).toHaveCount(11)
   await page.locator('#prev').click()
-  await expect(page.locator('h1')).toHaveText('Schießplatz')
-  await expect(page.locator('#count')).toHaveText('10 / 10')
+  await expect(page.locator('h1')).toHaveText('Kunstflug')
+  await expect(page.locator('#count')).toHaveText('11 / 11')
   await expect(page.locator('#build')).toHaveText(
     /^Version \d+\.\d+\.\d+ · \d{2}\.\d{2}\.\d{4}, \d{2}:\d{2}:\d{2}$/,
   )
@@ -368,7 +368,7 @@ test('Hangar loads, animates, changes viewpoint and returns to missions', async 
   await expect(page.locator('#gear')).toHaveAttribute('aria-pressed', 'true')
   expect(shaderErrors).toEqual([])
   await page.locator('#back').click()
-  await expect(page.locator('.mission')).toHaveCount(10)
+  await expect(page.locator('.mission')).toHaveCount(11)
 })
 
 test('Cockpit im Hangar öffnet Anzeigen und kehrt zum Außenmodell zurück', async ({ page }) => {
@@ -1408,4 +1408,45 @@ test('Funkverkehr ohne Audiodateien, Antwort und Einstellungen', async ({ page }
   await page.click('#options')
   await expect(page.locator('#radio')).not.toBeChecked()
   await expect(page.locator('#radioCaptions')).not.toBeChecked()
+})
+
+test('Kunstflug · Rauch, Teilergebnis und Spulen', async ({ page }) => {
+  // Keep the real worker and controls. Skip the wait for the deadline once the trace exists.
+  await page.addInitScript(() => {
+    localStorage.setItem('viper.options', JSON.stringify({assist:true,assistChosen:true,quality:'Performance'}))
+    localStorage.setItem('viper.best.9','84')
+    window.Worker = class extends Worker {
+      constructor(url: string | URL, options?: WorkerOptions) {
+        super(url, options)
+        this.addEventListener('message', e => {
+          if (e.data.type === 'state' && sessionStorage.finishShow) e.data.state.time = 180
+        })
+      }
+    }
+  })
+  await page.goto('./?mission=aerobatics')
+  await expect(page.locator('#mission')).toHaveText('Kunstflug')
+  await page.locator('#start').click()
+  const flight=page.locator('#flight')
+  await expect(page.locator('#goal')).toContainText(/Rolle.*Flughilfe/)
+  await expect(flight).toHaveAttribute('data-smoke','true')
+  await page.keyboard.press('o')
+  await expect(page.locator('#smoke')).toHaveAttribute('aria-pressed','false')
+  await page.locator('#smoke').dispatchEvent('click')
+  await expect(page.locator('#smoke')).toHaveAttribute('aria-pressed','true')
+  await page.evaluate(()=>sessionStorage.finishShow='1')
+  await expect(page.locator('#modal')).toContainText(/Rolle.*Looping.*Messerflug.*Immelmann.*Überflug/)
+  expect(await page.evaluate(()=>[localStorage['viper.best.9'],localStorage['viper.best.10'],JSON.parse(localStorage['viper.options']).assist])).toEqual(['84','0',true])
+  await page.locator('#replay').click()
+  await page.locator('#film-play').click()
+  const seek=async (t:number)=>page.locator('#film-time').evaluate((input:HTMLInputElement,t)=>{
+    input.value=String(t)
+    input.dispatchEvent(new Event('input'))
+  },t)
+  await seek(0)
+  await expect(flight).toHaveAttribute('data-smoke','false')
+  await seek(0.35)
+  await expect(flight).toHaveAttribute('data-smoke','true')
+  await seek(0)
+  await expect(flight).toHaveAttribute('data-smoke','false')
 })

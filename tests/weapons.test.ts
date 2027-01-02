@@ -311,8 +311,8 @@ describe('R4 · AIM-9X Erfassung, Treffer und Fehlschuss', () => {
 })
 
 describe('R5 & R6 · Schießplatz, Ziele, Drohnen, Wertung und Wirkung', () => {
-  it('hängt Schießplatz ans Ende der Missionsliste ohne alte Nummern zu verschieben', () => {
-    expect(missions).toHaveLength(10)
+  it('behält Schießplatz als zehnte Karte', () => {
+    expect(missions).toHaveLength(11)
     expect(missions[rangeId].name).toBe('Schießplatz')
     expect(missions.slice(0, 9).map((m) => m.name)).toEqual([
       'Freiflug',
