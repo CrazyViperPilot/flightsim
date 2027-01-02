@@ -164,7 +164,9 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   hint.position.set(...hintPlace)
   cockpit.root.add(hint)
   let radio = new Radio('training')
-  const panel = radioPanel(() => radio.reply())
+  const panel = radioPanel(() => {
+    if (!film && !paused && !demo && (prefs.radio || prefs.radioCaptions)) radio.transmit()
+  })
   let caption = '', previousCaption = ''
   let previousHint = ''
   function guidance(text: string) {
@@ -474,6 +476,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       if (weaponsActive && !paused && !film) switchQueued = true
       return
     }
+    if (action === 'radio') {
+      if (!paused && !film && !demo && (prefs.radio || prefs.radioCaptions)) radio.transmit()
+      return
+    }
     if (action === 'assist') input.assist = prefs.assist = !prefs.assist
     if (action === 'grip') prefs.grip = !prefs.grip
     if (action === 'assist' || action === 'grip') {
@@ -606,7 +612,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const key = (name: string) => Number(pressed.has(name))
   window.addEventListener('keydown', (e) => {
     if (!playing || paused || isXR() || e.repeat) return
-    if (e.code === 'KeyU' && !film) radio.reply()
+    if (e.code === 'KeyU' && !film && !demo && (prefs.radio || prefs.radioCaptions)) radio.transmit()
     if (e.code === 'Space') {
       e.preventDefault()
       if (weaponsActive && !film) fireQueued = true
@@ -945,8 +951,12 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     const call = !paused || film ? radio.at(s.time) : undefined
     const subtitle = prefs.radioCaptions ? call : undefined
-    caption = isXR() ? subtitle?.text ?? '' : ''
-    if (!isXR()) panel(subtitle, !film && (prefs.radio || prefs.radioCaptions) && radio.canReply(call))
+    const radioPrompt =
+      !film && !paused && !demo && (prefs.radio || prefs.radioCaptions) ? radio.prompt(s.time) : undefined
+    caption = isXR()
+      ? (subtitle?.text ?? (prefs.radioCaptions && radioPrompt ? 'Funk · ' + radioPrompt.label : ''))
+      : ''
+    if (!isXR()) panel(subtitle, radioPrompt)
     audio.radio?.play(
       prefs.radio && (!film || (film.playing && film.normalSpeed)) ? call : undefined,
       s.time,

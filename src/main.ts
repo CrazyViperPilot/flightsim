@@ -357,7 +357,7 @@ function help() {
     ['Rolltraining · Bugrad lenken', 'Q E oder ← →'],
     ['Schub erhöhen / senken', 'W / S'],
     ['Fahrwerk · Luftbremse · Radbremse', 'G · F · B halten'],
-    ['Funk bestätigen', 'U · optional'],
+    ['Funk anfragen / bestätigen', 'U · optional'],
     ['Feuern · Waffe wechseln', 'Leertaste · X'],
     ['Landelicht · Positionslichter', 'L · J'],
     ['Anzeigen und Licht zurücksetzen', 'V'],
@@ -371,7 +371,7 @@ function help() {
     controls.map(([a, b]) => row(a, b)).join('') +
       '<p class="modaltext"><b>Quest Touch</b><br>Rechter Stick für Nick und Roll, linker für Schub und Seitenruder. Im Greifmodus die Grifftasten halten und die Hände wie Stick und Schubhebel bewegen. Mit dem Trigger Schalter betätigen; ohne Schalter im Strahl feuert der rechte Trigger und der linke wechselt die Waffe.</p>' +
       row('A · B · X · Y', 'Fahrwerk · Luftbremse · Bremse · Sitz') +
-      row('Linken Stick drücken', 'Pause / Weiter'),
+      row('Linken · Rechten Stick drücken', 'Pause / Weiter · Funk'),
     back,
   )
 }

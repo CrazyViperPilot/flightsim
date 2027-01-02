@@ -4,6 +4,8 @@
   left: 50%;
   transform: translateX(-50%);
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
   pointer-events: none;
   gap: 6px;
@@ -21,16 +23,43 @@
   border-radius: 4px;
 }
 #radio-panel button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+  background: #073730ed;
+  border: 1px solid #6be6ca88;
+  color: #acffdd;
+  padding: 6px 11px;
+  min-height: 34px;
+  border-radius: 4px;
+  font: 600 clamp(13px, 1.8vw, 15px)/1.2 system-ui;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#radio-panel button::before {
+  content: 'U';
+  display: inline-grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: #0b5146;
+  color: #e6fff5;
+  font: 700 12px/1 ui-monospace, monospace;
+}
+#radio-panel button[hidden],
+#transmission[hidden],
+#radio-panel[hidden] {
   display: none;
 }
 @media (any-pointer: coarse) {
   #radio-panel button {
-    display: block;
-    pointer-events: auto;
-    background: #073730ed;
-    color: #acffdd;
-    padding: 0 9px;
-    height: 44px;
-    touch-action: manipulation;
+    padding: 0 12px;
+    min-height: 44px;
+  }
+  #radio-panel button::before {
+    display: none;
   }
 }

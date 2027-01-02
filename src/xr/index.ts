@@ -175,6 +175,7 @@ export function makeXR(
       if (panel.visible) continue
       if (right) {
         if (!hit && !rightTriggerBlocked && down(0)) firing = true
+        if (pressed(3)) action('radio')
         if (pressed(4)) action('gear')
         if (pressed(5)) action('airbrake')
       } else {
