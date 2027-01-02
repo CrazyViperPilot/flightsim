@@ -1677,3 +1677,84 @@ test('Felder im Übungstal: Shader und Rechencode ziehen dieselben Grenzen', asy
   // Places right on a boundary may fall to either side.
   expect(wrong).toBeLessThan(fields * 0.002)
 })
+
+test('Quest 3 mit IWER · Deutschland nutzt lite-Geländeshader, ?ground=full erzwingt full und Export nennt Variante', async ({
+  page,
+}) => {
+  const errors: string[] = []
+  page.on('pageerror', (e) => errors.push(e.message))
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  await page.addInitScript({
+    content:
+      readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
+      `
+  if (!localStorage.getItem('viper.options'))
+    localStorage.setItem('viper.options', JSON.stringify({ quality: 'Performance', stats: true }));
+  const device = window.testDevice = new IWER.XRDevice(IWER.metaQuest3);
+  device.installRuntime({ forceInstall: true });
+  const request = navigator.xr.requestSession.bind(navigator.xr);
+  navigator.xr.requestSession = async (...args) => (window.testSession = await request(...args));
+  `,
+  })
+
+  // 1. Default WebXR over Germany -> lite ground shader.
+  await page.goto('./?mission=germany&start=berlin')
+  await page.locator('#vr').click()
+  const flight = page.locator('#flight')
+  await expect(flight).toBeVisible({ timeout: 60000 })
+  await expect(flight).toHaveAttribute('data-ground', 'lite')
+  await expect(page.locator('#stats')).toContainText('Boden lite', { timeout: 60000 })
+  // Wait briefly so at least 2 flight states are recorded before ending session.
+  await page.waitForTimeout(300)
+  await page.evaluate(() => (window as any).testSession?.end())
+  await expect(page.locator('#menu')).toBeVisible()
+  await page.waitForFunction(
+    () =>
+      new Promise<boolean>((resolve) => {
+        const req = indexedDB.open('viper', 1)
+        req.onerror = () => resolve(false)
+        req.onsuccess = () => {
+          const db = req.result
+          if (!db.objectStoreNames.contains('replay')) {
+            db.close()
+            resolve(false)
+            return
+          }
+          const get = db.transaction('replay', 'readonly').objectStore('replay').get('traces')
+          get.onsuccess = () => {
+            const ok = Array.isArray(get.result) && get.result.length >= 1
+            db.close()
+            resolve(ok)
+          }
+          get.onerror = () => {
+            db.close()
+            resolve(false)
+          }
+        }
+      }),
+  )
+
+  // 2. WebXR with ?ground=full -> full ground shader.
+  await page.goto('./?mission=germany&start=berlin&ground=full')
+  await page.locator('#vr').click()
+  await expect(flight).toBeVisible({ timeout: 60000 })
+  await expect(flight).toHaveAttribute('data-ground', 'full')
+  await expect(page.locator('#stats')).toContainText('Boden full', { timeout: 60000 })
+  await page.waitForTimeout(300)
+  await page.evaluate(() => (window as any).testSession?.end())
+  await expect(page.locator('#menu')).toBeVisible()
+
+  // 3. Export telemetry JSON and check both variants are recorded.
+  await page.locator('#settings').click()
+  const download = page.waitForEvent('download', { timeout: 15000 })
+  await page.locator('#trace').click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('viper-telemetrie.json')
+  const path = await file.path()
+  const exported = JSON.parse(readFileSync(path!, 'utf8'))
+  expect(exported.version).toBe(3)
+  expect(exported.flights.map((f: { ground: unknown }) => f.ground)).toEqual(['lite', 'full'])
+  expect(errors).toEqual([])
+})

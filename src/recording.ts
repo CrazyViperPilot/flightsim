@@ -1,5 +1,6 @@
 import type { FlightState, Quality } from './contracts'
 import type { DepthMode } from './render/depth'
+import type { GroundVariant } from './world/groundShader'
 
 export const EXPORT_VERSION = 3 as const
 export const DEFAULT_TARGET_HZ = 72
@@ -58,6 +59,8 @@ export interface Trace {
   quality: Quality
   xr: boolean
   depth: DepthMode
+  /** Germany terrain shader variant ('full' | 'lite'), or null if not applicable / legacy trace. */
+  ground?: GroundVariant | null
   recordedAt?: string
   /** Reported XR session frameRate in Hz (last reported value), or null if unavailable. */
   frameRate?: number | null
@@ -240,12 +243,14 @@ export function normalizeTrace(raw: unknown): Trace | undefined {
     typeof obj.frameRateChanged === 'boolean'
       ? obj.frameRateChanged || frameRates.length > 1
       : frameRates.length > 1
+  const ground: GroundVariant | null = obj.ground === 'full' || obj.ground === 'lite' ? obj.ground : null
   return {
     mission: obj.mission,
     model: typeof obj.model === 'string' ? obj.model : '',
     quality: (obj.quality as Quality) ?? 'Balanced',
     xr: Boolean(obj.xr),
     depth: (obj.depth as DepthMode) ?? 'logarithmic',
+    ground,
     ...(typeof obj.recordedAt === 'string' ? { recordedAt: obj.recordedAt } : {}),
     frameRate,
     frameRates,
@@ -534,6 +539,7 @@ export class Recorder {
     xr: boolean,
     depth: DepthMode,
     recordedAt = new Date().toISOString(),
+    ground: GroundVariant | null = null,
   ): Trace {
     return {
       mission,
@@ -541,6 +547,7 @@ export class Recorder {
       quality,
       xr,
       depth,
+      ground,
       recordedAt,
       frameRate: this.lastFrameRate,
       frameRates: this.rateHistory.slice(),
@@ -559,6 +566,7 @@ export class Recorder {
     depth: DepthMode,
     store?: StorageBackend,
     limits?: StorageLimits,
+    ground: GroundVariant | null = null,
   ): Promise<boolean> {
     if (this.frames.length < 2) return Promise.resolve(false)
     if (this.savedFrames === this.frames.length && this.savedSamples === this.totalFrames) {
@@ -566,7 +574,7 @@ export class Recorder {
     }
     this.savedFrames = this.frames.length
     this.savedSamples = this.totalFrames
-    const entry = this.snapshot(mission, model, quality, xr, depth)
+    const entry = this.snapshot(mission, model, quality, xr, depth, undefined, ground)
     const run = async () => {
       const target = store ?? indexedDbStore
       const { traces, hadLegacy } = await readStoredTraces(target)

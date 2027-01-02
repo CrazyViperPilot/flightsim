@@ -1,6 +1,6 @@
 # Quest 3 · Testflug-Checkliste und Geräteprotokoll
 
-**Stand:** M1 vorbereitet und korrigiert, **Geräteabnahme (M2) offen.** Es liegen noch keine Messwerte von einer physischen Quest 3 vor. Emulator- oder Browserwerte zählen nicht als Gerätemessung. Für P22–P25 bleibt die [Geräteabnahme](../PROJECT_STATUS.md#geräteabnahme) offen.
+**Stand:** M1 integriert, **erste Quest-3-Messwerte (M2) vorhanden**, **M3 umgesetzt (Nachmessung auf der Quest 3 offen).** Gemessen bei 72 Hz auf einer echten Quest 3: Deutschland bei Berlin (Ausgewogen, 110 s) 61,2 % pünktlich, p95 30 ms, JavaScript 9 ms, geradeaus ~61 FPS, ab >45° Schräglage 40 FPS (33 verspätete Bilder/s bei ~700.000 Dreiecken), steiler Steigflug ~70 FPS; Tiefflug im Übungstal Ultra 95,6 %, Ausgewogen 96,3 %, Performance 98,3 % pünktlich. Die Nachmessung von M3 (Ziel ≥ 95 % pünktlich über Deutschland, auch in Kurven) und der 30-Minuten-Dauerlauf bleiben offen. Emulator- oder Browserwerte zählen nicht als Gerätemessung. Für P22–P25 bleibt die [Geräteabnahme](../PROJECT_STATUS.md#geräteabnahme) offen.
 
 ## Checkliste für deinen Testflug (Schritt für Schritt)
 
@@ -26,12 +26,13 @@ Für **Performance**, **Ausgewogen** und **Ultra** jeweils:
 2. Im **Freiflug bei Nacht** beide Seitenkonsolen mit beiden Controllern testen: Schalter erreichen, HUD und Displays einzeln ausschalten und mit **RESET** wiederherstellen. Einmal zwischen Stick- und Greifsteuerung wechseln und einen Controller kurz ablegen.
 3. Kurz notieren: Sitzposition, Lesbarkeit der Instrumente, Erreichbarkeit der Schalter, Haptik und Ton.
 
-### 4. Dauerlauf (30 Minuten)
+### 4. Dauerlauf (30 Minuten) und Deutschland-Vergleich (M3)
 
-1. Ein festes Profil wählen (z. B. **Ausgewogen**) und den **Freiflug bei Tag** im **VR-Modus** starten.
-2. 30 Minuten lang Platzrunden mit Links- und Rechtskurven, Anflügen, Aufsetzen und Durchstarten fliegen.
-3. Unterwegs einmal den linken Stick drücken (Pause), **Weiterfliegen** wählen und einmal **Neu starten** drücken. Pausen zählen nicht in die Messung hinein, und der Abschnitt vor dem Neustart bleibt erhalten.
-4. Nach 30 Minuten über **Hauptmenü** beenden. (Für einen Vergleich des Tiefenpuffers optional einen kurzen Gegenflug mit [`?depth=log`](https://crazyviperpilot.github.io/flightsim/?depth=log) anhängen.)
+1. Für den direkten Vorher-Nachher-Vergleich über Deutschland in **Ausgewogen** zuerst normal starten (nutzt in WebXR die schlanke Geländeshader-Variante `lite`, z. B. [Berlin](https://crazyviperpilot.github.io/flightsim/?mission=germany&start=berlin), geradeaus und Kurven >45° fliegen) und anschließend optional gegen [`?ground=full`](https://crazyviperpilot.github.io/flightsim/?mission=germany&start=berlin&ground=full) (bisheriger Shader `full`) vergleichen.
+2. Ein festes Profil wählen (z. B. **Ausgewogen**) und den **Freiflug bei Tag** im **VR-Modus** starten.
+3. 30 Minuten lang Platzrunden mit Links- und Rechtskurven, Anflügen, Aufsetzen und Durchstarten fliegen.
+4. Unterwegs einmal den linken Stick drücken (Pause), **Weiterfliegen** wählen und einmal **Neu starten** drücken. Pausen zählen nicht in die Messung hinein, und der Abschnitt vor dem Neustart bleibt erhalten.
+5. Nach 30 Minuten über **Hauptmenü** beenden. (Für einen Vergleich des Tiefenpuffers optional einen kurzen Gegenflug mit [`?depth=log`](https://crazyviperpilot.github.io/flightsim/?depth=log) anhängen.)
 
 ### 5. Messdaten exportieren und übergeben
 
@@ -40,22 +41,23 @@ Für **Performance**, **Ausgewogen** und **Ultra** jeweils:
 
 ---
 
-## Protokoll zum Ausfüllen (M2)
+## Protokoll zum Ausfüllen (M2 / M3-Nachmessung)
 
 | Angabe | Eintrag |
 | --- | --- |
 | Datum, Uhrzeit, Quest-System- und Browserversion | — |
 | URL und ausgelieferter Commit | — |
-| Dauerlauf: Profil, Tageszeit, Wetter, Tiefenmodus, tatsächliche Hz | — |
+| Dauerlauf: Profil, Tageszeit, Wetter, Tiefenmodus, Geländevariante (`lite`/`full`), tatsächliche Hz | — |
 | Externe Messung (falls genutzt): CPU/GPU in ms, Speicher, Hinweise auf Drosselung | — |
 | Sitzposition, Lesbarkeit (Tag & Nacht), Reichweite, Haptik, Ton | — |
 | Auffälligkeiten, Abbruchgrund oder Reproduktionsschritte | — |
-| Ergebnis und offene Punkte | offen |
+| Ergebnis und offene Punkte | Erste Messwerte (Berlin 61,2 %, Übungstal 95,6–98,3 %); M3-Nachmessung & 30-Minuten-Lauf offen |
 
 | Mission und Beobachtung | Performance | Ausgewogen | Ultra |
 | --- | --- | --- | --- |
 | Freiflug · Horizont und HUD in beiden Augen, Zentrierung mit Y | offen | offen | offen |
-| Tiefflug · sechs Ringe, Sicht auf Talbrücke und Ufer | offen | offen | offen |
+| Tiefflug · sechs Ringe, Sicht auf Talbrücke und Ufer | 98,3 % pünktlich | 96,3 % pünktlich | 95,6 % pünktlich |
+| Deutschland (Berlin, Kurven >45°) · `lite` vs. `?ground=full` | offen | vorher 61,2 % (`full`), `lite` offen | offen |
 | Landetraining · Bahn 36, Ablesbarkeit bis Stillstand, Bremsen mit X | offen | offen | offen |
 
 **Leistungsziel** sind 72 Hz (bzw. die gemeldete Bildrate der XR-Sitzung) und **mindestens 95 % pünktliche Bilder** ohne längere thermisch bedingte Einbrüche. Ein Bild gilt als **verspätet**, wenn sein Intervall größer als das **1,5-Fache des Sollintervalls** ist (bei 72 Hz also > 20,83 ms, bei 90 Hz > 16,67 ms). Ein gleichmäßiger 72-Hz-Lauf mit normaler Streuung um das Sollintervall gilt so als pünktlich, während ausgelassene Takte und 36-Hz-Einbrüche sicher als verspätet gezählt werden. Die [XR-Sitzung](../src/xr/index.ts) fordert 72 Hz an, sofern das Gerät sie meldet; die tatsächliche Präsentationsrate im Headset sollte bei Bedarf zusätzlich über das Geräte-Profiling geprüft werden.
@@ -67,7 +69,7 @@ Für **Performance**, **Ausgewogen** und **Ultra** jeweils:
 Die exportierte Datei `viper-telemetrie.json` hat das Format `version: 3`:
 
 - Auf oberster Ebene stehen `version` (`3`), `exportedAt`, `defaultTargetHz` (`72`), `lateMultiplier` (`1.5`) und `flights` (alle gespeicherten Flüge in zeitlicher Reihenfolge).
-- Jeder Eintrag in `flights[]` enthält `mission`, `model`, `quality`, `xr`, `depth`, `recordedAt`, die gemeldete XR-Bildrate (`frameRate` als Zahl in Hz oder `null`, `frameRates` als chronologische Folge der gemeldeten Bildraten und `frameRateChanged` als Kennzeichen für Bildratenwechsel während des Flugs), die verdichtete Flugspur `frames`, die Sekundenfenster `metrics[]` (mit `overBudget` als Zahl verspäteter Bilder `> 1,5 × Sollintervall` in diesem Fenster und `frameRate`) sowie `summary`:
+- Jeder Eintrag in `flights[]` enthält `mission`, `model`, `quality`, `xr`, `depth`, `ground` (`"lite"` oder `"full"` über Deutschland, `null` im Übungstal und bei älteren Aufzeichnungen), `recordedAt`, die gemeldete XR-Bildrate (`frameRate` als Zahl in Hz oder `null`, `frameRates` als chronologische Folge der gemeldeten Bildraten und `frameRateChanged` als Kennzeichen für Bildratenwechsel während des Flugs), die verdichtete Flugspur `frames`, die Sekundenfenster `metrics[]` (mit `overBudget` als Zahl verspäteter Bilder `> 1,5 × Sollintervall` in diesem Fenster und `frameRate`) sowie `summary`:
   - `summary.frames` – Gesamtzahl der gemessenen Bildintervalle ohne Pausen (auch der erste Übergangsframe direkt nach dem Weiterfliegen wird ausgeblendet).
   - `summary.lateFrames`, `summary.onTimeFrames` und `summary.onTimeRatio` – exakt gezählte verspätete (`Intervall > 1,5 × Sollintervall`) und pünktliche Bilder sowie deren Anteil (`0..1`), direkt gezählt und nicht aus den 1-ms-Klassen geschätzt (`null` bei alten v1/v2-Dateien). Das Sollintervall ist `1000 / frameRate` ms oder `1000 / 72` ms, wenn die XR-Sitzung keine Bildrate meldet.
   - `summary.p95Ms` und `summary.histogram` – 95.-Perzentil der Bildintervalle in ms (Obergrenze der jeweiligen 1-ms-Klasse `1..100`; `100` steht für die Sammelklasse `>= 100 ms`) und 101 Zähler für `[0, 1) ms` bis `[99, 100) ms` plus `>= 100 ms` an Index `100` (`null` bei v1-Aufzeichnungen ohne Histogramm).
@@ -138,6 +140,7 @@ for (const [i, f] of flights.entries()) {
     mission: f.mission,
     quality: f.quality,
     depth: f.depth,
+    ground: f.ground === 'full' || f.ground === 'lite' ? f.ground : null,
     xr: Boolean(f.xr),
     hz,
     hzGeaendert: Boolean(f.frameRateChanged || rates.length > 1),

@@ -1,3 +1,47 @@
+#ifdef GROUND_LITE
+// M3 · WebXR slim water variant (1 waveMap fetch, desktop reflections compiled out).
+vec2 waterM = km*1000.;
+vec2 dxWave = dFdx(waterM), dyWave = dFdy(waterM);
+if (water > .002) {
+  mat2 wind = mat2(.985,.172,-.172,.985);
+  vec4 swell = textureGrad(waveMap,(wind*waterM-vec2(8.1,0.)*flowTime)/145.,
+                           wind*dxWave/145.,wind*dyWave/145.)-.5;
+  vec2 gradient = (swell.rg*wind)*(.18+.28*openSea)*(1.+wetness*.68);
+  float crest = swell.b*1.35;
+  vec3 viewDir = normalize(vViewPosition)*mat3(viewMatrix);
+  vec3 n = normalize(vec3(-gradient.x,1.,gradient.y));
+  vec3 ray = reflect(-viewDir,n);
+  float ndv = 1.-clamp(dot(viewDir,n),0.,1.);
+  float fresnel = (ndv*ndv)*(ndv*ndv);
+  vec3 sky = mix(waterHorizon,waterZenith,1.-exp(-3.25*max(0.,ray.y)));
+  vec3 waterColor = vec3(.009,.065,.087);
+  float reflectance = .105+fresnel*.68;
+  float obstruction = shadeSlope*fade;
+  float glint = 0.;
+  vec3 sunTint = vec3(0.);
+  #if NUM_DIR_LIGHTS > 0
+    vec3 sunDir = directionalLights[0].direction*mat3(viewMatrix);
+    float alignment = clamp(dot(ray,sunDir),0.,1.);
+    glint = .18*pow(alignment,24.)+1.65*pow(alignment,180.);
+    sunTint = directionalLights[0].color*.52;
+  #endif
+  float bed = depth+grain.a*.09+detail.r*.105;
+  float deep = mix(1.,smoothstep(.32,.95,bed),region);
+  vec3 gravel = mix(vec3(.129,.166,.076),vec3(.037,.169,.124),.52+grain.b);
+  waterColor = mix(gravel,waterColor,deep);
+  vec3 shoal = mix(vec3(.047,.239,.185),vec3(.009,.058,.103),coastDepth);
+  waterColor = mix(waterColor,shoal,openSea);
+  waterColor *= 1.+.24*grain.a+.18*grain.b;
+  float cap = smoothstep(.51-.18*wetness,.74-.18*wetness,crest+.1*detail.r);
+  float foam = max(breakers*smoothstep(-.24,.32,swell.b+swell.a*.6+.1),openSea*cap*(.45+.32*wetness));
+  glint *= (1.-obstruction)*(1.-max(wetness,overcast)*.97);
+  waterColor *= 1.+crest*(.27+.54*openSea);
+  float sheen = min(.89,reflectance);
+  waterColor = mix(waterColor*(1.-sheen),vec3(.74,.87,.85),foam);
+  totalEmissiveRadiance += water*(1.-foam)*(sky*sheen+glint*sunTint);
+  diffuseColor.rgb = mix(diffuseColor.rgb,waterColor,water);
+}
+#else
 // Map coordinates in metres, +Y north. Take gradients outside the water
 // branch so mip selection also works at the edges of narrow canals.
 vec2 waterM=km*1000.;
@@ -147,3 +191,4 @@ if (water>.002) {
   totalEmissiveRadiance+=water*(1.-foam)*(reflected*sheen+glint*sunTint);
   diffuseColor.rgb=mix(diffuseColor.rgb,waterColor,water);
 }
+#endif

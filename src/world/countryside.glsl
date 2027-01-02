@@ -1,3 +1,217 @@
+#ifdef GROUND_LITE
+// M3 · WebXR slim ground shader (compile-time switch via #define GROUND_LITE).
+// Reduces texture fetches per pixel from 20-26 to 3-11 by skipping fine detail
+// beyond ~560 m, collapsing redundant noise octaves into detailMap + one
+// natureMap lookup, skipping rock strata in lowlands, and gating gardens,
+// night lights, and wetness to their active masks.
+// Desktop compiles the untouched #else branch below for pixel-exact parity
+// and clean merges with Paket X.
+#include <map_fragment>
+vec2 km = vMapUv * vec2(800.,1024.);
+vec2 localKm = (vMapUv - rasterOrigin) * vec2(800.,1024.);
+vec4 grain = texture2D(detailMap,mat2(.8,.6,-.6,.8)*km*.25) - .5;
+vec3 worldDelta = vViewPosition * mat3(viewMatrix);
+float rangeXZ = length(worldDelta.xz);
+float rangeM = length(worldDelta);
+float fade = 1.-smoothstep(6000.,10300.,rangeXZ);
+float altitude = terrainProfile.x;
+float slope = max(0.,1. - terrainProfile.z);
+vec3 face = normalize(terrainProfile.yzw);
+float steepness = max(slope,1.-face.y);
+vec3 under = diffuseColor.rgb;
+float kmPixel = length(fwidth(km));
+
+// Field coordinates match fieldPlots.ts and the full shader across 6-10.3 km.
+vec2 fieldM = km*1000.;
+fieldM.x += 28.*sin(fieldM.y*.0021);
+fieldM.y += 22.*sin(fieldM.x*.0027);
+fieldM = mat2(.96,-.28,.28,.96)*fieldM;
+vec3 crop = texture2D(cropMap,fieldM/5120.).rgb;
+
+float upland = smoothstep(770.,1320.,altitude+steepness*1000.);
+vec3 grassFar = mix(vec3(.067,.153,.042),vec3(.31,.36,.115),clamp(.5+grain.a*1.15+grain.r*.65,0.,1.))*(1.+grain.b*.18);
+vec3 grass = grassFar;
+vec3 heath = grassFar*vec3(.82,.92,1.14);
+
+vec2 patchUV = (localKm + grain.ab*.011) / rasterWidth + .5;
+vec3 detail = vec3(0.);
+float region = 0., road = 0., town = 0., depth = 0., forest = 0., stand = 0., canopyShade = 0.;
+float amber = 0.;
+
+float distantFarm = smoothstep(.017,.072,under.g-under.b)*(1.-smoothstep(.14,.28,under.b));
+vec3 backdrop = mix(under,under*(.55+crop*1.91),distantFarm*.76);
+backdrop = mix(backdrop*(1.+grain.b*.08),heath,upland*.91);
+
+if (fade > .001) {
+  vec4 patchData = texture2D(rasterMap,patchUV);
+  #ifdef USE_LOGARITHMIC_DEPTH_BUFFER
+    float airfield = 1.-smoothstep(.025,.16,length(patchData.rgb-vec3(0.,210./255.,0.)));
+    gl_FragDepth += .00026 * airfield;
+  #endif
+  region = fade * patchData.a;
+  road = min(min(patchData.r,patchData.g),patchData.b);
+  town = max(0.,min(patchData.r,patchData.g)-road);
+  depth = max(0.,patchData.b-road);
+  float meadow = max(0.,patchData.g-patchData.r);
+
+  detail = texture2D(natureMap,km/1.024).rgb - .5;
+  float nearDetail = 1.-smoothstep(260.,560.,rangeM);
+  vec3 soil = vec3(0.);
+  if (nearDetail > .001) {
+    soil = (texture2D(natureMap,fieldM/62.).rgb - .5) * nearDetail;
+  }
+
+  // Farmland and pasture using single natureMap octave + close-range soil grain.
+  float vigour = clamp(.5+grain.a*1.15+grain.r*.65+detail.g*.45,0.,1.);
+  grass = mix(vec3(.067,.153,.042),vec3(.31,.36,.115),vigour);
+  float mown = smoothstep(.03,.24,grain.a*.7-detail.g*.55);
+  grass = mix(grass,vec3(.285,.33,.111),mown*.54);
+  float drying = smoothstep(.08,.32,detail.g*.95+grain.a*.45);
+  grass *= 1.+detail.g*.78+grain.b*.16+soil.g*.85+soil.r*.25;
+  grass += vec3(.085,.033,.005)*drying;
+
+  vec3 fieldCol = mix(crop,vec3(dot(crop,vec3(.26,.65,.09))),.12)*vec3(.93,.92,.89);
+  amber = smoothstep(-.05,.08,fieldCol.r-fieldCol.g);
+  fieldCol *= mix(vec3(.86,1.,.89),vec3(1.17,1.01,.84),amber);
+  fieldCol *= 1.+detail.g*.74+grain.a*.36+grain.b*.14+soil.g*.88;
+  fieldCol += vec3(.115,.05,.012)*drying;
+
+  // Forest margin and canopy using one mip-filtered rasterMap lookup.
+  vec2 woodUV = patchUV + (detail.rg*.063+grain.ra*.07)/rasterWidth;
+  vec2 grove = textureLod(rasterMap,woodUV,1.5).rg;
+  float density = max(0.,grove.r-grove.g);
+  float edgeH = altitude + grain.a*175. + detail.r*fade*137.;
+  float timber = (1.-smoothstep(1360.,1760.,edgeH))*
+                 (1.-smoothstep(.116,.321,steepness+detail.r*.066));
+  forest = smoothstep(.04,.55,density+detail.r*.3)*smoothstep(.0,.13,density)*timber;
+  stand = region*forest*(1.-smoothstep(.05,.46,town+road));
+  float pasture = max(smoothstep(.04,.8,meadow),smoothstep(.012,.065,slope));
+  float verge = smoothstep(.02,.31,density);
+  vec3 surface = mix(fieldCol,grass,max(pasture,verge));
+  surface = mix(surface,grass*vec3(.82,.92,1.14),upland*.91);
+
+  if (forest > .001) {
+    float deciduous = smoothstep(.66,.93,grove.r);
+    vec3 leaves = mix(vec3(.014,.047,.029),vec3(.042,.095,.023),deciduous);
+    leaves *= mix(vec3(.82,.83,.94),vec3(1.23,1.14,.86),smoothstep(-.21,.2,grain.a*.85));
+    leaves *= max(.22,1.+detail.r*1.85+grain.a*.85+detail.b*.35);
+    surface = mix(surface,leaves,forest);
+  }
+
+  // Towns, gardens and residential streets only inside settlements.
+  if (town > .06) {
+    vec3 townFar = vec3(.29,.25,.19)*(1.+grain.g);
+    vec3 townCol = townFar;
+    if (rangeXZ < 4400.) {
+      vec2 mapM = (km-vec2(400.,512.))*vec2(1000.,-1000.);
+      vec2 plan = mapM;
+      plan.y -= 31.*sin(plan.x*.0054);
+      plan.x -= 29.*sin(plan.y*.0061);
+      vec2 street = abs(fract(plan/vec2(250.,125.)+.5)-.5)*vec2(250.,125.);
+      float kerb = min(street.x,street.y);
+      float lane = 1.-smoothstep(3.35,4.1,kerb);
+      vec2 garden = abs(fract(plan/vec2(50.,125.)+vec2(.5,0.))-.5)*vec2(50.,125.);
+      float hedge = 1.-smoothstep(.72,1.52,min(garden.x,garden.y)+.4*detail.g);
+      vec2 lotP = fract(floor(plan/vec2(50.,62.5))*vec2(.1031,.1030));
+      lotP += dot(lotP,lotP.yx+33.33);
+      float yardSeed = fract((lotP.x+lotP.y)*lotP.x);
+      vec3 lawn = mix(vec3(.065,.141,.032),vec3(.236,.265,.091),yardSeed);
+      lawn *= 1.+grain.r*.28+detail.g*.58+soil.g*.76;
+      vec3 gardens = mix(lawn,vec3(.028,.069,.018),hedge*.89*smoothstep(.15,.55,yardSeed));
+      float pavement = (1.-smoothstep(5.58,5.97,kerb))*smoothstep(3.4,3.8,kerb);
+      gardens = mix(gardens,vec3(.24,.236,.214)*(1.+soil.g*.82),pavement);
+      float gutter = smoothstep(2.84,3.38,kerb);
+      vec3 tar = vec3(.086,.092,.099)*(1.+.45*soil.g-.37*gutter);
+      vec3 village = mix(gardens,tar,lane);
+      townCol = mix(village,townFar,smoothstep(2450.,4400.,rangeXZ));
+    }
+    surface = mix(surface,townCol,smoothstep(.06,.84,town));
+  }
+
+  float industry = 1.-smoothstep(.02,.13,length(patchData.rgb-vec3(125.,106.,0.)/255.));
+  if (industry > .001) {
+    surface = mix(surface,vec3(.19,.188,.172)*(1.+detail.g*.32+grain.a*.22),industry);
+  }
+  float bank = smoothstep(.60,.83,patchData.r)*(1.-smoothstep(.035,.12,abs(patchData.g-.18)));
+  if (bank > .001) {
+    float reeds = smoothstep(-.09,.08,grain.a*.7+detail.g*.32);
+    vec3 shore = mix(vec3(.39,.332,.204),grass*.75,reeds)*(1.+detail.r*.52);
+    surface = mix(surface,shore,bank*smoothstep(-.12,.1,grain.a*.85));
+  }
+  surface = mix(surface,vec3(.156,.154,.147)*(1.+.69*soil.g+.25*detail.g),smoothstep(.04,.77,road));
+
+  vec2 treeUV = ((vMapUv-.5)*vec2(800000.,-1024000.)-treeCentre)/8000.+.5;
+  if (abs(treeUV.x-.5) < .498 && abs(treeUV.y-.5) < .498) {
+    canopyShade = texture2D(shadowTile,treeUV).r;
+  }
+  diffuseColor.rgb = mix(backdrop,surface,region);
+} else {
+  diffuseColor.rgb = backdrop;
+}
+
+vec3 lightAxis = normalize(vec3(-.6,.65,-.5));
+#if NUM_DIR_LIGHTS > 0
+  lightAxis = directionalLights[0].direction*mat3(viewMatrix);
+#endif
+float relief = clamp(dot(face,lightAxis)-lightAxis.y,-.6,.38);
+float edgeHeight = altitude + grain.a*175. + detail.r*fade*137.;
+float exposed = edgeHeight + steepness*2490. + grain.a*122. - stand*525.;
+float alpine = smoothstep(1470.,1960.,exposed);
+float rubble = smoothstep(1330.,1820.,exposed)*(1.-alpine);
+if (rubble > .001) {
+  diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.183,.16,.122)*(1.+grain.r),rubble*.63);
+}
+if (alpine > .001) {
+  vec2 rockUV = mat2(.8,.6,-.6,.8)*km;
+  vec3 ridge = texture2D(rockMap,rockUV*.51).rgb - .5;
+  float grainRock = ridge.r*1.05 + grain.a*.38;
+  vec3 stone = mix(vec3(.045,.054,.066),vec3(.41,.389,.348),smoothstep(-.4,.48,grainRock));
+  vec2 lighting = mat2(.8,.6,-.6,.8)*vec2(lightAxis.x,-lightAxis.z);
+  float facet = dot(ridge.gb,-lighting)*1.15;
+  stone *= clamp(.97+.69*relief+facet+.13*grain.b,.33,1.65);
+  float drift = terrainExposure.y*184. - face.z*142. - steepness*1780.;
+  float snow = smoothstep(2030.,2340.,altitude+drift-grainRock*544.+detail.b*fade*155.-120.);
+  vec3 ice = mix(vec3(.42,.55,.72),vec3(.87,.916,.98),smoothstep(-.62,.12,relief));
+  diffuseColor.rgb = mix(diffuseColor.rgb,mix(stone,ice*(1.+facet*.27+grainRock*.12),snow),alpine);
+}
+diffuseColor.rgb *= 1.+.41*relief*smoothstep(.006,.1,steepness);
+
+float sea = smoothstep(.018,.056,under.b-under.g)*(1.-smoothstep(.03,.11,under.r));
+float water = mix(sea,smoothstep(.18,.48,depth),region);
+float sunSlope = lightAxis.y/max(.01,length(lightAxis.xz));
+float shadeSlope = smoothstep(sunSlope-.056,sunSlope+.082,terrainExposure.x);
+float shadowRange = 1.-smoothstep(9300.,16700.,rangeXZ);
+float direct = (1.-max(wetness,overcast)*.84)*(1.-smoothstep(.49,1.,nightLevel));
+float openness = terrainExposure.y*shadowRange;
+diffuseColor.rgb *= 1.-openness*vec3(.33,.278,.154);
+float lee = (1.-smoothstep(-.19,.28,dot(face,lightAxis)))*smoothstep(.003,.084,steepness);
+float sheltered = max(lee*.66,shadeSlope)*direct*shadowRange;
+diffuseColor.rgb *= mix(vec3(1.),vec3(.38,.57,.84),sheltered);
+float ridgeLight = max(0.,-openness)*max(0.,dot(face,lightAxis))*(1.-shadeSlope);
+diffuseColor.rgb *= 1.+vec3(.54,.28,.11)*ridgeLight*direct;
+if (direct > .001 && region > .001) {
+  float againstLight = max(0.,dot(-worldDelta/max(1.,rangeM),lightAxis));
+  float openLand = region*(1.-smoothstep(.04,.44,forest+town+road+water))*(1.-alpine);
+  float a2 = againstLight*againstLight;
+  diffuseColor.rgb += (a2*a2)*direct*openLand*(1.-shadeSlope)*vec3(.171,.119,.039)*(.63+.53*amber);
+}
+float buildings = smoothstep(.63,.98,town)*region*(1.-water);
+if (nightLevel > .01 && buildings > .001) {
+  vec2 lots = km*22.;
+  vec2 cellP = fract(floor(lots)*vec2(.1031,.1030));
+  cellP += dot(cellP,cellP.yx+33.33);
+  float occupied = fract((cellP.x+cellP.y)*cellP.x);
+  vec2 spot = abs(fract(lots)-.5);
+  float glow = exp(-length(spot)*9.);
+  float blur = smoothstep(.15,.82,kmPixel*22.);
+  float remoteLight = mix(glow*step(.55,occupied),.032,blur);
+  totalEmissiveRadiance += nightLevel*nightLevel*buildings*vec3(1.,.53,.21)*remoteLight;
+}
+if (wetness > .001 && road > .001 && region > .001) {
+  float sheen = 1.-abs(dot(normalize(vViewPosition),mat3(viewMatrix)*vec3(0.,1.,0.)));
+  diffuseColor.rgb = mix(diffuseColor.rgb,diffuseColor.rgb*.64+vec3(.16,.21,.23)*(sheen*sheen*sheen),wetness*road*region);
+}
+#else
 #include <map_fragment>
 // World-fixed coordinates in kilometres, positive north. Keep UV gradients
 // independent of the frame where the local raster moves to the next cell.
@@ -304,3 +518,4 @@ float lightingMix=mix(remoteLight,pool,nearYard*(1.-industry));
 totalEmissiveRadiance+=nightLevel*nightLevel*buildings*vec3(1.,.53,.21)*lightingMix;
 float sheen=1.-abs(dot(normalize(vViewPosition),mat3(viewMatrix)*vec3(0.,1.,0.)));
 diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.64+vec3(.16,.21,.23)*pow(sheen,3.),wetness*road*region);
+#endif
