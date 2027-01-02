@@ -195,25 +195,40 @@ export function coreBlock(area: Area, i: number, j: number, radius: number) {
   const n = hash(i + area.x, j + 310)
   const core = Math.max(0, 1 - radius / 2100)
   const office = radius > 300 && n < core * (area.peak > 120 ? 0.32 : 0.2)
-  const rows = !office && n > 0.66 + core * 0.27
-  const closed = !rows && !office && n < 0.35 + core * 0.5
+  if (office) {
+    // Wide shopping plinth, narrower shaft and an optional recessed
+    // top floor. All share the same foundation and flat-roof shader.
+    const a = hash(area.x + i * 4, j + 40),
+      b = hash(i, j)
+    const height = 34 + (area.peak - 34) * Math.sqrt(core) * b
+    const width = 31 + 16 * a,
+      depth = 29 + 12 * b
+    const tower = (width: number, depth: number, height: number, shade: number) => {
+      wings.push({ width, depth, height, turn: 0, setback: 0, roof: roofing(area, shade, true) })
+    }
+    tower(68 + 16 * b, 52 + 20 * a, 10 + 10 * a, a)
+    const step = height > 62 && a > 0.32
+    tower(width, depth, step ? height - 9 : height, b)
+    if (step) tower(width * 0.72, depth * 0.8, height, n)
+    return wings
+  }
+  const rows = n > 0.66 + core * 0.27
+  const closed = !rows && n < 0.35 + core * 0.5
   const turn = rows && hash(i, j + 789) > 0.5 ? Math.PI / 2 : 0
   for (let k = 0; k < 4; k++) {
     const a = hash(area.x + i * 4 + k, j + 40),
       b = hash(i + k * 91, j)
-    if (office ? k > 0 : rows ? k % 2 : !closed && a < 0.16) continue
-    const width = office ? 35 + 18 * a : (k % 2 ? 50 : 90) * (closed ? 1 : 0.7 + 0.3 * a)
-    const depth = office ? 32 + 12 * b : closed ? 20 : 15 + a * 5
-    const height = office
-      ? 34 + (area.peak - 34) * Math.sqrt(core) * b
-      : 10 + 12 * b + core * (6 + 9 * a)
+    if (rows ? k % 2 : !closed && a < 0.16) continue
+    const width = (k % 2 ? 50 : 90) * (closed ? 1 : 0.7 + 0.3 * a)
+    const depth = closed ? 20 : 15 + a * 5
+    const height = 10 + 12 * b + core * (6 + 9 * a)
     wings.push({
       width,
       depth,
       height,
       turn: turn + (k * Math.PI) / 2,
-      setback: office ? 0 : rows ? 25 : 35,
-      roof: roofing(area, hash(i + 3 * k, j + area.x), office || height > 28 || a < 0.18),
+      setback: rows ? 25 : 35,
+      roof: roofing(area, hash(i + 3 * k, j + area.x), height > 28 || a < 0.18),
     })
   }
   return wings

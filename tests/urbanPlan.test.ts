@@ -152,3 +152,23 @@ it('keeps the same silhouette across the 4.5 km tile boundary, with a bounded di
   expect(far).toEqual(near)
   expect(towers(0, true)).toEqual(near)
 })
+
+it('varies downtown rooflines with setbacks and leaves the belt clear of all four corners', () => {
+  let stepped = 0
+  for (const area of areas.filter((a) => a.landmark))
+    for (let i = -20; i <= 20; i++)
+      for (let j = -20; j <= 20; j++) {
+        const r = 115 * Math.hypot(i, j)
+        const block = coreBlock(area, i, j, r)
+        if (
+          block.some((wing) => wing.height > 52 && wing.setback === 0) &&
+          block.some((wing) => wing.height < 24)
+        )
+          stepped++
+        for (const wing of block) {
+          if (r + Math.hypot(wing.width / 2, wing.depth / 2 + wing.setback) > 2270)
+            throw Error(area.name + ' · ' + [i, j])
+        }
+      }
+  expect(stepped).toBeGreaterThan(30)
+})

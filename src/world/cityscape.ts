@@ -353,7 +353,7 @@ function* neighbourhood(
         continue
       }
       const rows = wings.length === 2
-      const green = rows || (wings.length > 1 && hash(i + seed, j + 200) > 0.39)
+      const green = wings[0].setback > 0 && (rows || hash(i + seed, j + 200) > 0.39)
       g.fillStyle = green ? '#677945' : '#a69c88'
       g.fillRect(-51, -51, 102, 102)
       if (green) {
