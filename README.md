@@ -143,6 +143,8 @@ Für die Entwicklung genügt das fertige `public/f16.glb`. Mit Blender 4.3.2 im 
 
 ## Flugplatz und Tal erkunden
 
+Das Übungstal hat Felswände mit Geröll und Schnee, geschlossene Bergwälder, unregelmäßige Felder mit Hecken und Wegen und einen ruhigen Fluss mit Kiesufer. Am schönsten ist es im **Tiefflug**. Vergleich mit dem früheren Stand bei [Tag](docs/images/uebungstal-tag.webp), [Abendrot](docs/images/uebungstal-abendrot.webp) und [Nacht](docs/images/uebungstal-nacht.webp).
+
 Im **Hangar** auf **Flugplatz** klicken. Die F-16C Block 50 steht mit ausgefahrenem Fahrwerk vor Halle 04. **Vorfeld**, **Tower**, **Bahn 36**, **Dorf**, **Tal** und **Brücke** wählen die Kameraposition. Ziehen dreht den Blick um das gewählte Motiv, das Mausrad oder zwei Finger ändern die Entfernung. **Bewölkt**, **Abendrot** und **Nacht** schalten die Beleuchtung um. Bei Abendrot und Nacht sind einzelne Fenster im Dorf beleuchtet. Die aktive Tageszeit erneut anklicken, um zum Tageslicht zurückzukehren.
 
 **Cockpit** öffnet die Instrumentenansicht mit Beispieldaten. Über **Flugplatz** gelangst du danach wieder zur letzten Außenansicht. **Studio** bringt das Modell zurück auf die Drehscheibe. Dort sind Fahrwerk, Luftbremse und Funktionstest wieder verfügbar. Die Flugplatzansicht läuft auch im eigenständigen Offline-Hangar.

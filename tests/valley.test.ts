@@ -3,6 +3,7 @@ import { Box3, Vector3 } from 'three'
 import { Mission } from '../src/missions'
 import { crossGate, valley, valleyHint, valleyIndex } from '../src/missions/valley'
 import { createForest } from '../src/world/forest'
+import { bakeRelief } from '../src/world/valleyRelief'
 import { createBridge } from '../src/world/bridge'
 import { bridge, roadEnd, roadHeight } from '../src/world/bridgeLayout'
 import { trafficPose } from '../src/world/traffic'
@@ -83,16 +84,26 @@ it('samples both traffic lanes and ramp heights reproducibly during replay', () 
   }
 })
 it('keeps instanced trees off the bridge and runway with deterministic placement', () => {
-  const a = createForest(),
-    b = createForest()
-  expect(a.count).toBeGreaterThan(2000)
-  expect((a.geometry.index?.count ?? a.geometry.attributes.position.count) / 3).toBeLessThanOrEqual(20)
-  expect(a.instanceMatrix.array.every((n, i) => n === b.instanceMatrix.array[i])).toBe(true)
-  const positions = a.instanceMatrix.array
-  for (let i = 0; i < a.count; i++) {
-    const x = positions[16 * i + 12],
-      z = positions[16 * i + 14]
-    if (Math.abs(z - bridge.z) < 18 || (Math.abs(z) < 1500 && Math.abs(x) < 100))
-      throw Error('Tree in corridor')
+  const relief = bakeRelief()
+  const planted = () => {
+    const forest = createForest(relief)
+    const trees: number[][] = []
+    for (const [x, z] of [
+      [0, 0],
+      [-480, -400],
+      [bridge.x, bridge.z],
+    ]) {
+      forest.update(x, z, false, Infinity)
+      forest.each((...tree) => trees.push(tree))
+    }
+    return { trees, meshes: forest.meshes }
   }
+  const { trees, meshes } = planted()
+  expect(trees.length).toBeGreaterThan(2000)
+  for (const { geometry } of meshes)
+    expect((geometry.index?.count ?? geometry.attributes.position.count) / 3).toBeLessThanOrEqual(20)
+  expect(planted().trees).toEqual(trees)
+  for (const [x, , z] of trees)
+    if ((Math.abs(z - bridge.z) < 18 && Math.abs(x - bridge.x) < roadEnd) || (Math.abs(z) < 1500 && Math.abs(x) < 100))
+      throw Error('Tree in corridor at ' + [x, z])
 })

@@ -2,6 +2,7 @@ import sharp from 'sharp'
 import { test, expect, type Page } from '@playwright/test'
 import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
+import { plotAt, valleyPlan } from '../src/world/valleyPlan'
 
 test.beforeEach(({ page }) => {
   page.on('console', (m) => {
@@ -1623,4 +1624,56 @@ test.describe('Kunstflug', () => {
     await seek(0)
     await expect(flight).toHaveAttribute('data-smoke', 'false')
   })
+})
+test('Felder im Übungstal: Shader und Rechencode ziehen dieselben Grenzen', async ({ page }) => {
+  const size = 200
+  const place = (i: number, j: number) => [-1390 + i * 13.9, 8300 - j * 107.3 - i * 0.37] as const
+  const drawn = await page.evaluate(
+    ([plan, size]) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true })!
+      const program = gl.createProgram()
+      for (const [type, source] of [
+        [gl.VERTEX_SHADER, 'void main(){gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0,1);}'],
+        [
+          gl.FRAGMENT_SHADER,
+          `precision highp float; precision highp int; out vec4 ink; ${plan}
+          void main(){
+            vec2 n=floor(gl_FragCoord.xy), furrows; float seed,edge,kind;
+            vec2 m=vec2(-1390.+n.x*13.9,8300.-n.y*107.3-n.x*.37);
+            ink=plan(m,seed,edge,kind,furrows)?vec4(seed,edge/64.,kind/2.,1.):vec4(0.);
+          }`,
+        ],
+      ] as const) {
+        const shader = gl.createShader(type)!
+        gl.shaderSource(shader, '#version 300 es\n' + source)
+        gl.compileShader(shader)
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader)!)
+        gl.attachShader(program, shader)
+      }
+      gl.linkProgram(program)
+      gl.useProgram(program)
+      gl.viewport(0, 0, size, size)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      const pixels = new Uint8Array(size * size * 4)
+      gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      return [...pixels]
+    },
+    [valleyPlan, size] as const,
+  )
+  let fields = 0,
+    wrong = 0
+  for (let j = 0, n = 0; j < size; j++)
+    for (let i = 0; i < size; i++, n += 4) {
+      const plot = plotAt(...place(i, j))
+      if (plot) fields++
+      const wanted = plot
+        ? [plot.seed, plot.edge / 64, ['hedge', 'track', 'verge'].indexOf(plot.kind) / 2, 1]
+        : [0, 0, 0, 0]
+      if (wanted.some((v, k) => Math.abs(Math.min(1, v) * 255 - drawn[n + k]) > 1.6)) wrong++
+    }
+  expect(fields).toBeGreaterThan(size * size * 0.5)
+  // Places right on a boundary may fall to either side.
+  expect(wrong).toBeLessThan(fields * 0.002)
 })
