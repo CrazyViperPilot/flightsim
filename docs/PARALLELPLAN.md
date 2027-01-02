@@ -278,8 +278,8 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [J · Gewitter](#paket-j--gewitter) | **integriert** (Claude) | `src/world/lightning.ts`, `weatherFront.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl`, `src/audio/index.ts`, `src/cockpit/canopy.glsl` | H integriert |
 | [K · Formationsflug](#paket-k--formationsflug) | **integriert** (Codex) | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **integriert** (Codex) | `src/world/lowPass.ts`, `tests/lowPass.test.ts` | – |
-| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 erste Messungen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, erste Quest-3-Messwerte vorhanden, Dauerlauf weiter offen |
-| [M3 · Flüssiges VR über Deutschland](#m3--flüssiges-vr-über-deutschland) | **aktiv** (Gemini) · Basis `77e7752` | Geländeshader-WebXR-Variante (`src/world/countryside.glsl`, `germanyTerrain.ts`, `src/xr/index.ts`, `src/recording.ts`, Tests) | G2-Dateien unberührt, übersichtlich für X |
+| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 erste Messungen, M3 integriert** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M3 umgesetzt, Nachmessung & Dauerlauf auf Quest 3 offen |
+| [M3 · Flüssiges VR über Deutschland](#m3--flüssiges-vr-über-deutschland) | **integriert** (Gemini), Nachmessung auf Quest 3 offen | `src/world/groundShader.ts` (neu), `countryside.glsl`, `coast.glsl`, `water.glsl`, `germanyTerrain.ts`, `src/recording.ts`, `src/game.ts`, `tests/groundShader.test.ts` (neu) | G2-Dateien unberührt, Desktop-Block für X unverändert |
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 | [O · Kunstflug](#paket-o--kunstflug) | **integriert** (Codex), Probeflug offen | `src/missions/aerobatics.ts`, `src/render/displaySmoke.ts`, `tests/aerobatics.test.ts` | K, P, Q, R und U integriert |
 | [P · Kino-Wiederholung](#paket-p--kino-wiederholung) | **integriert** (Codex) | `src/replay*.ts`, `tests/replay.test.ts` | Desktop und Touch |
@@ -297,7 +297,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **integriert** (Claude), Nachmessung am PC offen | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl`, `refresh.ts` (neu) und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
 | [CP1 · Cockpitfront nach Vorbild](#paket-cp1--cockpitfront-nach-vorbild) | **integriert** (Claude), Quest-Eindruck offen | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*`, `tools/export-cockpit.mjs` | S und Y integriert, unabhängig von G2, M3 und X |
 
-**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W, Y, G1, G2, Z und CP1 sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S, W, Y, G1, G2, Z und CP1 stehen noch aus.
+**Reihenfolge** – H, J, K, L, M1, M3, N, O, P, Q, R, S, T, U, V, W, Y, G1, G2, Z und CP1 sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen bzw. Gerätemessungen von M2/M3, O, Q, R, S, W, Y, G1, G2, Z und CP1 stehen noch aus.
 
 ### Regeln für Runde 3
 
@@ -553,6 +553,8 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
 
 #### M3 · Flüssiges VR über Deutschland
 
+**Stand** – Status **integriert, Nachmessung auf Quest 3 offen** (Gemini). Basis `77e7752`, Reservierung `4dea3d2`, TDD-Tests `f863a69`, Umsetzung und Vergleichsbilder `81e8488` auf `feature/m3-vr-germany`, zusammengeführt mit aktuellem `main` (`772a466` inklusive Paketen G2 und CP1).
+
 **Messwerte auf einer echten Quest 3 bei 72 Hz (M2-Zwischenstand)**
 
 - Deutschland bei Berlin, Ausgewogen, 110 s: 61,2 % pünktliche Bilder, 95. Perzentil 30 ms, JavaScript 9 ms. Geradeaus im Schnitt 61 FPS, bei über 45° Schräglage 40 FPS und 33 verspätete Bilder pro Sekunde, bei gleicher Dreieckszahl (rund 700.000).
@@ -561,6 +563,57 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
 - Folgerung (noch nicht bewiesen): Die Kosten je Bodenpixel im Geländeshader bremsen.
 
 **Ziel** – Mindestens 95 % pünktliche Bilder auf der Quest 3 über Deutschland, auch in Kurven, bei möglichst gleichem Aussehen (bei pixelgleichem Desktop in allen Profilen).
+
+**Analyse der Pixelkosten im Geländeshader (nach Kosten geordnet)**
+
+Im bisherigen WebXR-Pfad (`simple = true`: `detailedWater = 0`, `rockDetail = 0`, `gardenActive = 0`) führte **jedes** Bodenpixel unabhängig von Typ und Entfernung **20 unbedingte Texturzugriffe** aus — davon **10 auf 4×-anisotrope Texturen** (`map`, `rasterMap` ×2, `cropMap`, `natureMap` ×6), was bei Schräglage (>45°) die Texel-Bandbreite auf mobilen Tile-GPUs vervielfacht — plus ungenutzte, aber im Programm übersetzte Desktop-Zweige (`gardenMap`, `rockDetail`-Triplanar, 7-Schritt-Wasser-Raymarching mit 12 Zugriffen), 11× `dFdx`/`dFdy`/`fwidth`, ~15× `sin`/`cos` und 2× `exp` für Nachtlichter auch am Tag. Zum Vergleich: `aerial.glsl` benötigt 0 Texturzugriffe (3–4× `exp`, 1× `pow`, 2× `length`), `alpineRock.glsl` (nur Gipfel/Wasserfälle) 5× `strataMap`.
+
+| Bodentyp (nach Kosten) | Texturzugriffe vorher (VR `full`) | Teure Rechnungen vorher (pro Pixel) | Texturzugriffe nachher (VR `lite`) | Einsparung |
+| --- | ---: | --- | ---: | ---: |
+| **Küste** (Nord-/Ostsee < 4,2 km) | **26** (20 + 3 `coastMap` + 3 Wasser) | Alle Feld-/Wald-/Ort-/Fels-ALU + Küstenbrandung + 2× `waveMap` + 3× `pow` Glint + `aerial` | **10–11** (2× `coastMap` + 1× `waveMap`, kein `reachMask`) | **−58 %** |
+| **Wasser** (Fluss/See < 4,2 km) | **23** (20 + 2 `waveMap` + `reachMask`) | Alle ungenutzten Land-/Ort-/Fels-ALU + 3× `pow` Glint + übersetzte 7-Schritt-Spiegelung | **8–9** (1× `waveMap`, kein `reachMask`, Spiegelung wegkompiliert) | **−61 %** |
+| **Fels** (Alpen < 4,2 km) | **20** (inkl. 2× `rockMap`, 6× `natureMap`) | `facetNormal` (`dFdx`/`dFdy`/`cross`/`normalize`), `wallDx`/`wallDy`, alle Feld-/Ort-ALU | **9** (1× `rockMap` nur bei `alpine > 0,001`, kein `facetNormal`) | **−55 %** |
+| **Ort** (Siedlung < 4,2 km) | **20** (inkl. `yardSeed`, `occupied`) | 2× `sin` Straßennetz, 2× `cos` Rasen/Fugen, 2× `exp` + `fwidth` Nachtlichter auch am Tag | **8** Tag / **7** Nacht (prozeduraler Hash statt Textur, Gärten/Lichter gegated) | **−60 % / −65 %** |
+| **Feld** (< 560 m nah / 0,56–10,3 km) | **20** (inkl. `plotMap`, 6× `natureMap`) | 11× `sin`/`cos` für Reihen/Furchen/Schwaden + `dFdx`/`dFdy` + Fels-/Ort-ALU | **9** nah / **7–8** mittel (1× `natureMap` + `soil` nur < 560 m, weich ausgeblendet) | **−55 % bis −65 %** |
+| **Wald** (< 4,2 km / 4,2–10,3 km) | **20** (inkl. `fringe` aniso + `grove` + `crownShade`) | `dFdx`/`dFdy(localKm)` + alle ungenutzten Feld-/Ort-/Fels-ALU | **8** nah / **7** mittel (1× `textureLod(rasterMap, 1.5)`, kein `crownShade`) | **−60 % bis −65 %** |
+| **Ferne** (> 10,3 km, Flachland) | **20** (trotz `region == 0`!) | Vollständige Nahbereichs-ALU obwohl `surface` mit 0 gewichtet verworfen wird | **4** Tag / **3** Nacht (`map`, `detailMap`, `cropMap`, tagsüber `cloudShadow`; Alpen +1) | **−80 % / −85 %** |
+
+**Umsetzung und Schnittstellen**
+
+- **Compile-Time-Umschaltung (`src/world/groundShader.ts`, `countryside.glsl`, `coast.glsl`, `water.glsl`)** – Zwei getrennte `MeshLambertMaterial`-Instanzen (`customProgramCacheKey`: `germany-ground-full` vs. `germany-ground-lite`) teilen dieselben Uniforms. Für `lite` wird `#define GROUND_LITE` vor dem Fragment-Shader vorangestellt; es gibt keinen per-Pixel-Uniform-Schalter zwischen den Varianten. Alle Desktop-Zweige (`gardenActive`, `gardenMap`, `rockDetail`, `plotMap`, `detailedWater`, `reliefMap`, `skylineMap`) werden für `lite` vollständig aus dem Shader herauskompiliert.
+- **Übersichtlichkeit für Paket X & Desktop-Parität** – In `countryside.glsl`, `coast.glsl` und `water.glsl` steht der kompakte `#ifdef GROUND_LITE`-Block klar kommentiert oberhalb von `#else`; der gesamte bestehende Desktop-Code im `#else`-Zweig blieb **bytegleich zu `4dea3d2`** (automatisch geprüft: 18.066 / 2.090 / 7.166 Bytes). Desktop ist damit in allen Profilen (Performance, Ausgewogen, Ultra) pixelgleich.
+- **Stetigkeit & Erkennbarkeit** – Feine Bodenstruktur (`soil`) blendet über `1. - smoothstep(260., 560., rangeM)` mittelwertfrei aus; `shadowTile` ist auf das 8-km-Kachelfenster mit schwarzem Rand beschränkt; Wald-, Orts-, Nachtlicht-, Fels- (`alpine > 0.001`) und Nässe-Zweige (`wetness > 0.001 && road > 0.001`) greifen exakt an ihren Masken ohne Sprung oder Flimmern (Nachtlicht-Antialiasing über `fwidth(km)`, Wasser-Mipmaps über `textureGrad`).
+- **Vorab-Übersetzung & Vergleichsschalter (`src/world/germanyTerrain.ts`, `src/game.ts`, `src/recording.ts`)** – `country.precompile(renderer, scene, camera)` übersetzt vor dem Flugstart beide Varianten (`full` und `lite`) auf einem isolierten Probe-Mesh gegen die aktive Szene, damit der Wechsel in VR nicht hakt. `?ground=full` erzwingt in WebXR den bisherigen Shader; `Trace.ground` (`"lite" | "full" | null`) protokolliert die verwendete Variante im JSON-Export (`version: 3`, rückwärtskompatibel für v1/v2/v3-Altdaten), `#stats` zeigt `Boden lite`/`Boden full`. `docs/quest-check.md`, `README.md` und `PROJECT_STATUS.md` sind ergänzt. Keine Dateien von Paket G2 geändert; keine neuen Abhängigkeiten.
+
+**WebXR-Bildvergleich und Kosten** – IWER Meta Quest 3, Profil Ausgewogen, eingefrorener Flugzustand `t = 0 s`, Chromium mit SwiftShader, 960 × 540 (im Gitter 640 × 360 je Feld, links Vorher `?ground=full`, rechts Nachher `lite`):
+
+- **[Tag · Berlin, Börde, Schwarzwald, Königssee](images/m3-vr-day.webp)**
+- **[Nacht · Berlin, Börde, Schwarzwald, Königssee](images/m3-vr-night.webp)**
+
+| Szene (WebXR · Ausgewogen) | Draw Calls vorher → nachher | Dreiecke vorher → nachher | WebGL-Texturen vorher → nachher | Mittlere Abweichung (0–255) | Helligkeit vorher → nachher |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Berlin · Tag | 128 → 128 | 721.684 → 721.684 | 53 → 51 | 0,07 | 101,1 → 101,1 |
+| Börde · Tag | 118 → 118 | 393.684 → 393.684 | 43 → 41 | 1,02 | 101,5 → 102,2 |
+| Schwarzwald · Tag | 122 → 122 | 794.520 → 794.520 | 46 → 44 | 0,93 | 96,7 → 96,8 |
+| Königssee · Tag | 114 → 114 | 656.884 → 656.884 | 46 → 44 | 1,89 | 70,4 → 70,2 |
+| Berlin · Nacht | 128 → 128 | 721.428 → 721.428 | 52 → 50 | 0,04 | 43,0 → 43,0 |
+| Börde · Nacht | 120 → 120 | 393.428 → 393.428 | 42 → 40 | 0,55 | 39,6 → 39,9 |
+| Schwarzwald · Nacht | 122 → 122 | 794.264 → 794.264 | 45 → 43 | 0,44 | 35,7 → 35,7 |
+| Königssee · Nacht | 114 → 114 | 656.628 → 656.628 | 45 → 43 | 1,02 | 28,2 → 28,1 |
+
+Keine zusätzlichen Renderaufrufe, Dreiecke, Texturen oder Renderdurchgänge (2 ungenutzte Desktop-Texturen werden im `lite`-Pfad nicht gebunden).
+
+**Prüfungen** (Node.js 22.23.5, Google Chrome `/usr/bin/google-chrome` mit SwiftShader)
+
+- TDD-Vorlauf: `npx vitest run tests/groundShader.test.ts tests/recording.test.ts` vor Umsetzung rot (`groundShader` fehlt + `recording` 1 Fail); nach Umsetzung 24/24 grün.
+- Gemeinsame Prüfungen auf dem zusammengeführten Stand (`772a466` inkl. G2 und CP1):
+  - `npm test -- --maxWorkers=2 --testTimeout=30000`: bestanden (69 Dateien, 525 Tests, davon 7 in `tests/groundShader.test.ts` und 17 in `tests/recording.test.ts`; G2s `tests/trainingValley.test.ts` benötigte auf dieser VM > 5 s).
+  - `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build` (0 Warnungen), `npm run hangar`, `git diff --check`: alle bestanden.
+  - Bytegleichheitsprüfung der Desktop-`#else`-Pfade in `countryside.glsl`, `coast.glsl`, `water.glsl` gegen `4dea3d2`: bestanden (0 Bytes Abweichung).
+  - Node-Auswertungsskript aus `docs/quest-check.md` gegen Beispiel-JSON (`lite`, `full`, `null`): bestanden.
+  - Playwright-Browsersuite (`VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e`): 56/57 lokal in disjunkten Blöcken bestanden (inklusive neuem IWER-Test `Quest 3 mit IWER · Deutschland nutzt lite-Geländeshader, ?ground=full erzwingt full und Export nennt Variante`, erneut bestanden auf `772a466`); `Funkverfahren` im Übungstal verpasste lokal in SwiftShader das kurze 2-s-Untertitelfenster (vollständige Suite zusätzlich in GitHub Actions auf `main` geprüft).
+
+**Offene Punkte** – Die tatsächliche Bildrate und der Anteil pünktlicher Bilder (Ziel ≥ 95 %, auch bei >45° Schräglage über Berlin) sowie der visuelle Eindruck im Headset müssen auf einer echten Quest 3 im Vergleich `lite` vs. `?ground=full` von Daniel gemessen werden; die Wirkung auf der Quest wird ausdrücklich nicht behauptet. P22 in [PROJECT_STATUS.md](../PROJECT_STATUS.md) bleibt daher „In Umsetzung“.
 
 ### Paket N · Sound
 
