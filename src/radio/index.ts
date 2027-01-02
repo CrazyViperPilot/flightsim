@@ -200,6 +200,7 @@ export class Radio {
   private clearedTakeoff = false
   private clearedLand = false
   private clearedLowPass = false
+  private noticed = false
   private needsVacate = false
   private postLanding = false
   private landedAt = -Infinity
@@ -459,6 +460,7 @@ export class Radio {
     this.next = Math.round((time + duration + 1) * 10) / 10
     this.queued = undefined
     this.recent[kind] = time
+    if (kind === 'noticeTakeoff' || kind === 'noticeLand') this.noticed = true
 
     if (pilot) {
       this.openReadback = undefined
@@ -597,7 +599,7 @@ export class Radio {
         this.pendingFollowUp = undefined
         if (this.queued?.kind.startsWith('req')) this.queued = undefined
         if (sit.nearField) {
-          this.transition = this.clearedLand ? 'welcome' : 'noticeLand'
+          this.transition = this.clearedLand || this.noticed ? 'welcome' : 'noticeLand'
           this.needsVacate = true
           this.postLanding = true
           this.landedAt = time
@@ -614,7 +616,7 @@ export class Radio {
         this.pendingFollowUp = undefined
         if (this.queued?.kind.startsWith('req')) this.queued = undefined
         if (sit.near) {
-          this.transition = this.clearedTakeoff ? 'depart' : 'noticeTakeoff'
+          this.transition = this.clearedTakeoff || this.noticed ? 'depart' : 'noticeTakeoff'
         }
         this.clearedTaxi = false
         this.clearedTakeoff = false

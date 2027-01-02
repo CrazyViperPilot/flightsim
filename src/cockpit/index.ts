@@ -186,6 +186,10 @@ export function createCockpit(separateAssemblies = false) {
     pad.userData = { action, label }
     buttons.push(pad)
   })
+  // COM 1 on the top ICP row (first key from the left, same row as LIST).
+  const com1Pad = mesh(new T.PlaneGeometry(0.047, 0.034), touch, px(765), py(56), -0.653)
+  com1Pad.userData = { action: 'com1', label: 'COM 1 · Funken' }
+  buttons.push(com1Pad)
   for (const x of [772, 1274])
     for (const y of [159, 321]) {
       const cx = px(x),

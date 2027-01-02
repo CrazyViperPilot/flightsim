@@ -364,9 +364,9 @@ test('un-cleared takeoff and landing give at most one clearance notice per fligh
   stepRange(r2, 26.1, 38, 10, (t) => (t < 28 ? { ...inbound, z: 1800, y: 80 } : runway36))
   expect(r2.log.at(-1)?.kind).toBe('noticeLand')
   expect(noticeCount(r2)).toBe(1)
-  // Second un-cleared takeoff and second un-cleared landing must NOT trigger another notice.
-  stepRange(r2, 38.1, 75, 10, (t) =>
-    t < 42 ? runway36 : t < 52 ? climb : t < 64 ? { ...inbound, z: 1800, y: 80 } : runway36,
+  // Second un-cleared takeoff (past 25 s depart cooldown) and second un-cleared landing must NOT trigger another notice.
+  stepRange(r2, 38.1, 85, 10, (t) =>
+    t < 50 ? runway36 : t < 60 ? climb : t < 72 ? { ...inbound, z: 1800, y: 80 } : runway36,
   )
   expect(noticeCount(r2)).toBe(1)
   expect(r2.log.map((m) => m.kind)).not.toContain('noticeTakeoff')

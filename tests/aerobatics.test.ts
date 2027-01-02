@@ -333,7 +333,7 @@ it('JSBSim · alle fünf Figuren ab Talstart mit normalen Steuereingaben', async
     }
     expect(s.crashed).toBe(false)
     expect(phase).toBe(5)
-    expect(judge.scores.every((n) => n > 0)).toBe(true)
+    expect(judge.scores).toEqual([96, 92, 83, 97, 62])
     expect(fps30.scores).toEqual(judge.scores)
     expect(fps72.scores).toEqual(judge.scores)
   } finally {

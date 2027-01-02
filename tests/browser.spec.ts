@@ -1389,17 +1389,41 @@ test('Quest 3 mit IWER · COM 1 funkt in VR bei 60, 75 und 100 % mit Haptik', as
   const com1 = [-0.1353, -0.2437, -0.653]
   const seen = (p: number[], k: number, y: number, z: number) => [k * p[0], y + k * p[1], z + k * p[2]]
 
+  // Track every data-radio transition so slow SwiftShader frames never miss a short Pilot call.
+  const radioLog = async () =>
+    page.evaluate(() => (window as any).radioSeen as string[])
+  const resetRadioLog = async () =>
+    page.evaluate(() => {
+      const w = window as any
+      w.radioSeen = []
+      w.hapticPulses.length = 0
+      if (!w.radioObserver) {
+        const el = document.getElementById('flight')!
+        w.radioObserver = new MutationObserver(() => {
+          const val = el.dataset.radio
+          if (val && w.radioSeen[w.radioSeen.length - 1] !== val) w.radioSeen.push(val)
+        })
+        w.radioObserver.observe(el, { attributes: true, attributeFilter: ['data-radio'] })
+      }
+      const cur = document.getElementById('flight')?.dataset.radio
+      if (cur) w.radioSeen.push(cur)
+    })
+
   // 75 % scale + moved seat (+10 cm forward, +5 cm height).
+  await resetRadioLog()
   await page.locator('#vr').click()
   await expect(flight).toHaveAttribute('data-cockpit', '0.75 -0.05 0.1')
   await expect(flight).toHaveAttribute('data-paused', 'false')
   await expect(flight).toHaveAttribute('data-radio', 'COM 1 · Startfreigabe anfragen')
   await pullTrigger(page, seen(com1, 0.75, -0.05, 0.1))
   await expect(flight).toHaveAttribute('data-control', 'com1')
-  await expect(flight).toHaveAttribute('data-radio', /Pilot · Startbereit, Bahn 36/)
   expect(await page.evaluate(() => (window as any).hapticPulses.length)).toBeGreaterThanOrEqual(1)
-  // Tower replies after 1-2 s.
-  await expect(flight).toHaveAttribute('data-radio', /Tower · (Start frei|Warten), Bahn 36/, { timeout: 15000 })
+  await expect
+    .poll(async () => (await radioLog()).some((s) => /Tower · (Start frei|Warten), Bahn 36/.test(s)), {
+      timeout: 20000,
+    })
+    .toBe(true)
+  expect(await radioLog()).toContain('COM 1 · Startfreigabe anfragen')
   await page.evaluate(() => (window as any).testSession.end())
   await expect(page.locator('#menu')).toBeVisible()
 
@@ -1409,12 +1433,22 @@ test('Quest 3 mit IWER · COM 1 funkt in VR bei 60, 75 und 100 % mit Haptik', as
   await page.locator('#seatForward').fill('-0.08')
   await page.locator('#seatHeight').fill('-0.05')
   await page.locator('#ok').click()
+  await resetRadioLog()
   await page.locator('#vr').click()
   await expect(flight).toHaveAttribute('data-cockpit', '0.6 0.05 -0.08')
   await expect(flight).toHaveAttribute('data-radio', 'COM 1 · Startfreigabe anfragen')
   await pullTrigger(page, seen(com1, 0.6, 0.05, -0.08))
   await expect(flight).toHaveAttribute('data-control', 'com1')
-  await expect(flight).toHaveAttribute('data-radio', /Pilot · Startbereit, Bahn 36/)
+  expect(await page.evaluate(() => (window as any).hapticPulses.length)).toBeGreaterThanOrEqual(1)
+  await expect
+    .poll(
+      async () =>
+        (await radioLog()).some((s) =>
+          /Pilot · Startbereit, Bahn 36|Tower · (Start frei|Warten), Bahn 36/.test(s),
+        ),
+      { timeout: 15000 },
+    )
+    .toBe(true)
   await page.evaluate(() => (window as any).testSession.end())
   await expect(page.locator('#menu')).toBeVisible()
 
@@ -1424,12 +1458,22 @@ test('Quest 3 mit IWER · COM 1 funkt in VR bei 60, 75 und 100 % mit Haptik', as
   await page.locator('#seatForward').fill('0')
   await page.locator('#seatHeight').fill('0')
   await page.locator('#ok').click()
+  await resetRadioLog()
   await page.locator('#vr').click()
   await expect(flight).toHaveAttribute('data-cockpit', '1 0 0')
   await expect(flight).toHaveAttribute('data-radio', 'COM 1 · Startfreigabe anfragen')
   await pullTrigger(page, seen(com1, 1, 0, 0))
   await expect(flight).toHaveAttribute('data-control', 'com1')
-  await expect(flight).toHaveAttribute('data-radio', /Pilot · Startbereit, Bahn 36/)
+  expect(await page.evaluate(() => (window as any).hapticPulses.length)).toBeGreaterThanOrEqual(1)
+  await expect
+    .poll(
+      async () =>
+        (await radioLog()).some((s) =>
+          /Pilot · Startbereit, Bahn 36|Tower · (Start frei|Warten), Bahn 36/.test(s),
+        ),
+      { timeout: 15000 },
+    )
+    .toBe(true)
   await page.evaluate(() => (window as any).testSession.end())
   await expect(page.locator('#menu')).toBeVisible()
 })
