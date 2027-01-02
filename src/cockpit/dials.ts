@@ -25,7 +25,7 @@ type Motion = {
 }
 
 const width = 2048,
-  height = 1024
+  height = 1536
 const gutter = 4
 
 /**

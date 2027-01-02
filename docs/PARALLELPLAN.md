@@ -296,8 +296,9 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **integriert** (Gemini), Probeflug offen | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, `tests/lightsAndWires.test.ts` (neu) | unabhängig von X und G1 |
 | [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **integriert** (Claude), Nachmessung am PC offen | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl`, `refresh.ts` (neu) und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
 | [CP1 · Cockpitfront nach Vorbild](#paket-cp1--cockpitfront-nach-vorbild) | **integriert** (Claude), Quest-Eindruck offen | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*`, `tools/export-cockpit.mjs` | S und Y integriert, unabhängig von G2, M3 und X |
+| [CP2 · Seitenpulte nach Vorbild](#paket-cp2--seitenpulte-nach-vorbild) | **integriert** (Claude), Quest-Eindruck offen | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*` | CP1 integriert, unabhängig von M3 und X |
 
-**Reihenfolge** – H, J, K, L, M1, M3, N, O, P, Q, R, S, T, U, V, W, Y, G1, G2, Z und CP1 sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen bzw. Gerätemessungen von M2/M3, O, Q, R, S, W, Y, G1, G2, Z und CP1 stehen noch aus.
+**Reihenfolge** – H, J, K, L, M1, M3, N, O, P, Q, R, S, T, U, V, W, Y, G1, G2, Z, CP1 und CP2 sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen bzw. Gerätemessungen von M2/M3, O, Q, R, S, W, Y, G1, G2, Z, CP1 und CP2 stehen noch aus.
 
 ### Regeln für Runde 3
 
@@ -1090,6 +1091,50 @@ Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, b
   - Vollständige Suite auf `918d165` + Z: `npm test` (62 Dateien, 435 Tests), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `prettier --check`, `git diff --check` und vollständige Playwright-Browsersuite **55/55** bestanden (`22 + 18 + 15` in drei disjunkten Läufen gegen das 10-Minuten-Befehlslimit).
   - Nach Zusammenführung mit aktuellem `main` (`0e6b4e2` inkl. Paketen Y und G1): `npm test` (66 Dateien, 473 Tests, davon 17 in `tests/aerobatics.test.ts` und 3 in `tests/lightsAndWires.test.ts`), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build` (0 Warnungen), `npm run hangar`, `git diff --check` sowie die 6 betroffenen Browsertests (`München|Frankfurt|Felder der Börde|Kunstflug|COM 1`, 6/6) bestanden.
 - **Offen** – Persönlicher Probeflug im Messerflug (Tastatur und VR-Hinweisfeld auf echter Quest 3) sowie subjektive Sichtprüfung der Nachtanflüge und Freileitungen auf echter Grafikkarte und Quest 3 bleiben bei Daniel. Die Pistenlampen im Übungstal (`src/world/index.ts`) gehören wie im Grafik-Review getrennt zu G2.
+
+### Paket CP2 · Seitenpulte nach Vorbild
+
+Setzt CP1 fort. Beim Blick nach links und rechts soll man die dicht bestückten Pulte einer F-16C Block 50 sehen, im Stil der neuen Front. Alle bisherigen Schalter und Drehregler behalten ihre Funktion und ziehen in das thematisch passende Bedienfeld. Die übrigen Schalter sind Dekoration ohne Klickfläche, Geräusch oder Lampe, neue Flugzeugsysteme kommen nicht dazu. Nutzbare Schalter sind auch nachts auf einen Blick erkennbar und messen in VR bei 75 % mindestens 4,5 cm, ohne sich zu überlappen. Keine Durchdringung mit Sitz, Beinen, Schubhebel oder Stick. Front, Augenpunkt, HUD und Sicht nach draußen bleiben unverändert, nur die Beschriftung BRAKES wird in jeder Hebelstellung lesbar. Alles selbst modelliert, ohne fremde Bilder oder Texte. Beschriftungen in einer einmal hochgeladenen Textur. Höchstens 2 zusätzliche Renderaufrufe je Auge und 20 % mehr Cockpit-Dreiecke gegenüber CP1. Keine Änderungen an Dateien der Pakete M3 und X sowie an der CI-Aufteilung.
+
+#### Abnahme CP2 · Seitenpulte nach Vorbild
+
+**Stand** – Status **integriert, Eindruck auf der Quest 3 offen** (Claude). Basis `772a466`, Reservierung `5158b4a`, Umsetzung auf `claude/gifted-curie-8r4069`.
+
+- **Sichtbare Wirkung** – Beide Pulte sind auf ganzer Länge mit schwarzen Bedienfeldern in hellgrauen Rahmen bestückt. Neben dem Schubhebel liegen Funk, Triebwerksstart, Elektrik und Notstrom, dahinter Kraftstoff, IFF, Flugsteuerung, Trimmung und Audio. Rechts folgen Sensoren, Enteisung, Klima, Antenne, Sauerstoff, Sprachausgabe, Daten und eine Kartenklappe. Alles ist selbst modelliert und gezeichnet.
+- **Nutzbare Schalter** – Sie sitzen in hell umrandeten Feldern und haben cremefarbene Hebel. Dekoration hat graue Hebel und graue Schrift ohne Rand, keine Trefferfläche und keine Lampe. Bei Nacht leuchten Rand und Beschriftung der nutzbaren Felder deutlich heller.
+
+  | Bedienfeld | Nutzbar |
+  | --- | --- |
+  | Links · EXT LIGHTING, TEST | NAV LIGHT, LDG LIGHT, LAMP TEST |
+  | Links · DISPLAYS, SETTINGS | MFD BRT, RESET |
+  | Links · HSD | RANGE, MAP UP, RUNWAY, MAP, GREEN |
+  | Rechts vor dem Stick · HUD | HUD BRT, G LOAD, SCALES, PITCH, HEADING |
+  | Rechts · AVIONICS POWER | HUD, LEFT MFD, RIGHT MFD |
+  | Rechts · INT LIGHTING | FLOOD, CONSOLES, INSTR, KEYPAD |
+
+  Alle 26 bisherigen Aktionen sind je einmal vorhanden. LAMP TEST, MFD BRT und GREEN sind dafür nach links gewandert, die Schalter für das HUD nach rechts.
+- **Anordnung und Abstände** – Die Pulte reichen jetzt von 34 bis 52,5 cm neben der Mitte, also von der Sitzkante bis zur Seitenwand. Die Bedienfelder sind 18,2 statt 11,1 cm breit. Armauflage und Riffelmatte sind dafür entfallen. Nutzbare Felder beginnen vor dem Stick und direkt hinter Stick und Schubhebel. Sie enden 23 cm hinter dem Augenpunkt, vorher waren es 54 cm. Die Querwand hinter dem Sitz gehört nicht mehr zum beweglichen Sitz, weil sie sonst bei vorgezogenem Sitz durch die Pulte fuhr.
+- **Tastfelder** – Jedes misst 60,2 mm, bei 75 % also 45,2 mm, und überlappt kein anderes. Sie sind flach und liegen am Fuß der Hebel. So treffen Hebelspitze und Beschriftung auch bei schrägem Blick dasselbe Feld.
+- **BRAKES** – Radbremse und Luftbremse haben auf dem linken vorderen Pult die Plätze getauscht. **BRAKES** ist damit in jeder Stellung des Schubhebels lesbar. Dafür kann der Hebel jetzt in weit vorgeschobener Stellung **SPD BRK** verdecken. Der Zustand der Luftbremse steht zusätzlich in der Warnleuchte **SPEED BRAKE**.
+- **Umsetzung in `src/cockpit/`** – `consoles.ts` ist neu aufgebaut und beschreibt alle Felder als Liste. `dials.ts` hat eine höhere Textur (2048 × 1536 statt 2048 × 1024) für alle Beschriftungen, dafür entfällt die eigene Textur der Pulte (512 × 2048). `front.ts` gibt die gemeinsame Textur frei, `index.ts` verbindet beide. Kleine Anpassungen in `layout.ts`, `seat.ts` und `enamel.glsl`. `src/game.ts` und `src/xr/` blieben unverändert.
+- **Kosten** (Cockpit allein, gleicher Zustand, `tests/support/cockpitViews.html`)
+
+  | Ansicht | Renderaufrufe vorher → nachher | Dreiecke vorher → nachher |
+  | --- | --- | --- |
+  | Blick im Flug | 29 → 28 | 109.494 → 101.355 |
+  | Pilot im Hangar | 36 → 35 | 114.386 → 106.247 |
+  | VR 75 %, geradeaus, beide Augen | 58 → 56 | 218.988 → 202.710 |
+  | VR 75 %, Blick nach links, beide Augen | 51 → 49 | 224.608 → 208.330 |
+  | VR 75 %, Blick nach rechts, beide Augen | 51 → 49 | 224.952 → 208.674 |
+  | Texturen im Speicher | 13 → 12 | – |
+
+  Je Auge also ein Renderaufruf und rund 7 % der Dreiecke weniger. Die Zahl der Texturpixel bleibt gleich, im Flug wird nichts hochgeladen. Diese Zahlen sind gezählt. Bildzeiten auf einer Grafikkarte ließen sich hier nicht messen.
+- **Bilder** – [Linkes und rechtes Pult vorher und nachher, Tag und Nacht](images/seitenpulte-vergleich.webp) · [Pilotensicht geradeaus, links und rechts](images/seitenpulte-pilot.webp) · [VR bei 75 %, Tag und Nacht](images/seitenpulte-vr.webp) · [linke Konsole im Hangar](images/block50-left.jpg) · [rechte Konsole bei Nacht](images/block50-right-night.jpg). Die VR-Bilder sind am Rechner gerendert, nicht im Headset aufgenommen.
+- **Prüfungen** (Node.js 22, Chromium mit SwiftShader)
+  - Neu: `tests/cockpitConsoles.test.ts` mit 12 Tests für Bedienflächen, Sicht, freie Bewegung von Stick und Schubhebel, Abstand zu Sitz und Beinen in allen Sitzeinstellungen, unveränderte Funktionen, lesbares BRAKES und Kosten.
+  - Auf dem gemeinsamen Stand mit `c1bf8a9`: `npm test` (69 Dateien, 529 Tests, in zwei gleichzeitigen Teilen), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `node tools/export-cockpit.mjs` und `git diff --check` bestanden. In einem ersten Lauf von `npm test` neben den Browsertests überschritt `tests/trainingValley.test.ts` die Grenze von 5 Sekunden. Ohne diese Last bestand der Test.
+  - Browsertests mit `VITE_BASE_PATH=/flightsim/`: 56/56 bestanden, in zwei gleichzeitigen Teilen (`28 + 28`). In `tests/browser.spec.ts` änderten sich nur Klickpunkte und die Ansicht, in der ein Schalter jetzt sitzt. Danach wurde nur noch eine Beschriftung gekürzt (**RANGE**). Die sechs betroffenen Hangartests und `npm test` liefen dafür erneut und bestanden.
+- **Offen** – Lesbarkeit, Reichweite und Eindruck auf der Quest 3 sowie Bildzeiten auf der RTX 4070 Ti Super. Gurte und Sauerstoffschlauch des Sitzes verdecken aus der Pilotensicht wie bisher einen Teil der Pulte, betroffen sind vor allem HSD, LEFT MFD, RIGHT MFD und INT LIGHTING. Diese Schalter reagieren trotzdem, im Headset hilft ein leichtes Vorbeugen. Reichweite und Nordausrichtung lassen sich auch über die Rahmentasten des linken Displays bedienen. `Viper-Cockpit.blend` wurde ohne Blender nicht neu erzeugt.
 
 ### Paket CP1 · Cockpitfront nach Vorbild
 

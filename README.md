@@ -182,7 +182,7 @@ Rot über dem rechten Display leuchten **ENGINE** (Drehzahl unter 50 %), **OIL P
 
 Die Zeiger werfen Schatten auf die Skalen. Beim Schwenken wandert der Lichtreflex über die gewölbten Gläser. Für die [Nachtansicht der Mittelkonsole](docs/images/block50-analog-night.jpg) wähle **Analog → Nacht → Funktionstest**. Beim Blick nach rechts siehst du im Flug die [Spiegelung der Datenanzeige in der Haube](docs/images/block50-canopy-inside.jpg).
 
-**Beleuchtung ausprobieren** – Im Hangar unter **Rechts** regelt **FLOOD** das warme Innenlicht. **MFD BRT** dimmt die beiden Displays samt ihrem Licht auf den Rahmen. Schalte **LEFT** oder **RIGHT** aus und prüfe den Unterschied unter **Panel**. Der rote Schalter **LAMP TEST** lässt auch **MASTER CAUTION** aufleuchten. Erneut drücken, um den Lampentest zu beenden.
+**Beleuchtung ausprobieren** – Im Hangar unter **Rechts** regelt **FLOOD** das warme Innenlicht, unter **Links** dimmt **MFD BRT** die beiden Displays samt ihrem Licht auf den Rahmen. Schalte rechts **LEFT MFD** oder **RIGHT MFD** aus und prüfe den Unterschied unter **Panel**. Die helle Taste **LAMP TEST** links lässt auch **MASTER CAUTION** aufleuchten. Erneut drücken, um den Lampentest zu beenden.
 
 Der [Sitz im Stil des ACES II](docs/images/block50-seat.jpg) ist um 30 Grad nach hinten geneigt. Der Sidestick bewegt sich nur wenig, auch wenn du voll ausschlägst. Die Bewegungen der Griffe zeigen die Steuereingaben. Die kleinen Tasten an den Griffen sind dekorativ.
 
@@ -195,11 +195,11 @@ Pro Display sind die drei unteren beschrifteten Felder und die drei darunter mit
 | Rechts · ADI | Künstlicher Horizont mit Kurs, wahrer Fluggeschwindigkeit und Höhe |
 | Rechts · SYS | Fahrwerk, Luftbremse, Radbremsen, Flughilfe, Bugradlenkung und Lastvielfaches |
 
-Der Fahrwerkshebel und die vier Kippschalter sitzen auf dem linken Pult neben dem Kartendisplay. **LDG LIGHT** schaltet dasselbe Licht wie **LAND** auf der linken Konsole. Die übrigen Rahmentasten und der Sitzgriff sind dekorativ.
+Der Fahrwerkshebel und die vier Kippschalter sitzen auf dem linken Pult neben dem Kartendisplay. **LDG LIGHT** schaltet dasselbe Licht wie **LDG LIGHT** auf der linken Konsole. Die übrigen Rahmentasten und der Sitzgriff sind dekorativ.
 
 **Fahrwerk im Hangar prüfen** – Öffne [Panel](https://crazyviperpilot.github.io/flightsim/hangar.html?view=panel) und klicke auf den weißen Radgriff. Der Hebel bewegt sich sofort. Die drei Lampen zeigen gemeinsam den Fahrwerkszustand an. Beim Ein- oder Ausfahren leuchten sie rot, ab 95 % Ausfahrweg grün. Bei eingefahrenem Fahrwerk sind sie aus. Die Kontrolllampe neben **SPD BRK** bleibt an, bis die Luftbremse wieder eingefahren ist.
 
-[Linke Konsole mit Reichweitenregler](docs/images/block50-left.jpg) · [Rechte Konsole bei Nacht](docs/images/block50-right-night.jpg) · [Instrumentenbrett bei Nacht](docs/images/block50-panel-night.jpg)
+[Linke Konsole](docs/images/block50-left.jpg) · [Rechte Konsole bei Nacht](docs/images/block50-right-night.jpg) · [Instrumentenbrett bei Nacht](docs/images/block50-panel-night.jpg)
 
 Die Anzeigen zeichnen sich nur neu, wenn sich ihr Bild sichtbar ändert, und verteilen sich auf mehrere Bilder. Schalter und Warnungen wirken sofort. Das Aussehen ist [vorher und nachher](docs/images/cockpit-refresh.webp) gleich. Zum Nachmessen `npm run dev` starten, `tests/support/cockpitBench.html` öffnen und in der Browserkonsole `await cockpitBench.run()` aufrufen. Der Bericht trennt Zeichnen, Hochladen und Mipmaps je Anzeige.
 
@@ -219,18 +219,20 @@ Die übrigen ICP-Tasten sind dekorativ. Bei ausgefahrenem Fahrwerk zeigt die Lei
 
 Für einen Nachtstart unter **Einstellungen → Atmosphäre → Nacht** wählen und das **Starttraining** starten. Bei der Präzisionslandung bleibt Abendrot vorgegeben. Im Hangar schaltet **Nacht** zwischen den beiden Beleuchtungen um. Unter **Cockpit → Links** oder **Rechts** zeigt der Mauszeiger zu jedem Bedienelement eine deutsche Erklärung.
 
-Auf beiden Konsolen zusammen lassen sich 16 Kippschalter, vier Drehregler und zwei rote Tasten bedienen. Auf die linke oder rechte Hälfte eines Reglers klicken oder mit dem Quest-Trigger zeigen und auslösen. Jeder Regler hat fünf Stufen. Die Belegung ist für das Spiel vereinfacht.
+Beide Konsolen sind der F-16C Block 50 nachempfunden ([links und rechts, vorher und nachher](docs/images/seitenpulte-vergleich.webp) · [Pilotensicht](docs/images/seitenpulte-pilot.webp) · [Ansicht in VR](docs/images/seitenpulte-vr.webp)). Was du bedienen kannst, sitzt in einem **hell umrandeten Feld mit cremefarbenem Hebel**. Bei Nacht leuchten Rand und Beschriftung. Alle Schalter mit grauer Schrift sind Dekoration und reagieren nicht.
+
+Auf beiden Konsolen zusammen lassen sich 16 Kippschalter, vier Drehregler und zwei Tasten bedienen. Auf die linke oder rechte Hälfte eines Reglers klicken oder mit dem Quest-Trigger zeigen und auslösen. Jeder Regler hat fünf Stufen. Die Belegung ist für das Spiel vereinfacht.
 
 | Bedienfeld | Funktion |
 |---|---|
-| Links · RESET | Setzt Anzeigen und Lichter passend zur Tageszeit zurück. Der Flug läuft weiter. |
-| Links · HUD BRT und HSD RNG | Helligkeit des Visiers und Reichweite der Karte |
-| Links · LIGHTS und HSD | Positionslichter, Landescheinwerfer, Nordausrichtung und Bahnsymbol |
-| Links · HUD und DATA | Geschwindigkeits- und Höhenskalen, Nickleiter, Kurs und Lastvielfaches |
-| Rechts · LAMP TEST | Schaltet den Test der Warn- und Statuslampen sowie der vier unteren Schalter ein oder aus. |
-| Rechts · MFD BRT und FLOOD | Displayhelligkeit und Innenlicht |
-| Rechts · POWER und DISPLAYS | Visier, Konsolenbeleuchtung und beide Bildschirme einzeln schalten |
-| Rechts · BACKLIGHT und VIDEO | Instrumenten- und Tastenlicht, Geländekarte mit Raster über **GRID** und Grünfilter |
+| Links · EXT LIGHTING | Positionslichter (**NAV LIGHT**) und Landescheinwerfer (**LDG LIGHT**) |
+| Links · TEST | **LAMP TEST** schaltet den Test der Warn- und Statuslampen sowie der vier unteren Schalter auf dem vorderen Pult ein oder aus. |
+| Links · DISPLAYS | Helligkeit beider Bildschirme (**MFD BRT**) |
+| Links · SETTINGS | **RESET** setzt Anzeigen und Lichter passend zur Tageszeit zurück. Der Flug läuft weiter. |
+| Links · HSD | Reichweite der Karte, Norden oder Kurs oben, Bahnsymbol, Geländekarte mit Raster (**MAP**) und Grünfilter (**GREEN**) |
+| Rechts vorn · HUD | Helligkeit des Visiers, Lastvielfaches, Geschwindigkeits- und Höhenskalen, Nickleiter und Kurs |
+| Rechts · AVIONICS POWER | Visier und beide Bildschirme einzeln schalten |
+| Rechts · INT LIGHTING | Innenlicht (**FLOOD**), Beleuchtung der Konsolen, der Instrumente und der Tasten |
 
 Bei Nacht sind die Anzeigen anfangs gedimmt und der Landescheinwerfer eingeschaltet. Sein Lichtfleck erscheint mit ausgefahrenem Fahrwerk in Bodennähe am Flugplatz. Weiße Lichter markieren die Pistenränder, blaue die Rollwege. Beim Anflug erscheint die nahe Schwelle grün und das Bahnende rot.
 
@@ -249,7 +251,7 @@ Das ZIP enthält unter `Modelle/` zusätzlich **Viper-Cockpit.glb** und **Viper-
 | Seitenruder | Q / E | Linker Stick seitwärts |
 | Schub | W / S | Linker Stick vor / zurück |
 | Fahrwerk / Luftbremse | G / F | A / B |
-| Landelicht / Positionslichter | L / J | LAND / POS links |
+| Landelicht / Positionslichter | L / J | LDG LIGHT / NAV LIGHT links |
 | Anzeigen und Licht zurücksetzen | V | RESET links |
 | Radbremse | B halten | X halten |
 | Umschauen / Zentrieren | Ziehen / Doppelklick | Kopfbewegung / Y |
@@ -331,7 +333,7 @@ npm run build
 npm run e2e
 ```
 
-Playwright verwendet Chromium unter `/usr/bin/chromium`, alternativ `CHROMIUM_PATH` oder das mit `npx playwright install chromium` installierte Chromium. Der Produktionstest startet einen eigenen lokalen Server auf Port 4189. Die Emulation wird nur im Test injiziert.
+Playwright verwendet Chromium unter `/usr/bin/chromium`, alternativ `CHROMIUM_PATH` oder das mit `npx playwright install chromium` installierte Chromium. Der Produktionstest startet einen eigenen lokalen Server auf Port 4189. Die Emulation wird nur im Test injiziert. GitHub Actions verteilt die Browsertests auf drei parallele Jobs, lokal etwa mit `npm run e2e -- --shard 1/3`.
 
 Für die optionale native Gegenprobe in einer Python-Umgebung mit `jsbsim==1.2.4` den Befehl `python3 tools/reference.py` ausführen. Für einen erneuten Modellexport mit Blender 4.3.2 und Meshopt dient `npm run assets`. Das fertige GLB liegt im Repository.
 

@@ -43,9 +43,10 @@ export const places = {
   left: {
     gear: [-0.034, 0.0545],
     gearLamps: [0.04, 0.0585],
-    airbrake: [-0.036, -0.0265],
+    airbrake: [-0.036, -0.0815],
     assist: [0.036, -0.0265],
-    brakes: [-0.036, -0.0815],
+    // The throttle covers the lower corner when pushed forward, never this one.
+    brakes: [-0.036, -0.0265],
     landing: [0.036, -0.0815],
   },
   right: {
