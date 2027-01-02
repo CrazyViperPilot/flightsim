@@ -288,6 +288,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [T · Waffentöne](#paket-t--waffentöne) | **integriert**, Hörtest offen (Gemini) | `src/audio/weapons.ts` (neu), `src/audio/synth.ts`, `src/audio/index.ts`, `src/weapons/index.ts`, `src/weapons/types.ts`, `tests/weaponAudio.test.ts` (neu) | N, P und R integriert |
 | [U · Funkverkehr](#paket-u--funkverkehr) | **integriert** (Codex), Hörtest offen | `src/radio/`, `src/audio/radio.ts`, Funkbausteine und Tests | K, N, P, R · kleiner Anschluss mit T |
 | [V · Funkverfahren](#paket-v--funkverfahren) | **integriert** (Gemini), Hörtest offen | `src/radio/`, `tools/radio.mjs`, `public/audio/radio.mp3`, `tests/radio.test.ts` | U integriert |
+| [W · Feinschliff Funk und Kunstflug](#paket-w--feinschliff-funk-und-kunstflug) | **aktiv** (Gemini) · Basis `3735e7f` | `src/radio/index.ts`, `src/missions/aerobatics.ts`, `src/cockpit/index.ts`, `src/game.ts`, `tests/radio.test.ts`, `tests/aerobatics.test.ts` | O, S und V integriert |
 
 **Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U und V sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R und S stehen noch aus.
 
@@ -862,3 +863,8 @@ Aufbauend auf Paket U: Freiwillige, kontextabhängige Pilot-Anfragen (Rollen, St
   - Vor Merge mit O (`f5a46bc`): `npm test` (60 Dateien, 414 Tests), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `git diff --check origin/main` und alle 53 Playwright-Browserfälle bestanden (wegen der 10-Minuten-Befehlsgrenze in drei disjunkten Läufen: `22 + 16 + 15`).
   - Nach Merge mit aktuellem `main` (`2f29a4f` inkl. Paket O): `npm test` (61 Dateien, 425 Tests, davon 15 in `tests/radio.test.ts` und 11 in `tests/aerobatics.test.ts`), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build` (0 Warnungen), `npm run hangar`, `git diff --check origin/main` und alle 6 betroffenen Browsertests (`Missionen, Audio`, `Neuzentrierung`, `Kino ·`, `Funkverkehr`, `Funkverfahren`, `Kunstflug`) bestanden (`6/6`).
 - **Offen** – Persönlicher Hörtest der neuen englischen Flite-Bausteine, des Timings (1–2 s Antwort, Warten/Anflug fortsetzen) und der Mischung am Desktop und auf der Quest 3 bleibt bei Daniel. P14 in [PROJECT_STATUS.md](../PROJECT_STATUS.md) bleibt daher „In Umsetzung“.
+
+### Paket W · Feinschliff Funk und Kunstflug
+
+Aufbauend auf O, S und V: Bedienung der Funkanfrage in VR über den Cockpit-Knopf **COM 1** (inklusive Haptik und Treffergenauigkeit bei 60–100 % Cockpitgröße und verstelltem Sitz) mit Vorschau auf der zweiten Zeile des VR-Hinweisfelds, Begrenzung des Hinweises auf fehlende Freigabe auf höchstens einmal pro Flug auf allen Geräten, sowie automatisches Überspringen blockierender Kunstflugfiguren nach Zeitlimit (mit Schutz laufender Versuche, 0 Punkten und Rückmeldung, bei offenem Überflug bis Zeitende). Physik, Waffen, Landschaft, Ton und Renderaufrufe bleiben unverändert.
+
