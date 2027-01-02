@@ -5,6 +5,7 @@ import { gearLabel } from './avionics'
 import { surface } from './displays'
 import type { FlightState } from '../contracts'
 import { coordinates } from '../world/germany'
+import type { Display, Scene } from './refresh'
 
 // Simplified five-line DED. Only use signals supplied by the simulator.
 // Mission elapsed time is derived from the replay clock, never wall time.
@@ -59,7 +60,7 @@ export function approachLight(aoa: number, gear: number) {
 // Pilot-eye coordinates in metres. The indexer sits outside the HUD glass,
 // the data display above the right MFD. Both share a single emissive atlas.
 export function instruments({ box, part, black, metal, charcoal }: CockpitKit, controls: Avionics) {
-  const { g, tex } = surface(1024, 320)
+  const { g, tex } = surface(1024, 320, 'DED')
   const material = new T.MeshBasicMaterial({ map: tex })
   function face(x: number, y: number, z: number, w: number, h: number, start: number, end: number) {
     const geo = new T.PlaneGeometry(w, h)
@@ -87,14 +88,15 @@ export function instruments({ box, part, black, metal, charcoal }: CockpitKit, c
   }
   box(0.039, 0.104, 0.062, -0.265, -0.072, -0.759, black, 0.007)
   face(-0.265, -0.072, -0.727, 0.031, 0.092, 914, 1023)
-  let last = ''
-  function update(s: FlightState, germany: boolean) {
+  const shown = ({ s, germany }: Scene) => ({
+    lines: controls.switches.lampTest
+      ? Array<string>(5).fill('88888888888888888888')
+      : dataLines(s, controls.ded, !!germany),
+    light: approachLight(s.aoa, s.gearPosition),
+  })
+  function paint(scene: Scene) {
     const test = controls.switches.lampTest
-    const light = approachLight(s.aoa, s.gearPosition)
-    const lines = test ? Array(5).fill('88888888888888888888') : dataLines(s, controls.ded, germany)
-    const key = lines.join('|') + ':' + light + controls.night
-    if (key === last) return
-    last = key
+    const { lines, light } = shown(scene)
     g.fillStyle = '#06110f'
     g.fillRect(0, 0, 1024, 320)
     g.font = 'bold 61px monospace'
@@ -116,5 +118,14 @@ export function instruments({ box, part, black, metal, charcoal }: CockpitKit, c
     g.shadowBlur = 0
     tex.needsUpdate = true
   }
-  return { tex, update }
+  const display: Display<Scene> = {
+    interval: 0.095,
+    settings: () => [controls.ded, controls.switches.lampTest, controls.night].join(),
+    content(scene) {
+      const { lines, light } = shown(scene)
+      return lines.join('|') + light
+    },
+    paint,
+  }
+  return { tex, display }
 }

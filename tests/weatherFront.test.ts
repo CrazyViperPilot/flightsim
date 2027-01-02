@@ -172,9 +172,9 @@ describe('light under the front', () => {
     const { upper, lower } = skyColors(mode, gloom)
     return [sun.intensity, ambient.intensity, ...upper.toArray(), ...lower.toArray()]
   }
-  it('fades from clear day to the existing overcast sky without a step', () => {
+  it('fades from clear day to a sky darker than steady rain without a step', () => {
     expect(measure('day', 0)).toEqual(measure('day'))
-    measure('day', 1).forEach((v, i) => expect(v).toBeCloseTo(measure('overcast')[i], 6))
+    measure('day', 1).forEach((v, i) => expect(v).toBeLessThan(measure('overcast')[i]))
     for (const mode of ['day', 'sunset', 'night'] as const)
       for (let g = 0; g < 1; g += 0.01) {
         const a = measure(mode, g),

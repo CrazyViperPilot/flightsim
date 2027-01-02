@@ -10,7 +10,9 @@ import {
   rangeHint,
   droneAt,
 } from '../src/missions/range'
-import { clearOfCorridor, hash, riverAxis, terrainHeight } from '../src/world/height'
+import { createForest } from '../src/world/forest'
+import { clearOfCorridor, terrainHeight } from '../src/world/height'
+import { bakeRelief } from '../src/world/valleyRelief'
 import { bridge } from '../src/world/bridgeLayout'
 import { WeaponSystem } from '../src/weapons'
 import { aim9xSpec, gunSpec, weaponCatalog } from '../src/weapons/catalog'
@@ -334,36 +336,11 @@ describe('R5 & R6 · Schießplatz, Ziele, Drohnen, Wertung und Wirkung', () => {
     expect(ground.length).toBeGreaterThanOrEqual(6)
     expect(drones).toHaveLength(3)
 
-    // Baumstandorte wie in forest.ts nachbilden
+    const forest = createForest(bakeRelief())
     const trees: [number, number][] = []
-    let count = 0
-    for (const x of [-587, -517, -447, -377]) {
-      for (let i = 0; i < 60; i++) {
-        const z = -873 + Math.floor(i / 6) * 222 + (i % 6) * 34
-        if (hash(x, i) < 0.34 || Math.abs(z - 690) < 20) continue
-        trees.push([x, z])
-        count++
-      }
-    }
-    for (let i = 0; i < 17000 && count < 7600; i++) {
-      const riparian = i % 3 === 0
-      const bank = -2160 - hash(i, 19) * 11400
-      const grove = Math.floor(i / 24)
-      const x = riparian
-        ? riverAxis(bank) + (hash(i, 18) > 0.5 ? 1 : -1) * (70 + hash(i, 17) * 68)
-        : (hash(grove, 66) - 0.5) * 7200 + hash(i, 1) * 215
-      const z = riparian ? bank : 5800 - hash(grove, 42) * 18700 + hash(i, 3) * 160
-      const h = terrainHeight(x, z)
-      if (
-        h > 1260 ||
-        (!riparian && z > -2100 && x > -600 && x < 400) ||
-        h < 5 ||
-        !clearOfCorridor(x, z) ||
-        Math.abs(z + 5500) < 18
-      )
-        continue
-      trees.push([x, z])
-      count++
+    for (const t of ground) {
+      forest.update(t.x!, t.z!, false, Infinity)
+      forest.each((x, _, z) => trees.push([x, z]))
     }
 
     for (const t of ground) {

@@ -21,7 +21,8 @@ void main() {
   float dusk=weather.x, night=weather.y, grey=layer.z;
   float forward=max(0.,dot(dir,sun));
   float glow=pow(forward,10.)*(1.-grey);
-  float level=(1.-.955*night)*(1.-.42*layer.w);
+  // Rain clouds weigh heavier by day, when the land below them is still light.
+  float level=(1.-.955*night)*(1.-mix(.54,.42,max(dusk,night))*layer.w);
   vec3 tint=mix(vec3(1.,.959,.887),vec3(1.,.48,.21),dusk);
   vec3 shade=mix(vec3(.085,.133,.204),vec3(.106,.092,.146),dusk);
   shade=mix(shade,vec3(.092,.132,.18),grey);

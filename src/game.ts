@@ -166,10 +166,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   hint.position.set(...hintPlace)
   cockpit.root.add(hint)
   let radio = new Radio('training')
-  const panel = radioPanel(() => {
+  function transmitRadio() {
     if (!film && !paused && !demo && !mission.aerobatics && (prefs.radio || prefs.radioCaptions))
       radio.transmit()
-  })
+  }
+  const panel = radioPanel(transmitRadio)
   let caption = '', previousCaption = ''
   let previousHint = ''
   function guidance(text: string) {
@@ -463,9 +464,14 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       pause(!paused)
       if (paused) xr.show('Pausiert')
     }
+    if (action === 'com1') {
+      canvas.dataset.control = action
+      transmitRadio()
+      audio.click()
+      return
+    }
     if (cockpit.select(action)) {
       canvas.dataset.control = action
-      lastHud = -1
       audio.click()
       return
     }
@@ -493,6 +499,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   }
   function stop() {
     if (playing && !demo) saveFlight()
+    delete canvas.dataset.radio
     ready?.()
     ready = undefined
     playing = false
@@ -606,7 +613,6 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     if (!playing || status.startsWith('Fehler'))
       throw Error(status.startsWith('Fehler') ? status : 'Sitzung beendet')
     last = performance.now()
-    lastHud = -1
     frames = lateSeconds = 0
     pause(false)
     renderer.setAnimationLoop(render)
@@ -615,8 +621,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   window.addEventListener('keydown', (e) => {
     if (!playing || paused || isXR() || e.repeat) return
     if (e.code === 'KeyO') act('smoke')
-    if (e.code === 'KeyU' && !film && !demo && !mission.aerobatics && (prefs.radio || prefs.radioCaptions))
-      radio.transmit()
+    if (e.code === 'KeyU') transmitRadio()
     if (e.code === 'Space') {
       e.preventDefault()
       if (weaponsActive && !film) fireQueued = true
@@ -810,7 +815,6 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     renderer.autoClear = true
   }
   let last = 0,
-    lastHud = -1,
     frames = 0,
     lateSeconds = 0
   function render(time: number, frame?: XRFrame) {
@@ -914,10 +918,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       delete canvas.dataset.targets
       delete canvas.dataset.lock
     }
-    if (!ext && (Math.abs(s.time - lastHud) >= 0.033 || lastHud < 0)) {
-      cockpit.update(s, input, false, low ? target : undefined, germany?.chart, weaponHud)
-      lastHud = s.time
-    }
+    if (!ext) cockpit.update(s, input, false, low ? target : undefined, germany?.chart, weaponHud)
     const next = low && valley[index + 1]
     nextRing.visible = !!next
     if (next) {
@@ -961,7 +962,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       !film && !paused && !demo && !mission.aerobatics && (prefs.radio || prefs.radioCaptions)
         ? radio.prompt(s.time)
         : undefined
-    caption = isXR() ? (subtitle?.text ?? '') : ''
+    caption = isXR()
+      ? (subtitle?.text ?? (!call && radioPrompt ? 'COM 1 · ' + radioPrompt.label : ''))
+      : ''
+    if (isXR() && caption) canvas.dataset.radio = caption
+    else delete canvas.dataset.radio
     if (!isXR()) panel(subtitle, radioPrompt)
     audio.radio?.play(
       prefs.radio && (!film || (film.playing && film.normalSpeed)) ? call : undefined,
@@ -980,7 +985,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
           mission.id === 0,
         ),
       )
-    else if (isXR() && frames % 10 === 0) {
+    else if (isXR() && (frames % 10 === 0 || caption !== previousCaption)) {
       const course =
         (Math.round((Math.atan2(ring.position.x, -ring.position.z) * 180) / Math.PI) + 360) % 360
       guidance(

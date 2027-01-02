@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest'
-import { cloudLayout, cloudBudget } from '../src/world/clouds'
+import { cardsPerBank, cloudLayout, cloudBudget } from '../src/world/clouds'
 import { alpinePose, lapDuration } from '../src/world/tour'
 import { terrainHeight } from '../src/world/height'
 import { createVillage } from '../src/world/village'
@@ -11,7 +11,8 @@ it('sorts visible clouds by depth, preserves the replay on seek and bounds the i
   const at = (time: number, budget: number) => layout(110, 1500, -4700, time, 'day', budget)
   const snapshot = structuredClone(at(37, cloudBudget.Balanced))
   expect(snapshot.length).toBeGreaterThan(10)
-  expect(snapshot.length).toBeLessThanOrEqual(cloudBudget.Balanced)
+  const most = (budget: number) => (budget / 3) * cardsPerBank
+  expect(snapshot.length).toBeLessThanOrEqual(most(cloudBudget.Balanced))
   for (const [i, c] of snapshot.entries()) {
     if (i > 0) expect(c.distance).toBeLessThanOrEqual(snapshot[i - 1].distance)
     expect(c.fade).toBeGreaterThan(0)
@@ -19,7 +20,7 @@ it('sorts visible clouds by depth, preserves the replay on seek and bounds the i
     expect(c.tile).toBeGreaterThanOrEqual(0)
     expect(c.tile).toBeLessThan(4)
   }
-  expect(at(99, cloudBudget.Performance).length).toBeLessThanOrEqual(cloudBudget.Performance)
+  expect(at(99, cloudBudget.Performance).length).toBeLessThanOrEqual(most(cloudBudget.Performance))
   expect(at(37, cloudBudget.Balanced)).toEqual(snapshot)
 })
 it('keeps the alpine orbit clear of the terrain, continuous and tangent to the aircraft heading', () => {

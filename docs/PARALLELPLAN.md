@@ -278,7 +278,8 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [J · Gewitter](#paket-j--gewitter) | **integriert** (Claude) | `src/world/lightning.ts`, `weatherFront.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl`, `src/audio/index.ts`, `src/cockpit/canopy.glsl` | H integriert |
 | [K · Formationsflug](#paket-k--formationsflug) | **integriert** (Codex) | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **integriert** (Codex) | `src/world/lowPass.ts`, `tests/lowPass.test.ts` | – |
-| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
+| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 erste Messungen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, erste Quest-3-Messwerte vorhanden, Dauerlauf weiter offen |
+| [M3 · Flüssiges VR über Deutschland](#m3--flüssiges-vr-über-deutschland) | **aktiv** (Gemini) · Basis `77e7752` | Geländeshader-WebXR-Variante (`src/world/countryside.glsl`, `germanyTerrain.ts`, `src/xr/index.ts`, `src/recording.ts`, Tests) | G2-Dateien unberührt, übersichtlich für X |
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 | [O · Kunstflug](#paket-o--kunstflug) | **integriert** (Codex), Probeflug offen | `src/missions/aerobatics.ts`, `src/render/displaySmoke.ts`, `tests/aerobatics.test.ts` | K, P, Q, R und U integriert |
 | [P · Kino-Wiederholung](#paket-p--kino-wiederholung) | **integriert** (Codex) | `src/replay*.ts`, `tests/replay.test.ts` | Desktop und Touch |
@@ -288,10 +289,16 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [T · Waffentöne](#paket-t--waffentöne) | **integriert**, Hörtest offen (Gemini) | `src/audio/weapons.ts` (neu), `src/audio/synth.ts`, `src/audio/index.ts`, `src/weapons/index.ts`, `src/weapons/types.ts`, `tests/weaponAudio.test.ts` (neu) | N, P und R integriert |
 | [U · Funkverkehr](#paket-u--funkverkehr) | **integriert** (Codex), Hörtest offen | `src/radio/`, `src/audio/radio.ts`, Funkbausteine und Tests | K, N, P, R · kleiner Anschluss mit T |
 | [V · Funkverfahren](#paket-v--funkverfahren) | **integriert** (Gemini), Hörtest offen | `src/radio/`, `tools/radio.mjs`, `public/audio/radio.mp3`, `tests/radio.test.ts` | U integriert |
-| [W · Feinschliff Funk und Kunstflug](#paket-w--feinschliff-funk-und-kunstflug) | **aktiv** (Gemini) · Basis `3735e7f` | `src/radio/index.ts`, `src/missions/aerobatics.ts`, `src/cockpit/index.ts`, `src/game.ts`, `tests/radio.test.ts`, `tests/aerobatics.test.ts` | O, S und V integriert |
+| [W · Feinschliff Funk und Kunstflug](#paket-w--feinschliff-funk-und-kunstflug) | **integriert** (Gemini), Quest-Eindruck offen | `src/radio/index.ts`, `src/missions/aerobatics.ts`, `src/cockpit/index.ts`, `src/game.ts`, `tests/radio.test.ts`, `tests/aerobatics.test.ts`, `tests/xrFit.test.ts` | O, S und V integriert |
 | [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **aktiv** (Codex) · Basis `8eb28e6` | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | unabhängig von W |
+| [G1 · Licht, Himmel und Wolken](#paket-g1--licht-himmel-und-wolken) | **integriert** (Claude), Quest-Eindruck offen | `lighting.ts`, `sky.ts`, `sky.glsl`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `lightning.ts` und `aerial.glsl` in `src/world/`, `src/render/finish.ts` | H und J integriert, unabhängig von X und Z |
+| [G2 · Übungstal](#paket-g2--übungstal) | **integriert** (Claude), Messung auf PC und Quest offen | `trainingTerrain.ts`, `forest.ts`, `landscape.ts`, `index.ts` und neu `valleyPlan.ts`, `valleyRelief.ts`, `valleyGround.ts`, `valleyGround.glsl`, `valleyLamps.ts`, `stars.ts` in `src/world/`, `tests/trainingValley.test.ts` (neu) | G1 und Y integriert, unabhängig von X |
+| [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **integriert** (Gemini), Probeflug offen | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, `tests/lightsAndWires.test.ts` (neu) | unabhängig von X und G1 |
+| [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **integriert** (Claude), Nachmessung am PC offen | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl`, `refresh.ts` (neu) und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
+| [CP1 · Cockpitfront nach Vorbild](#paket-cp1--cockpitfront-nach-vorbild) | **integriert** (Claude), Quest-Eindruck offen | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*`, `tools/export-cockpit.mjs` | S und Y integriert, unabhängig von G2, M3 und X |
+| [CP2 · Seitenpulte nach Vorbild](#paket-cp2--seitenpulte-nach-vorbild) | **aktiv** (Claude) · Basis `772a466` | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*` | CP1 integriert, unabhängig von M3 und X |
 
-**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U und V sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R und S stehen noch aus.
+**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W, Y, G1, G2, Z und CP1 sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S, W, Y, G1, G2, Z und CP1 stehen noch aus.
 
 ### Regeln für Runde 3
 
@@ -544,6 +551,17 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
   - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep-invert 'Deutschland'`: bestanden (19 / 19 in 5,2 min).
   - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep 'Deutschland.*blick'`: bestanden (10 / 10 in 3,9 min).
 - Node-Auswertungsskript aus `docs/quest-check.md` gegen Beispiel-JSON in `version: 3`, `version: 2` und Altformat v1 ausgeführt: bestanden (v3-Werte inklusive `hzGeaendert` und `cpuP95MsOhneGpu` korrekt; fehlende Felder in v2 und v1 bleiben `null`).
+
+#### M3 · Flüssiges VR über Deutschland
+
+**Messwerte auf einer echten Quest 3 bei 72 Hz (M2-Zwischenstand)**
+
+- Deutschland bei Berlin, Ausgewogen, 110 s: 61,2 % pünktliche Bilder, 95. Perzentil 30 ms, JavaScript 9 ms. Geradeaus im Schnitt 61 FPS, bei über 45° Schräglage 40 FPS und 33 verspätete Bilder pro Sekunde, bei gleicher Dreieckszahl (rund 700.000).
+- Im steilen Steigflug rund 70 FPS.
+- Tiefflug im Übungstal: Ultra 95,6 %, Ausgewogen 96,3 %, Performance 98,3 % pünktlich.
+- Folgerung (noch nicht bewiesen): Die Kosten je Bodenpixel im Geländeshader bremsen.
+
+**Ziel** – Mindestens 95 % pünktliche Bilder auf der Quest 3 über Deutschland, auch in Kurven, bei möglichst gleichem Aussehen (bei pixelgleichem Desktop in allen Profilen).
 
 ### Paket N · Sound
 
@@ -869,7 +887,259 @@ Aufbauend auf Paket U: Freiwillige, kontextabhängige Pilot-Anfragen (Rollen, St
 
 Aufbauend auf O, S und V: Bedienung der Funkanfrage in VR über den Cockpit-Knopf **COM 1** (inklusive Haptik und Treffergenauigkeit bei 60–100 % Cockpitgröße und verstelltem Sitz) mit Vorschau auf der zweiten Zeile des VR-Hinweisfelds, Begrenzung des Hinweises auf fehlende Freigabe auf höchstens einmal pro Flug auf allen Geräten, sowie automatisches Überspringen blockierender Kunstflugfiguren nach Zeitlimit (mit Schutz laufender Versuche, 0 Punkten und Rückmeldung, bei offenem Überflug bis Zeitende). Physik, Waffen, Landschaft, Ton und Renderaufrufe bleiben unverändert.
 
+#### Abnahme W · Feinschliff Funk und Kunstflug
+
+**Stand** – Status **integriert, Quest-Eindruck offen** (Gemini). Basis `3735e7f`, Reservierung `8eb28e6`, Tests `b386129`, Umsetzung `2b30a15`, VR-Aufnahme `64829a8` auf `feature/w-funk-kunstflug`.
+
+- **Teil 1 · Funken in VR (`src/cockpit/index.ts`, `src/radio/index.ts`, `src/game.ts`, `src/main.ts`)**
+  - **COM 1**: Unsichtbare Trefferfläche (`PlaneGeometry(0.047, 0.034)` mit `touch`, `visible: false`, 0 zusätzliche Renderaufrufe) exakt auf der bestehenden ICP-Taste `COM 1` bei `(px(765), py(56), -0.653)` als Kind von `cockpit.root` in `cockpit.buttons` eingehängt. Dadurch skaliert und verschiebt sie sich automatisch mit `fitCockpit` bei 60, 75 und 100 % Cockpitgröße sowie verstelltem Sitz (`±15 cm`). In WebXR löst der Controller-Strahl + Trigger (`src/xr/index.ts`) `act('com1')` inklusive kurzem Haptik-Impuls (`0.28`, `45 ms`) aus und sperrt wie bei allen Schaltern den Waffentrigger. Die bestehende Tastenbelegung (`U`, Funkknopf, Touch, Quest-Tasten) bleibt unverändert.
+  - **VR-Hinweisfeld**: Solange kein Funkspruch läuft, zeigt die zweite Zeile des bestehenden VR-Hinweisfelds die nächste mögliche Meldung mit `COM 1 · <Label>` (z. B. `COM 1 · Startfreigabe anfragen`), bei laufendem Funkspruch den Untertitel. `guidance()` zeichnet sofort neu, sobald sich `caption` ändert. Die Quest-Hilfe in `src/main.ts` nennt `Cockpit · COM 1`.
+  - **Freigabe-Hinweis**: `Radio` merkt sich über `noticed` fluglokal, ob bereits ein Hinweis auf fehlende Freigabe (`noticeTakeoff` oder `noticeLand`) gesprochen wurde. Danach folgen bei weiteren unfreigegebenen Starts/Landungen nur noch `depart` bzw. `welcome` — höchstens ein Freigabe-Hinweis pro Flug auf allen Geräten, deterministisch auf dem 0,1-s-Raster und identisch bei 30, 72 und 120 FPS.
+- **Teil 2 · Kunstflug ohne Sackgasse (`src/missions/aerobatics.ts`)**
+  - **35-Sekunden-Limit**: Für die ersten vier Figuren (`Rolle`, `Looping`, `Messerflug`, `Immelmann`) zählt `figureSince` auf dem 24-Hz-Simulationsraster ab Beginn bzw. Abschluss der Vorfigur. Nach `figureLimit = 35 s` ohne aktiven erkannten Versuch (`this.start < 0`) überspringt `skip(t)` die Figur mit `0` Punkten, zeigt 3 s lang die Rückmeldung `<Figur> ausgelassen` (Desktop und VR) und geht zur nächsten Figur weiter. Läuft bei 35 s bereits ein erkannter Versuch (`this.start >= 0`), wird dessen Abschluss oder Abbruch abgewartet; erst nach Abbruch wird sofort übersprungen.
+  - **Überflug und Wertung**: Der abschließende `Überflug` (`index === 4`) bleibt bis zum Zeitende (`180 s`) offen. Ausgelassene Figuren stehen als `0` in `scores` und `breakdown` und fließen so in den Mittelwert ein. Ein guter Durchgang bleibt identisch bewertet; der JSBSim-Testflug in `tests/aerobatics.test.ts` behält seine exakten Einzelnoten `[96, 92, 83, 97, 62]` (86/100) bei 30, 72 und 120 Hz, da die ~22 s Vorbereitung vor dem Immelmann im 35-s-Fenster liegen und der eingeleitete Versuch anschließend geschützt bleibt — eine Anpassung der 35 s war daher nicht nötig.
+- **VR-Aufnahme und Kosten** – [VR-Ansicht Starttraining Bahn 36](images/vr-com1.webp) (IWER Meta Quest 3, `cockpitScale = 0.75`, Performance, Tag, 2 s, 1200 × 660, Chromium mit SwiftShader): zweite Zeile des Hinweisfelds zeigt `COM 1 · Startfreigabe anfragen`, der rechte Zeigestrahl mit Zielpunkt trifft mittig die Taste `COM 1`. Renderstatistik in derselben VR-Szene: `168` Draw Calls, `439.572` Dreiecke, `0` zusätzliche Renderaufrufe, `0` zusätzliche Renderdurchgänge und `0` zusätzliche Texturen (Trefferfläche nutzt `visible: false`, zweite Zeile nutzt die bestehende Hinweisfeld-Textur). Physik, Waffen, Landschaft und Ton blieben unberührt.
+- **Prüfungen** (Node.js 22.23.5, Google Chrome `/usr/bin/google-chrome` mit SwiftShader):
+  - TDD-Vorlauf: `npx vitest run tests/radio.test.ts tests/aerobatics.test.ts tests/xrFit.test.ts` vor Umsetzung mit 4 erwarteten Fehlschlägen rot; danach 42/42 grün.
+  - `npm test`: bestanden (61 Dateien, 429 Tests, davon 15 in `tests/radio.test.ts`, 14 in `tests/aerobatics.test.ts`, 13 in `tests/xrFit.test.ts`).
+  - `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build` (0 Warnungen), `npm run hangar`, `git diff --check origin/main`: alle bestanden.
+  - Vollständige Playwright-Browsersuite (`VITE_BASE_PATH=/flightsim/ npm run e2e`): **55/55** bestanden in drei disjunkten Läufen (`22 + 17 + 16`), inklusive neuem IWER-Test `Quest 3 mit IWER · COM 1 funkt in VR bei 60, 75 und 100 % mit Haptik`.
+- **Offen** – Persönliche Abnahme der Handhabung von **COM 1** (Erreichbarkeit, Lesbarkeit der zweiten Zeile, Haptik) auf einer physischen Meta Quest 3 sowie Probeflug im Kunstflug bleiben bei Daniel.
 
 ### Paket X · Städte aus der Luft
 
 Aus 150 bis 1.000 m Höhe und bis 10 km Entfernung sollen Straßennetz, Quartiere und Skyline erkennbar sein. Zuerst Berlin, danach die weiteren Städte mit und ohne Wahrzeichen. Tag und Nacht vergleichen, Verkehrswege und Anflüge freihalten. Höchstens 5 % mehr Renderaufrufe und Dreiecke in Performance und WebXR, sonst 15 %.
+
+### Paket G1 · Licht, Himmel und Wolken
+
+Aus den Punkten 1, 3, 7 und 9 im [Grafik-Review](GRAFIK_REVIEW.md). Der trockene Tag wird klar und sonnig, der Boden heller als bei Regen. Unter der Gewitterfront wird er dunkler und kühler, Blitze werden breiter mit weichem Schein. In großer Höhe steht ein klarer Horizont unter dunklerem Blau. Rundlichere Wolken in VR und Performance kommen nur, wenn die Renderaufrufe gleich bleiben und die überdeckte Bildfläche höchstens 10 % wächst. Abendrot, Nacht, Cockpit und HUD behalten ihre Wirkung, kein zusätzlicher Renderdurchgang.
+
+#### Abnahme G1 · Licht, Himmel und Wolken
+
+**Stand** – Status **integriert, Eindruck auf der Quest 3 offen** (Claude). Basis `4606cf6` (Reservierung), Umsetzung auf `claude/great-albattani-wzfeo4`, geprüft auf `7817a68` mit Paket Y.
+
+- **Tag** – Mehr Sonnen- und Himmelslicht bei Trockenheit, weniger bei Dauerregen. Ein Wolkenschatten nimmt 65 % des Sonnenlichts und lässt das Himmelslicht stehen, dadurch ist er heller und etwas kühler. Der Himmel ist blauer, Schleierwolken liegen nur noch in einzelnen Feldern. Die Vignette nimmt den Ecken 8 statt 20 % Licht.
+- **Gewitter** – Unter der Front sind Boden, Himmel und Regenwolken dunkler, das Licht ist kühler. Der Blitzkanal hat einen mehrere Pixel breiten Kern mit weichem, bläulichem Schein. Folge, Dauer und Mindestabstand der Blitze sind unverändert.
+- **Große Höhe** – Zwischen 4.000 und 8.000 m geht der Himmel in dunkleres Blau über, mit schmalem hellem Horizont. Der Dunst über dem Boden wird dünner. Hinter dem geladenen Gelände zeichnet der Himmelsshader fernes Land im selben Farbton weiter. Die Geländekacheln sind bei 32,9 km weiterhin ganz ausgeblendet, ihr Rand bei 36 km bleibt verborgen.
+- **Wolken in Performance und WebXR** – Umgesetzt, weil beide Grenzen eingehalten sind. Jede Wolke besteht aus vier kleineren, rundlichen Karten statt aus drei breiten. Steiler als etwa 51° über dem Horizont beginnen sie auszublenden, ab etwa 72° sind sie weg. Die Volumenwolken am Desktop behalten ihre Form.
+
+**Vergleichsbilder** mit gleicher Kamera und gleichem Flugzustand: [Börde, Königssee, Schwarzwald und Übungstal](images/licht-tag.webp) · [Gewitterfront und 9.500 m](images/licht-front-hoehe.webp) · [WebXR](images/licht-vr.webp) · [WebXR mit Blick nach oben](images/licht-wolken-vr.webp) · [Blitze](images/licht-blitz.webp) · [Abendrot und Nacht](images/licht-abend-nacht.webp). Chromium mit SwiftShader, 960 × 540 Pixel, WebXR mit IWER als Quest 3.
+
+**Bodenhelligkeit** (Mittelwert 0 bis 255, untere 45 % des Bildes links und rechts der F‑16, vorher → nachher):
+
+| Ort | Performance | Ausgewogen |
+| --- | --- | --- |
+| Börde, trocken | 89 → 103 | 76 → 95 |
+| Börde, Regen | 100 → 91 | 87 → 82 |
+| Königssee, trocken | 95 → 103 | 89 → 101 |
+| Königssee, Regen | 91 → 86 | 78 → 76 |
+| Schwarzwald, trocken | 58 → 63 | 52 → 60 |
+| Schwarzwald, Regen | 56 → 50 | 50 → 47 |
+| Übungstal, trocken | 81 → 88 | 68 → 79 |
+| Ab Berlin, trocken | 127 → 136 | 115 → 132 |
+| Ab Berlin, Gewitterfront | 114 → 67 | 102 → 58 |
+
+In WebXR, gemessen am sichtbaren Bodenstreifen über der Börde: trocken 110 → 121, Regen 121 → 114.
+
+**Kosten** – Kein zusätzlicher Renderdurchgang. Die Renderaufrufe sind in allen Bildpaaren gleich:
+
+| Szene | Performance | Ausgewogen | WebXR |
+| --- | --- | --- | --- |
+| Börde, Tag | 75 | 141 | 100 |
+| Königssee, Tag | 73 | 141 | 96 |
+| Schwarzwald, Tag | 72 | 138 | 94 |
+| Übungstal, Tag | 76 | 138 | 92 |
+| Gewitterfront | 75 | 79 | 98 |
+| 9.500 m, Tag | 68 | 130 | 86 |
+
+In Performance kommen 8 bis 26 Dreiecke hinzu, in WebXR bis zu 48 für beide Augen. Die von Wolkenkarten überdeckte Bildfläche ändert sich rechnerisch um −0,3 bis +7,6 %, gemittelt über viele Orte für Desktop, Headset und Blick nach oben bei trockenem und bedecktem Himmel. Die Laufzeit der Shader ist ohne Grafikkarte nicht gemessen.
+
+- **Abendrot und Nacht** – In Ausgewogen sind alle verglichenen Bilder pixelgleich, auch im Cockpit. In Performance und WebXR unterscheiden sich nur die Wolken, der Boden ist gleich hell.
+- **Blitzschutz** – Bei den drei geprüften Einschlägen sind höchstens 0,27 % der Pixel weiß (alle Kanäle ab 245), vorher 0,08 %.
+- **Grenzen** – Das Land hinter 33 km ist stilisiert und zeigt keine echten Orte. Über dem Übungstal bleibt unter dem dunkleren Himmel das helle Dunstband, weil dort Meer statt Land anschließt. Abendrot und Regen behalten in großer Höhe ihr bisheriges Band. `src/world/index.ts` gehört nicht zu G1, deshalb erkennt `sky.ts` die Deutschlandkarte am Geländeattribut `terrainLight`.
+
+**Prüfungen** (Node.js 22, Chromium mit SwiftShader)
+
+- Neu sind `tests/daylight.test.ts`, `tests/horizon.test.ts` und `tests/cloudCards.test.ts`, vor der Umsetzung rot, danach grün. In `tests/weatherFront.test.ts` ist die Front am Tag jetzt dunkler als Dauerregen statt gleich hell, in `tests/scenery.test.ts` gilt die neue Kartenzahl.
+- `npm test` (65 Dateien, 467 Tests), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check origin/main` bestanden.
+- Browsertests mit `VITE_BASE_PATH=/flightsim/`: 55/55 bestanden, in drei gleichzeitigen Teilen (`19 + 18 + 18`) gegen einen gemeinsamen Vorschauserver statt über `npm run e2e`.
+- **Offen** – Bildzeit und Eindruck auf einer echten Quest 3 und einer echten Grafikkarte.
+
+### Paket G2 · Übungstal
+
+Aus Punkt 2 und dem Talteil von Punkt 5 im [Grafik-Review](GRAFIK_REVIEW.md). Hänge mit Fels, Geröll, Gras und Schnee nach Steigung und Höhe im Shader, geschlossene Waldstücke mit lichten Rändern, unregelmäßige Felder mit Wegen und Hecken, ruhiger Fluss mit Kiesufer. Nachts werden die Pistenlampen mit der Entfernung kleiner und schwächer, Sterne stehen hinter den Wolken. Geländehöhen, Kollision, Missionen, Piste und Anflug bleiben unverändert. In Performance und WebXR höchstens 5 % mehr Renderaufrufe und Dreiecke, sonst höchstens 20 %, weiterhin 0 verspätete Bilder im Tiefflug auf Ultra. Keine Änderungen an Dateien der Pakete X, G1 und Z sowie an `foliage.ts` und `src/game.ts`.
+
+#### Abnahme G2 · Übungstal
+
+**Stand** – Status **integriert, Messung auf der RTX 4070 Ti Super und der Quest 3 offen** (Claude). Basis `6463b2c`, Reservierung `77e7752`, Umsetzung auf `claude/fervent-maxwell-t8w7dl`.
+
+- **Hänge** – Der Bodenshader mischt Gras, Geröll, Fels und Schnee nach Steigung, Höhe und einer Struktur mit vier Größen von 19 bis 690 m. Fels wird von der Seite projiziert und verschmiert deshalb an Steilwänden nicht. Licht und Bewuchs folgen einer einmal berechneten Reliefkarte (640 × 768, 36 m je Texel) statt den Dreiecken, dadurch sind deren Kanten nicht mehr zu sehen.
+- **Wald** – Geschlossene Waldstücke mit lichten Rändern an den Hängen, Hecken, Ufergehölz und einzelne Bäume in den Wiesen. Zwei Instanzgruppen mit 20 und 6 Dreiecken je Baum ersetzen die bisherige. Jeder Baum hat eine eigene Reichweite und schrumpft davor in die auf den Hang gemalten Kronen hinein. Die Zellen wachsen mit höchstens 0,5 ms je Bild voraus.
+- **Felder** – Streifen wechselnder Breite, geteilt durch schräge Grenzen und Querwege, mit Hecken, Wegen und Grasrändern. Die Rechenfunktion in `valleyPlan.ts` und der Shader nutzen dieselbe Aufteilung, ein Browsertest vergleicht beide.
+- **Fluss** – Ruhiges Wasser mit Tiefe, leichter Strömung und Himmelsspiegelung, Ufer aus Kies und hohem Gras. Das Wellenmuster ist weg.
+- **Nacht** – Die Lichthöfe der Pistenlampen werden mit der Entfernung kleiner und schwächer, jede zweite Lampe zuerst. Die Schwellen bleiben immer sichtbar. Sterne blenden hinter Wolken aus.
+- **Unverändert** – Geländehöhen (Prüfsumme über 10.000 Punkte), Kollision, Missionen, Ringe, Schießplatz, Flugplatz und Brücke. `foliage.ts`, `clouds.ts`, `height.ts`, `pavement.ts` und `src/game.ts` sind nicht geändert.
+
+**Schnittstellen** – `createWorld` ist unverändert. `createForest` nimmt jetzt die Reliefkarte und liefert `update`, `setGround`, `thin` und `each`. `valleyPaint` ist weiterhin die Farbkarte für Staub und Gischt, wird aber nicht mehr gezeichnet.
+
+**Vergleichsbilder** mit altem Stand links und neuem Stand rechts, gleicher Kamera und gleichem Flugzustand: [Tag](images/uebungstal-tag.webp) · [Abendrot](images/uebungstal-abendrot.webp) · [Nacht](images/uebungstal-nacht.webp). Von oben nach unten Tiefflug, Landetraining, Kunstflug und Schießplatz, jeweils Außenansicht und Cockpit. Ausgewogen, Chromium mit SwiftShader.
+
+**Messwerte** (Renderaufrufe / Dreiecke, vorher → nachher, sechs Orte zwischen Flugplatz und Gipfel, trockener Tag):
+
+| Ort | Performance Cockpit | Ausgewogen außen | Ultra Cockpit | WebXR, beide Augen |
+| --- | --- | --- | --- | --- |
+| Tal bei z = −7.000 | 45 / 187.097 → 46 / 156.191 | 139 / 262.876 → 140 / 180.848 | 45 / 355.448 → 46 / 273.420 | 98 / 331.872 → 100 / 306.248 |
+| Brücke | 50 / 200.720 → 51 / 166.490 | 143 / 271.346 → 144 / 175.656 | 50 / 392.956 → 51 / 297.266 | 104 / 342.692 → 106 / 313.540 |
+| Steilhang | 43 / 179.310 → 44 / 155.536 | 138 / 252.174 → 139 / 193.556 | 43 / 328.076 → 44 / 269.458 | 92 / 303.184 → 94 / 291.956 |
+
+Über alle sechs Orte und vier Profile höchstens 2,3 % mehr Renderaufrufe und überall weniger Dreiecke. Die Obergrenzen des Waldes liegen an der dichtesten Stelle bei 180.960 Dreiecken in Ausgewogen und Ultra (vorher fest 152.000) und 52.038 in Performance und WebXR (vorher 50.660), ein Test hält sie fest.
+
+- **Tiefflug mit 300 m/s bei 144 Bildern je Sekunde** – Die Auswahl der Bäume braucht im Mittel 0,09 ms, in 99 % der Bilder höchstens 1,0 ms, im längsten Bild 5,2 ms. Die längsten Skriptzeiten im Cockpit stammen vorher wie nachher vom Hochladen der Anzeigen (rund 23 und 20 ms). Kein Baum erscheint oder verschwindet in sichtbarer Größe.
+- **Bodenshader** – Auf SwiftShader dauert ein Bild im Tal in Performance rund 17 % und in Ultra rund 16 bis 23 % länger als vorher. Damit liegt das Tal auf Ultra gleichauf mit den Tiefflügen über Königssee und Schwarzwald. SwiftShader rechnet Texturzugriffe auf dem Prozessor, die Werte sind keine Zeiten einer Grafikkarte.
+- **Laden** – Reliefkarte und Strukturen entstehen beim Start und verlängern ihn hier um rund 0,5 s (2,9 → 3,4 s). Keine Downloads oder Abhängigkeiten.
+
+**Ausgeführte Prüfungen** – `npx tsc --noEmit`, `npm test` (67 Dateien, 487 Tests), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, Browsertests mit `VITE_BASE_PATH=/flightsim/` in zwei getrennten Teilen (zusammen 56 Tests) und `git diff --check`, alle fehlerfrei auf dem Stand mit `393e38f` von `main`.
+
+**Offen** – Verspätete Bilder im Tiefflug auf Ultra, außen und im Cockpit, auf der RTX 4070 Ti Super nachmessen. Bildrate und Eindruck auf einer echten Quest 3 prüfen.
+
+### Paket Z · Messerflug und Lichterketten
+
+Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, bis 45° Kursänderung für 1,5 s mit 0,3-s-Ausreißertoleranz, höhere Punktzahl bei sauberer 90°-Lage), Live-Hinweis für Desktop und VR mit Schräglage, Korrekturhinweis oder Restzeit sowie JSBSim-Tastaturtests bei 30, 72 und 120 FPS ohne Verschlechterung des bestehenden Testflugs oder Änderungen an Physik und anderen Figuren. Teil 2 (Flughäfen und Leitungen in Deutschland, Punkte 5 und 10 aus `GRAFIK_REVIEW.md`): Pistenlampen mit Entfernungsabschwächung statt verschmelzender Balken bei gut erkennbarem Nachtanflug und weiches Ausblenden der Leitungsseile zwischen 1,5 und 3 km bei stehenden Masten — ohne zusätzliche Renderaufrufe, mit gleicher Wirkung in Performance und WebXR.
+
+#### Abnahme Z · Messerflug und Lichterketten
+
+**Stand** – Status **integriert, Probeflug offen** (Gemini). Basis `4606cf6`, Reservierung `1707e92`, TDD-Tests `a3f4fbd`, Umsetzung und Vergleichsbilder `64d46e3` auf `feature/z-messerflug-lichterketten`, zusammengeführt mit aktuellem `main` (`0e6b4e2` inklusive Paketen Y und G1). Keine Dateien aus Paket X oder G1 geändert.
+
+- **Teil 1 · Messerflug (`src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`)**
+  - **Toleranzen und Ausreißerpuffer** – Auf dem unveränderten 24-Hz-Simulationsraster gelten nun `60°` bis `120°` Schräglage (aus `atan2(|wing.y|, up)`, unabhängig vom Nickwinkel), Nase `±35°` über/unter dem Horizont und bis `45°` horizontale Kursänderung über `1,5 s` gültige Haltezeit. Kurze Ausreißer bis `0,3 s` pausieren nur die Haltezeit statt abzubrechen; erst nach `> 0,3 s` wird der Versuch zurückgesetzt. Die übrigen vier Figuren, die 35-s-Überspringlogik aus Paket W und die Flugphysik blieben unverändert.
+  - **Wertung** – Näher an `90°` Schräglage, geringere Kursänderung, weniger Höhenverlust, ruhigere Drehraten und weniger Ausreißer liefern mehr Punkte (`1..100`). Der bestehende JSBSim-Fünf-Figuren-Testflug in `tests/aerobatics.test.ts` verbesserte sich beim Messerflug von `83` auf `86` bei identischen übrigen vier Noten (`[96, 92, 86, 97, 62]`, gleich bei 30, 72 und 120 Hz).
+  - **Live-Hinweis (Desktop & VR)** – `hint()` zeigt beim Messerflug live die gerundete Schräglage (`XX°`) und genau was fehlt: `weiter rollen` (`< 60°`), `zurück rollen` (`> 120°`), `Nase hoch` (`< −35°`), `Nase runter` (`> +35°`), `nicht ziehen` (`> 45°` Kursänderung) oder `halten X,X s` mit Restzeit. Die VR-Kurzfassung bleibt bei `24–29` Zeichen (ohne 3-s-Vormeldung) und passt ungestaucht ins `800×92`-VR-Hinweisfeld.
+  - **Neue Tests** – Synthetische Grenz-, Ausreißer- (`0,2 s` vs. `0,45 s`) und Hinweisprüfungen (Desktop und VR) sowie echte JSBSim-Tastaturflüge (`assist: false`, voll rollen und bei `60°`, `70°`, `80°` und `90°` loslassen, links und rechts, mit und ohne Nachtippen sowie mit vollem Ziehen `pitch = 1`), jeweils identisch bei 30, 72 und 120 Hz.
+- **Teil 2 · Flughäfen und Leitungen in Deutschland (`src/world/runwayLayer.ts`, `src/world/powerLines.ts`, `tests/lightsAndWires.test.ts`)**
+  - **Pistenlampen (`runwayLayer.ts`)** – `PointsMaterial` mit `customProgramCacheKey` (`runway-lamps-attenuated-v1`) und `onBeforeCompile` skaliert Punktgröße (`1,0 → 0,36`) und additive Helligkeit (`1,0 → 0,28`) weich nach Kameradistanz `length(mvPosition.xyz)` und blendet sekundäre Zwischenlampen über das Vertex-Attribut `aTier` zwischen `1,5` und `4,2 km` aus. Die Piste bleibt im Nachtanflug klar mit Schwelle, Rand- und Rollweglichtern erkennbar, ohne zu weißen Balken zu verschmelzen. Exportierte Hilfsfunktion `lampAttenuation(distance, secondary)` für reine Unit-Tests.
+  - **Leitungsseile (`powerLines.ts`)** – `LineBasicMaterial` der Seile erhält über `customProgramCacheKey` (`power-wires-fade-v1`) und `onBeforeCompile` eine weiche Ausblendung `1.0 - smoothstep(1500.0, 3000.0, length(mvPosition.xyz))`. Die Gittermasten (`InstancedMesh`) bleiben unverändert stehen. Exportierte Hilfsfunktion `wireFade(distance)` für reine Unit-Tests.
+  - **Schnittstellen** – Bestehende Aufrufer (`src/world/germanyTerrain.ts`, `src/game.ts`, `src/missions/index.ts`) blieben vollständig unberührt.
+- **Vergleichsbilder und Kosten** – Gleicher eingefrorener Flugzustand (`t = 0 s`, Chromium mit SwiftShader, Desktop `960 × 540`, WebXR IWER Quest 3 `1200 × 660`, im Vergleichsbild auf `640 × 360` je Feld, links Vorher `1707e92`, rechts Nachher):
+  - **[Pistenlampen München Nachtanflug](images/z-pistenlampen.webp)** (`85700 / 315865`, 130 m über Grund, Kurs `083°`, Nacht, oben Ausgewogen Cockpit, unten WebXR Performance).
+  - **[Freileitungen Deutschland](images/z-freileitung.webp)** (`75000 / 330000`, 900 m Höhe, Kurs `020°`, Tag, oben Ausgewogen Cockpit, unten WebXR Performance).
+
+  | Szene und Profil | Draw Calls vorher → nachher | Dreiecke vorher → nachher | Texturen vorher → nachher |
+  | --- | ---: | ---: | ---: |
+  | München Nacht · Ausgewogen | 66 → 66 | 538.986 → 538.986 | 64 → 64 |
+  | München Nacht · Performance | 61 → 61 | 258.856 → 258.856 | 55 → 55 |
+  | München Nacht · WebXR Performance | 134 → 134 | 526.268 → 526.268 | 48 → 48 |
+  | Freileitung Tag · Ausgewogen | 54 → 54 | 413.346 → 413.346 | 61 → 61 |
+  | Freileitung Tag · Performance | 51 → 51 | 244.312 → 244.312 | 51 → 51 |
+  | Freileitung Tag · WebXR Performance | 108 → 108 | 493.492 → 493.492 | 45 → 45 |
+
+  Keine zusätzlichen Renderaufrufe, Dreiecke, Texturen oder Renderdurchgänge; identische Wirkung in Ausgewogen, Performance und WebXR (pro Auge über `mvPosition`).
+- **Prüfungen** (Node.js 22.23.5, Google Chrome `/usr/bin/google-chrome` mit SwiftShader):
+  - TDD-Vorlauf: `npx vitest run tests/aerobatics.test.ts tests/lightsAndWires.test.ts` vor Umsetzung wie erwartet mit 6 neuen Fehlschlägen rot; danach 20/20 grün.
+  - Vollständige Suite auf `918d165` + Z: `npm test` (62 Dateien, 435 Tests), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `prettier --check`, `git diff --check` und vollständige Playwright-Browsersuite **55/55** bestanden (`22 + 18 + 15` in drei disjunkten Läufen gegen das 10-Minuten-Befehlslimit).
+  - Nach Zusammenführung mit aktuellem `main` (`0e6b4e2` inkl. Paketen Y und G1): `npm test` (66 Dateien, 473 Tests, davon 17 in `tests/aerobatics.test.ts` und 3 in `tests/lightsAndWires.test.ts`), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build` (0 Warnungen), `npm run hangar`, `git diff --check` sowie die 6 betroffenen Browsertests (`München|Frankfurt|Felder der Börde|Kunstflug|COM 1`, 6/6) bestanden.
+- **Offen** – Persönlicher Probeflug im Messerflug (Tastatur und VR-Hinweisfeld auf echter Quest 3) sowie subjektive Sichtprüfung der Nachtanflüge und Freileitungen auf echter Grafikkarte und Quest 3 bleiben bei Daniel. Die Pistenlampen im Übungstal (`src/world/index.ts`) gehören wie im Grafik-Review getrennt zu G2.
+
+### Paket CP2 · Seitenpulte nach Vorbild
+
+Setzt CP1 fort. Beim Blick nach links und rechts soll man die dicht bestückten Pulte einer F-16C Block 50 sehen, im Stil der neuen Front. Alle bisherigen Schalter und Drehregler behalten ihre Funktion und ziehen in das thematisch passende Bedienfeld. Die übrigen Schalter sind Dekoration ohne Klickfläche, Geräusch oder Lampe, neue Flugzeugsysteme kommen nicht dazu. Nutzbare Schalter sind auch nachts auf einen Blick erkennbar und messen in VR bei 75 % mindestens 4,5 cm, ohne sich zu überlappen. Keine Durchdringung mit Sitz, Beinen, Schubhebel oder Stick. Front, Augenpunkt, HUD und Sicht nach draußen bleiben unverändert, nur die Beschriftung BRAKES wird in jeder Hebelstellung lesbar. Alles selbst modelliert, ohne fremde Bilder oder Texte. Beschriftungen in einer einmal hochgeladenen Textur. Höchstens 2 zusätzliche Renderaufrufe je Auge und 20 % mehr Cockpit-Dreiecke gegenüber CP1. Keine Änderungen an Dateien der Pakete M3 und X sowie an der CI-Aufteilung.
+
+### Paket CP1 · Cockpitfront nach Vorbild
+
+Aus dem Pilotensitz soll man sofort das Cockpit einer F-16C Block 50 erkennen. Mittelkonsole mit Fahrtmesser, Höhenmesser, Anstellwinkelskala, künstlichem Horizont, Variometer, HSI und Kraftstofffeld. Linkes vorderes Pult mit Fahrwerk, Luftbremse, Flughilfe, Radbremse und Landelicht, rechtes mit Triebwerksanzeigen, Warnleuchtenfeld und Borduhr. Anstellwinkel-Anzeige und Bugradlenkung neben dem HUD, Warnleuchten am oberen Rand, je 20 Tasten um die beiden Bildschirme. Alles selbst modelliert, ohne fremde Bilder oder Texte. Zeiger sind Meshes, Skalen liegen in einer einmal hochgeladenen Textur, keine zusätzlichen Uploads im Flug. Höchstens 6 zusätzliche Renderaufrufe je Auge und 25 % mehr Cockpit-Dreiecke. Augenpunkt, HUD, Sicht nach vorn, beide MFDs, alle Bedienwege und die Seitenpulte bleiben erhalten. Keine Änderungen an Dateien der Pakete G2, M3 und X.
+
+#### Abnahme CP1 · Cockpitfront nach Vorbild
+
+**Stand** – Status **integriert, Eindruck auf der Quest 3 offen** (Claude). Basis `4dea3d2`, Reservierung `393e38f`, Umsetzung auf `claude/gifted-curie-8r4069`.
+
+- **Sichtbare Wirkung** – Mittelkonsole, zwei schräge Pulte, Warnleuchten über dem rechten Display, Bugradlenkung neben dem HUD und ein Radarwarngerät ohne Funktion. Hellgraue Rahmen, schwarze Bedienfelder, Schrauben, Gebrauchsspuren. Augenpunkt, HUD, beide MFDs und ICP sind unverändert. Alles ist selbst modelliert und gezeichnet.
+- **Umsetzung in `src/cockpit/`**
+  - `gauges.ts` (neu) enthält Skalen und abgeleitete Werte, `signals.ts` (neu) alle Zeigerstellungen und Lampenzustände, `layout.ts` (neu) Lage und Größe aller Teile.
+  - `dials.ts` (neu) fasst Skalen, Zeiger, Zählwerke und Lampen zu **einem Mesh mit einem Renderaufruf** zusammen. Jeder Zeiger ist eigene Geometrie und dreht sich im Vertex-Shader. Die Textur (2048 × 1024) wird einmal hochgeladen, im Flug ändern sich nur Uniforms. `front.ts` (neu) baut damit die Front.
+  - `landingPanel.ts` ist auf das linke Pult umgezogen. `standby.ts` entfällt, damit auch die Zahlenfenster von 640 × 64, die Y im Flug noch hochgeladen hat. Die Verteilung aus Y gilt unverändert für HUD, beide MFDs und DED.
+  - `src/game.ts` blieb unverändert.
+- **Abgeleitete Werte** – Das Flugmodell liefert Drehzahl N2 und Schub, aber weder Öldruck noch Temperatur oder Düse.
+
+  | Anzeige | Herleitung |
+  | --- | --- |
+  | Öldruck | 0 psi im Stand, 15 psi im Leerlauf (53 % N2), 65 psi bei 100 %, dazwischen linear |
+  | Turbinentemperatur | 15 °C, 450 °C und 850 °C bei denselben Drehzahlen, dazu bis 80 °C mit Nachbrenner |
+  | Schubdüse | Öffnung der Düse am Außenmodell (`aperture` aus `src/aircraft/nozzle.ts`) |
+  | Machzahl | Wahre Fluggeschwindigkeit und Höhe in der Normatmosphäre |
+  | Tankuhr | Treibstoffanteil × 3.800 lb |
+  | Kompass | Nächstes Tor, sonst die Bahn. Im Deutschlandflug ohne Ziel Striche statt Werten |
+  | Borduhr | Flugzeit seit Missionsbeginn |
+
+- **Warnleuchten**
+
+  | Leuchte | Bedingung |
+  | --- | --- |
+  | ENGINE | N2 unter 50 % |
+  | OIL PRESS | Abgeleiteter Öldruck unter 10 psi |
+  | LDG CONFIG | In der Luft ohne verriegeltes Fahrwerk, unter 190 kt und 10.000 ft, mehr als 250 ft/min Sinken |
+  | HIGH AOA · OVER G | Anstellwinkel über 0,35 rad in der Luft · ab 9 G |
+  | FUEL LOW | Tank unter 15 % oder Tankanzeige auf TEST |
+  | GEAR TRANSIT · SPEED BRAKE · WHEEL BRAKE | Fahrwerk fährt · Luftbremse offen · Radbremse betätigt |
+  | HUD OFF · DISPLAY OFF · NAV LT OFF · ASSIST OFF | Der jeweilige Schalter steht auf Aus |
+  | NWS | Am Boden |
+
+  MASTER CAUTION folgt den roten Warnungen, dem Tankinhalt und einem Absturz. RDY und DISC bleiben immer dunkel, weil das Spiel diese Zustände nicht kennt.
+- **Bedienung** – Alle bisherigen Aktionen sind vorhanden, neu ist nur der Prüfschalter der Tankuhr. Das Landelicht auf dem Pult und **LAND** auf der linken Konsole sind derselbe Schalter. Die Flächen antworten aus jeder Sitzeinstellung bei 75 und 100 % und messen bei 75 % mindestens 4,5 cm. Zwei Anpassungen an den Seitenwänden waren dafür nötig: Das unsichtbare Tastfeld von **RESET** ist kürzer, weil es die Radbremse überdeckte. Lichtleiste und Kabelhalter beginnen 6 cm weiter hinten, weil sie Schalter und Uhr verdeckten. Die Bedienfelder der Seitenkonsolen selbst sind unverändert.
+- **Kosten** (Cockpit allein, gleicher Zustand, `tests/support/cockpitViews.html`)
+
+  | Ansicht | Renderaufrufe vorher → nachher | Dreiecke vorher → nachher |
+  | --- | --- | --- |
+  | Blick im Flug | 33 → 29 | 108.008 → 109.494 |
+  | Pilot im Hangar | 40 → 36 | 112.900 → 114.386 |
+  | VR 75 %, geradeaus, beide Augen | 66 → 58 | 216.016 → 218.988 |
+  | VR 75 %, Blick nach unten, beide Augen | 78 → 70 | 226.176 → 229.148 |
+  | Texturen im Speicher | 17 → 13 | – |
+
+  Je Auge also vier Renderaufrufe weniger und höchstens 1,4 % mehr Dreiecke. Diese Zahlen sind gezählt. Bildzeiten auf einer Grafikkarte ließen sich hier nicht messen.
+- **Bilder** – [Pilotensicht vorher und nachher, Tag und Nacht](images/cockpitfront-vergleich.webp) · [Linkes und rechtes Pult, Tag und Nacht](images/cockpitfront-pulte.webp) · [VR bei 75 %: vorher, nachher, Nacht](images/cockpitfront-vr.webp) · [Panel bei Tag](images/block50-panel.jpg) · [Panel bei Nacht](images/block50-panel-night.jpg) · [Mittelkonsole](images/block50-analog.jpg) · [im Flug bei Abendrot](images/block50-dusk.jpg). Die VR-Bilder sind am Rechner gerendert, nicht im Headset aufgenommen.
+- **Prüfungen** (Node.js 22, Chromium mit SwiftShader)
+  - Neu: `tests/cockpitGauges.test.ts` (21 Tests für Skalen, Ableitungen und Leuchten) und `tests/cockpitFront.test.ts` (10 Tests für Bedienflächen, freie Sicht aus allen Sitzstellungen, geschlossene Front, Kosten). `tests/standby.test.ts` ist darin aufgegangen. `cockpitRefresh` prüft zusätzlich, dass die Instrumententextur nie erneut hochgeladen wird.
+  - Auf dem gemeinsamen Stand mit G2 (`cbeb6f5`): `npm test` (68 Dateien, 517 Tests), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `node tools/export-cockpit.mjs` und `git diff --check` bestanden.
+  - Browsertests mit `VITE_BASE_PATH=/flightsim/`: 56/56 bestanden, in zwei gleichzeitigen Teilen (`28 + 28`) mit eigener Portnummer je Teil statt über `npm run e2e`. Klickpunkte und Messflächen in `tests/browser.spec.ts` folgen der neuen Anordnung und Kamera, dazu kommen Landelicht und Tankprüfung.
+- **Offen** – Lesbarkeit der kleinen Instrumente, Reichweite zum linken Pult und Eindruck auf der Quest 3. Bildzeiten auf der RTX 4070 Ti Super. Aus der Pilotensicht verdeckt der Schubhebel je nach Stellung einen Teil der Beschriftung **BRAKES**, der Schalter bleibt erreichbar. Geprüft ist die Exportdatei `Viper-Cockpit.glb`, `Viper-Cockpit.blend` wurde ohne Blender nicht neu erzeugt.
+
+### Paket Y · Ruckelfreie Cockpit-Anzeigen
+
+Gleichmäßige Bildzeiten im Cockpit bei gleichem Aussehen. Ausgangswert (Nutzermessung, RTX 4070 Ti Super, Tiefflug in Ultra): Cockpit 103 FPS mit 9 verspäteten Bildern pro Sekunde, Außenansicht 144 FPS mit 0. Zuerst Zeichnen, Hochladen und Mipmaps je Anzeige messen. Danach feste Teile von veränderlichen Anzeigen trennen, nur bei sichtbarer Änderung neu zeichnen und pro Bild höchstens eine Anzeige zusätzlich zum HUD aktualisieren. Schalter, Warnungen und Neustart wirken sofort. Höchstens drei zusätzliche Renderaufrufe, keine neuen Abhängigkeiten.
+
+#### Abnahme Y · Ruckelfreie Cockpit-Anzeigen
+
+**Stand** – Status **integriert, Nachmessung auf der RTX 4070 Ti Super offen** (Claude). Basis `1707e92`, Reservierung `918d165`, Umsetzung auf `feature/y-cockpit-anzeigen`.
+
+- **Ergebnis der Messung** – Der Verdacht stimmt. Gemessen mit `tests/support/cockpitBench.html` (neu) in Chromium mit SwiftShader, 144 Bilder je simulierter Sekunde, Tiefflugkurve mit Deutschlandkarte. Nach jedem Schritt wartet die Messung auf die Grafikausgabe. Die Werte zeigen Verhältnisse, keine Zeiten einer Grafikkarte.
+
+  | Fläche vorher | je Sekunde | Zeichnen | Hochladen | Mipmaps |
+  | --- | --- | --- | --- | --- |
+  | Instrumentenbrett 2048 × 768 | 9,5 | 2,4 ms | 9,7 ms | 9,7 ms |
+  | HUD 1024 × 768 | 29 | 2,1 ms | 4,9 ms | 5,1 ms |
+  | DED 1024 × 320 | 9,5 | 0,5 ms | 2,4 ms | 2,3 ms |
+  | Künstlicher Horizont 384 × 384 | 29 | 1,8 ms | 1,1 ms | 1,3 ms |
+
+  Teuer sind Hochladen und Mipmaps, nicht das Zeichnen. Zusätzlich fielen alle vier Flächen in dasselbe Bild. 9,5 solche Bilder je Sekunde passen zu den 9 verspäteten Bildern der Nutzermessung. Das HUD allein (29-mal je Sekunde) löst dort demnach keine Verspätung aus.
+- **Umsetzung**
+  - `src/cockpit/refresh.ts` (neu) vergibt je Bild einen Platz an die Anzeige, die im Verhältnis zu ihrem Takt am längsten wartet, und nur bei sichtbarer Änderung (Viertelpixel oder letzte Ziffer). Bilder mit neuem HUD bleiben frei, solange es dazwischen ruhige Bilder gibt. Schalter, Nachtlicht, Neustart und Zeitsprünge zeichnen die betroffenen Anzeigen sofort, Warnungen ebenfalls.
+  - Die Fläche 2048 × 768 enthält nur noch Tasten, Rahmen und Beschriftung und wird nur bei Nachtlicht und Schaltern der Beleuchtung hochgeladen. Linkes und rechtes MFD haben je 512 × 512, die drei Zahlenfenster zusammen 640 × 64.
+  - Der Shader des Instrumentenbretts setzt die Flächen zusammen, daher **kein zusätzlicher Renderaufruf**. Die Spiegelung in der Haube liest dieselben Flächen. Alle liegen auf dem 32er-Raster der alten Fläche, dadurch stimmen auch die Mipmaps überein.
+  - `src/game.ts` ruft `cockpit.update` nun in jedem Bild auf, den Takt bestimmt das Cockpit. Nadeln, Hebel und Regentropfen laufen dadurch mit voller Bildrate.
+- **Messwerte** (gleiche Strecke, Tag / Nacht)
+
+  | | Vorher | Nachher |
+  | --- | --- | --- |
+  | Cockpit-Anzeigen je Bild, 99 % der Bilder unter | 48,9 / 50,7 ms | 13,1 / 14,2 ms |
+  | Längstes Bild | 55,4 / 51,9 ms | 14,1 / 17,5 ms |
+  | Hochgeladene Flächen in einem Bild, höchstens | 4 | 1 |
+  | Pixel in einem Bild, höchstens | 2.834.432 | 786.432 (HUD) |
+  | Pixel je Sekunde | 45,1 Mio. | 33,8 Mio. |
+  | Renderaufrufe Cockpit | 36 | 36 |
+
+- **Aussehen** – [Vorher und nachher bei Tag und Nacht](images/cockpit-refresh.webp) (960 × 600 je Bild, Pilotenblick und Panel, Seite ENG, gleiche Flugzeit). 18 Vergleichsbilder mit allen Seiten, ausgeschalteten Anzeigen, Filter, Trainingskarte, Schrägblick und Haube im Regen. Cockpit und Panel weichen höchstens um 1 von 255 Stufen ab, die Haubenspiegelung an einzelnen Pixeln um bis zu 12.
+- **Verworfen** – Ein gemeinsamer Schatten für das ganze HUD statt einer je Strich war in der Messung langsamer (9,8 statt 1,9 ms) und veränderte das Bild. Das HUD blieb unverändert.
+- **Prüfungen** (Node.js 22, Chromium mit SwiftShader)
+  - Tests zuerst: `npx vitest run tests/cockpitRefresh.test.ts` vor der Umsetzung 13/13 rot, danach 13/13 grün. Geprüft werden Aktualisierung nur bei Änderung, höchstens eine Anzeige je Bild bei 30, 72 und 144 Hz, keine ausgehungerte Anzeige, sofortige Schalter, Warnungen, Nachtlicht, Neustart und Zeitsprünge. `tests/cockpitReadability.test.ts` ruft die Anzeigen nun einzeln auf, die Erwartungen blieben gleich.
+  - `npm test` (62 Dateien, 442 Tests), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `node tools/export-cockpit.mjs` und `git diff --check origin/main` bestanden.
+  - Browsertests mit `VITE_BASE_PATH=/flightsim/`: 55/55 bestanden, in zwei gleichzeitigen Teilen (`28 + 27`) mit eigener Portnummer je Teil statt über `npm run e2e`.
+- **Offen** – Nachmessung auf der RTX 4070 Ti Super (Tiefflug, Ultra, Ziel 144 FPS ohne verspätete Bilder) und Eindruck auf der Quest 3. Ohne Grafikkarte ließ sich das hier nicht prüfen. Falls danach noch Bilder zu spät kommen, ist das HUD der nächste Kandidat. Der erste Blick auf das linke MFD über Deutschland dekodiert weiterhin einmalig `land.webp` (3200 × 4096, hier rund 320 ms), wie vorher.

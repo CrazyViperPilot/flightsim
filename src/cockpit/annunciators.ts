@@ -2,7 +2,8 @@ import * as T from 'three'
 import { gearLabel, type Avionics } from './avionics'
 import { surface } from './displays'
 import type { CockpitKit } from './kit'
-import type { FlightState } from '../contracts'
+import type { ControlInput, FlightState } from '../contracts'
+import { signals } from './signals'
 import type { PanelLighting } from './lighting'
 
 // Keep the two existing warning windows on one atlas. Replace its pixels
@@ -12,7 +13,7 @@ export function annunciators(
   controls: Avionics,
   lights: PanelLighting,
 ) {
-  const { g, tex } = surface(768, 128)
+  const { g, tex } = surface(768, 128, 'Warnings')
   const lens = new T.MeshBasicMaterial({ map: tex })
   for (const [i, x] of [-0.33, -0.451].entries()) {
     box(0.116, 0.046, 0.061, x, -0.148, -0.75, black, 0.006)
@@ -35,13 +36,14 @@ export function annunciators(
     }
   }
   let previous = ''
-  return (s: FlightState) => {
+  // A warning must not wait for its turn. Returns whether the legends changed.
+  return (s: FlightState, c: ControlInput) => {
     const test = controls.switches.lampTest
-    const caution = test || s.fuel < 0.15 || (s.aoa > 0.35 && !s.grounded) || s.crashed
+    const caution = signals(s, c, controls).master
     const status = test ? 'LAMP TEST' : s.brakePosition > 0.015 ? 'SPD BRK' : gearLabel(s.gearPosition)
     const night = controls.night
     const state = Number(caution) + status + night
-    if (state === previous) return
+    if (state === previous) return false
     previous = state
     lights.caution.value = Number(caution)
     g.textAlign = 'center'
@@ -83,5 +85,6 @@ export function annunciators(
       g.fillRect(x - 192, 0, 384, 45)
     }
     tex.needsUpdate = true
+    return true
   }
 }

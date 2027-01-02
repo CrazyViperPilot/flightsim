@@ -107,6 +107,12 @@ function lattice() {
   box(0, 46, 0, 0.7, 6, 0.7, metal)
   return finish()
 }
+// Smoothly fade overhead conductors between 1.5 km and 3.0 km from the camera
+// so distant spans do not collapse into a dark floating bar; towers stay visible.
+export function wireFade(distance: number) {
+  const t = Math.min(1, Math.max(0, (distance - 1500) / (3000 - 1500)))
+  return 1 - t * t * (3 - 2 * t)
+}
 export function powerLines(
   parent: T.Object3D,
   lines: number[][][],
@@ -114,10 +120,39 @@ export function powerLines(
   clear: (x: number, z: number) => boolean,
 ) {
   const towers = new T.InstancedMesh(lattice(), new T.MeshLambertMaterial({ vertexColors: true }), 640)
-  const wires = new T.LineSegments(
-    new T.BufferGeometry(),
-    new T.LineBasicMaterial({ color: 0x303636, transparent: true, opacity: 0.58, depthWrite: false }),
-  )
+  const wireMaterial = new T.LineBasicMaterial({
+    color: 0x303636,
+    transparent: true,
+    opacity: 0.58,
+    depthWrite: false,
+  })
+  wireMaterial.customProgramCacheKey = () => 'power-wires-fade-v1'
+  wireMaterial.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying float vWireFade;`,
+      )
+      .replace(
+        '#include <project_vertex>',
+        `#include <project_vertex>
+vWireFade = 1.0 - smoothstep( 1500.0, 3000.0, length( mvPosition.xyz ) );`,
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying float vWireFade;`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+diffuseColor.a *= vWireFade;
+if ( diffuseColor.a < 0.005 ) discard;`,
+      )
+  }
+  const wires = new T.LineSegments(new T.BufferGeometry(), wireMaterial)
   parent.add(towers, wires)
   const pose = new T.Object3D()
   let masts: Mast[] = []

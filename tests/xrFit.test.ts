@@ -1,9 +1,7 @@
-import { expect, it, vi } from 'vitest'
+import { expect, it } from 'vitest'
 import * as T from 'three'
-import { neutral } from '../src/contracts'
-import { createCockpit } from '../src/cockpit'
-import { sampleState } from '../src/cockpit/inspection'
 import { cockpitFit, fitCockpit, fitDefaults, hintPlace } from '../src/xr/fit'
+import { builtCockpit } from './support/cockpitStub'
 
 // Points on the cockpit in metres from the design eye: HUD, MFD softkey,
 // side console and seat frame.
@@ -20,20 +18,6 @@ function fitted(settings?: Parameters<typeof cockpitFit>[0]) {
   fitCockpit({ root, moveSeat() {} }, menu, settings)
   root.updateMatrixWorld()
   return { root, menu }
-}
-
-function built(separateAssemblies = false) {
-  // The cockpit paints its instruments on canvases. Their content is not used.
-  const context = new Proxy({} as Record<string, unknown>, {
-    get: (own, key: string) =>
-      key in own ? own[key] : () => ({ addColorStop() {}, data: new Uint8ClampedArray(4) }),
-  })
-  vi.stubGlobal('document', { createElement: () => ({ getContext: () => context }) })
-  const cockpit = createCockpit(separateAssemblies)
-  // Puts the grips onto their pivots.
-  cockpit.update(sampleState(), neutral(), true)
-  vi.unstubAllGlobals()
-  return cockpit
 }
 
 it('keeps size and place of the cockpit outside the headset', () => {
@@ -97,7 +81,7 @@ it('restores the full size after the session', () => {
 })
 
 it('shows the whole hint field in front of the cockpit parts', () => {
-  const cockpit = built()
+  const cockpit = builtCockpit()
   cockpit.root.updateMatrixWorld(true)
   const ray = new T.Raycaster(),
     point = new T.Vector3()
@@ -119,7 +103,7 @@ it('shows the whole hint field in front of the cockpit parts', () => {
 })
 
 it('keeps the seat under the pilot, so no seat position puts it in the view', () => {
-  const cockpit = built(true)
+  const cockpit = builtCockpit(true)
   const seat = cockpit.root.getObjectByName('Seat and pedals')!
   const ray = new T.Raycaster()
   for (const cockpitScale of [0.6, 0.75, 1])
@@ -146,7 +130,7 @@ it('keeps the seat under the pilot, so no seat position puts it in the view', ()
 }, 30000)
 
 it('moves the seat of the flight cockpit and puts it back exactly', () => {
-  const cockpit = built()
+  const cockpit = builtCockpit()
   const positions = () => {
     const all: Float32Array[] = []
     cockpit.root.traverse((o) => {
@@ -166,4 +150,23 @@ it('moves the seat of the flight cockpit and puts it back exactly', () => {
   expect(moved(fittedOnce, positions())).toBe(0)
   fitCockpit(cockpit, new T.Group(), undefined)
   expect(moved(original, positions())).toBe(0)
+})
+
+it('hits COM 1 accurately at 60, 75 and 100 % cockpit scale and moved seat', () => {
+  const cockpit = builtCockpit()
+  const com1 = cockpit.buttons.find((b) => b.userData.action === 'com1')
+  expect(com1).toBeDefined()
+  const localCentre = com1!.position.clone()
+  const ray = new T.Raycaster()
+  for (const cockpitScale of [0.6, 0.75, 1])
+    for (const seatForward of [-0.15, 0, 0.15])
+      for (const seatHeight of [-0.15, 0, 0.15]) {
+        fitCockpit(cockpit, new T.Group(), { cockpitScale, seatForward, seatHeight })
+        cockpit.root.updateMatrixWorld(true)
+        const worldCentre = cockpit.root.localToWorld(localCentre.clone())
+        const origin = worldCentre.clone().add(new T.Vector3(0, 0, 0.15))
+        ray.set(origin, new T.Vector3(0, 0, -1))
+        const hit = ray.intersectObjects(cockpit.buttons, false)[0]
+        expect(hit?.object.userData.action, `${cockpitScale} ${seatForward} ${seatHeight}`).toBe('com1')
+      }
 })

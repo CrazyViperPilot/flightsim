@@ -338,14 +338,41 @@ test('second takeoff after landing is possible both from runway and after vacati
   expect(r2.log.filter((m) => m.kind === 'takeoff').length).toBe(2)
 })
 
-test('un-cleared takeoff and landing give friendly notices without locking future clearances', () => {
-  const r = new Radio('training')
-  // Immediate takeoff at t=2s before automatic clearance and without requesting.
-  stepRange(r, 0, 12, 10, (t) => (t < 2 ? runway36 : climb))
-  expect(r.log.map((m) => m.kind)).toEqual(['noticeTakeoff'])
-  // Later fast un-cleared landing (touches down at t=14s before auto landing clearance).
-  stepRange(r, 12.1, 22, 10, (t) => (t < 14 ? { ...inbound, z: 1800, y: 80 } : runway36))
-  expect(r.log.map((m) => m.kind)).toContain('noticeLand')
+test('un-cleared takeoff and landing give at most one clearance notice per flight across 30, 72 and 120 FPS', () => {
+  const noticeCount = (r: Radio) =>
+    r.log.filter((m) => m.kind === 'noticeTakeoff' || m.kind === 'noticeLand').length
+
+  function unclearedTakeoffThenLand(fps: number) {
+    const r = new Radio('training')
+    // Immediate takeoff at t=2s before automatic clearance and without requesting.
+    stepRange(r, 0, 12, fps, (t) => (t < 2 ? runway36 : climb))
+    // Later fast un-cleared landing (touches down at t=14s before auto landing clearance).
+    stepRange(r, 12.1, 24, fps, (t) => (t < 14 ? { ...inbound, z: 1800, y: 80 } : runway36))
+    return r
+  }
+
+  const r1 = unclearedTakeoffThenLand(30)
+  expect(r1.log.map((m) => m.kind)).toEqual(['noticeTakeoff', 'welcome'])
+  expect(noticeCount(r1)).toBe(1)
+  for (const fps of [72, 120]) expect(unclearedTakeoffThenLand(fps).log).toEqual(r1.log)
+
+  // Separate flight: cleared takeoff, then two un-cleared landings (and an un-cleared second takeoff).
+  const r2 = new Radio('training')
+  stepRange(r2, 0, 26, 10, (t) => (t < 22 ? runway36 : climb))
+  expect(r2.log.map((m) => m.kind)).toEqual(['takeoff', 'depart'])
+  // First un-cleared landing triggers noticeLand once.
+  stepRange(r2, 26.1, 38, 10, (t) => (t < 28 ? { ...inbound, z: 1800, y: 80 } : runway36))
+  expect(r2.log.at(-1)?.kind).toBe('noticeLand')
+  expect(noticeCount(r2)).toBe(1)
+  // Second un-cleared takeoff (past 25 s depart cooldown) and second un-cleared landing must NOT trigger another notice.
+  stepRange(r2, 38.1, 85, 10, (t) =>
+    t < 50 ? runway36 : t < 60 ? climb : t < 72 ? { ...inbound, z: 1800, y: 80 } : runway36,
+  )
+  expect(noticeCount(r2)).toBe(1)
+  expect(r2.log.map((m) => m.kind)).not.toContain('noticeTakeoff')
+  expect(r2.log.filter((m) => m.kind === 'noticeLand').length).toBe(1)
+  expect(r2.log.filter((m) => m.kind === 'depart').length).toBe(2)
+  expect(r2.log.filter((m) => m.kind === 'welcome').length).toBe(1)
 })
 
 test('wrong request at the wrong time is ignored cleanly', () => {

@@ -2,6 +2,7 @@ import sharp from 'sharp'
 import { test, expect, type Page } from '@playwright/test'
 import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
+import { plotAt, valleyPlan } from '../src/world/valleyPlan'
 
 test.beforeEach(({ page }) => {
   page.on('console', (m) => {
@@ -384,20 +385,20 @@ test('Cockpit im Hangar öffnet Anzeigen und kehrt zum Außenmodell zurück', as
   await expect(canvas).toHaveAttribute('data-range', '5')
   // Projected centres of the raised ICP and display keys at 16:10.
   for (const [x, y, mode] of [
-    [500, 205, 'dedList'],
-    [479, 273, 'dedCruise'],
-    [533, 273, 'dedTime'],
-    [479, 305, 'dedFix'],
-    [426, 336, 'dedNav'],
+    [495, 209, 'dedList'],
+    [479, 257, 'dedCruise'],
+    [518, 257, 'dedTime'],
+    [479, 278, 'dedFix'],
+    [443, 298, 'dedNav'],
   ] as const) {
     await page.mouse.click(x, y)
     await expect(canvas).toHaveAttribute('data-ded', mode)
   }
-  await page.mouse.click(748, 424)
+  await page.mouse.click(656, 342)
   await expect(canvas).toHaveAttribute('data-mfd', 'attitude')
-  await page.mouse.click(282, 424)
+  await page.mouse.click(350, 342)
   await expect(canvas).toHaveAttribute('data-range', '10')
-  await page.mouse.click(818, 424)
+  await page.mouse.click(702, 342)
   await expect(canvas).toHaveAttribute('data-mfd', 'systems')
   await page.locator('#seat').click()
   await expect(page.locator('#seat')).toHaveAttribute('aria-pressed', 'true')
@@ -413,7 +414,7 @@ test('Fahrwerkshebel, Kontrolllampen und Rahmentasten im Hangar', async ({ page 
   // Only the three telltales, excluding the handle and the printed legends.
   const lights = async () => {
     const pixels = await sharp(
-      await page.screenshot({ clip: { x: 494, y: 742, width: 55, height: 49 } }),
+      await page.screenshot({ clip: { x: 199, y: 398, width: 68, height: 48 } }),
     )
       .removeAlpha()
       .raw()
@@ -429,24 +430,26 @@ test('Fahrwerkshebel, Kontrolllampen und Rahmentasten im Hangar', async ({ page 
     return green > 40 ? 'green' : red > 40 ? 'red' : 'off'
   }
   await expect.poll(lights).toBe('green')
-  await page.mouse.click(442, 812)
+  await page.mouse.click(150, 440)
   await expect(page.locator('#gear')).toHaveAttribute('aria-pressed', 'false')
   await expect(page.locator('#percent')).toHaveText('0 %')
   await expect.poll(lights).toBe('off')
   await page.locator('#travel').fill('40')
   await expect.poll(lights).toBe('red')
   for (const [x, y, action] of [
-    [615, 810, 'airbrake'],
-    [780, 764, 'assist'],
-    [947, 810, 'brakes'],
+    [172, 520, 'airbrake'],
+    [260, 494, 'assist'],
+    [195, 572, 'brakes'],
+    [280, 542, 'landing'],
+    [800, 726, 'fuelTest'],
   ] as const) {
     await page.mouse.click(x, y)
     await expect(canvas).toHaveAttribute('data-control', action)
   }
   await expect(page.locator('#brakes')).toHaveAttribute('aria-pressed', 'true')
-  await page.mouse.click(423, 666)
+  await page.mouse.click(526, 514)
   await expect(canvas).toHaveAttribute('data-range', '10')
-  await page.mouse.click(1122, 666)
+  await page.mouse.click(984, 514)
   await expect(canvas).toHaveAttribute('data-mfd', 'attitude')
 })
 
@@ -507,7 +510,7 @@ test('MFD BRT · fünf sichtbare Stufen und RESET auf die Nachtstufe', async ({ 
   // Sample the RPM and fuel bars, excluding the illuminated bezel.
   async function brightness() {
     await page.locator('#panel').click()
-    const clip = { x: 685, y: 265, width: 118, height: 52 }
+    const clip = { x: 622, y: 256, width: 103, height: 24 }
     const { channels } = await sharp(await page.screenshot({ clip })).stats()
     return channels[1].mean
   }
@@ -899,12 +902,12 @@ test('Nacht im Cockpit · Lampentest beleuchtet die Warnung und ihren Rahmen', a
   await page.locator('#night').click()
   const red = async (y: number) => {
     const pixels = await sharp(
-      await page.screenshot({ clip: { x: 211, y, width: 36, height: 4 } }),
+      await page.screenshot({ clip: { x: 268, y, width: 36, height: 4 } }),
     ).stats()
     return pixels.channels[0].mean
   }
-  const off = await red(129)
-  const surround = await red(115)
+  const off = await red(142)
+  const surround = await red(158)
   async function toggleTest() {
     await page.locator('#right').click()
     await page.mouse.click(233, 115)
@@ -912,10 +915,10 @@ test('Nacht im Cockpit · Lampentest beleuchtet die Warnung und ihren Rahmen', a
     await page.locator('#panel').click()
   }
   await toggleTest()
-  await expect.poll(() => red(129)).toBeGreaterThan(off + 80)
-  await expect.poll(() => red(115)).toBeGreaterThan(surround + 16)
+  await expect.poll(() => red(142)).toBeGreaterThan(off + 80)
+  await expect.poll(() => red(158)).toBeGreaterThan(surround + 16)
   await toggleTest()
-  await expect.poll(() => red(129)).toBeLessThan(off + 10)
+  await expect.poll(() => red(142)).toBeLessThan(off + 10)
   expect(shaderErrors).toEqual([])
 })
 
@@ -1347,6 +1350,137 @@ test('Quest 3 mit IWER · Trigger am Schalter feuert nicht, freier Trigger feuer
   await expect(page.locator('#menu')).toBeVisible()
 })
 
+test('Quest 3 mit IWER · COM 1 funkt in VR bei 60, 75 und 100 % mit Haptik', async ({ page }) => {
+  await page.addInitScript({
+    content:
+      readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
+      `
+ const device=window.testDevice=new IWER.XRDevice(IWER.metaQuest3);
+ device.installRuntime({forceInstall:true});
+ window.hapticPulses=[];
+ const request=navigator.xr.requestSession.bind(navigator.xr);
+ navigator.xr.requestSession=async (...args)=>{
+   const session=window.testSession=await request(...args);
+   const origRaf=session.requestAnimationFrame.bind(session);
+   session.requestAnimationFrame=(cb)=>origRaf((t,frame)=>{
+     for(const src of frame.session.inputSources){
+       const pad=src.gamepad;
+       if(pad&&!pad._hapticPatched){
+         pad._hapticPatched=true;
+         const list=pad.hapticActuators;
+         if(list&&list[0]&&list[0].pulse){
+           const origPulse=list[0].pulse.bind(list[0]);
+           list[0].pulse=(v,d)=>{window.hapticPulses.push([v,d]);return origPulse(v,d)};
+         }else{
+           Object.defineProperty(pad,'hapticActuators',{configurable:true,value:[{pulse:(v,d)=>{window.hapticPulses.push([v,d]);return Promise.resolve(true)}}]});
+         }
+       }
+     }
+     return cb(t,frame);
+   });
+   return session;
+ };
+ if(!localStorage.getItem('viper.options'))
+   localStorage.setItem('viper.options', JSON.stringify({quality:'Performance',cockpitScale:0.75,seatForward:0.1,seatHeight:0.05}));
+ `,
+  })
+  await page.goto('./')
+  // Select Starttraining (mission 1, runway 36).
+  await page.locator('#next').click()
+  await expect(page.locator('#mission')).toHaveText('Starttraining')
+  const flight = page.locator('#flight')
+  const com1 = [-0.1353, -0.2437, -0.653]
+  const seen = (p: number[], k: number, y: number, z: number) => [k * p[0], y + k * p[1], z + k * p[2]]
+
+  // Track every data-radio transition so slow SwiftShader frames never miss a short Pilot call.
+  const radioLog = async () =>
+    page.evaluate(() => (window as any).radioSeen as string[])
+  const resetRadioLog = async () =>
+    page.evaluate(() => {
+      const w = window as any
+      w.radioSeen = []
+      w.hapticPulses.length = 0
+      if (!w.radioObserver) {
+        const el = document.getElementById('flight')!
+        w.radioObserver = new MutationObserver(() => {
+          const val = el.dataset.radio
+          if (val && w.radioSeen[w.radioSeen.length - 1] !== val) w.radioSeen.push(val)
+        })
+        w.radioObserver.observe(el, { attributes: true, attributeFilter: ['data-radio'] })
+      }
+      const cur = document.getElementById('flight')?.dataset.radio
+      if (cur) w.radioSeen.push(cur)
+    })
+
+  // 75 % scale + moved seat (+10 cm forward, +5 cm height).
+  await resetRadioLog()
+  await page.locator('#vr').click()
+  await expect(flight).toHaveAttribute('data-cockpit', '0.75 -0.05 0.1')
+  await expect(flight).toHaveAttribute('data-paused', 'false')
+  await expect(flight).toHaveAttribute('data-radio', 'COM 1 · Startfreigabe anfragen')
+  await pullTrigger(page, seen(com1, 0.75, -0.05, 0.1))
+  await expect(flight).toHaveAttribute('data-control', 'com1')
+  expect(await page.evaluate(() => (window as any).hapticPulses.length)).toBeGreaterThanOrEqual(1)
+  await expect
+    .poll(async () => (await radioLog()).some((s) => /Tower · (Start frei|Warten), Bahn 36/.test(s)), {
+      timeout: 20000,
+    })
+    .toBe(true)
+  expect(await radioLog()).toContain('COM 1 · Startfreigabe anfragen')
+  await page.evaluate(() => (window as any).testSession.end())
+  await expect(page.locator('#menu')).toBeVisible()
+
+  // 60 % scale + moved seat (-8 cm forward, -5 cm height).
+  await page.locator('#settings').click()
+  await page.locator('#cockpitScale').fill('0.6')
+  await page.locator('#seatForward').fill('-0.08')
+  await page.locator('#seatHeight').fill('-0.05')
+  await page.locator('#ok').click()
+  await resetRadioLog()
+  await page.locator('#vr').click()
+  await expect(flight).toHaveAttribute('data-cockpit', '0.6 0.05 -0.08')
+  await expect(flight).toHaveAttribute('data-radio', 'COM 1 · Startfreigabe anfragen')
+  await pullTrigger(page, seen(com1, 0.6, 0.05, -0.08))
+  await expect(flight).toHaveAttribute('data-control', 'com1')
+  expect(await page.evaluate(() => (window as any).hapticPulses.length)).toBeGreaterThanOrEqual(1)
+  await expect
+    .poll(
+      async () =>
+        (await radioLog()).some((s) =>
+          /Pilot · Startbereit, Bahn 36|Tower · (Start frei|Warten), Bahn 36/.test(s),
+        ),
+      { timeout: 15000 },
+    )
+    .toBe(true)
+  await page.evaluate(() => (window as any).testSession.end())
+  await expect(page.locator('#menu')).toBeVisible()
+
+  // 100 % scale + neutral seat.
+  await page.locator('#settings').click()
+  await page.locator('#cockpitScale').fill('1')
+  await page.locator('#seatForward').fill('0')
+  await page.locator('#seatHeight').fill('0')
+  await page.locator('#ok').click()
+  await resetRadioLog()
+  await page.locator('#vr').click()
+  await expect(flight).toHaveAttribute('data-cockpit', '1 0 0')
+  await expect(flight).toHaveAttribute('data-radio', 'COM 1 · Startfreigabe anfragen')
+  await pullTrigger(page, seen(com1, 1, 0, 0))
+  await expect(flight).toHaveAttribute('data-control', 'com1')
+  expect(await page.evaluate(() => (window as any).hapticPulses.length)).toBeGreaterThanOrEqual(1)
+  await expect
+    .poll(
+      async () =>
+        (await radioLog()).some((s) =>
+          /Pilot · Startbereit, Bahn 36|Tower · (Start frei|Warten), Bahn 36/.test(s),
+        ),
+      { timeout: 15000 },
+    )
+    .toBe(true)
+  await page.evaluate(() => (window as any).testSession.end())
+  await expect(page.locator('#menu')).toBeVisible()
+})
+
 test.describe('Touch', () => {
   test.use({ hasTouch: true })
   test('Kino · Pause, Spulen, Tempo, Kamera und Weiterflug', async ({ page }) => {
@@ -1490,4 +1624,56 @@ test.describe('Kunstflug', () => {
     await seek(0)
     await expect(flight).toHaveAttribute('data-smoke', 'false')
   })
+})
+test('Felder im Übungstal: Shader und Rechencode ziehen dieselben Grenzen', async ({ page }) => {
+  const size = 200
+  const place = (i: number, j: number) => [-1390 + i * 13.9, 8300 - j * 107.3 - i * 0.37] as const
+  const drawn = await page.evaluate(
+    ([plan, size]) => {
+      const canvas = document.createElement('canvas')
+      canvas.width = canvas.height = size
+      const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true })!
+      const program = gl.createProgram()
+      for (const [type, source] of [
+        [gl.VERTEX_SHADER, 'void main(){gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0,1);}'],
+        [
+          gl.FRAGMENT_SHADER,
+          `precision highp float; precision highp int; out vec4 ink; ${plan}
+          void main(){
+            vec2 n=floor(gl_FragCoord.xy), furrows; float seed,edge,kind;
+            vec2 m=vec2(-1390.+n.x*13.9,8300.-n.y*107.3-n.x*.37);
+            ink=plan(m,seed,edge,kind,furrows)?vec4(seed,edge/64.,kind/2.,1.):vec4(0.);
+          }`,
+        ],
+      ] as const) {
+        const shader = gl.createShader(type)!
+        gl.shaderSource(shader, '#version 300 es\n' + source)
+        gl.compileShader(shader)
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(shader)!)
+        gl.attachShader(program, shader)
+      }
+      gl.linkProgram(program)
+      gl.useProgram(program)
+      gl.viewport(0, 0, size, size)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+      const pixels = new Uint8Array(size * size * 4)
+      gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, pixels)
+      return [...pixels]
+    },
+    [valleyPlan, size] as const,
+  )
+  let fields = 0,
+    wrong = 0
+  for (let j = 0, n = 0; j < size; j++)
+    for (let i = 0; i < size; i++, n += 4) {
+      const plot = plotAt(...place(i, j))
+      if (plot) fields++
+      const wanted = plot
+        ? [plot.seed, plot.edge / 64, ['hedge', 'track', 'verge'].indexOf(plot.kind) / 2, 1]
+        : [0, 0, 0, 0]
+      if (wanted.some((v, k) => Math.abs(Math.min(1, v) * 255 - drawn[n + k]) > 1.6)) wrong++
+    }
+  expect(fields).toBeGreaterThan(size * size * 0.5)
+  // Places right on a boundary may fall to either side.
+  expect(wrong).toBeLessThan(fields * 0.002)
 })
