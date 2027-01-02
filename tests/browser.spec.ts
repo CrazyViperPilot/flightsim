@@ -45,27 +45,33 @@ async function flyAt(page: Page, width: number, height: number, options = {}) {
   await expect(page.locator('#flight')).toHaveAttribute('data-ded', 'CNI')
 }
 
+// Four rows of six keys each, so that one slow renderer does not exceed the time limit.
 for (const [width, height] of [
   [1280, 720],
   [1920, 1080],
 ])
-  test(`UFC · alle Tasten aus der Pilotensicht mit der Maus bei ${width} × ${height}`, async ({ page }) => {
-    await flyAt(page, width, height)
-    const flight = page.locator('#flight')
-    const key = keysOnScreen(pilotCamera(width, height), width, height)
-    expect(caps).toHaveLength(24)
-    for (const { action } of caps) {
-      // The pointer arrives first and then presses. One query for all three
-      // answers, because SwiftShader takes long for a frame of this size.
-      await page.mouse.click(...key(action))
-      expect(
-        await flight.evaluate((e: HTMLElement) => [e.style.cursor, e.title, e.dataset.control]),
-        action,
-      ).toEqual(['pointer', action === 'com1' ? 'COM 1 · Funken' : keys[action], action])
-    }
-    await page.mouse.move(width / 2, 20)
-    await expect(flight).toHaveCSS('cursor', 'auto')
-  })
+  for (const part of [0, 1, 2, 3]) {
+    const some = caps.slice(part * 6, part * 6 + 6)
+    test(`UFC · Mausklicks aus der Pilotensicht bei ${width} × ${height} · ${some.map((c) => c.action).join(' ')}`, async ({
+      page,
+    }) => {
+      await flyAt(page, width, height)
+      const flight = page.locator('#flight')
+      const key = keysOnScreen(pilotCamera(width, height), width, height)
+      expect(caps).toHaveLength(24)
+      for (const { action } of some) {
+        // The pointer arrives first and then presses. One query for all three
+        // answers, because SwiftShader takes long for a frame of this size.
+        await page.mouse.click(...key(action))
+        expect(
+          await flight.evaluate((e: HTMLElement) => [e.style.cursor, e.title, e.dataset.control]),
+          action,
+        ).toEqual(['pointer', action === 'com1' ? 'COM 1 · Funken' : keys[action], action])
+      }
+      await page.mouse.move(width / 2, 20)
+      await expect(flight).toHaveCSS('cursor', 'auto')
+    })
+  }
 
 test('UFC · Wegpunkt wählen, Mindesthöhe eingeben, Nahansicht und Neustart', async ({ page }) => {
   const [width, height] = [1280, 720]

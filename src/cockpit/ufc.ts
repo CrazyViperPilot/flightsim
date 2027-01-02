@@ -521,7 +521,7 @@ export function ufc(capacity: number) {
           watchFrom === undefined ? 'HACK' : 'HACK  RUN',
           clock(watchHeld + (watchFrom === undefined ? 0 : Math.max(0, time() - watchFrom))),
         )
-        lines[4] = row('- RESET', 'START/STOP +')
+        lines[4] = row('PREV RESET', 'NEXT START')
         break
       case 'MARK': {
         const last = lastMark()

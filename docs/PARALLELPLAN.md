@@ -297,7 +297,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **integriert** (Claude), Nachmessung am PC offen | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl`, `refresh.ts` (neu) und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
 | [CP1 · Cockpitfront nach Vorbild](#paket-cp1--cockpitfront-nach-vorbild) | **integriert** (Claude), Quest-Eindruck offen | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*`, `tools/export-cockpit.mjs` | S und Y integriert, unabhängig von G2, M3 und X |
 | [CP2 · Seitenpulte nach Vorbild](#paket-cp2--seitenpulte-nach-vorbild) | **integriert** (Claude), Quest-Eindruck offen | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*` | CP1 integriert, unabhängig von M3 und X |
-| [CP3 · UFC mit ICP und DED](#paket-cp3--ufc-mit-icp-und-ded) | aktiv (Claude) · Basis `62c06ad` | `src/cockpit/`, neue Eingabelogik ohne Three.js, `tests/ufc*.test.ts` (neu), kleine Verdrahtung in `src/game.ts` | CP1, CP2 und Y integriert, unabhängig von X |
+| [CP3 · UFC mit ICP und DED](#paket-cp3--ufc-mit-icp-und-ded) | **integriert** (Claude), Quest-Eindruck offen | `ufc.ts`, `waypoints.ts`, `keypad.ts`, `closeUp.ts` (neu), `dataEntry.ts`, `avionics.ts`, `displays.ts`, `signals.ts`, `index.ts` in `src/cockpit/`, `tests/ufc.test.ts`, `waypoints.test.ts`, `keypad.test.ts` (neu), kleine Verdrahtung in `src/game.ts` und `src/xr/index.ts` | CP1, CP2 und Y integriert, unabhängig von X |
 | [G4 · Wald, Hänge, Felder und Stadtrand](#paket-g4--wald-hänge-felder-und-stadtrand) | aktiv (Codex) · Basis `63d7bf9` | Deutschlandboden in `src/world/`, zugehörige Tests | nach X und M3, unabhängig von CP3 |
 
 **Reihenfolge** – H, J, K, L, M1, M3, N, O, P, Q, R, S, T, U, V, W, Y, G1, G2, Z, CP1 und CP2 sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen bzw. Gerätemessungen von M2/M3, O, Q, R, S, W, Y, G1, G2, Z, CP1 und CP2 stehen noch aus.
@@ -1170,6 +1170,38 @@ Setzt CP1 und CP2 fort. Tastatur und Datenanzeige lassen sich bedienen wie in ei
 | 7 MARK | ENTR speichert die Position als Wegpunkt 91 bis 99, danach macht 0 M-SEL sie zum Ziel |
 | 1 T-ILS | Bahn wählen. HUD zeigt Abweichung von Anfluglinie und Gleitweg. SEQ schaltet ab und wieder ein |
 | 8 FIX | Position, Höhe und Kurs |
+
+#### Abnahme CP3 · UFC mit ICP und DED
+
+**Stand** – Status **integriert, Eindruck auf der Quest 3 offen** (Claude). Basis `62c06ad`, Reservierung `63d7bf9`, Umsetzung auf `claude/elegant-fermi-l3sdcb`. T-ILS ist enthalten, weil Schwellen, Richtung und Höhe aller Bahnen schon vorliegen.
+
+- **Sichtbare Wirkung** – Alle 24 Tasten arbeiten. Ein gewählter Wegpunkt erscheint auf dem HUD als Raute mit Name, Kurs und Entfernung, am Kompassband als Winkel, auf dem HSD als Linie mit Kreis und auf dem HSI als Zeiger mit Entfernung. Liegt er außerhalb des Blickfelds, sitzt die Raute durchgestrichen am Rand. **ALOW** und **BINGO** blinken gelb auf dem HUD.
+- **Ohne Eingabe** bleibt alles wie vorher, auch HUD, HSD und HSI. Ring, Wertung, Ziele und Hinweise kennen den Wegpunkt nicht. Ein Neustart löscht alle Eingaben, **RESET** links öffnet nur die Startseite.
+- **Wegpunkte** – Übungstal: Bahn, Brücke, Schießplatz, sechs Ringe, fünf Streckenpunkte und die festen Bodenziele. Deutschland: 58 Städte, 29 Flughäfen, die Landschafts- und Bauwerksanflüge sowie 82 Bahnrichtungen für T-ILS. Nichts davon ist neu erfunden.
+- **T-ILS** – Gleitweg 3 Grad auf einen Punkt 300 m hinter der Schwelle. Empfang bis 25 Seemeilen und 35 Grad neben der Anfluglinie. Vollausschlag bei 3 Grad seitlich und 1 Grad in der Höhe, darüber ist der Balken gestrichelt.
+- **Am PC** – Die Taste unter dem Mauszeiger leuchtet dezent auf, der Zeiger wird zur Hand und zeigt den deutschen Namen. Ein Druck, der auf der Tastatur beginnt, dreht nie die Sicht, auch ein schneller Doppelklick nicht. **I** oder der neue Knopf oben rechts öffnet die Nahansicht. Sie ändert nur die Kamera und rückt Tastatur und DED zwischen Knopfleiste und Flugdaten. Im Hochformat am Handy wird der Bildwinkel größer, damit die Kamera nicht hinter dem Sitz landet.
+- **Tastfelder** – Jedes misst 60,5 mm, bei 75 % also 45,4 mm, und überlappt kein anderes. Dafür sind die vier Drehknöpfe ohne Funktion (**SYM**, **BRT**, **CONT**, **DEPR**) entfallen. **Ausnahme** sind die vier Richtungen des Vierwegeschalters: Dreiecke von 9,1 × 4,5 cm bei 75 %, Spitze zur Mitte.
+- **Umsetzung** – `ufc.ts` enthält die Logik ohne Three.js, `waypoints.ts` die Ziele je Mission, `keypad.ts` Tasten und Trefferflächen, `closeUp.ts` die Nahansicht. `src/game.ts` reicht nur Ziele, Geländehöhe, Mauszeiger und Waffenwahl weiter. Dateien in `src/world/` blieben unverändert, keine neuen Abhängigkeiten.
+- **Wiederholung** – Sie zeigt nur die Außenansicht und liest die Tastatur nicht. Format der Aufnahmen und Physik sind unverändert, alte Aufnahmen laufen weiter.
+- **Zeichnen** – Das DED behält 1024 × 320 Pixel und die Verteilung aus Y mit höchstens rund zehn Bildern pro Sekunde, ein Tastendruck erscheint im selben Bild. Keine weitere Textur.
+- **Kosten** (Cockpit allein, gleicher Zustand, `tests/support/cockpitViews.html`)
+
+  | Ansicht | Renderaufrufe vorher → nachher | Dreiecke vorher → nachher |
+  | --- | --- | --- |
+  | Blick im Flug | 28 → 28 | 101.355 → 101.447 |
+  | Pilot im Hangar | 35 → 35 | 106.247 → 106.339 |
+  | VR 75 %, geradeaus, beide Augen | 56 → 56 | 202.710 → 202.894 |
+  | VR 75 %, Blick nach links, beide Augen | 49 → 49 | 208.330 → 208.490 |
+  | Texturen im Speicher | 12 → 12 | – |
+
+  Solange eine Taste hervorgehoben ist, kommt ein Renderaufruf je Auge dazu. Diese Zahlen sind gezählt. Bildzeiten auf einer Grafikkarte ließen sich hier nicht messen.
+- **Bilder** – [Nahansicht](images/ufc-nah.webp) · [Seiten des DED](images/ufc-seiten.webp) · [Tastatur bei Tag und Nacht](images/ufc-tastatur.webp) · [HUD mit Wegpunkt, Warnungen und T-ILS](images/ufc-hud.webp) · [VR bei 75 %, Tag und Nacht](images/ufc-vr.webp). Die VR-Bilder sind am Rechner gerendert, nicht im Headset aufgenommen.
+- **Prüfungen** (Node.js 22, Chromium mit SwiftShader)
+  - Neu: `tests/ufc.test.ts` (48 Tests für Eingabe, Seiten, Warnungen, Navigation und Zurücksetzen), `tests/waypoints.test.ts` (9) und `tests/keypad.test.ts` (17 für Tastfelder, Hervorhebung, Nahansicht, Anzeigen und Neustart). In `tests/browser.spec.ts` zehn Tests: alle 24 Tasten mit echten Mausklicks bei 1280 × 720 und 1920 × 1080, Wegpunkt mit Mindesthöhe, Nahansicht und Neustart, Waffenwahl. Der bestehende COM-1-Test gibt zusätzlich in VR bei 75 % einen Wegpunkt mit dem Zeigestrahl ein und prüft die Vibration.
+  - Auf dem gemeinsamen Stand mit `8c82caf`: `npm test` (74 Dateien, 622 Tests, in zwei gleichzeitigen Teilen), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `node tools/export-cockpit.mjs` und `git diff --check` bestanden.
+  - Browsertests mit `VITE_BASE_PATH=/flightsim/` in zwei gleichzeitigen Teilen: 60 von 61 bestanden. Der Mausklick-Test bei 1920 × 1080 überschritt mit 24 Tasten am Stück das Zeitlimit von 110 Sekunden. Er ist jetzt je Auflösung in vier Gruppen zu sechs Tasten geteilt. Danach änderte sich nur eine Beschriftung auf der Seite TIME, alle zehn UFC-Tests liefen erneut und bestanden.
+- **Anleitung** – Die angehängte PDF kam in der Arbeitsumgebung nicht an. Anordnung und Bedienung folgen der Beschreibung im Auftrag und allgemeinem Wissen über das Muster. Ein Abgleich mit der Anleitung steht aus.
+- **Offen** – Lesbarkeit, Reichweite und Haptik auf der Quest 3 sowie Bildzeiten auf der RTX 4070 Ti Super. `Viper-Cockpit.blend` wurde ohne Blender nicht neu erzeugt.
 
 ### Paket CP2 · Seitenpulte nach Vorbild
 

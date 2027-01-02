@@ -174,7 +174,7 @@ Die Front ist der F-16C Block 50 nachempfunden ([vorher und nachher](docs/images
 |---|---|
 | Mittelkonsole oben | Links die wahre Fluggeschwindigkeit in Hunderten Knoten mit der Machzahl im Fenster. Rechts der Höhenmesser, eine Umdrehung entspricht 1.000 Fuß, die Höhe steht im Fenster. |
 | Mittelkonsole Mitte | Anstellwinkel in Grad, künstlicher Horizont und Steigrate in Tausend Fuß pro Minute |
-| Mittelkonsole unten | Kompass: Der Pfeil zeigt zum nächsten Tor oder zur Bahn, die Fenster Entfernung in Seemeilen und Kurs. Im Deutschlandflug gibt es kein Ziel, dort stehen Striche. **FUEL QTY** auf **TEST** stellt die Tankuhr zur Probe auf 2.000 Pfund und schaltet **FUEL LOW** ein. |
+| Mittelkonsole unten | Kompass: Der Pfeil zeigt zum nächsten Tor, zur Bahn oder zu deinem Wegpunkt, die Fenster Entfernung in Seemeilen und Kurs. Im Deutschlandflug stehen dort Striche, bis du einen Wegpunkt wählst. **FUEL QTY** auf **TEST** stellt die Tankuhr zur Probe auf 2.000 Pfund und schaltet **FUEL LOW** ein. |
 | Linkes Pult | Fahrwerkshebel mit drei Lampen, Luftbremse, Flughilfe, Radbremse und Landelicht |
 | Rechtes Pult | Öldruck, Schubdüse, Drehzahl, Turbinentemperatur, Tankuhr und Flugzeit, darunter acht gelbe Leuchten |
 | Neben dem HUD | Links der Anstellwinkel, rechts **NWS** für die Bugradlenkung am Boden. Das kleine runde Radarwarngerät ganz links ist Dekoration. |
@@ -204,17 +204,40 @@ Der Fahrwerkshebel und die vier Kippschalter sitzen auf dem linken Pult neben de
 
 Die Anzeigen zeichnen sich nur neu, wenn sich ihr Bild sichtbar ändert, und verteilen sich auf mehrere Bilder. Schalter und Warnungen wirken sofort. Das Aussehen ist [vorher und nachher](docs/images/cockpit-refresh.webp) gleich. Zum Nachmessen `npm run dev` starten, `tests/support/cockpitBench.html` öffnen und in der Browserkonsole `await cockpitBench.run()` aufrufen. Der Bericht trennt Zeichnen, Hochladen und Mipmaps je Anzeige.
 
-Das fünfzeilige **Data Entry Display (DED)** rechts neben dem HUD zeigt beim Start Kurs, Geschwindigkeit, Höhe, Tankinhalt, Fahrwerk und Flugzeit. Wähle im Hangar **Cockpit → Panel** oder nutze im Flug die mittlere Tastatur (ICP).
+### Tastatur und Datenanzeige (ICP und DED)
 
-| Taste | Anzeige |
+![Nahansicht der Tastatur und der Datenanzeige, Ziel ist Ring 2](docs/images/ufc-nah.webp)
+
+Über die Tastatur in der Mitte wählst du Ziele, Grenzen und Landehilfe. Die fünfzeilige Datenanzeige rechts neben dem HUD zeigt dazu die passende Seite. Tasten anklicken, antippen oder in VR mit dem Zeiger und dem Trigger auslösen. Am PC holt **I** oder der Tastaturknopf oben rechts beides nah heran. Der Flug läuft weiter und alle Steuertasten bleiben gleich.
+
+**So gibst du etwas ein**
+
+1. Seite öffnen, zum Beispiel **4 STPT**. Das aktive Feld ist hell hinterlegt.
+2. Zahl eintippen und mit **ENTR** übernehmen. Ungültige Werte blinken und ändern nichts.
+3. **RCL** löscht die letzte Ziffer, beim zweiten Druck die ganze Eingabe. Ohne Eingabe geht es zurück zur Startseite, ebenso mit **RTN**. Von dort öffnet die nächste Ziffer wieder ihre Seite.
+
+**Beispiele**
+
+- Zur Brücke im Übungstal: **4**, **2**, **ENTR**. Kurs und Entfernung stehen auf HUD, Karte und Kompass.
+- Warnung unter 1.500 Fuß über Grund: **2**, **1 5 0 0**, **ENTR**. Darunter blinkt **ALOW** auf dem HUD.
+- Landehilfe für Bahn 36: **1**, **1**, **ENTR**. Zu den beiden Balken hinfliegen, bis sie sich im Flugwegzeichen kreuzen.
+
+| Taste | Seite und Wirkung |
 |---|---|
-| **LIST** | Übersicht der verfügbaren Seiten |
-| **5 CRUS** | Geschwindigkeit, Höhe, Steigrate und Tankinhalt |
-| **6 TIME** | Flugzeit ab Missionsbeginn, auch bei der Wiedergabe |
-| **8 FIX** | Breite und Länge im Deutschlandflug, sonst lokale Koordinaten |
-| **RCL** | Zurück zur Navigationsseite |
+| **1 T-ILS** | Bahn wählen. Der senkrechte Balken zeigt die Anfluglinie, der waagerechte den Gleitweg. Gestrichelt heißt: Abweichung größer als die Skala. **SEQ** schaltet aus und ein. |
+| **2 ALOW** | Mindesthöhe über Grund, mit **▼** auch über Meer, in Fuß. 0 schaltet ab. |
+| **4 STPT** | Wegpunkt nach Nummer. Im Tal: 1 Bahn, 2 Brücke, 3 Schießplatz, 11–16 Ringe, 21–25 Strecke, 31–36 Bodenziele. In Deutschland: 1–58 Städte, ab 101 Flughäfen, ab 201 Landschaften und Bauwerke. **SEQ** springt zum nächstgelegenen Ziel der nächsten Gruppe, **PREV** und **NEXT** blättern, 0 schaltet zurück auf Automatik. |
+| **5 CRUS** | Entfernung, Flugzeit und Resttreibstoff bis zum Wegpunkt |
+| **6 TIME** | Flugzeit und Stoppuhr. **NEXT** startet und stoppt, **PREV** setzt zurück. |
+| **7 MARK** | **ENTR** speichert die Position als Wegpunkt 91 bis 99, danach macht **0** sie zum Ziel. |
+| **8 FIX** | Position, Höhe und Kurs |
+| **LIST** | Weitere Seiten: **2** Kraftstoffgrenze in Pfund (**BINGO** auf dem HUD), **3** Geschwindigkeit, Höhe, Tank und Fahrwerk |
+| **A-A** · **A-G** | AIM-9X oder Bordkanone, wenn die Mission Waffen hat |
+| **COM 1** | Funk anfragen oder bestätigen |
 
-Die übrigen ICP-Tasten sind dekorativ. Bei ausgefahrenem Fahrwerk zeigt die Leiste links am HUD den Anstellwinkel an. Der grüne Kreis steht im Spiel für 11 bis 14 Grad. Darunter erscheint ein gelber Pfeil nach oben, darüber ein roter Pfeil nach unten. **LAMP TEST** prüft auch diese drei Leuchten und die Zeichen des DED.
+**COM 2**, **IFF**, **3**, **9** und **0** haben im Spiel keine Aufgabe und melden kurz **NOT AVAIL**. Ein eigener Wegpunkt ändert nur die Navigation, nicht die Aufgabe der Mission. Ein Neustart löscht alle Eingaben. [Alle Seiten](docs/images/ufc-seiten.webp) · [Tastatur bei Tag und Nacht](docs/images/ufc-tastatur.webp) · [HUD mit Wegpunkt, Warnungen und Landehilfe](docs/images/ufc-hud.webp) · [Ansicht in VR](docs/images/ufc-vr.webp)
+
+Bei ausgefahrenem Fahrwerk zeigt die Leiste links am HUD den Anstellwinkel an. Der grüne Kreis steht im Spiel für 11 bis 14 Grad. Darunter erscheint ein gelber Pfeil nach oben, darüber ein roter Pfeil nach unten. **LAMP TEST** prüft auch diese drei Leuchten und die Zeichen des DED.
 
 ### Nachtflug und Seitenkonsolen
 
@@ -258,6 +281,7 @@ Das ZIP enthält unter `Modelle/` zusätzlich **Viper-Cockpit.glb** und **Viper-
 | Umschauen / Zentrieren | Ziehen / Doppelklick | Kopfbewegung / Y |
 | Pause | Esc oder P | Linken Stick drücken |
 | Schalter | Anklicken | Trigger mit Zeiger |
+| Tastatur und DED nah zeigen | I | – |
 | Außenansicht / Neustart | C / R | Neustart im VR-Pausenmenü |
 | Kunstflugrauch | O oder **Rauch** auf Touch | Rechten Stick drücken |
 | Funk anfragen / bestätigen | U oder Funkknopf | Cockpit-Taste **COM 1** |
