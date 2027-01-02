@@ -12,7 +12,7 @@ export function valleyGround(relief: Relief) {
   const { nature, rock } = valleyTextures()
   const material = new T.MeshLambertMaterial({ map: nature })
   const flow = { value: 0 },
-    /** 1 adds the finest rock structure, off for the headset and Performance. */
+    /** 1 adds the finest structure, 0 for the headset and Performance. */
     rich = { value: 1 }
   const uniforms = {
     natureMap: { value: nature },

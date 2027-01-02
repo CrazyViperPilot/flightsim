@@ -37,7 +37,7 @@ export function airfieldMap() {
 // Crops and water for the dust and spray of a low pass, never drawn on screen.
 // 2048 x 21504 m around x = 0, row 0 is z = 7680 m, as `trainingSurface` reads it.
 export function surfaceCanvas() {
-  const width = 256,
+  const width = 128,
     height = 1344
   const canvas = document.createElement('canvas')
   canvas.width = width
@@ -46,7 +46,7 @@ export function surfaceCanvas() {
   const pixels = g.createImageData(width, height)
   for (let j = 0, n = 0; j < height; j++)
     for (let i = 0; i < width; i++, n += 4) {
-      const x = (i + 0.5) * 8 - 1024,
+      const x = (i + 0.5) * 16 - 1024,
         z = 7680 - (j + 0.5) * 16
       const ink = surfacePaint(x, z, terrainHeight(x, z))
       if (ink) pixels.data.set(ink, n)

@@ -25,12 +25,14 @@ const mat2 turn=mat2(.8,.6,-.6,.8);
 vec4 wide=texture2D(natureMap,m/2900.);
 vec4 area=texture2D(natureMap,turn*m/640.);
 vec4 mid=texture2D(natureMap,turn*m/131.);
-vec4 tuft=texture2D(natureMap,m/23.);
+// The finest layer is gone in the mipmaps beyond this range.
+vec4 tuft=vec4(.5);
+if(rangeXZ<6000.) tuft=texture2D(natureMap,m/23.);
 // Steep slopes take the fine layers from the side, seen from above they smear.
 vec3 weight=ground*ground;
 float across=weight.x/max(.0001,weight.x+weight.z);
 float tilt=smoothstep(.09,.24,steep)*smoothstep(34.,60.,groundHeight);
-if(rich>.5&&groundHeight>34.){
+if(rich>.5&&tilt>0.&&rangeXZ<7000.){
   mid=mix(mid,mix(texture2D(natureMap,vec2(m.x,groundHeight)/131.),texture2D(natureMap,vec2(m.y,groundHeight)/131.),across),tilt);
   tuft=mix(tuft,mix(texture2D(natureMap,vec2(m.x,groundHeight)/23.),texture2D(natureMap,vec2(m.y,groundHeight)/23.),across),tilt);
 }else tuft=mix(tuft,vec4(.5),tilt);
@@ -44,12 +46,13 @@ float upland=smoothstep(420.,1150.,h+patchy*420.);
 grass=mix(grass,vec3(.235,.235,.1)*(.75+.6*vigour),upland*.72);
 grass*=1.+.62*speck+.95*blade+.4*patchy;
 vec3 surface=grass;
-float furrowed=0.;
 
 // Woods. The crowns of the map continue the trees standing in it.
 float woods=mapped*relief.b+.42*(area.r-.5)+.24*speck;
 float forest=smoothstep(.36,.54,woods)*smoothstep(.02,.12,mapped*relief.b);
 float wet=0.;
+// Soil and roots hold under the woods, the cliffs between them stay bare.
+float rooted=smoothstep(.1,.42,woods)*mapped;
 
 if(h<48.&&abs(m.x)<2600.){
   float level=1.-smoothstep(30.,46.,h+patchy*16.);
@@ -87,13 +90,12 @@ if(h<48.&&abs(m.x)<2600.){
       crop=mix(crop,mix(gravel,verge,crown*.8),lane*min(1.,2.6/max(1.,pixelM)));
     }
     surface=mix(surface,crop,level);
-    furrowed=level*tilled;
   }
   // River, its banks and the road beside it. Distances across the course.
   float axis=riverAt(m.y);
-  float course=(riverAt(m.y+4.)-riverAt(m.y-4.))/8.;
-  float stretch=1./sqrt(1.+course*course);
-  if(m.y<-2100.&&m.y>-14600.){
+  if(m.y<-2100.&&m.y>-14600.&&abs(m.x-axis)<250.){
+    float course=(riverAt(m.y+4.)-riverAt(m.y-4.))/8.;
+    float stretch=1./sqrt(1.+course*course);
     float off=(m.x-axis)*stretch, d=abs(off), halfM=riverHalf(m.y);
     float bankM=d-halfM+2.2*speck+5.*patchy;
     // The stream runs deep in the outer bend, gravel bars lie in the inner one.
@@ -146,26 +148,28 @@ if(all(lessThan(abs(fieldUV-.5),vec2(.5)))){
 
 // Slopes. Loose stones gather below the cliffs, rock breaks through where it
 // is too steep for them, and each layer meets the next along its own structure.
-if(h>34.){
+// Gentle slopes in the lower valley never show any of it.
+if(h>34.&&(steep>.05||h>900.)&&(rooted<.97||h>900.)){
   // Beds dip a little, so their lines do not follow the contours.
   float dip=h+.42*m.x-.34*m.y;
   vec4 farRock=rockAt(vec2(m.x,dip)/vec2(690.,360.),vec2(m.y,dip)/vec2(690.,360.),across);
-  vec4 nearRock=rockAt(vec2(m.x,dip)/vec2(118.,71.),vec2(m.y,dip)/vec2(118.,71.),across);
+  vec4 nearRock=vec4(0.);
+  float nearEnd=mix(3200.,9000.,rich);
+  if(rangeXZ<nearEnd)
+    nearRock=rockAt(vec2(m.x,dip)/vec2(118.,71.),vec2(m.y,dip)/vec2(118.,71.),across)*(1.-smoothstep(.72*nearEnd,nearEnd,rangeXZ));
   float far=farRock.w, near=nearRock.w, grit=0.;
   vec3 lean=farRock.xyz*vec3(.045,.085,.045)+nearRock.xyz*vec3(.06,.1,.06);
-  if(rich>.5&&rangeXZ<2600.){
+  if(rich>.5&&rangeXZ<1700.){
     vec4 fineRock=rockAt(vec2(m.x,h)/vec2(19.,14.),vec2(m.y,h)/vec2(19.,14.),across);
-    float closeBy=1.-smoothstep(1300.,2600.,rangeXZ);
+    float closeBy=1.-smoothstep(900.,1700.,rangeXZ);
     grit=fineRock.w*closeBy;
     lean+=fineRock.xyz*.055*closeBy;
   }
   float ragged=.62*far+.5*near+.22*patchy;
   float bare=smoothstep(.21,.34,steep+.3*ragged+.09*crest+.1*smoothstep(900.,1500.,h));
   float stones=smoothstep(.125,.22,steep+.2*ragged-.1*crest+.17*smoothstep(620.,1350.,h))*(1.-bare);
-  // Soil and roots hold under the woods, the cliffs between them stay bare.
-  float rooted=smoothstep(.1,.42,woods)*mapped;
-  bare*=1.-.9*rooted;
-  stones*=1.-.8*rooted;
+  bare*=1.-rooted;
+  stones*=1.-rooted;
   float chips=mix(texture2D(natureMap,turn*m/47.).r-.5,.7*blade+.7*speck,tilt);
   vec3 scree=mix(vec3(.2,.188,.165),vec3(.42,.4,.36),clamp(.5+1.2*chips+.8*blade+.5*near,0.,1.));
   // Grass holds on in streaks between the stones.
@@ -198,7 +202,8 @@ if(forest>0.){
     toSun=turn*normalize(sunAt.xz+1e-4)*.0052;
   #endif
   float crown=texture2D(natureMap,crownUV).b;
-  float behind=texture2D(natureMap,crownUV+toSun).b;
+  float behind=.5;
+  if(rich>.5) behind=texture2D(natureMap,crownUV+toSun).b;
   float leafy=smoothstep(.44,.62,.5+broad*.9+patchy*1.1);
   vec3 leaves=mix(mix(vec3(.02,.058,.033),vec3(.042,.104,.05),crown),
                   mix(vec3(.04,.088,.022),vec3(.1,.168,.046),crown),leafy);
