@@ -73,3 +73,18 @@ test('formation calls and range events use mission data', () => {
   for (let time = 0; time <= 20; time++) range.step({ ...inbound, time }, events, time === 20)
   expect(range.log.map((m) => m.kind)).toEqual(['range', 'hit', 'clear'])
 })
+
+test('armed free flight retains tower and reads range events until the last target', () => {
+  const r = new Radio('training')
+  const events = [{ type: 'hit', time: 18 }]
+  for (let time = 0; time <= 40; time += 0.25)
+    r.step(time < 10 ? { ...start, time } : { ...inbound, time, z: -3100 }, events, time >= 20)
+  expect(r.log.map((m) => m.kind)).toEqual(['takeoff', 'depart', 'range', 'hit', 'clear'])
+  expect(r.log.at(-1)!.time).toBeGreaterThan(21)
+})
+
+test('no repeat departure or arrival call on a long rollout', () => {
+  const r = flight(72)
+  for (let time = 41; time <= 150; time++) r.step({ ...start, time })
+  expect(r.log.slice(4).map((m) => m.kind)).toEqual(['traffic'])
+})

@@ -1,4 +1,5 @@
 import type { FlightState } from '../contracts'
+import { rangeCenter } from '../missions/range'
 import { leaderAt, station } from '../missions/formation'
 import { airports, airportCodes, axis, type Strip } from '../world/airports'
 
@@ -78,7 +79,7 @@ export class Radio {
           ? 'Funk'
           : this.mode === 'formation'
             ? 'Flügelmann'
-            : this.mode === 'range'
+            : kind === 'range' || kind === 'hit' || kind === 'clear'
               ? 'Schießplatz'
               : 'Tower'
     const text = speaker + ' · ' + phrases[kind] + runway + (kind === 'takeoff' ? ' · Windstill' : '')
@@ -108,16 +109,7 @@ export class Radio {
     if (airborne) this.transition = 'depart'
     if (time < this.next) return
     const ready = (kind: Kind, seconds = 25) => time - (this.recent[kind] ?? -Infinity) >= seconds
-    if (this.mode === 'range') {
-      if (!this.phase) return this.say(time, 'range')
-      while (events && this.cursor < events.length && events[this.cursor].time <= s.time) {
-        const event = events[this.cursor++]
-        if (event.type === 'hit') this.hit = event.time
-      }
-      if (this.hit > (this.recent.hit ?? -Infinity) && time - this.hit < 4 && ready('hit', 8))
-        return this.say(time, 'hit')
-    } else if (this.mode === 'formation') {
-      if (time > 170 && time < 175) return
+    if (this.mode === 'formation') {
       const lead = leaderAt(time),
         goal = station(lead)
       if (time >= 175) {
@@ -125,12 +117,13 @@ export class Radio {
       } else if (Math.hypot(s.x - lead.x, s.y - lead.y, s.z - lead.z) < 33) {
         if (this.phase !== 'close' && ready('close', 12)) return this.say(time, 'close')
       } else if (
+        time <= 170 &&
         Math.hypot(s.x - goal.x, s.y - goal.y, s.z - goal.z) < 18 &&
         this.phase !== 'position' &&
         ready('position', 15)
       )
         return this.say(time, 'position')
-    } else {
+    } else if (this.mode !== 'range') {
       const east = Math.sin(s.heading),
         south = -Math.cos(s.heading)
       let best = Infinity,
@@ -185,10 +178,24 @@ export class Radio {
       }
       if (!approach && !s.grounded && (this.phase === 'land' || this.phase === 'around'))
         this.phase = undefined
-      if (near && !this.answer && time >= this.traffic) {
+      if (near && !this.answer && time >= this.traffic && !approach) {
         this.traffic = time + 135
         return this.say(time, ready('traffic', 200) ? 'traffic' : 'traffic2')
       }
+    }
+    // Free flight shares the same targets, but remains active after the last hit.
+    if (this.mode === 'range' || events) {
+      if (empty && this.recent.clear === undefined) return this.say(time, 'clear')
+      const inRange =
+        this.mode === 'range' ||
+        (!s.grounded && Math.hypot(s.x - rangeCenter.x, s.z - rangeCenter.z) < 2500)
+      if (!empty && inRange && this.recent.range === undefined) return this.say(time, 'range')
+      while (events && this.cursor < events.length && events[this.cursor].time <= time) {
+        const event = events[this.cursor++]
+        if (event.type === 'hit') this.hit = event.time
+      }
+      if (!empty && this.hit > (this.recent.hit ?? -Infinity) && time - this.hit < 4 && ready('hit', 8))
+        return this.say(time, 'hit')
     }
     if (this.answer) return this.say(time, 'roger')
   }

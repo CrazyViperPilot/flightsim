@@ -242,8 +242,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         switchQueued = false
       }
       const ammo = weaponsActive ? weapons.ammo() : undefined
-      const empty = !!mission.range && weapons.destroyedCount() === weapons.totalTargets()
-      if (!s.crashed) radio.step(s, weapons.events, empty)
+      const empty = weaponsActive && weapons.aliveCount() === 0
+      if (!s.crashed) radio.step(s, weaponsActive ? weapons.events : undefined, empty)
       const result = mission.step(
         s,
         country?.mesh.visible ? elevation(country.heights, s.x, s.z) : terrainHeight(s.x, s.z),
@@ -258,7 +258,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
           : undefined,
       )
       if (result) {
-        const finalCall = empty && prefs.radioCaptions ? ' · ' + radio.at(s.time)?.text : ''
+        const finalCall =
+          mission.range && empty && !s.crashed && prefs.radioCaptions ? ' · ' + radio.at(s.time)?.text : ''
         saveFlight()
         if (isXR()) {
           pause(true)
@@ -936,7 +937,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     const subtitle = prefs.radioCaptions ? call : undefined
     caption = isXR() ? subtitle?.text ?? '' : ''
     if (!isXR()) panel(subtitle, !film && (prefs.radio || prefs.radioCaptions) && radio.canReply(call))
-    audio.radio?.play(prefs.radio && (!film || film.playing && film.normalSpeed) ? call : undefined, s.time)
+    audio.radio?.play(
+      prefs.radio && (!film || (film.playing && film.normalSpeed)) ? call : undefined,
+      s.time,
+    )
     if (isXR() && mission.formation) guidance(formationHint(s, true))
     else if (isXR() && weaponHud)
       guidance(
