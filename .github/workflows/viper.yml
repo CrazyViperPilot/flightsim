@@ -12,6 +12,9 @@ on:
 permissions:
   contents: read
 
+env:
+  VITE_BASE_PATH: /${{ github.event.repository.name }}/
+
 concurrency:
   group: viper-${{ github.workflow }}-${{ github.ref }}
   # Let a running deployment finish. GitHub keeps only the newest waiting run.
@@ -20,12 +23,11 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      VITE_BASE_PATH: /${{ github.event.repository.name }}/
+    timeout-minutes: 15
     outputs:
       pages: ${{ steps.site.outputs.enabled }}
-      checksums: ${{ steps.site.outputs.checksums }}
+      pages-artifact: ${{ steps.site.outputs.artifact }}
+      checksums: ${{ steps.checksums.outputs.checksums }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -61,8 +63,6 @@ jobs:
           name: Viper-Models
           path: .cache/models/*.glb
           if-no-files-found: error
-      - name: Test production build on the Pages path
-        run: npm run e2e
       - name: Include matching application and simulator sources
         run: |
           mkdir -p dist/sources
@@ -76,6 +76,15 @@ jobs:
           name: Viper-Web
           path: dist/
           if-no-files-found: error
+      - name: Record checksums of the web build
+        id: checksums
+        working-directory: dist
+        run: |
+          {
+            echo 'checksums<<EOF'
+            sha256sum index.html hangar.html f16.glb runtime/* assets/*.js jsbsim/*.xml jsbsim/Systems/*.xml
+            echo EOF
+          } >> "$GITHUB_OUTPUT"
       - name: Check Pages availability
         id: site
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -84,23 +93,53 @@ jobs:
         run: |
           enabled=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)
           echo "enabled=$enabled" >> "$GITHUB_OUTPUT"
+          # Re-running all jobs keeps earlier artifacts, and deploy-pages rejects two with the same name.
+          echo "artifact=github-pages-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
           if [ "$enabled" != "true" ]; then
             echo "Enable GitHub Actions in [Settings → Pages]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/settings/pages), then run this workflow again." >> "$GITHUB_STEP_SUMMARY"
-          else
-            cd dist
-            {
-              echo 'checksums<<EOF'
-              sha256sum index.html hangar.html f16.glb runtime/* assets/*.js jsbsim/*.xml jsbsim/Systems/*.xml
-              echo EOF
-            } >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/upload-pages-artifact@v5
         if: steps.site.outputs.enabled == 'true'
         with:
+          name: ${{ steps.site.outputs.artifact }}
           path: dist
 
-  deploy:
+  e2e:
+    name: e2e ${{ matrix.shard }}/${{ strategy.job-total }}
     needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Load web build
+        uses: actions/download-artifact@v7
+        with:
+          name: Viper-Web
+          path: dist
+      - name: Verify web build
+        working-directory: dist
+        env:
+          CHECKSUMS: ${{ needs.build.outputs.checksums }}
+        run: |
+          test -n "$CHECKSUMS"
+          sha256sum --check --strict --quiet <<< "$CHECKSUMS"
+      - name: Test production build on the Pages path
+        run: npm run e2e -- --shard ${{ matrix.shard }}/${{ strategy.job-total }}
+
+  deploy:
+    needs: [build, e2e]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.pages == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -114,6 +153,8 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+        with:
+          artifact_name: ${{ needs.build.outputs.pages-artifact }}
       - name: Verify published simulator against the tested build
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}
