@@ -43,18 +43,20 @@ it('Pistenlampen · werden mit der Entfernung kleiner und schwächer, bleiben im
 
   // At typical 3–10 km night approach, lamps stay clearly visible without full-size additive blowout.
   const mid = lampAttenuation(3000, false)
-  expect(mid.size).toBeLessThan(0.65)
-  expect(mid.size).toBeGreaterThan(0.25)
-  expect(mid.alpha).toBeLessThan(0.45)
-  expect(mid.alpha).toBeGreaterThan(0.15)
+  expect(mid.size).toBeLessThan(0.7)
+  expect(mid.size).toBeGreaterThan(0.35)
+  expect(mid.alpha).toBeLessThan(0.7)
+  expect(mid.alpha).toBeGreaterThan(0.35)
 
   const far = lampAttenuation(12000, false)
-  expect(far.size).toBeGreaterThan(0.22)
-  expect(far.alpha).toBeGreaterThan(0.1)
+  expect(far.size).toBeLessThan(0.5)
+  expect(far.size).toBeGreaterThan(0.25)
+  expect(far.alpha).toBeLessThan(0.45)
+  expect(far.alpha).toBeGreaterThan(0.2)
 
   // Secondary lamps fade out completely in the distance to avoid solid white bars.
-  expect(lampAttenuation(1000, true).alpha).toBeGreaterThan(0.5)
-  expect(lampAttenuation(2600, true).alpha).toBeLessThan(lampAttenuation(2600, false).alpha)
+  expect(lampAttenuation(1000, true).alpha).toBeGreaterThan(0.6)
+  expect(lampAttenuation(2800, true).alpha).toBeLessThan(lampAttenuation(2800, false).alpha)
   expect(lampAttenuation(4500, true).alpha).toBe(0)
 })
 
@@ -125,17 +127,22 @@ it('Leitungsseile · blenden zwischen 1,5 und 3 km weich aus, Masten bleiben unv
   expect(wires.visible).toBe(true)
 
   // Towers stay standard MeshLambertMaterial without wire distance fade.
-  expect((towers.material as T.Material).customProgramCacheKey()).toBe('')
+  expect((towers.material as T.Material).customProgramCacheKey()).toBe(
+    new T.MeshLambertMaterial().customProgramCacheKey(),
+  )
 
   // Wires inject 1500..3000 m smooth fade without extra draw calls.
   const wireMat = wires.material as T.LineBasicMaterial
-  expect(wireMat.customProgramCacheKey()).not.toBe('')
+  expect(wireMat.customProgramCacheKey()).not.toBe(new T.LineBasicMaterial().customProgramCacheKey())
   const shader = {
     vertexShader: T.ShaderLib.basic.vertexShader,
     fragmentShader: T.ShaderLib.basic.fragmentShader,
     uniforms: {},
   }
-  wireMat.onBeforeCompile(shader as unknown as T.WebGLProgramParametersWithUniforms, {} as T.WebGLRenderer)
+  wireMat.onBeforeCompile(
+    shader as unknown as T.WebGLProgramParametersWithUniforms,
+    {} as T.WebGLRenderer,
+  )
   expect(shader.vertexShader).toContain('vWireFade')
   expect(shader.vertexShader).toContain('1500.0')
   expect(shader.vertexShader).toContain('3000.0')

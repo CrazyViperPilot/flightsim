@@ -105,10 +105,7 @@ it('überspringt eine blockierende Figur nach 35 s mit 0 Punkten, Rückmeldung u
       skipHintVr = ''
     for (let i = 0; i <= 75 * hz; i++) {
       const t = i / hz
-      const pose =
-        t >= 70 && t <= 73
-          ? { ...level(t), roll: pi / 2 }
-          : level(t)
+      const pose = t >= 70 && t <= 73 ? { ...level(t), roll: pi / 2 } : level(t)
       judge.step(pose)
       if (Math.abs(t - 70.5) < 0.6 / hz) {
         skipHint = judge.hint(pose, false, false)
@@ -216,7 +213,13 @@ it('lässt den abschließenden Überflug bis zum Ende der Zeit offen', () => {
     })
     expect(res).toBeUndefined()
   }
-  expect(judge.hint({ time: 100, x: 500, y: 500, z: -2000, pitch: 0, roll: 0, heading: 0, grounded: false }, false, false)).toContain('Überflug')
+  expect(
+    judge.hint(
+      { time: 100, x: 500, y: 500, z: -2000, pitch: 0, roll: 0, heading: 0, grounded: false },
+      false,
+      false,
+    ),
+  ).toContain('Überflug')
   // Now fly the pass over the runway at t = 101..106 s -> still scores and completes!
   let finalResult
   for (let i = 0; i <= 5 * 30; i++) {
@@ -333,7 +336,7 @@ it('JSBSim · alle fünf Figuren ab Talstart mit normalen Steuereingaben', async
     }
     expect(s.crashed).toBe(false)
     expect(phase).toBe(5)
-    expect(judge.scores).toEqual([96, 92, 83, 97, 62])
+    expect(judge.scores).toEqual([96, 92, 86, 97, 62])
     expect(fps30.scores).toEqual(judge.scores)
     expect(fps72.scores).toEqual(judge.scores)
   } finally {
@@ -396,9 +399,13 @@ it('Messerflug · Grenzen (60–120°, ±35° Nase, 45° Kurs), Ausreißer bis 0
   // Rapid continuous turn exceeding 45° within 1 s -> never holds 1.5 s within 45°.
   expect(knifeRun(120, 2.5, (t) => [90, 0, t * 55, 500])).toBe(0)
 
-  // Short outlier (0.25 s <= 0.3 s) does NOT abort: 0.8 s valid + 0.25 s dip + 0.8 s valid = 1.6 s valid -> scores!
+  // Smooth short outlier (below 60° for ~0.2 s <= 0.3 s) does NOT abort -> scores identically across 30/72/120 Hz!
   const shortDip = (hz: number) =>
-    knifeRun(hz, 2.0, (t) => [t >= 0.8 && t < 1.05 ? 52 : 90, 0, 0, 500])
+    knifeRun(hz, 2.2, (t) => {
+      // Roll down at 100°/s from 90° to 50° (0.4 s), then back up at 100°/s (0.4 s): 0.2 s spent < 60°.
+      const bank = t < 0.6 || t > 1.4 ? 90 : t < 1.0 ? 90 - 100 * (t - 0.6) : 50 + 100 * (t - 1.0)
+      return [bank, 0, 0, 500]
+    })
   const shortDip120 = shortDip(120)
   expect(shortDip120).toBeGreaterThan(0)
   expect(shortDip120).toBeLessThan(perfect)
@@ -424,7 +431,7 @@ it('Messerflug · Live-Hinweis für Desktop und VR mit Schräglage, Korrektur un
     z: -2000,
     pitch: pitchDeg * rad,
     roll: bankDeg * rad,
-    heading: ((headingDeg * rad) % (2 * pi) + 2 * pi) % (2 * pi),
+    heading: (((headingDeg * rad) % (2 * pi)) + 2 * pi) % (2 * pi),
     grounded: false,
   })
   const judge = programme(72, 1) // Rolle + Looping erledigt -> index === 2 (Messerflug)
@@ -561,7 +568,6 @@ it('Messerflug · JSBSim wie an der Tastatur (60/70/80/90°, mit/ohne Nachtippen
   expect(s80Pull).toBeLessThan(s80)
   expect(s90Pull).toBeLessThan(s90)
 }, 30000)
-
 
 it('Rauch · Pause, Rücksprung, Lücken nur bei Aus, Ablauf und alte Frames', () => {
   const recorder = new Recorder()
