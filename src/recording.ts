@@ -50,6 +50,8 @@ export interface FrameSummary {
 }
 
 // Store bounded traces locally. Browser storage may be disabled in private mode.
+export type RecordedFrame = FlightState & { smoke?: boolean }
+
 export interface Trace {
   mission: string
   model: string
@@ -411,7 +413,7 @@ export async function buildExport(store?: StorageBackend): Promise<TraceExport |
 
 export class Recorder {
   readonly metrics: Sample[] = []
-  readonly frames: FlightState[] = []
+  readonly frames: RecordedFrame[] = []
   private readonly histogram = new Uint32Array(HISTOGRAM_BUCKETS + 1)
   private readonly cpuHistogram = new Uint32Array(HISTOGRAM_BUCKETS + 1)
   private readonly rateHistory: number[] = []
@@ -428,9 +430,9 @@ export class Recorder {
   private savedFrames = -1
   private savedSamples = -1
 
-  record(s: FlightState) {
+  record(s: FlightState, smoke = false) {
     if (s.crashed || !this.frames.length || s.time - this.frames.at(-1)!.time >= 0.05) {
-      this.frames.push(s)
+      this.frames.push(smoke ? { ...s, smoke: true } : s)
       if (this.frames.length > 3600) this.frames.splice(0, 300)
     }
   }

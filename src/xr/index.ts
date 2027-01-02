@@ -41,9 +41,10 @@ export function makeXR(
   menu.add(panel)
   rig.add(menu)
   const menuButtons = ['resume', 'restart', 'assist', 'grip', 'exit']
-  function show(text: string) {
+  function show(text: string, detail?: string) {
     panel.visible = true
     panel.userData.title = text
+    panel.userData.detail = detail
     ctx.fillStyle = '#0a1926'
     ctx.fillRect(0, 0, 768, 640)
     ctx.fillStyle = '#ff873c'
@@ -51,7 +52,12 @@ export function makeXR(
     ctx.font = 'bold 34px sans-serif'
     ctx.fillStyle = 'white'
     ctx.textAlign = 'center'
-    ctx.fillText(text, 384, 72, 710)
+    ctx.fillText(text, 384, detail ? 44 : 72, 710)
+    if (detail) {
+      ctx.font = 'bold 24px sans-serif'
+      ctx.fillText(detail, 384, 84, 720)
+      ctx.font = 'bold 34px sans-serif'
+    }
     const labels = [
       'Weiterfliegen',
       'Neu starten',
@@ -167,7 +173,7 @@ export function makeXR(
         }
         if (cmd) {
           action(cmd)
-          if (panel.visible) show(panel.userData.title)
+          if (panel.visible) show(panel.userData.title, panel.userData.detail)
           const actuator = pad.hapticActuators?.[0]
           if (actuator?.pulse) void actuator.pulse(0.28, 45).catch(() => {})
         }
@@ -175,6 +181,7 @@ export function makeXR(
       if (panel.visible) continue
       if (right) {
         if (!hit && !rightTriggerBlocked && down(0)) firing = true
+        if (pressed(3)) action('smoke')
         if (pressed(4)) action('gear')
         if (pressed(5)) action('airbrake')
       } else {

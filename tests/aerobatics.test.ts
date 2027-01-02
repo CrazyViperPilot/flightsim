@@ -1,5 +1,7 @@
 import { expect, it } from 'vitest'
-import { Euler, Quaternion } from 'three'
+import { Recorder } from '../src/recording'
+import { createDisplaySmoke } from '../src/render/displaySmoke'
+import { Euler, Quaternion, Scene } from 'three'
 import { readFile } from 'node:fs/promises'
 import { JSBSimSdk } from '@0x62/jsbsim-wasm'
 import { wasmBinaryUrl, wasmModuleUrl } from '@0x62/jsbsim-wasm/wasm'
@@ -118,8 +120,8 @@ it('JSBSim · Rolle und Looping aus dem normalen Talstart', async () => {
     for (let i = 0; i < 40 * 120 && !s.crashed; i++) {
       judge.step(s)
       if (judge.scores[1]) break
-      c.roll = i < 180 ? 1 : Math.max(-1, Math.min(1, -s.roll * 0.8))
-      if (i > 720) {
+      c.roll = i < 485 ? 1 : Math.max(-1, Math.min(1, -s.roll * 0.8))
+      if (i > 735) {
         c.pitch = 1
         c.roll = 0
       }
@@ -127,9 +129,35 @@ it('JSBSim · Rolle und Looping aus dem normalen Talstart', async () => {
       s = model.read()
     }
     expect(s.crashed).toBe(false)
+    expect(s.verticalSpeed).toBeGreaterThan(-10)
     expect(judge.scores[0]).toBeGreaterThan(0)
     expect(judge.scores[1]).toBeGreaterThan(0)
   } finally {
     sdk.destroy()
   }
 }, 15000)
+
+it('Rauch · Pause, Rücksprung, Lücken nur bei Aus, Ablauf und alte Frames', () => {
+  const recorder = new Recorder()
+  const scene = new Scene()
+  const smoke = createDisplaySmoke(scene)
+  const pose = (time: number) =>
+    ({ time, x: 0, y: 500, z: -200 * time, roll: time, pitch: 0, heading: 0 }) as FlightState
+  for (let i = 0; i < 2400; i++) recorder.record(pose(i / 120), i < 240 || (i >= 360 && i < 480))
+  const draw = (t: number, low = false) => smoke.update(pose(t), recorder.frames, low, false)
+  expect(draw(0)).toBe(false)
+  expect(draw(4)).toBe(true)
+  const mesh = scene.children[0] as import('three').Mesh
+  const geometry = mesh.geometry
+  const snapshot = () => Array.from(geometry.getAttribute('position').array)
+  const start = snapshot(),
+    count = geometry.drawRange.count
+  expect(count).toBeGreaterThan(0)
+  expect(draw(4, true)).toBe(true)
+  expect(geometry.drawRange.count).toBeLessThan(count)
+  expect(draw(19.5)).toBe(false)
+  draw(4)
+  expect(snapshot()).toEqual(start)
+  expect(geometry.drawRange.count).toBe(count)
+  expect(smoke.update(pose(1), [pose(0), pose(0.5)], false, false)).toBe(false)
+})

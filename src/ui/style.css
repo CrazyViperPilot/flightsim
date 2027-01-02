@@ -294,7 +294,7 @@ small b {
 }
 #missions {
   display: grid;
-  grid-template-columns: repeat(10, minmax(0, 1fr));
+  grid-template-columns: repeat(11, minmax(0, 1fr));
   gap: clamp(9px, 1.1vw, 24px);
 }
 .mission {
@@ -557,7 +557,7 @@ select {
     max-width: 44vw;
   }
   #missions {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
   .mission.apron:before {
     background-size: cover;
@@ -636,7 +636,7 @@ select {
   }
   .mission {
     aspect-ratio: 3;
-    max-height: 6.4vh;
+    max-height: 5.4vh;
   }
   .mission b {
     font-size: clamp(11px, 3.1vw, 16px);
@@ -735,7 +735,7 @@ select {
 }
 @media (min-aspect-ratio: 1.42) and (max-width: 1060px) {
   #missions {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 8px;
   }
   .mission {
@@ -902,4 +902,17 @@ select {
 .mission.compact b {
   font-size: min(10.5cqw, 18px);
   letter-spacing: 0;
+}
+
+.mission.aerobatics:before {
+  background: url('../../docs/images/aerobatics-card.webp') center / cover;
+}
+#smoke[aria-pressed='true'] {
+  border-color: #63dafa;
+  background: #094966d9;
+}
+@media (max-width: 550px) {
+  #mobile:has(#smoke:not([hidden])) button {
+    padding: 0 7px;
+  }
 }

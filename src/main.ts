@@ -1,3 +1,4 @@
+import { aerobaticsId } from './missions/aerobatics'
 import { version } from '../package.json'
 import { formationId } from './missions/formation'
 import { rangeId } from './missions/range'
@@ -126,6 +127,7 @@ const tiles = missions.map((m, i) => {
   if (m.spawn === 'germany') b.classList.add('germany')
   if (m.name.length > 12) b.classList.add('compact')
   if (i === formationId) b.classList.add('formation')
+  if (i === aerobaticsId) b.classList.add('aerobatics')
   if (i === rangeId) b.classList.add('range')
   b.style.setProperty('--pos', (i % 3) * 50 + '% ' + (i < 3 ? 0 : 100) + '%')
   b.innerHTML = '<small>' + String(i + 1).padStart(2, '0') + '</small><b>' + m.name + '</b>'
@@ -156,7 +158,7 @@ const spawn =
         ? 'valley'
         : 'air'
 select(
-  requested === 'range'
+  requested === 'aerobatics' ? aerobaticsId : requested === 'range'
     ? rangeId
     : requested === 'formation'
       ? formationId
@@ -357,6 +359,7 @@ function help() {
     ['Rolltraining · Bugrad lenken', 'Q E oder ← →'],
     ['Schub erhöhen / senken', 'W / S'],
     ['Fahrwerk · Luftbremse · Radbremse', 'G · F · B halten'],
+    ['Kunstflugrauch', 'O'],
     ['Funk bestätigen', 'U · optional'],
     ['Feuern · Waffe wechseln', 'Leertaste · X'],
     ['Landelicht · Positionslichter', 'L · J'],
@@ -371,6 +374,7 @@ function help() {
     controls.map(([a, b]) => row(a, b)).join('') +
       '<p class="modaltext"><b>Quest Touch</b><br>Rechter Stick für Nick und Roll, linker für Schub und Seitenruder. Im Greifmodus die Grifftasten halten und die Hände wie Stick und Schubhebel bewegen. Mit dem Trigger Schalter betätigen; ohne Schalter im Strahl feuert der rechte Trigger und der linke wechselt die Waffe.</p>' +
       row('A · B · X · Y', 'Fahrwerk · Luftbremse · Bremse · Sitz') +
+      row('Rechten Stick drücken', 'Kunstflugrauch') +
       row('Linken Stick drücken', 'Pause / Weiter'),
     back,
   )

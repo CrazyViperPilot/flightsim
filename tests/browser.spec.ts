@@ -89,6 +89,9 @@ test('Quest 3 mit IWER · Neuzentrierung und beide Controller', async ({ page })
   await expect(page.locator('#stats')).toContainText('JSBSim')
   // No layers API here, so the headset keeps its fixed-point depth buffer.
   await expect(page.locator('#stats')).toContainText('Tiefe logarithmisch')
+  await page.evaluate(() => (window as any).testDevice.controllers.right.updateButtonValue('thumbstick', 1))
+  await expect(page.locator('#flight')).toHaveAttribute('data-smoke', 'true')
+  await page.evaluate(() => (window as any).testDevice.controllers.right.updateButtonValue('thumbstick', 0))
   await page.evaluate(() => (window as any).testDevice.controllers.left.updateAxes('thumbstick', 0, -1))
   await expect(page.locator('#flight')).not.toHaveAttribute('data-power', '28')
   await page.evaluate(() =>
@@ -1410,43 +1413,58 @@ test('Funkverkehr ohne Audiodateien, Antwort und Einstellungen', async ({ page }
   await expect(page.locator('#radioCaptions')).not.toBeChecked()
 })
 
-test('Kunstflug · Rauch, Teilergebnis und Spulen', async ({ page }) => {
-  // Keep the real worker and controls. Skip the wait for the deadline once the trace exists.
-  await page.addInitScript(() => {
-    localStorage.setItem('viper.options', JSON.stringify({assist:true,assistChosen:true,quality:'Performance'}))
-    localStorage.setItem('viper.best.9','84')
-    window.Worker = class extends Worker {
-      constructor(url: string | URL, options?: WorkerOptions) {
-        super(url, options)
-        this.addEventListener('message', e => {
-          if (e.data.type === 'state' && sessionStorage.finishShow) e.data.state.time = 180
-        })
+test.describe('Kunstflug', () => {
+  test.use({ hasTouch: true })
+  test('Rauch, Ergebnis und Spulen', async ({ page }) => {
+    // Keep the real worker and controls. Skip the wait for the deadline once the trace exists.
+    await page.addInitScript(() => {
+      localStorage.setItem(
+        'viper.options',
+        JSON.stringify({ assist: true, assistChosen: true, quality: 'Performance' }),
+      )
+      localStorage.setItem('viper.best.9', '84')
+      window.Worker = class extends Worker {
+        constructor(url: string | URL, options?: WorkerOptions) {
+          super(url, options)
+          this.addEventListener('message', (e) => {
+            if (e.data.type === 'state' && sessionStorage.finishShow) e.data.state.time = 180
+          })
+        }
       }
-    }
+    })
+    await page.goto('./?mission=aerobatics')
+    await expect(page.locator('#mission')).toHaveText('Kunstflug')
+    await page.locator('#start').click()
+    const flight = page.locator('#flight')
+    await expect(page.locator('#goal')).toContainText(/Rolle.*Flughilfe/)
+    await expect(flight).toHaveAttribute('data-smoke', 'true')
+    await page.keyboard.press('o')
+    await expect(page.locator('#smoke')).toHaveAttribute('aria-pressed', 'false')
+    await page.locator('#smoke').tap()
+    await expect(page.locator('#smoke')).toHaveAttribute('aria-pressed', 'true')
+    await page.evaluate(() => {
+      sessionStorage.finishShow = '1'
+    })
+    await expect(page.locator('#modal')).toContainText(/Rolle.*Looping.*Messerflug.*Immelmann.*Überflug/)
+    expect(
+      await page.evaluate(() => [
+        localStorage['viper.best.9'],
+        localStorage['viper.best.10'],
+        JSON.parse(localStorage['viper.options']).assist,
+      ]),
+    ).toEqual(['84', '0', true])
+    await page.locator('#replay').click()
+    await page.locator('#film-play').click()
+    const seek = async (t: number) =>
+      page.locator('#film-time').evaluate((input: HTMLInputElement, t) => {
+        input.value = String(t)
+        input.dispatchEvent(new Event('input'))
+      }, t)
+    await seek(0)
+    await expect(flight).toHaveAttribute('data-smoke', 'false')
+    await seek(0.35)
+    await expect(flight).toHaveAttribute('data-smoke', 'true')
+    await seek(0)
+    await expect(flight).toHaveAttribute('data-smoke', 'false')
   })
-  await page.goto('./?mission=aerobatics')
-  await expect(page.locator('#mission')).toHaveText('Kunstflug')
-  await page.locator('#start').click()
-  const flight=page.locator('#flight')
-  await expect(page.locator('#goal')).toContainText(/Rolle.*Flughilfe/)
-  await expect(flight).toHaveAttribute('data-smoke','true')
-  await page.keyboard.press('o')
-  await expect(page.locator('#smoke')).toHaveAttribute('aria-pressed','false')
-  await page.locator('#smoke').dispatchEvent('click')
-  await expect(page.locator('#smoke')).toHaveAttribute('aria-pressed','true')
-  await page.evaluate(()=>sessionStorage.finishShow='1')
-  await expect(page.locator('#modal')).toContainText(/Rolle.*Looping.*Messerflug.*Immelmann.*Überflug/)
-  expect(await page.evaluate(()=>[localStorage['viper.best.9'],localStorage['viper.best.10'],JSON.parse(localStorage['viper.options']).assist])).toEqual(['84','0',true])
-  await page.locator('#replay').click()
-  await page.locator('#film-play').click()
-  const seek=async (t:number)=>page.locator('#film-time').evaluate((input:HTMLInputElement,t)=>{
-    input.value=String(t)
-    input.dispatchEvent(new Event('input'))
-  },t)
-  await seek(0)
-  await expect(flight).toHaveAttribute('data-smoke','false')
-  await seek(0.35)
-  await expect(flight).toHaveAttribute('data-smoke','true')
-  await seek(0)
-  await expect(flight).toHaveAttribute('data-smoke','false')
 })
