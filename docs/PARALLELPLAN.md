@@ -296,6 +296,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **integriert** (Gemini), Probeflug offen | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, `tests/lightsAndWires.test.ts` (neu) | unabhängig von X und G1 |
 | [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **integriert** (Claude), Nachmessung am PC offen | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl`, `refresh.ts` (neu) und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
 | [CP1 · Cockpitfront nach Vorbild](#paket-cp1--cockpitfront-nach-vorbild) | **integriert** (Claude), Quest-Eindruck offen | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*`, `tools/export-cockpit.mjs` | S und Y integriert, unabhängig von G2, M3 und X |
+| [CP2 · Seitenpulte nach Vorbild](#paket-cp2--seitenpulte-nach-vorbild) | **aktiv** (Claude) · Basis `772a466` | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*` | CP1 integriert, unabhängig von M3 und X |
 
 **Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W, Y, G1, G2, Z und CP1 sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S, W, Y, G1, G2, Z und CP1 stehen noch aus.
 
@@ -1037,6 +1038,10 @@ Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, b
   - Vollständige Suite auf `918d165` + Z: `npm test` (62 Dateien, 435 Tests), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `prettier --check`, `git diff --check` und vollständige Playwright-Browsersuite **55/55** bestanden (`22 + 18 + 15` in drei disjunkten Läufen gegen das 10-Minuten-Befehlslimit).
   - Nach Zusammenführung mit aktuellem `main` (`0e6b4e2` inkl. Paketen Y und G1): `npm test` (66 Dateien, 473 Tests, davon 17 in `tests/aerobatics.test.ts` und 3 in `tests/lightsAndWires.test.ts`), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build` (0 Warnungen), `npm run hangar`, `git diff --check` sowie die 6 betroffenen Browsertests (`München|Frankfurt|Felder der Börde|Kunstflug|COM 1`, 6/6) bestanden.
 - **Offen** – Persönlicher Probeflug im Messerflug (Tastatur und VR-Hinweisfeld auf echter Quest 3) sowie subjektive Sichtprüfung der Nachtanflüge und Freileitungen auf echter Grafikkarte und Quest 3 bleiben bei Daniel. Die Pistenlampen im Übungstal (`src/world/index.ts`) gehören wie im Grafik-Review getrennt zu G2.
+
+### Paket CP2 · Seitenpulte nach Vorbild
+
+Setzt CP1 fort. Beim Blick nach links und rechts soll man die dicht bestückten Pulte einer F-16C Block 50 sehen, im Stil der neuen Front. Alle bisherigen Schalter und Drehregler behalten ihre Funktion und ziehen in das thematisch passende Bedienfeld. Die übrigen Schalter sind Dekoration ohne Klickfläche, Geräusch oder Lampe, neue Flugzeugsysteme kommen nicht dazu. Nutzbare Schalter sind auch nachts auf einen Blick erkennbar und messen in VR bei 75 % mindestens 4,5 cm, ohne sich zu überlappen. Keine Durchdringung mit Sitz, Beinen, Schubhebel oder Stick. Front, Augenpunkt, HUD und Sicht nach draußen bleiben unverändert, nur die Beschriftung BRAKES wird in jeder Hebelstellung lesbar. Alles selbst modelliert, ohne fremde Bilder oder Texte. Beschriftungen in einer einmal hochgeladenen Textur. Höchstens 2 zusätzliche Renderaufrufe je Auge und 20 % mehr Cockpit-Dreiecke gegenüber CP1. Keine Änderungen an Dateien der Pakete M3 und X sowie an der CI-Aufteilung.
 
 ### Paket CP1 · Cockpitfront nach Vorbild
 
