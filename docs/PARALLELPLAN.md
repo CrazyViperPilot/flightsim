@@ -291,6 +291,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [W · Feinschliff Funk und Kunstflug](#paket-w--feinschliff-funk-und-kunstflug) | **integriert** (Gemini), Quest-Eindruck offen | `src/radio/index.ts`, `src/missions/aerobatics.ts`, `src/cockpit/index.ts`, `src/game.ts`, `tests/radio.test.ts`, `tests/aerobatics.test.ts`, `tests/xrFit.test.ts` | O, S und V integriert |
 | [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **aktiv** (Codex) · Basis `8eb28e6` | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | unabhängig von W |
 | [G1 · Licht, Himmel und Wolken](#paket-g1--licht-himmel-und-wolken) | **integriert** (Claude), Quest-Eindruck offen | `lighting.ts`, `sky.ts`, `sky.glsl`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `lightning.ts` und `aerial.glsl` in `src/world/`, `src/render/finish.ts` | H und J integriert, unabhängig von X und Z |
+| [G2 · Übungstal](#paket-g2--übungstal) | **aktiv** (Claude) · Basis `6463b2c` | `trainingTerrain.ts`, `forest.ts`, `landscape.ts`, `pavement.ts`, `index.ts` und neue Talmodule in `src/world/`, `tests/trainingValley.test.ts` (neu) | G1 und Y integriert, unabhängig von X |
 | [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **integriert** (Gemini), Probeflug offen | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, `tests/lightsAndWires.test.ts` (neu) | unabhängig von X und G1 |
 | [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **integriert** (Claude), Nachmessung am PC offen | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl`, `refresh.ts` (neu) und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
 
@@ -949,6 +950,10 @@ In Performance kommen 8 bis 26 Dreiecke hinzu, in WebXR bis zu 48 für beide Aug
 - `npm test` (65 Dateien, 467 Tests), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check origin/main` bestanden.
 - Browsertests mit `VITE_BASE_PATH=/flightsim/`: 55/55 bestanden, in drei gleichzeitigen Teilen (`19 + 18 + 18`) gegen einen gemeinsamen Vorschauserver statt über `npm run e2e`.
 - **Offen** – Bildzeit und Eindruck auf einer echten Quest 3 und einer echten Grafikkarte.
+
+### Paket G2 · Übungstal
+
+Aus Punkt 2 und dem Talteil von Punkt 5 im [Grafik-Review](GRAFIK_REVIEW.md). Hänge mit Fels, Geröll, Gras und Schnee nach Steigung und Höhe im Shader, geschlossene Waldstücke mit lichten Rändern, unregelmäßige Felder mit Wegen und Hecken, ruhiger Fluss mit Kiesufer. Nachts werden die Pistenlampen mit der Entfernung kleiner und schwächer, Sterne stehen hinter den Wolken. Geländehöhen, Kollision, Missionen, Piste und Anflug bleiben unverändert. In Performance und WebXR höchstens 5 % mehr Renderaufrufe und Dreiecke, sonst höchstens 20 %, weiterhin 0 verspätete Bilder im Tiefflug auf Ultra. Keine Änderungen an Dateien der Pakete X, G1 und Z sowie an `foliage.ts` und `src/game.ts`.
 
 ### Paket Z · Messerflug und Lichterketten
 
