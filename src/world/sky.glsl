@@ -2,7 +2,7 @@
 varying vec3 direction;
 uniform vec3 origin, horizon, zenith, sun, weather;
 uniform vec4 front, flash;
-uniform float sombre;
+uniform float sombre, country;
 uniform sampler2D ice;
 
 // Cloud and rain of a distant front along a ray, 0 to 1. Six slabs between
@@ -32,12 +32,14 @@ void main(){
   float high=smoothstep(850.,9700.,origin.y);
   float grey=weather.z*(1.-smoothstep(2050.,3900.,origin.y));
   float clear=(1.-night)*(1.-grey);
+  // High above the clouds on a clear day.
+  float tall=smoothstep(4000.,8000.,origin.y)*(1.-night)*(1.-dusk)*(1.-weather.z);
   float elevation=max(0.,ray.y);
   vec3 upper=mix(zenith,vec3(.034,.12,.27),weather.z*(1.-grey)*clear);
   upper*=1.-high*.58*clear;
   // Meet the fog colour at the horizon. At altitude the dense band of
   // aerosols occupies a progressively narrower angular range.
-  float scatter=1.-exp(-elevation*(3.25+3.3*high));
+  float scatter=1.-exp(-elevation*(3.25+3.3*high+7.*tall));
   vec3 color=mix(horizon,upper,scatter);
   // The sunset side retains its amber glow. Facing away from the sun,
   // blend through pink into the cooler upper sky, meeting fog at zero.
@@ -89,4 +91,20 @@ void main(){
   }
   gl_FragColor=vec4(color,1.);
   #include <colorspace_fragment>
+  // Display colours from here on, as in the haze of the ground.
+  if(ray.y<0. && tall*country>0.){
+    vec3 fogColor=gl_FragColor.rgb;
+    float eye=origin.y, slope=-ray.y;
+    // Beyond the tiles. Keep this block alike in sky.glsl and aerial.glsl.
+    // Seen from high up, hazy land continues to a narrow bright horizon.
+    float reach=tall*exp(-eye/max(.0005,slope)/110000.);
+    vec3 beyond=mix(fogColor,vec3(.35,.47,.43),reach);
+    // End beyond.
+    // Faint patches of fields and woods, fixed to the ground.
+    float metres=eye/max(.0005,slope);
+    vec2 place=(origin.xz+vec2(23.,4.)*front.z+ray.xz*metres)/vec2(260000.,330000.);
+    float patchwork=textureLod(ice,place.yx,1.).r-.2;
+    beyond*=1.-vec3(.5,.34,.3)*patchwork*reach*smoothstep(33500.,45000.,metres);
+    gl_FragColor.rgb=mix(fogColor,beyond,country);
+  }
 }

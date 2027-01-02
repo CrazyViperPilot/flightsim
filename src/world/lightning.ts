@@ -137,7 +137,7 @@ export function thunderclaps() {
 
 // Half widths of the bright core and of the soft glow around it. Metres close
 // by, a share of the distance from afar, so that both keep a few pixels.
-const coreSize = { metres: 5, share: 0.0031 },
+const coreSize = { metres: 5, share: 0.0025 },
   glowSize = { metres: 30, share: 0.016 }
 /** Half widths of the channel in metres, seen from a distance in metres. */
 export function channelWidth(metres: number) {
@@ -274,8 +274,8 @@ export function lightning(scene: T.Scene, light: T.Vector4) {
         #include <logdepthbuf_fragment>
         float core=min(1.,1.6*blurred(extent.y));
         float halo=blurred(extent.z)*(1.-smoothstep(.7,1.,abs(place.y)/(2.*extent.z)));
-        gl_FragColor=vec4((vec3(.86,.9,1.)*core+vec3(.2,.27,.5)*halo)*bright*glow,1.);
-        #include <colorspace_fragment>
+        // Display colours, or the faint rim of the glow would swell to a beam.
+        gl_FragColor=vec4((vec3(.94,.96,1.)*core+vec3(.2,.25,.38)*halo)*bright*glow,1.);
       }`,
   })
   const bolt = new T.Mesh(geo, material)

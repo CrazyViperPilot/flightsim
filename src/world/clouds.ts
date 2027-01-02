@@ -7,7 +7,8 @@ import { hash } from './height'
 import { frontShader, weatherAt } from './weatherFront'
 
 // A repeating 32 km square of cloud banks, in world metres. The three
-// constituents of a bank have independent depth, size and silhouette.
+// constituents of a bank have independent depth, size and silhouette. The
+// volumes use the first, the shadows on the ground all of them.
 const period = 32000
 const wrap = (d: number) => d - period * Math.round(d / period)
 export const cloudBudget = { Performance: 36, Balanced: 90, Ultra: 132 } satisfies Record<
@@ -28,6 +29,7 @@ function formation(i: number) {
     aspect: 0.28 + hash(i, 652) * 0.22,
     tile: Math.floor(hash(i, 102) * 4),
     index: i,
+    bank,
     dx: 0,
     dy: 0,
     dz: 0,
@@ -38,12 +40,45 @@ function formation(i: number) {
     dark: 0,
   }
 }
+/** Flat cards of a bank, for the headset and the profile Performance. */
+export const cardsPerBank = 4
+// Three wide cards gave long rolls. These are smaller and almost round, stand
+// around the middle of the bank and cover the same area altogether. Place
+// across and along the bank, width, each as a share of the width of the bank.
+const puffs = [
+  [0, 0, 0.555],
+  [-0.29, 0.08, 0.435],
+  [0.28, -0.1, 0.45],
+  [0.06, 0.27, 0.385],
+]
+function card(i: number) {
+  const bank = Math.floor(i / cardsPerBank)
+  const [across, along, size] = puffs[i % cardsPerBank]
+  const middle = formation(3 * bank)
+  const turn = 2 * Math.PI * hash(bank, 77),
+    width = middle.width * size * (0.92 + 0.16 * hash(i, 3))
+  const aspect = 0.6 + 0.16 * hash(i, 652)
+  const x = across * middle.width,
+    z = along * middle.width
+  return {
+    ...middle,
+    x: middle.x + x * Math.cos(turn) - z * Math.sin(turn),
+    z: middle.z + x * Math.sin(turn) + z * Math.cos(turn),
+    // Level bases. They lie at 0.28 of the height below the middle of a card.
+    y: middle.y + 0.28 * width * aspect - 0.11 * middle.width + 130 * hash(i, 494),
+    width,
+    aspect,
+    tile: Math.floor(hash(i, 102) * 4),
+    index: i,
+  }
+}
 // Reuse storage between updates. Recompute from time so seeking in a replay
 // and switching quality do not change wind phase or the positions of banks.
 export function cloudLayout() {
   const all = Array.from({ length: cloudBudget.Ultra }, (_, i) => formation(i))
   // Within 26 km at most two repeats along each axis can be visible.
   const repeats = Array.from({ length: cloudBudget.Ultra }, (_, i) => formation(3 * Math.floor(i / 3)))
+  const cards = Array.from({ length: (cloudBudget.Ultra / 3) * cardsPerBank }, (_, i) => card(i))
   const visible: typeof all = []
   const local = { cover: 0, rain: 0 }
   // With `front`, each bank takes the weather of its own place. Both move with
@@ -59,8 +94,9 @@ export function cloudLayout() {
     front = false,
   ) => {
     visible.length = 0
-    for (let i = 0; i < budget; i += volumes ? 3 : 1) {
-      const centre = all[i]
+    const count = volumes ? budget : (budget / 3) * cardsPerBank
+    for (let i = 0; i < count; i += volumes ? 3 : 1) {
+      const centre = volumes ? all[i] : cards[i]
       const dx = wrap(centre.x + time * 6.4 - x)
       const dz = wrap(centre.z + time * 1.1 - z)
       for (let j = 0; j < (volumes ? 4 : 1); j++) {
@@ -77,7 +113,9 @@ export function cloudLayout() {
         c.fade = volumes
           ? 1 - T.MathUtils.smoothstep(Math.hypot(c.dx, c.dz), 16400, 26000)
           : T.MathUtils.smoothstep(c.distance, c.width * 0.13, c.width * 0.42) *
-            (1 - T.MathUtils.smoothstep(c.distance, 11200, 15800))
+            (1 - T.MathUtils.smoothstep(c.distance, 11200, 15800)) *
+            // Almost overhead a card would show that it is flat.
+            (1 - T.MathUtils.smoothstep(c.dy / c.distance, 0.78, 0.95))
         if (c.fade > 0) visible.push(c)
       }
     }
@@ -92,7 +130,8 @@ export function cloudBanks(root: T.Group, invalidate?: () => void, flash = new T
   const map = new T.TextureLoader().load(atlas, () => invalidate?.())
   map.colorSpace = T.SRGBColorSpace
   const geo = new T.PlaneGeometry(1, 1)
-  const data = new T.InstancedBufferAttribute(new Float32Array(cloudBudget.Ultra * 4), 4)
+  const capacity = (cloudBudget.Ultra / 3) * cardsPerBank
+  const data = new T.InstancedBufferAttribute(new Float32Array(capacity * 4), 4)
   data.setUsage(T.DynamicDrawUsage)
   geo.setAttribute('bank', data)
   const material = new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false })
@@ -128,11 +167,11 @@ export function cloudBanks(root: T.Group, invalidate?: () => void, flash = new T
       gl_FragColor.rgb += vec3(.5, .56, .68) * lit * (.35 + .65 * sampledDiffuseColor.g);`,
         )
   }
-  const mesh = new T.InstancedMesh(geo, material, cloudBudget.Ultra)
+  const mesh = new T.InstancedMesh(geo, material, capacity)
   mesh.frustumCulled = false
   mesh.renderOrder = -2
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage)
-  mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(cloudBudget.Ultra * 3), 3)
+  mesh.instanceColor = new T.InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
   mesh.instanceColor.setUsage(T.DynamicDrawUsage)
   root.add(mesh)
   const pose = new T.Object3D()

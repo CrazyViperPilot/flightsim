@@ -20,6 +20,8 @@ export function skyDome(invalidate?: () => void, flash = new T.Vector4(0, 0, 0, 
     weather: { value: new T.Vector3() },
     // East and south in metres, seconds, and 1 while fronts pass.
     front: { value: new T.Vector4() },
+    // 1 above the map of Germany, whose ground fades into distant land.
+    country: { value: 0 },
     // Gloom at the viewer below a front.
     sombre: { value: 0 },
     flash: { value: flash },
@@ -50,6 +52,13 @@ export function skyDome(invalidate?: () => void, flash = new T.Vector4(0, 0, 0, 
   })
   const mesh = new T.Mesh(new T.SphereGeometry(44000, 48, 32), material)
   mesh.renderOrder = 10
+  // Only the ground of the country carries the baked `terrainLight`. The sea
+  // of the training area fades into plain haze instead.
+  let ground: T.Object3D | undefined
+  const countryGround = () =>
+    (ground ??= mesh.parent?.children.find(
+      (o) => o instanceof T.Mesh && !!o.geometry.getAttribute('terrainLight'),
+    ))
   return {
     mesh,
     setFront(enabled: boolean) {
@@ -73,6 +82,7 @@ export function skyDome(invalidate?: () => void, flash = new T.Vector4(0, 0, 0, 
     },
     update(x: number, y: number, z: number, time: number, camera?: T.Vector3) {
       uniforms.origin.value.set(x - 23 * time, y, z - 4 * time)
+      uniforms.country.value = Number(!!countryGround()?.visible)
       const { value } = uniforms.front
       value.set(x + (camera?.x ?? 0), z + (camera?.z ?? 0), time, value.w)
       if (camera) uniforms.origin.value.add(camera)
