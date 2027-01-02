@@ -34,9 +34,16 @@ function enamelled(g: Context, size: number) {
   g.translate(r, r)
 }
 
+/** The one picture and mesh of all instruments and lettering, still to be filled. */
+export function panelFaces(controls: Avionics) {
+  const order = Object.keys(readings(still, controls)) as Reading[]
+  return { order, ...instrumentFaces(order) }
+}
+export type PanelFaces = ReturnType<typeof panelFaces>
+
 /**
  * The pedestal, both auxiliary consoles and the lights around the head-up
- * display. `frame` is the light grey paint around the black panels. Static metal joins the batches of the cockpit, everything painted or
+ * display. Completes `faces`, so all other lettering comes before. `frame` is the light grey paint around the black panels. Static metal joins the batches of the cockpit, everything painted or
  * moving on the instruments is one mesh, see dials.ts.
  */
 export function frontPanels(
@@ -44,12 +51,11 @@ export function frontPanels(
   root: T.Group,
   buttons: T.Object3D[],
   controls: Avionics,
+  faces: PanelFaces,
   frame: T.Material,
   glass: T.Material,
 ) {
-  const order = Object.keys(readings(still, controls)) as Reading[]
-  const faces = instrumentFaces(order)
-  const { cell, add } = faces
+  const { order, cell, add } = faces
   const { black, metal, charcoal } = kit
   const on = {
     pedestal: mounted(kit, mounts.pedestal),
