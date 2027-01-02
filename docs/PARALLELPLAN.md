@@ -1140,6 +1140,32 @@ Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, b
 
 Setzt CP1 und CP2 fort. Tastatur und Datenanzeige lassen sich bedienen wie in einer F-16C: Seite wählen, Feld wählen, Wert eintippen, mit ENTR bestätigen. Jede Eingabe hat im Spiel eine sichtbare Wirkung, Systeme ohne Gegenstück im Spiel melden **NOT AVAIL**. Ohne Eingabe bleiben Wertung, Ziele, Ringe und Hinweise aller Missionen gleich. Alle Tasten sind mit Maus, Touch, Greifhand und Zeigestrahl bedienbar und messen in VR bei 75 % mindestens 4,5 cm. Dazu kommt am PC eine Nahansicht von Tastatur und DED. Das DED wird nur bei Änderung über die Verteilung aus Y gezeichnet, höchstens rund zehnmal pro Sekunde. Keine weitere im Flug hochgeladene Textur, höchstens 1 zusätzlicher Renderaufruf je Auge. Dateien von X in `src/world/` bleiben unberührt.
 
+**Tasten und Seiten** – Ohne aktives Feld öffnen die Ziffern ihre Seite, im Feld geben sie Zahlen ein.
+
+| Taste | Wirkung im Spiel |
+| --- | --- |
+| COM 1 | Funk anfragen oder bestätigen, wie bisher |
+| LIST | Auswahl weiterer Seiten: 2 BNGO, 3 DATA, 5 CRUS, 6 TIME, 8 FIX |
+| A-A · A-G | Wählt AIM-9X oder Bordkanone, sofern die Mission Waffen hat. Sonst NOT AVAIL |
+| COM 2 · IFF · 3 · 9 A-CAL · 0 M-SEL | NOT AVAIL für zwei Sekunden. 0 macht nur auf MARK die gespeicherte Position zum Ziel |
+| ENTR | Übernimmt die Eingabe, wenn sie gültig ist. Ungültige Werte blinken |
+| RCL | Löscht die letzte Ziffer, beim zweiten Druck die ganze Eingabe. Ohne Eingabe zurück zu CNI |
+| Vierwegeschalter | RTN zurück zu CNI · ▲ ▼ Feld wechseln, auf Seiten mit höchstens einem Feld wie die Wippe · SEQ je nach Seite |
+| Wippe ◄ ► | Voriger und nächster Wegpunkt, auf anderen Seiten der Wert des Feldes |
+
+| Seite | Inhalt und Wirkung |
+| --- | --- |
+| CNI (Start) | Funkkanal, Wegpunkt mit Kurs und Entfernung, Flugzeit, Kurs, gesetzte Grenzen. SEQ öffnet DATA |
+| DATA | Geschwindigkeit, Höhe, Tank, Fahrwerk |
+| 4 STPT | Nummer eingeben oder mit der Wippe blättern. SEQ springt zum nächstgelegenen Ziel der nächsten Gruppe, 0 wählt wieder automatisch. Ziel erscheint auf HUD, HSD und HSI |
+| 2 ALOW | Mindesthöhe über Grund und über Meer in Fuß. Darunter blinkt ALOW auf dem HUD |
+| LIST 2 BNGO | Kraftstoffgrenze in Pfund. Darunter blinkt BINGO auf dem HUD |
+| 5 CRUS | Entfernung, Flugzeit und Resttreibstoff bis zum Wegpunkt |
+| 6 TIME | Flugzeit und Stoppuhr. Wippe ► startet und stoppt, ◄ setzt zurück |
+| 7 MARK | ENTR speichert die Position als Wegpunkt 91 bis 99, danach macht 0 M-SEL sie zum Ziel |
+| 1 T-ILS | Bahn wählen. HUD zeigt Abweichung von Anfluglinie und Gleitweg. SEQ schaltet ab und wieder ein |
+| 8 FIX | Position, Höhe und Kurs |
+
 ### Paket CP2 · Seitenpulte nach Vorbild
 
 Setzt CP1 fort. Beim Blick nach links und rechts soll man die dicht bestückten Pulte einer F-16C Block 50 sehen, im Stil der neuen Front. Alle bisherigen Schalter und Drehregler behalten ihre Funktion und ziehen in das thematisch passende Bedienfeld. Die übrigen Schalter sind Dekoration ohne Klickfläche, Geräusch oder Lampe, neue Flugzeugsysteme kommen nicht dazu. Nutzbare Schalter sind auch nachts auf einen Blick erkennbar und messen in VR bei 75 % mindestens 4,5 cm, ohne sich zu überlappen. Keine Durchdringung mit Sitz, Beinen, Schubhebel oder Stick. Front, Augenpunkt, HUD und Sicht nach draußen bleiben unverändert, nur die Beschriftung BRAKES wird in jeder Hebelstellung lesbar. Alles selbst modelliert, ohne fremde Bilder oder Texte. Beschriftungen in einer einmal hochgeladenen Textur. Höchstens 2 zusätzliche Renderaufrufe je Auge und 20 % mehr Cockpit-Dreiecke gegenüber CP1. Keine Änderungen an Dateien der Pakete M3 und X sowie an der CI-Aufteilung.
