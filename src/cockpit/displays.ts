@@ -2,7 +2,9 @@ import { mfdBrightness } from './lighting'
 import { steps, type Display, type Scene } from './refresh'
 import { locationHint } from '../world/germany'
 import type { Point } from '../missions/valley'
-import { paintChart, terrainChart } from './movingMap'
+import { offset, paintChart, terrainChart } from './movingMap'
+import { paintKeypad, plate as keypadPlate } from './keypad'
+import type { Navigation } from './ufc'
 import { terrainHeight } from '../world/height'
 import { type Avionics, avionics, commands, gearLabel, runwaySymbol } from './avionics'
 import * as T from 'three'
@@ -45,7 +47,15 @@ function oval(g: Context, x: number, y: number, r: number, fill?: string) {
 function heading(s: FlightState) {
   return ((Math.round((s.heading * 180) / Math.PI) + 360) % 360).toString().padStart(3, '0')
 }
-type HudScene = { s: FlightState; gate?: Point; weaponHud?: WeaponHudState }
+type HudScene = { s: FlightState; gate?: Point; weaponHud?: WeaponHudState; nav?: Navigation }
+/** Warnings flash in flight time. */
+const flash = (s: FlightState) => Math.floor(s.time * 4) % 2 === 0
+/** Course in degrees and distance of a steerpoint. */
+const wayTo = ({ bearing, miles }: { bearing: number; miles: number }) =>
+  String((Math.round((bearing * 180) / Math.PI) + 360) % 360).padStart(3, '0') +
+  '° ' +
+  miles.toFixed(1) +
+  'NM'
 export function hud(controls: Avionics) {
   const { g, tex } = surface(1024, 768, 'HUD')
   const plane = new T.Mesh(
@@ -87,7 +97,7 @@ export function hud(controls: Avionics) {
   const bearing = new T.Vector3(),
     orientation = new T.Quaternion(),
     angles = new T.Euler()
-  function draw({ s, gate, weaponHud }: HudScene) {
+  function draw({ s, gate, weaponHud, nav }: HudScene) {
     const sw = controls.switches
     if (!sw.hud) return
     g.clearRect(0, 0, 1024, 768)
@@ -174,6 +184,58 @@ export function hud(controls: Avionics) {
       }
       const height = Math.round(s.y - terrainHeight(s.x, s.z))
       text(g, 'AGL ' + height + ' M', 512, 603, 34, height > 455 || height < 65 ? '#ffb34e' : ink)
+    }
+    if (nav?.steer) {
+      const { steer } = nav
+      words(steer.name.slice(0, 11), 345, 735, 26)
+      words(wayTo(steer), 690, 735, 26)
+      // Cue on the compass towards the steerpoint, at its end for a wide turn.
+      const turn = Math.atan2(Math.sin(steer.bearing - s.heading), Math.cos(steer.bearing - s.heading))
+      const cue = 512 + Math.max(-250, Math.min(250, turn * 1803))
+      line(g, cue, 660, cue - 10, 642)
+      line(g, cue, 660, cue + 10, 642)
+      const p = project(steer.x, steer.y ?? 0, steer.z)
+      if (p) {
+        const scale = Math.max(1, Math.abs(p.dx) / 258, Math.abs(p.dy) / 185)
+        const x = 512 + p.dx / scale,
+          y = 384 + p.dy / scale
+        for (const [a, b] of [
+          [-1, 1],
+          [1, 1],
+        ]) {
+          line(g, x + 14 * a, y, x, y - 14 * b)
+          line(g, x + 14 * a, y, x, y + 14 * b)
+        }
+        // Crossed out while it lies outside the glass.
+        if (scale > 1) {
+          line(g, x - 14, y - 14, x + 14, y + 14)
+          line(g, x - 14, y + 14, x + 14, y - 14)
+        } else oval(g, x, y, 3, ink)
+      }
+    }
+    if (nav?.ils) {
+      const { across, above, name } = nav.ils
+      words('ILS ' + name, 335, 646, 26)
+      // Fly towards the bars. Full scale is 3° to the side and 1° in height.
+      const bar = (angle: number, full: number) => {
+        const share = (angle * 180) / Math.PI / full
+        g.setLineDash(Math.abs(share) > 1 ? [14, 11] : [])
+        return Math.max(-1, Math.min(1, share)) * 105
+      }
+      if (across !== undefined) {
+        const x = 512 - bar(across, 3)
+        line(g, x, fpy - 105, x, fpy + 105)
+      }
+      if (above !== undefined) {
+        const y = fpy + bar(above, 1)
+        line(g, 407, y, 617, y)
+      }
+      g.setLineDash([])
+    }
+    if (nav?.alow || nav?.floor) words(nav.alow ? 'AL ' + nav.alow : 'MSL ' + nav.floor, 905, 608, 26)
+    if (nav && (nav.low || nav.bingo) && flash(s)) {
+      if (nav.low) text(g, 'ALOW', 512, 248, 46, '#ffb34e')
+      if (nav.bingo) text(g, 'BINGO', 512, 300, 46, '#ffb34e')
     }
     if (weaponHud) {
       const amber = '#ffb84d'
@@ -289,14 +351,18 @@ export function hud(controls: Avionics) {
       const { hud, ladder, tapes, compass, load } = controls.switches
       return hud ? [ladder, tapes, compass, load].join() : ''
     },
-    content({ s, gate, weaponHud }) {
+    content({ s, gate, weaponHud, nav }) {
       if (!controls.switches.hud) return ''
       const view = [s.speed * 1.94384, s.y * 3.28084].map(Math.round)
       view.push(angle(s.pitch), angle(s.roll), angle(s.aoa), angle(s.heading))
       const flags = [s.g.toFixed(1), s.gear, s.gearPosition > 0.01, s.airbrake, s.grounded]
       // Markers on the ground shift with every metre flown past them.
       const marks = gate || weaponHud ? JSON.stringify([s.x, s.y, s.z, gate, weaponHud]) : ''
-      return view.join() + flags.join() + marks
+      const entries =
+        nav && (nav.steer || nav.ils || nav.alow || nav.floor || nav.bingoAt)
+          ? JSON.stringify([nav, (nav.low || nav.bingo) && flash(s)])
+          : ''
+      return view.join() + flags.join() + marks + entries
     },
     paint: draw,
   }
@@ -368,54 +434,19 @@ export function cluster() {
     c.roundRect(x, y, w, h, r)
     c.fill()
   }
-  const key = (x: number, y: number, w: number, h: number, label: string) => {
-    rect(base, x - 3, y - 3, w + 6, h + 9, '#080e10')
-    rect(base, x, y, w, h, '#67757b')
-    const cap = base.createLinearGradient(x, y, x, y + h)
-    cap.addColorStop(0, '#475354')
-    cap.addColorStop(0.24, '#2d3638')
-    cap.addColorStop(1, '#192023')
-    rect(base, x, y + 4, w, h - 4, cap)
-    text(base, label, x + w / 2, y + h / 2 + 3, Math.min(24, w * 0.25))
-  }
   rect(base, 0, 0, 2048, 768, '#8b938e')
   for (const cx of [353, 1695]) {
     rect(base, cx - 339, 4, 678, 695, '#090d0d', 25)
     rect(base, cx - 247, 97, 494, 505, '#080c0f')
   }
-  rect(base, 706, 8, 636, 440, '#10181a', 16)
-  for (const [i, t] of ['COM 1', 'COM 2', 'IFF', 'LIST', 'A-A', 'A-G'].entries())
-    key(720 + i * 102, 27, 90, 58, t)
-  const labels = [
-    '1 T-ILS',
-    '2 ALOW',
-    '3',
-    '4 STPT',
-    '5 CRUS',
-    '6 TIME',
-    '7 MARK',
-    '8 FIX',
-    '9 A-CAL',
-    'RCL',
-    '0 M-SEL',
-    'ENTR',
-  ]
-  labels.forEach((v, i) => key(832 + (i % 3) * 130, 108 + Math.floor(i / 3) * 78, 119, 63, v))
-  for (const x of [772, 1274])
-    for (let i = 0; i < 2; i++) {
-      const y = 159 + i * 162
-      oval(base, x, y, 45, '#050807')
-      oval(base, x, y, 37, '#535f60')
-      for (let n = -4; n <= 4; n++) rect(base, x - 30, y + n * 6, 60, 3, '#222728')
-      text(base, x < 900 ? (i ? 'BRT' : 'SYM') : i ? 'DEPR' : 'CONT', x, y + 65, 22)
-    }
+  paintKeypad(base)
   const controls = avionics()
   const map = terrainChart()
   const t = (str: string, x: number, y: number, sz = 26, ink = green) => text(g, str, x, y, sz, ink)
   const white = '#e5ffec',
     cyan = '#75e6fa',
     amber = '#ffca64'
-  function drawNavigation(s: FlightState, gate?: Point, germany?: HTMLImageElement) {
+  function drawNavigation({ s, gate, germany, nav }: Scene) {
     const sw = controls.switches
     const runway = runwaySymbol(s, controls.range)
     t('HSD', 177, 135, 28, white)
@@ -457,6 +488,18 @@ export function cluster() {
         rect(g, rx - 5, ry - half, 10, 2 * half, amber, 1)
       }
     }
+    if (nav?.steer) {
+      // Steerpoint, held on the edge of the scope beyond the selected range.
+      const [x, y] = offset(s, nav.steer.x, nav.steer.z, controls.range)
+      const scale = Math.max(1, Math.hypot(x, y) / 151)
+      const [u, v] = [x / scale, y / scale]
+      g.strokeStyle = white
+      g.lineWidth = 3
+      line(g, 0, 0, u, v)
+      oval(g, u, v, 9, '#061d28')
+      oval(g, u, v, 9)
+      if (scale === 1) oval(g, u, v, 3, white)
+    }
     if (controls.northUp) g.rotate(s.heading)
     g.strokeStyle = white
     g.lineWidth = 5
@@ -464,7 +507,8 @@ export function cluster() {
     line(g, -19, -2, 19, -2)
     line(g, -7, 11, 7, 11)
     g.restore()
-    if (germany) t(locationHint(s), 353, 517, 20, amber)
+    if (nav?.steer) t(nav.steer.name.slice(0, 11) + '  ' + wayTo(nav.steer), 353, 517, 21, white)
+    else if (germany) t(locationHint(s), 353, 517, 20, amber)
     else if (sw.runway)
       t(
         'RWY 36   ' + runway.distance.toFixed(1) + ' NM' + (runway.offScale ? '  OUT' : ''),
@@ -544,7 +588,7 @@ export function cluster() {
     ['LOAD', s.g.toFixed(2) + ' G'],
   ]
   // What a page shows, to a quarter of a pixel or the last digit.
-  function navigationContent({ s, gate, germany }: Scene) {
+  function navigationContent({ s, gate, germany, nav }: Scene) {
     const { grid, runway } = controls.switches
     const metres = (1852 * controls.range) / 151 / 4
     return [
@@ -552,7 +596,8 @@ export function cluster() {
       steps(s.heading, 1 / 600),
       !!germany,
       grid && gate?.join(),
-      (grid || (runway && !germany)) && [steps(s.x, metres), steps(s.z, metres)].join(),
+      (grid || nav?.steer || (runway && !germany)) && [steps(s.x, metres), steps(s.z, metres)].join(),
+      nav?.steer && nav.steer.number + wayTo(nav.steer),
       germany ? locationHint(s) : runway && runwaySymbol(s, controls.range).distance.toFixed(1),
     ].join()
   }
@@ -586,16 +631,16 @@ export function cluster() {
       g.fillRect(0, 0, 2048, 768)
       if (sw.keys) {
         g.save()
-        g.drawImage(base.canvas, 706, 8, 636, 440, 706, 8, 636, 440)
+        g.drawImage(base.canvas, ...keypadPlate, ...keypadPlate)
         g.globalCompositeOperation = 'multiply'
         g.fillStyle = sw.panel ? '#91ebbc' : '#425951'
-        g.fillRect(706, 8, 636, 440)
+        g.fillRect(...keypadPlate)
         g.restore()
       }
     }
     if (!sw.keys) {
       g.fillStyle = 'rgba(3,8,12,.82)'
-      g.fillRect(706, 8, 636, 440)
+      g.fillRect(...keypadPlate)
     }
     panel.tex.needsUpdate = true
   }
@@ -704,7 +749,7 @@ export function cluster() {
       'leftScreen',
       () => [controls.range, controls.northUp, controls.switches.grid, controls.switches.runway].join(),
       navigationContent,
-      ({ s, gate, germany }) => drawNavigation(s, gate, germany),
+      drawNavigation,
     ),
     screen(
       'rightScreen',

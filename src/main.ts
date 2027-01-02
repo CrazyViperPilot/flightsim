@@ -367,6 +367,7 @@ function help() {
     ['Blick · Zentrieren', 'Ziehen · Doppelklick'],
     ['Kamera · Pause · Neustart', 'C · Esc · R'],
     ['Deutschlandkarte · Fernglas', 'M · Z'],
+    ['Tastatur und DED nah zeigen', 'I'],
     ['Hilfe · Flugdaten', 'H · T'],
   ]
   popup(
@@ -620,6 +621,11 @@ el('mapToggle').onclick = () => {
   el('mapToggle').setAttribute('aria-pressed', String(!el('overview').hidden))
 }
 el('cityView').onclick = () => game?.cityView()
+el('icpView').onclick = () => {
+  game?.keypadView()
+  // Keys for flying go to the flight again, not to the button.
+  el('flight').focus()
+}
 el('view').onclick = () => game?.camera()
 document.addEventListener('keydown', (e) => {
   if (e.repeat || modal.open || game?.xr()) return
@@ -640,6 +646,7 @@ document.addEventListener('keydown', (e) => {
     }
     if (e.code === 'KeyM' && !el('mapToggle').hidden) el('mapToggle').click()
     if (e.code === 'KeyZ' && !el('cityView').hidden) game?.cityView()
+    if (e.code === 'KeyI') game?.keypadView()
     if (e.code === 'KeyC') game?.camera()
     if (e.code === 'KeyR') void start(false, demo)
     if (e.code === 'KeyH' && mode === 'flying') {

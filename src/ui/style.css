@@ -492,7 +492,7 @@ select {
   backdrop-filter: blur(8px);
   padding: 10px 15px;
   border-radius: 5px;
-  max-width: calc(100% - 130px);
+  max-width: calc(100% - 185px);
 }
 #goal {
   top: 18px;
@@ -869,13 +869,14 @@ select {
   color: #ffb27b;
 }
 #gui:has(#mapToggle:not([hidden])) #goal {
-  max-width: calc(100% - 190px);
+  max-width: calc(100% - 245px);
 }
+#icpView[aria-pressed='true'],
 #cityView[aria-pressed='true'] {
   color: #ffb27b;
 }
 #gui:has(#cityView:not([hidden])) #goal {
-  max-width: calc(100% - 245px);
+  max-width: calc(100% - 300px);
 }
 @media (max-width: 600px) {
   #gui:has(#cityView:not([hidden])) #tools {
@@ -887,7 +888,7 @@ select {
     min-height: 36px;
   }
   #gui:has(#cityView:not([hidden])) #goal {
-    max-width: calc(100% - 160px);
+    max-width: calc(100% - 200px);
     left: 6px;
     padding: 5px;
   }

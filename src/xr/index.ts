@@ -136,6 +136,7 @@ export function makeXR(
       grab.clear()
     }
     held.clear()
+    let aimed: T.Object3D | undefined
     for (const input of frame.session.inputSources) {
       const pad = input.gamepad,
         hand = input.handedness,
@@ -162,6 +163,7 @@ export function makeXR(
       line.visible = panel.visible || !!hit
       cursor.visible = !!hit
       if (hit) cursor.position.z = -hit.distance
+      if (hit?.object.userData.keypad) aimed = hit.object
       const triggerEdge = pressed(0)
       if (right && !down(0)) rightTriggerBlocked = false
       if (triggerEdge && hit) {
@@ -212,6 +214,7 @@ export function makeXR(
         }
       }
     }
+    cockpit.hover(aimed)
     for (const h of grab.keys()) if (!held.has(h)) grab.delete(h)
     return firing
   }

@@ -1,55 +1,8 @@
 import * as T from 'three'
 import type { CockpitKit } from './kit'
 import type { Avionics } from './avionics'
-import { gearLabel } from './avionics'
 import { surface } from './displays'
-import type { FlightState } from '../contracts'
-import { coordinates } from '../world/germany'
 import type { Display, Scene } from './refresh'
-
-// Simplified five-line DED. Only use signals supplied by the simulator.
-// Mission elapsed time is derived from the replay clock, never wall time.
-export function dataLines(s: FlightState, page: Avionics['ded'], germany: boolean) {
-  const num = (n: number) => Math.round(n).toString()
-  const hdg = String(((Math.round((s.heading * 180) / Math.PI) % 360) + 360) % 360).padStart(3, '0')
-  const elapsed = [3600, 60, 1]
-    .map((scale, i) => String(Math.floor(s.time / scale) % (i ? 60 : 100)).padStart(2, '0'))
-    .join(':')
-  const speed = num(s.speed * 1.943844)
-  const alt = num(s.y / 0.3048)
-  const fuel = num(s.fuel * 100)
-  switch (page) {
-    case 'dedList':
-      return ['       LIST', '5  CRUS     6  TIME', '8  FIX', '', 'RCL   RETURN TO NAV']
-    case 'dedCruise':
-      return [
-        '       CRUS',
-        'TAS     ' + speed + ' KT',
-        'ALT   ' + alt + ' FT',
-        'VSI   ' + num((s.verticalSpeed * 60) / 0.3048) + ' FPM',
-        'FUEL    ' + fuel + ' %',
-      ]
-    case 'dedTime':
-      return ['       TIME', '   MISSION ELAPSED', '      ' + elapsed, '', 'RCL   RETURN TO NAV']
-    case 'dedFix':
-      return [
-        '       FIX',
-        ...(germany
-          ? coordinates(s).split(' · ')
-          : ['EAST   ' + num(s.x) + ' M', 'NORTH  ' + num(-s.z) + ' M']),
-        'ALT    ' + alt + ' FT',
-        'HDG    ' + hdg,
-      ]
-    case 'dedNav':
-      return [
-        'NAV          HDG ' + hdg,
-        'TAS ' + speed + ' KT',
-        'ALT ' + alt + ' FT',
-        'FUEL ' + fuel + '%    ' + gearLabel(s.gearPosition),
-        'TIME      ' + elapsed,
-      ]
-  }
-}
 
 export function approachLight(aoa: number, gear: number) {
   if (gear < 0.95) return -1
@@ -88,23 +41,43 @@ export function instruments({ box, part, black, metal, charcoal }: CockpitKit, c
   }
   box(0.039, 0.104, 0.062, -0.265, -0.072, -0.759, black, 0.007)
   face(-0.265, -0.072, -0.727, 0.031, 0.092, 914, 1023)
-  const shown = ({ s, germany }: Scene) => ({
-    lines: controls.switches.lampTest
-      ? Array<string>(5).fill('88888888888888888888')
-      : dataLines(s, controls.ded, !!germany),
-    light: approachLight(s.aoa, s.gearPosition),
-  })
+  const full = Array<string>(5).fill('8'.repeat(24))
+  const shown = ({ s }: Scene) => {
+    const { lines, field } = controls.ufc.screen()
+    return {
+      lines: controls.switches.lampTest ? full : lines,
+      field: controls.switches.lampTest ? undefined : field,
+      light: approachLight(s.aoa, s.gearPosition),
+    }
+  }
+  // Every character has its own cell, so columns line up in any font.
+  const left = 24,
+    cell = 36,
+    pitch = 62
   function paint(scene: Scene) {
     const test = controls.switches.lampTest
-    const { lines, light } = shown(scene)
+    const { lines, field, light } = shown(scene)
+    const ink = controls.night ? '#61c889' : '#82ff9d'
     g.fillStyle = '#06110f'
     g.fillRect(0, 0, 1024, 320)
-    g.font = 'bold 61px monospace'
+    g.font = 'bold 60px monospace'
     g.textBaseline = 'middle'
-    g.fillStyle = controls.night ? '#61c889' : '#82ff9d'
+    const words = (text: string, line: number, from = 0) => {
+      for (const { 0: word, index } of text.matchAll(/\S+/g))
+        g.fillText(word, left + (from + index) * cell, 38 + line * pitch, word.length * cell)
+    }
+    g.fillStyle = ink
     g.shadowColor = '#36fa80'
     g.shadowBlur = controls.night ? 10 : 4
-    lines.forEach((v, i) => g.fillText(v, 44, 35 + i * 62, 825))
+    lines.forEach((text, i) => words(text, i))
+    if (field) {
+      // The active field is dark on light.
+      const { line, start, length } = field
+      g.fillRect(left + start * cell - 5, 7 + line * pitch, length * cell + 10, 57)
+      g.shadowBlur = 0
+      g.fillStyle = '#06110f'
+      words(lines[line].slice(start, start + length), line, start)
+    }
     for (const [i, symbol] of ['⌄', '○', '⌃'].entries()) {
       const on = test || light === i
       g.fillStyle = on ? ['#ff6551', '#75ff83', '#ffbf49'][i] : '#28312f'
@@ -120,10 +93,10 @@ export function instruments({ box, part, black, metal, charcoal }: CockpitKit, c
   }
   const display: Display<Scene> = {
     interval: 0.095,
-    settings: () => [controls.ded, controls.switches.lampTest, controls.night].join(),
+    settings: () => [controls.ufc.version, controls.switches.lampTest, controls.night].join(),
     content(scene) {
-      const { lines, light } = shown(scene)
-      return lines.join('|') + light
+      const { lines, field, light } = shown(scene)
+      return lines.join('|') + light + !!field
     },
     paint,
   }

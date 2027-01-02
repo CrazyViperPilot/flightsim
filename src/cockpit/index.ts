@@ -6,12 +6,15 @@ import { dialGlass } from './dialGlass'
 import { frontPanels, panelFaces } from './front'
 import { canopyWeather } from '../world/rain'
 import { canopy, coaming, enamel, hudGlass, panelFinish } from './finish'
-import type { Point } from '../missions/valley'
+import { valley, type Point } from '../missions/valley'
 import { grips } from './hotas'
 import { addPedals, addSeat } from './seat'
 import { addConsoles } from './consoles'
 import { instruments } from './dataEntry'
-import { dataKeys, commands } from './avionics'
+import { commands } from './avionics'
+import { addKeypad } from './keypad'
+import type { Plan } from './ufc'
+import { flightPlan } from './waypoints'
 import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
@@ -161,55 +164,7 @@ export function createCockpit(separateAssemblies = false) {
       buttons.push(pad)
     }
   }
-  // The key labels use the same atlas as the panel. A separate cap
-  // surface on each raised key preserves legibility when viewed from the side.
-  const keyFaces = new T.MeshBasicMaterial({ map: instrument.tex })
-  const px = (x: number) => ((x - 1024) * 1.07) / 2048
-  const py = (y: number) => -0.415 + ((384 - y) * 0.401) / 768
-  function keycap(x: number, y: number, w: number, h: number) {
-    const cx = px(x + w / 2),
-      cy = py(y + h / 2)
-    box((w * 1.07) / 2048, (h * 0.401) / 768, 0.011, cx, cy, -0.66, charcoal, 0.003)
-    const face = new T.PlaneGeometry(((w - 5) * 1.07) / 2048, ((h - 5) * 0.401) / 768)
-    const attr = face.attributes.uv
-    for (let i = 0; i < attr.count; i++)
-      attr.setXY(
-        i,
-        (x + 2.5 + attr.getX(i) * (w - 5)) / 2048,
-        1 - (y + 2.5 + (1 - attr.getY(i)) * (h - 5)) / 768,
-      )
-    part(face, cx, cy, -0.6541, keyFaces)
-  }
-  for (let i = 0; i < 6; i++) keycap(720 + i * 102, 27, 90, 58)
-  for (let i = 0; i < 12; i++) keycap(832 + (i % 3) * 130, 108 + Math.floor(i / 3) * 78, 119, 63)
-  // LIST, 5 CRUS, 6 TIME, 8 FIX and RCL on the raised centre keypad.
-  const keyCentres = [
-    [1071, 56],
-    [1021.5, 217.5],
-    [1151.5, 217.5],
-    [1021.5, 295.5],
-    [891.5, 373.5],
-  ]
-  dataKeys.forEach(([action, label], i) => {
-    const [x, y] = keyCentres[i]
-    const pad = mesh(new T.PlaneGeometry(i ? 0.062 : 0.047, 0.034), touch, px(x), py(y), -0.653)
-    pad.userData = { action, label }
-    buttons.push(pad)
-  })
-  // COM 1 on the top ICP row (first key from the left, same row as LIST).
-  const com1Pad = mesh(new T.PlaneGeometry(0.047, 0.034), touch, px(765), py(56), -0.653)
-  com1Pad.userData = { action: 'com1', label: 'COM 1 · Funken' }
-  buttons.push(com1Pad)
-  for (const x of [772, 1274])
-    for (const y of [159, 321]) {
-      const cx = px(x),
-        cy = py(y - 17)
-      part(new T.CylinderGeometry(0.017, 0.02, 0.026, 16), cx, cy, -0.652, black, Math.PI / 2)
-      part(new T.CylinderGeometry(0.015, 0.016, 0.005, 16), cx, cy, -0.638, metal, Math.PI / 2)
-      for (let j = -3; j <= 3; j++)
-        box(0.026 - Math.abs(j) * 0.002, 0.0016, 0.0017, cx, cy + j * 0.0037, -0.635, black)
-      box(0.003, 0.008, 0.0018, cx - 0.004, cy + 0.008, -0.634, pale, 0, 0.4)
-    }
+  const hover = addKeypad(kit, root, buttons, instrument.tex)
   const front = frontPanels(kit, root, buttons, controls, faces, rim, dialGlass(daylight, lights))
   // Panel joints and recessed fasteners add scale around the instruments.
   for (const x of [-0.522, -0.18, 0.18, 0.522]) {
@@ -355,8 +310,12 @@ export function createCockpit(separateAssemblies = false) {
     controls.setNight(enabled)
     refresh()
   }
-  function reset() {
+  controls.ufc.load(flightPlan(0))
+  /** Before every flight. `plan` is what the mission offers to steer to. */
+  function reset(plan?: Plan) {
     controls.reset()
+    if (plan) controls.ufc.load(plan)
+    else controls.ufc.reset()
     refresh()
     restarted = true
   }
@@ -395,7 +354,8 @@ export function createCockpit(separateAssemblies = false) {
   /**
    * Call on every frame. The instruments, levers and warnings follow directly. The
    * HUD and the displays decide themselves when to draw, see refresh.ts.
-   * `force` brings all of them up to date in this frame.
+   * `force` brings all of them up to date in this frame. `elevation` gives the
+   * height of the ground in metres for the limits and marks of the keypad.
    */
   function update(
     s: FlightState,
@@ -404,15 +364,26 @@ export function createCockpit(separateAssemblies = false) {
     gate?: Point,
     germany?: HTMLImageElement,
     weaponHud?: import('../weapons/types').WeaponHudState,
+    elevation?: (x: number, z: number) => number,
   ) {
     stick.rotation.set(c.pitch * 0.064, 0, -c.roll * 0.064)
     throttle.position.set(-0.329, -0.41, -0.132 - c.throttle * 0.241)
     canopyWeather(glass.weather.value, rain, s)
     force ||= restarted
     restarted = false
-    const busy = refreshHud(s.time, { force }, { s, gate, weaponHud })
+    const { ufc } = controls
+    // Without a choice of the pilot the compass shows the next ring or the runway.
+    const auto = gate
+      ? { name: 'RING ' + (valley.indexOf(gate) + 1), x: gate[0], z: gate[2] }
+      : germany
+        ? undefined
+        : { name: 'RWY 36', x: 0, z: 0 }
+    ufc.update(s, { ground: elevation?.(s.x, s.z), auto })
+    const nav = ufc.nav()
+    if (nav.steer && elevation) nav.steer.y ??= elevation(nav.steer.x, nav.steer.z)
+    const busy = refreshHud(s.time, { force }, { s, gate, weaponHud, nav })
     const taken = annunciate(s, c)
-    const scene: Scene = { s, c, gate, germany }
+    const scene: Scene = { s, c, gate, germany, nav }
     front.update(scene)
     refreshDisplays(s.time, { force, busy, taken }, scene)
   }
@@ -424,6 +395,8 @@ export function createCockpit(separateAssemblies = false) {
     throttle,
     buttons,
     select,
+    /** Highlights the key of the keypad behind a touch field, or none. */
+    hover,
     controls,
     setNight,
     reset,

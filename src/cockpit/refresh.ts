@@ -1,5 +1,6 @@
 import type { FlightState, ControlInput } from '../contracts'
 import type { Point } from '../missions/valley'
+import type { Navigation } from './ufc'
 
 /** What the pilot sees on the displays at one moment. */
 export interface Scene {
@@ -7,6 +8,8 @@ export interface Scene {
   c: ControlInput
   gate?: Point
   germany?: HTMLImageElement
+  /** Entries of the up-front controls. */
+  nav?: Navigation
 }
 export interface Display<View> {
   /** Shortest time between two scheduled pictures in seconds. */

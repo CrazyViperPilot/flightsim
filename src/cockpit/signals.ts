@@ -78,12 +78,15 @@ const count = <K extends string>(names: readonly K[], value?: number) => {
  * Everything that moves or lights on the instruments: angles of hands, places
  * on tapes, counter wheels (1 is the last digit) and lamps (0 is dark).
  */
-export function readings({ s, c, gate, germany }: Scene, controls: Avionics) {
+export function readings({ s, c, gate, germany, nav }: Scene, controls: Avionics) {
   const engine = scale.engineGauges(s)
   const altitude = s.y / feet
   const fuel = controls.switches.fuelTest ? fuelTest : s.fuel * scale.capacity
-  // The runway is the destination outside the map of Germany.
-  const goal = gate ? { x: gate[0], z: gate[2] } : germany ? undefined : { x: 0, z: 0 }
+  // The runway is the destination outside the map of Germany. A steerpoint
+  // chosen by the pilot comes first.
+  const goal = nav?.steer
+    ? nav.steer
+    : gate ? { x: gate[0], z: gate[2] } : germany ? undefined : { x: 0, z: 0 }
   const way = goal && scale.bearingTo(s, goal)
   const degrees = MathUtils.euclideanModulo(Math.round(MathUtils.radToDeg(s.heading)), 360)
   const [hour, minute, second] = scale.clockAngles(s.time)

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import * as T from 'three'
 import { displayFrames } from '../src/cockpit/bezels'
-import { avionics, commands, dataKeys } from '../src/cockpit/avionics'
+import { avionics, commands } from '../src/cockpit/avionics'
+import { keys } from '../src/cockpit/ufc'
 import { mounts, places, type Mount } from '../src/cockpit/layout'
 import { fitCockpit } from '../src/xr/fit'
 import { builtCockpit } from './support/cockpitStub'
@@ -40,7 +41,7 @@ describe('controls on the cockpit front', () => {
     const wanted = [
       ...front,
       ...commands.flat(),
-      ...dataKeys.map(([name]) => name),
+      ...Object.keys(keys),
       'com1',
       ...Object.keys(avionics().switches),
       ...Object.keys(avionics().dials)

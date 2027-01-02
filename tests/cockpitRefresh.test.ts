@@ -162,7 +162,7 @@ describe('cockpit displays', () => {
       ['systems', ['Right MFD']],
       ['leftMfd', ['Left MFD']],
       ['rightMfd', ['Right MFD']],
-      ['dedFix', ['DED']],
+      ['icp8', ['DED']],
       ['keys', ['Panel']],
       // Their lighting is a uniform.
       ['gauges', []],
