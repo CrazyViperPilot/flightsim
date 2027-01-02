@@ -2,7 +2,7 @@ import enamelShader from './enamel.glsl?raw'
 import type { PanelLighting } from './lighting'
 import canopyShader from './canopy.glsl?raw'
 import * as T from 'three'
-import { surface } from './displays'
+import { pickScreen, screenRect, screenShader, surface, type Screens } from './displays'
 import type { CockpitKit } from './kit'
 
 // Sky reflected in the enamel and the bare metal on bevels. Evaluate in
@@ -49,11 +49,13 @@ export function enamel(
 }
 
 // The atlas remains readable under the smoked cover. The reflection falls
-// away below the hood and moves with the viewer in the headset.
-export function panelFinish(map: T.Texture, day: { value: number }) {
+// away below the hood and moves with the viewer in the headset. The live
+// displays lie on the same face, so they need no draws of their own.
+export function panelFinish(map: T.Texture, live: Screens, day: { value: number }) {
   const mat = new T.MeshBasicMaterial({ map })
   mat.onBeforeCompile = (shader) => {
     shader.uniforms.daylight = day
+    for (const [name, value] of Object.entries(live)) shader.uniforms[name] = { value }
     shader.vertexShader =
       'varying vec3 panelRay;\n' +
       shader.vertexShader.replace(
@@ -63,9 +65,17 @@ export function panelFinish(map: T.Texture, day: { value: number }) {
       )
     shader.fragmentShader =
       'varying vec3 panelRay;uniform float daylight;\n' +
+      screenShader +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+      vec2 p=atlasPoint(vMapUv);
+      // Take the slopes outside the branches, where they are defined.
+      vec2 across=dFdx(vMapUv)*atlasSize,down=dFdy(vMapUv)*atlasSize;
+      ${pickScreen(
+        (name, rect) =>
+          `diffuseColor.rgb=textureGrad(${name},screenPoint(p,${rect}),across/${rect}.zw,down/${rect}.zw).rgb;`,
+      )}
       vec2 local=vec2((abs(vMapUv.x-.5)-.3276)*4.12,(vMapUv.y-.548)*1.53);
       float radius=max(abs(local.x),abs(local.y));
       float glass=1.-smoothstep(.48,.51,radius);
@@ -219,6 +229,29 @@ export function coaming({ box, part, black, metal, charcoal, pale }: CockpitKit)
   }
 }
 
+// Samples the panel with its live displays at a given mipmap level. The level
+// of the glow spans 128 px, more than the margin of a screen. Blend as wide as
+// one atlas with all displays would.
+const canopyPanel = `
+uniform sampler2D panel;
+vec3 panelEcho(vec2 uv,float lod){
+  vec2 p=atlasPoint(uv);
+  ${pickScreen((name, rect) => `return textureLod(${name},screenPoint(p,${rect}),lod).rgb;`)}
+  return textureLod(panel,uv,lod).rgb;
+}
+vec3 panelGlow(float x){
+  vec2 p=atlasPoint(vec2(x,.5));
+  vec3 glow=textureLod(panel,vec2(x,.5),7.).rgb;
+  float left=1.-smoothstep(128.,384.,abs(p.x-353.));
+  float right=1.-smoothstep(128.,384.,abs(p.x-1695.));
+  if(left>0.) glow=mix(glow,textureLod(leftScreen,screenPoint(p,LEFT),7.).rgb,left);
+  if(right>0.) glow=mix(glow,textureLod(rightScreen,screenPoint(p,RIGHT),7.).rgb,right);
+  return glow;
+}
+`
+  .replace('LEFT', screenRect('leftScreen'))
+  .replace('RIGHT', screenRect('rightScreen'))
+
 // Pilot-relative inner canopy in metres. Only the upper shell is present.
 // Reflect rays from each eye onto the actual panel atlas, so switching off
 // a screen also removes its reflection. No extra scene pass in stereo.
@@ -228,6 +261,7 @@ export function canopy(
   grain: T.Texture,
   day: { value: number },
   sun: { value: T.Vector3 },
+  live: Screens = { leftScreen: panel, rightScreen: panel, readouts: panel },
 ) {
   const weather = { value: new T.Vector3() }
   // Direction to a strike in world axes and its light at the cockpit.
@@ -240,6 +274,9 @@ export function canopy(
     side: T.BackSide,
     uniforms: {
       panel: { value: panel },
+      leftScreen: { value: live.leftScreen },
+      rightScreen: { value: live.rightScreen },
+      readouts: { value: live.readouts },
       readout: { value: data },
       grain: { value: grain },
       day,
@@ -259,7 +296,7 @@ export function canopy(
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
         #include <logdepthbuf_vertex>
       }`,
-    fragmentShader: canopyShader,
+    fragmentShader: screenShader + canopyPanel + canopyShader,
   })
   const mesh = new T.Mesh(shell, material)
   mesh.name = 'Cockpit canopy reflection'

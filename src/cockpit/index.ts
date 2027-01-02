@@ -17,6 +17,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import type { FlightState, ControlInput } from '../contracts'
 import { hud, cluster } from './displays'
+import { refreshQueue, type Scene } from './refresh'
 
 export function createCockpit(separateAssemblies = false) {
   const root = new T.Group(),
@@ -121,14 +122,20 @@ export function createCockpit(separateAssemblies = false) {
   const instrument = cluster()
   const controls = instrument.controls
   const data = instruments(kit, controls)
-  const glass = canopy(instrument.tex, data.tex, grain, daylight, sun)
+  const glass = canopy(instrument.tex, data.tex, grain, daylight, sun, instrument.screens)
   root.add(glass.mesh)
   const refreshConsoles = addConsoles(kit, root, buttons, controls)
   if (separateAssemblies) batch('Side consoles')
   box(1.21, 0.13, 1.76, 0, -0.86, -0.25, black)
   box(1.15, 0.59, 0.22, 0, -0.51, -0.82, charcoal, 0.042)
   box(1.1, 0.39, 0.042, 0, -0.415, -0.69, black, 0.024)
-  mesh(new T.PlaneGeometry(1.07, 0.401), panelFinish(instrument.tex, daylight), 0, -0.415, -0.665)
+  mesh(
+    new T.PlaneGeometry(1.07, 0.401),
+    panelFinish(instrument.tex, instrument.screens, daylight),
+    0,
+    -0.415,
+    -0.665,
+  )
   const updateMarkers = displayFrames(kit, controls)
   // The six lower softkeys accept hits on the illuminated legend and on
   // the raised bezel below it. Hit planes are not submitted for drawing.
@@ -151,7 +158,7 @@ export function createCockpit(separateAssemblies = false) {
       buttons.push(pad)
     }
   }
-  // The key labels use the same atlas as the instruments. A separate cap
+  // The key labels use the same atlas as the panel. A separate cap
   // surface on each raised key preserves legibility when viewed from the side.
   const keyFaces = new T.MeshBasicMaterial({ map: instrument.tex })
   const px = (x: number) => ((x - 1024) * 1.07) / 2048
@@ -200,7 +207,7 @@ export function createCockpit(separateAssemblies = false) {
         box(0.026 - Math.abs(j) * 0.002, 0.0016, 0.0017, cx, cy + j * 0.0037, -0.635, black)
       box(0.003, 0.008, 0.0018, cx - 0.004, cy + 0.008, -0.634, pale, 0, 0.4)
     }
-  const updateStandby = standby(kit, root, controls, daylight, lights)
+  const gauges = standby(kit, root, controls, daylight, lights)
   // Panel joints and recessed fasteners add scale around the instruments.
   for (const x of [-0.522, -0.18, 0.18, 0.522]) {
     box(0.0025, 0.345, 0.003, x, -0.415, -0.663, metal)
@@ -318,7 +325,10 @@ export function createCockpit(separateAssemblies = false) {
     }
   }
   const { stick, throttle } = grips(kit, batch)
-  let prev = -1
+  const refreshHud = refreshQueue([display.display])
+  const refreshDisplays = refreshQueue([...instrument.displays, gauges.display, data.display])
+  // After a restart the displays show the new flight at once.
+  let restarted = false
   // Emissive spill on cockpit finishes stays local to the aircraft and avoids
   // adding dynamic point lights to the terrain and clouds.
   function refresh() {
@@ -328,8 +338,8 @@ export function createCockpit(separateAssemblies = false) {
     const level = dials.flood / 4
     stripLight.color.setHex(0xff9641).multiplyScalar(level * 1.35 + 0.008)
     lights.refresh(controls)
+    display.refresh()
     for (const [i, pad] of pads.entries()) pad.layers.mask = (i < 3 ? sw.leftMfd : sw.rightMfd) ? 1 : 0
-    prev = -1
   }
   refresh()
   function setNight(enabled: boolean) {
@@ -341,6 +351,7 @@ export function createCockpit(separateAssemblies = false) {
   function reset() {
     controls.reset()
     refresh()
+    restarted = true
   }
   function select(action: string) {
     if (!instrument.controls.select(action)) return false
@@ -374,6 +385,11 @@ export function createCockpit(separateAssemblies = false) {
       )
   }
   let rain = 0
+  /**
+   * Call on every frame. The needles, levers and warnings follow directly. The
+   * HUD and the displays decide themselves when to draw, see refresh.ts.
+   * `force` brings all of them up to date in this frame.
+   */
   function update(
     s: FlightState,
     c: ControlInput,
@@ -385,15 +401,14 @@ export function createCockpit(separateAssemblies = false) {
     stick.rotation.set(c.pitch * 0.064, 0, -c.roll * 0.064)
     throttle.position.set(-0.329, -0.41, -0.132 - c.throttle * 0.241)
     canopyWeather(glass.weather.value, rain, s)
-    updateStandby(s, force)
+    gauges.update(s)
     updateLanding(s, c)
-    display.draw(s, gate, weaponHud)
-    if (force || Math.abs(s.time - prev) > 0.095) {
-      prev = s.time
-      instrument.display(s, c, gate, germany)
-      annunciate(s)
-      data.update(s, !!germany)
-    }
+    force ||= restarted
+    restarted = false
+    const busy = refreshHud(s.time, { force }, { s, gate, weaponHud })
+    const taken = annunciate(s)
+    const scene: Scene = { s, c, gate, germany }
+    refreshDisplays(s.time, { force, busy, taken }, scene)
   }
   return {
     moveSeat,
@@ -407,6 +422,7 @@ export function createCockpit(separateAssemblies = false) {
     setNight,
     reset,
     outdoors,
+    flatten: instrument.flatten,
     sun: sun.value,
     /** Direction to a strike in world axes and its light at the cockpit, 0 to 1. */
     flash: glass.flash.value,

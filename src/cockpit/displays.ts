@@ -1,4 +1,5 @@
 import { mfdBrightness } from './lighting'
+import { steps, type Display, type Scene } from './refresh'
 import { locationHint } from '../world/germany'
 import type { Point } from '../missions/valley'
 import { paintChart, terrainChart } from './movingMap'
@@ -8,7 +9,7 @@ import * as T from 'three'
 import type { FlightState, ControlInput } from '../contracts'
 import type { WeaponHudState } from '../weapons/types'
 export const green = '#85ff9c'
-export function surface(w: number, h: number) {
+export function surface(w: number, h: number, name = '') {
   const canvas = document.createElement('canvas')
   canvas.width = w
   canvas.height = h
@@ -16,6 +17,7 @@ export function surface(w: number, h: number) {
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.anisotropy = 4
+  tex.name = name
   return { g, tex }
 }
 type Context = CanvasRenderingContext2D
@@ -43,8 +45,9 @@ function oval(g: Context, x: number, y: number, r: number, fill?: string) {
 function heading(s: FlightState) {
   return ((Math.round((s.heading * 180) / Math.PI) + 360) % 360).toString().padStart(3, '0')
 }
+type HudScene = { s: FlightState; gate?: Point; weaponHud?: WeaponHudState }
 export function hud(controls: Avionics) {
-  const { g, tex } = surface(1024, 768)
+  const { g, tex } = surface(1024, 768, 'HUD')
   const plane = new T.Mesh(
     new T.PlaneGeometry(0.46, 0.406).translate(0, 0.0305, 0),
     new T.ShaderMaterial({
@@ -84,11 +87,9 @@ export function hud(controls: Avionics) {
   const bearing = new T.Vector3(),
     orientation = new T.Quaternion(),
     angles = new T.Euler()
-  function draw(s: FlightState, gate?: Point, weaponHud?: WeaponHudState) {
+  function draw({ s, gate, weaponHud }: HudScene) {
     const sw = controls.switches
-    plane.visible = sw.hud
     if (!sw.hud) return
-    plane.material.uniforms.intensity.value = [0.08, 0.22, 0.44, 0.69, 1][controls.dials.hudLevel]
     g.clearRect(0, 0, 1024, 768)
     g.save()
     const ink = '#8affaa'
@@ -280,11 +281,81 @@ export function hud(controls: Avionics) {
     g.restore()
     tex.needsUpdate = true
   }
-  return { plane, draw }
+  // Angles to a quarter of a pixel at 1,803 px per radian, text as written.
+  const angle = (radians: number) => steps(radians, 1 / 7200)
+  const display: Display<HudScene> = {
+    interval: 0.033,
+    settings() {
+      const { hud, ladder, tapes, compass, load } = controls.switches
+      return hud ? [ladder, tapes, compass, load].join() : ''
+    },
+    content({ s, gate, weaponHud }) {
+      if (!controls.switches.hud) return ''
+      const view = [s.speed * 1.94384, s.y * 3.28084].map(Math.round)
+      view.push(angle(s.pitch), angle(s.roll), angle(s.aoa), angle(s.heading))
+      const flags = [s.g.toFixed(1), s.gear, s.gearPosition > 0.01, s.airbrake, s.grounded]
+      // Markers on the ground shift with every metre flown past them.
+      const marks = gate || weaponHud ? JSON.stringify([s.x, s.y, s.z, gate, weaponHud]) : ''
+      return view.join() + flags.join() + marks
+    },
+    paint: draw,
+  }
+  /** Power and brightness follow the switches without a new picture. */
+  function refresh() {
+    plane.visible = controls.switches.hud
+    plane.material.uniforms.intensity.value = [0.08, 0.22, 0.44, 0.69, 1][controls.dials.hudLevel]
+  }
+  return { plane, display, refresh }
 }
+
+// The panel atlas is 2048 × 768 px for 1.07 × 0.401 m. It holds what stays the
+// same in flight. Each live display has a canvas of its own in the same scale,
+// given here as left, top, width and height in atlas pixels. A margin of the
+// surrounding bezel belongs to each canvas and every corner lies on a multiple
+// of 32, so the first five mipmaps are those of one large atlas.
+export const atlas = [2048, 768] as const
+export const screens = {
+  leftScreen: [96, 96, 512, 512],
+  rightScreen: [1440, 96, 512, 512],
+  readouts: [704, 672, 640, 64],
+} as const
+export type Screens = Record<keyof typeof screens, T.Texture>
+
+const vec = (values: readonly number[]) => `vec${values.length}(${values.map((v) => v + '.').join()})`
+/**
+ * GLSL for everything that shows the panel. `pick` is run with the sampler, the
+ * coordinates and the rectangle of the live display at `p`, in atlas pixels.
+ */
+export const screenShader = `
+uniform sampler2D ${Object.keys(screens).join()};
+const vec2 atlasSize=${vec(atlas)};
+vec2 atlasPoint(vec2 uv){ return vec2(uv.x,1.-uv.y)*atlasSize; }
+bool within(vec2 p,vec4 r){
+  return all(lessThan(abs(p-r.xy-.5*r.zw),.5*r.zw-(r.w>64.?vec2(12.,8.):vec2(2.))));
+}
+vec2 screenPoint(vec2 p,vec4 r){
+  vec2 q=(p-r.xy)/r.zw;
+  return vec2(q.x,1.-q.y);
+}
+`
+export const screenRect = (name: keyof Screens) => vec(screens[name])
+export const pickScreen = (pick: (sampler: string, rect: string) => string) =>
+  Object.entries(screens)
+    .map(([name, rect]) => `if(within(p,${vec(rect)})){ ${pick(name, vec(rect))} }`)
+    .join('\n      else ')
+
 export function cluster() {
-  const { g, tex } = surface(2048, 768)
-  const base = surface(2048, 768).g
+  const panel = surface(...atlas, 'Panel')
+  const base = surface(...atlas).g
+  const live = {
+    leftScreen: surface(512, 512, 'Left MFD'),
+    rightScreen: surface(512, 512, 'Right MFD'),
+    readouts: surface(640, 64, 'Readouts'),
+  }
+  // Every canvas is painted in atlas pixels.
+  for (const key of ['leftScreen', 'rightScreen', 'readouts'] as const)
+    live[key].g.translate(-screens[key][0], -screens[key][1])
+  let g = panel.g
   const rect = (
     c: Context,
     x: number,
@@ -459,23 +530,58 @@ export function cluster() {
       )
     } else {
       t('SYSTEMS', 1695, 136, 26, white)
-      const readings = [
-        ['GEAR', gearLabel(s.gearPosition).replace('GEAR ', '')],
-        ['SPD BRK', Math.round(s.brakePosition * 100) + ' %'],
-        ['BRAKES', c.brakes ? 'ON' : 'OFF'],
-        ['ASSIST', c.assist ? 'ON' : 'OFF'],
-        ['NWS', Math.round((s.noseSteer * 180) / Math.PI) + '°'],
-        ['LOAD', s.g.toFixed(2) + ' G'],
-      ]
-      for (const [i, [name, val]] of readings.entries()) {
+      for (const [i, [name, val]] of systems(s, c).entries()) {
         const y = 196 + 58 * i
         t(name, 1569, y, 25, cyan)
         t(val, 1816, y, 26, val === 'TRANSIT' ? amber : green)
       }
     }
   }
-  function display(s: FlightState, c: ControlInput, gate?: Point, germany?: HTMLImageElement) {
+  const systems = (s: FlightState, c: ControlInput) => [
+    ['GEAR', gearLabel(s.gearPosition).replace('GEAR ', '')],
+    ['SPD BRK', Math.round(s.brakePosition * 100) + ' %'],
+    ['BRAKES', c.brakes ? 'ON' : 'OFF'],
+    ['ASSIST', c.assist ? 'ON' : 'OFF'],
+    ['NWS', Math.round((s.noseSteer * 180) / Math.PI) + '°'],
+    ['LOAD', s.g.toFixed(2) + ' G'],
+  ]
+  // What a page shows, to a quarter of a pixel or the last digit.
+  function navigationContent({ s, gate, germany }: Scene) {
+    const { grid, runway } = controls.switches
+    const metres = (1852 * controls.range) / 151 / 4
+    return [
+      heading(s),
+      steps(s.heading, 1 / 600),
+      !!germany,
+      grid && gate?.join(),
+      (grid || (runway && !germany)) && [steps(s.x, metres), steps(s.z, metres)].join(),
+      germany ? locationHint(s) : runway && runwaySymbol(s, controls.range).distance.toFixed(1),
+    ].join()
+  }
+  function pageContent({ s, c }: Scene) {
+    const gear = gearLabel(s.gearPosition)
+    if (controls.page === 'engine')
+      return [
+        ...[s.rpm, s.fuel, s.throttle].flatMap((v) => [Math.round(v * 100), Math.round(v * 25)]),
+        s.fuel < 0.15,
+        (s.aoa * 57.296).toFixed(1),
+        s.g.toFixed(1),
+        gear,
+        c.assist,
+      ].join()
+    if (controls.page === 'attitude')
+      return [
+        heading(s),
+        steps(s.roll, 1 / 600),
+        steps(s.pitch, 1 / 1146),
+        Math.round(s.speed * 1.94384),
+        Math.round(s.y * 3.28084),
+      ].join()
+    return systems(s, c).join()
+  }
+  function paintPanel() {
     const sw = controls.switches
+    g = panel.g
     g.drawImage(base.canvas, 0, 0)
     if (controls.night) {
       g.fillStyle = 'rgba(0,7,13,0.73)'
@@ -484,77 +590,178 @@ export function cluster() {
         g.save()
         g.drawImage(base.canvas, 706, 8, 636, 440, 706, 8, 636, 440)
         g.globalCompositeOperation = 'multiply'
-        g.fillStyle = controls.switches.panel ? '#91ebbc' : '#425951'
+        g.fillStyle = sw.panel ? '#91ebbc' : '#425951'
         g.fillRect(706, 8, 636, 440)
         g.restore()
       }
-    }
-    g.lineWidth = 3
-    const page = controls.page
-    for (const cx of [353, 1695]) {
-      const left = cx === 353
-      if (!(left ? sw.leftMfd : sw.rightMfd)) {
-        g.fillStyle = '#020708'
-        g.fillRect(cx - 237, 107, 474, 484)
-        continue
-      }
-      // Clip page content to the phosphor. Long labels must never reach the bezel.
-      g.save()
-      g.beginPath()
-      g.rect(cx - 237, 107, 474, 484)
-      g.clip()
-      const field = g.createRadialGradient(cx, 345, 20, cx, 345, 345)
-      field.addColorStop(0, '#102c26')
-      field.addColorStop(1, '#03100e')
-      g.fillStyle = field
-      g.fillRect(cx - 237, 107, 474, 484)
-      g.strokeStyle = '#22493f'
-      if (!left && sw.grid)
-        for (let i = 0; i < 9; i++) {
-          line(g, cx - 200 + i * 50, 154, cx - 200 + i * 50, 536)
-          line(g, cx - 220, 161 + i * 47, cx + 220, 161 + i * 47)
-        }
-      const labels = left
-        ? ['RNG −', controls.northUp ? 'N UP' : 'HDG UP', 'RNG +']
-        : ['ENG', 'ADI', 'SYS']
-      labels.forEach((v, i) => {
-        const x = cx + (i - 1) * 176
-        const lit = !left && commands[1][i] === page
-        rect(g, x - 58, 544, 116, 43, lit ? '#85ff9c' : '#18382d', 4)
-        t(v, x, 567, 25, lit ? '#082719' : green)
-      })
-      if (left) drawNavigation(s, gate, germany)
-      else drawPage(s, c)
-      if (sw.filter) {
-        g.globalCompositeOperation = 'multiply'
-        g.fillStyle = '#61ff91'
-        g.fillRect(cx - 237, 107, 474, 484)
-        g.globalCompositeOperation = 'source-over'
-      }
-      g.globalAlpha = 1 - mfdBrightness[controls.dials.mfdLevel]
-      g.fillStyle = '#020708'
-      g.fillRect(cx - 237, 107, 474, 484)
-      g.restore()
-    }
-    // Independent standby gauges sit above these three numeric windows.
-    for (const [i, v] of [s.speed * 1.943844, (s.verticalSpeed * 60) / 0.3048, s.y / 0.3048].entries()) {
-      const x = 815 + 210 * i
-      rect(g, x - 98, 689, 196, 40, '#050807')
-      const reading = (i === 1 && Math.round(v) > 0 ? '+' : '') + Math.round(v)
-      t(reading + ' ' + ['KT', 'FPM', 'FT'][i], x, 710, reading.length > 5 ? 19 : 23, '#fff6db')
     }
     if (!sw.keys) {
       g.fillStyle = 'rgba(3,8,12,.82)'
       g.fillRect(706, 8, 636, 440)
     }
-    if (controls.night || !sw.gauges) {
-      g.save()
-      g.globalCompositeOperation = 'multiply'
-      g.fillStyle = sw.gauges ? '#ffbf74' : '#494f54'
-      g.fillRect(706, 450, 636, 286)
-      g.restore()
-    }
-    tex.needsUpdate = true
+    dimGauges()
+    panel.tex.needsUpdate = true
   }
-  return { tex, display, controls }
+  function dimGauges() {
+    const { gauges } = controls.switches
+    if (!controls.night && gauges) return
+    g.save()
+    g.globalCompositeOperation = 'multiply'
+    g.fillStyle = gauges ? '#ffbf74' : '#494f54'
+    g.fillRect(706, 450, 636, 286)
+    g.restore()
+  }
+  // Bezel, phosphor and softkeys of a screen, repainted with its settings only.
+  function plate(cx: number) {
+    const sw = controls.switches
+    const left = cx === 353
+    const [x, y, w, h] = left ? screens.leftScreen : screens.rightScreen
+    g.drawImage(panel.g.canvas, x, y, w, h, x, y, w, h)
+    if (!(left ? sw.leftMfd : sw.rightMfd)) {
+      g.fillStyle = '#020708'
+      g.fillRect(cx - 237, 107, 474, 484)
+      return
+    }
+    g.save()
+    g.beginPath()
+    g.rect(cx - 237, 107, 474, 484)
+    g.clip()
+    const field = g.createRadialGradient(cx, 345, 20, cx, 345, 345)
+    field.addColorStop(0, '#102c26')
+    field.addColorStop(1, '#03100e')
+    g.fillStyle = field
+    g.fillRect(cx - 237, 107, 474, 484)
+    g.lineWidth = 3
+    g.strokeStyle = '#22493f'
+    if (!left && sw.grid)
+      for (let i = 0; i < 9; i++) {
+        line(g, cx - 200 + i * 50, 154, cx - 200 + i * 50, 536)
+        line(g, cx - 220, 161 + i * 47, cx + 220, 161 + i * 47)
+      }
+    const labels = left
+      ? ['RNG −', controls.northUp ? 'N UP' : 'HDG UP', 'RNG +']
+      : ['ENG', 'ADI', 'SYS']
+    labels.forEach((v, i) => {
+      const x = cx + (i - 1) * 176
+      const lit = !left && commands[1][i] === controls.page
+      rect(g, x - 58, 544, 116, 43, lit ? '#85ff9c' : '#18382d', 4)
+      t(v, x, 567, 25, lit ? '#082719' : green)
+    })
+    g.restore()
+  }
+  function screen(
+    key: 'leftScreen' | 'rightScreen',
+    settings: () => string,
+    content: (scene: Scene) => string,
+    draw: (scene: Scene) => void,
+  ): Display<Scene> {
+    const left = key === 'leftScreen'
+    const cx = left ? 353 : 1695
+    const [x, y] = screens[key]
+    const back = surface(512, 512).g
+    back.translate(-x, -y)
+    const powered = () => (left ? controls.switches.leftMfd : controls.switches.rightMfd)
+    const state = () =>
+      [
+        controls.night,
+        powered() && [controls.switches.filter, controls.dials.mfdLevel, settings()].join(),
+      ].join()
+    let painted = ''
+    return {
+      interval: 0.095,
+      settings: state,
+      content: (scene) => (powered() ? content(scene) : ''),
+      paint(scene) {
+        if (painted !== state()) {
+          painted = state()
+          g = back
+          plate(cx)
+        }
+        g = live[key].g
+        g.drawImage(back.canvas, x, y)
+        live[key].tex.needsUpdate = true
+        if (!powered()) return
+        // Clip page content to the phosphor. Long labels must never reach the bezel.
+        g.save()
+        g.beginPath()
+        g.rect(cx - 237, 107, 474, 484)
+        g.clip()
+        g.lineWidth = 3
+        draw(scene)
+        if (controls.switches.filter) {
+          g.globalCompositeOperation = 'multiply'
+          g.fillStyle = '#61ff91'
+          g.fillRect(cx - 237, 107, 474, 484)
+          g.globalCompositeOperation = 'source-over'
+        }
+        g.globalAlpha = 1 - mfdBrightness[controls.dials.mfdLevel]
+        g.fillStyle = '#020708'
+        g.fillRect(cx - 237, 107, 474, 484)
+        g.restore()
+      },
+    }
+  }
+  // Independent standby gauges sit above these three numeric windows.
+  const readings = (s: FlightState) =>
+    [s.speed * 1.943844, (s.verticalSpeed * 60) / 0.3048, s.y / 0.3048].map(
+      (v, i) => (i === 1 && Math.round(v) > 0 ? '+' : '') + Math.round(v),
+    )
+  /** In the order of painting: the live displays copy the bezel from the panel. */
+  const displays: Display<Scene>[] = [
+    {
+      interval: Infinity,
+      settings() {
+        const { keys, panel, gauges } = controls.switches
+        return [keys, gauges, controls.night, controls.night && keys && panel].join()
+      },
+      content: () => '',
+      paint: paintPanel,
+    },
+    screen(
+      'leftScreen',
+      () => [controls.range, controls.northUp, controls.switches.grid, controls.switches.runway].join(),
+      navigationContent,
+      ({ s, gate, germany }) => drawNavigation(s, gate, germany),
+    ),
+    screen(
+      'rightScreen',
+      () => [controls.page, controls.switches.grid].join(),
+      pageContent,
+      ({ s, c }) => drawPage(s, c),
+    ),
+    {
+      interval: 0.095,
+      settings: () => [controls.night, controls.switches.gauges].join(),
+      content: ({ s }) => readings(s).join(),
+      paint({ s }) {
+        g = live.readouts.g
+        const [x, y, w, h] = screens.readouts
+        g.drawImage(panel.g.canvas, x, y, w, h, x, y, w, h)
+        g.save()
+        g.beginPath()
+        for (let i = 0; i < 3; i++) g.roundRect(717 + 210 * i, 689, 196, 40, 5)
+        g.clip()
+        for (const [i, reading] of readings(s).entries()) {
+          const x = 815 + 210 * i
+          rect(g, x - 98, 689, 196, 40, '#050807', 0)
+          t(reading + ' ' + ['KT', 'FPM', 'FT'][i], x, 710, reading.length > 5 ? 19 : 23, '#fff6db')
+        }
+        dimGauges()
+        g.restore()
+        live.readouts.tex.needsUpdate = true
+      },
+    },
+  ]
+  const textures: Screens = {
+    leftScreen: live.leftScreen.tex,
+    rightScreen: live.rightScreen.tex,
+    readouts: live.readouts.tex,
+  }
+  /** Copies the live displays onto the panel for exports, which know one texture. */
+  function flatten() {
+    for (const key of ['leftScreen', 'rightScreen', 'readouts'] as const)
+      panel.g.drawImage(live[key].g.canvas, screens[key][0], screens[key][1])
+    panel.tex.needsUpdate = true
+  }
+  return { tex: panel.tex, screens: textures, displays, controls, flatten }
 }
