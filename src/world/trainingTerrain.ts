@@ -1,9 +1,85 @@
 import * as T from 'three'
-import { terrainHeight, noise, hash } from './height'
+import { terrainHeight } from './height'
 import type { Quality } from '../contracts'
 
+const resolution = (q: Quality) => (q === 'Performance' ? 208 : q === 'Balanced' ? 288 : 416)
+/** Grid position in metres for a place in the plane from -0.5 to 0.5. */
+const stretch = (v: number) => v * 2 * (11200 + 20800 * Math.pow(2 * Math.abs(v), 3))
+
+// Cover and colour come from the material, see valleyGround.glsl.
 export function trainingTerrain(q: Quality, material: T.Material) {
-  return patches(ground(q === 'Performance' ? 208 : q === 'Balanced' ? 288 : 416), material)
+  return patches(ground(resolution(q)), material)
+}
+
+// The valley floor carries twice the density, see `fineCell`.
+const fineValley = { halfWidth: 700, north: -14000, south: -2500 } as const
+
+/**
+ * Height of the drawn mesh instead of the smooth `terrainHeight`, so trees stand
+ * on the triangles of the current profile. Keeps the vertices it has met.
+ */
+export function drawnHeight(q: Quality) {
+  const res = resolution(q),
+    w = res + 1
+  const at = Float64Array.from({ length: w }, (_, i) => stretch(Math.fround(i / res - 0.5)))
+  const known = new Float32Array(w * w).fill(NaN)
+  const vertex = (i: number, j: number) => {
+    const n = j * w + i
+    if (Number.isNaN(known[n])) known[n] = terrainHeight(at[i], at[j])
+    return known[n]
+  }
+  const cell = (v: number) => {
+    let low = 0,
+      high = res
+    while (high - low > 1) {
+      const middle = (low + high) >> 1
+      if (at[middle] <= v) low = middle
+      else high = middle
+    }
+    return low
+  }
+  const valley = (i: number, j: number) =>
+    Math.abs(at[i]) <= fineValley.halfWidth && at[j] >= fineValley.north && at[j] <= fineValley.south
+  return (x: number, z: number) => {
+    const i = cell(x),
+      j = cell(z)
+    const u = T.MathUtils.clamp((x - at[i]) / (at[i + 1] - at[i]), 0, 1),
+      v = T.MathUtils.clamp((z - at[j]) / (at[j + 1] - at[j]), 0, 1)
+    const a = vertex(i, j),
+      b = vertex(i, j + 1),
+      d = vertex(i + 1, j),
+      e = vertex(i + 1, j + 1)
+    const nw = valley(i, j),
+      ne = valley(i + 1, j),
+      sw = valley(i, j + 1),
+      se = valley(i + 1, j + 1)
+    if (!((nw && ne) || (sw && se) || (nw && sw) || (ne && se)))
+      return u + v <= 1 ? a + u * (d - a) + v * (b - a) : e + (1 - u) * (b - e) + (1 - v) * (d - e)
+    // Fan around the centre. Edges inside the valley have a vertex in their middle.
+    const cx = (at[i] + at[i + 1]) / 2,
+      cz = (at[j] + at[j + 1]) / 2
+    const centre = terrainHeight(cx, cz)
+    const s = 2 * u - 1,
+      t = 2 * v - 1
+    // Position along the closest side and height on it, scaled from the centre.
+    const upright = Math.abs(s) > Math.abs(t)
+    const reach = Math.max(Math.abs(s), Math.abs(t))
+    if (reach === 0) return centre
+    const along = (upright ? t : s) / reach
+    const [p, q_, split, mx, mz] = upright
+      ? s < 0
+        ? [a, b, nw && sw, at[i], cz]
+        : [d, e, ne && se, at[i + 1], cz]
+      : t < 0
+        ? [a, d, nw && ne, cx, at[j]]
+        : [b, e, sw && se, cx, at[j + 1]]
+    let side: number
+    if (split) {
+      const middle = terrainHeight(mx, mz)
+      side = along < 0 ? middle + along * (middle - p) : middle + along * (q_ - middle)
+    } else side = p + ((along + 1) / 2) * (q_ - p)
+    return centre + reach * (side - centre)
+  }
 }
 
 function ground(res: number) {
@@ -12,8 +88,6 @@ function ground(res: number) {
   geo.rotateX(-Math.PI / 2)
   const p = geo.attributes.position,
     uv = geo.attributes.uv
-  const color = new Float32Array(p.count * 3)
-  const stretch = (v: number) => v * 2 * (11200 + 20800 * Math.pow(2 * Math.abs(v), 3))
   for (let i = 0; i < p.count; i++) {
     const x = stretch(p.getX(i)),
       z = stretch(p.getZ(i)),
@@ -22,30 +96,6 @@ function ground(res: number) {
     uv.setXY(i, x / 860, z / 860)
   }
   geo.computeVertexNormals()
-  const c = new T.Color(),
-    meadow = new T.Color(0x91a157),
-    fir = new T.Color(0x26493b),
-    stone = new T.Color(0x827d70),
-    snow = new T.Color(0xeeeef1),
-    sand = new T.Color(0xb9a67c)
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      z = p.getZ(i),
-      h = p.getY(i),
-      ny = geo.attributes.normal.getY(i)
-    const f = noise(x / 420, z / 420),
-      blend = T.MathUtils.clamp
-    c.copy(fir)
-      .lerp(meadow, f * 0.76)
-      .lerp(stone, blend((0.86 - ny) * 4 + h / 1600 - 0.27, 0, 1))
-    c.lerp(snow, blend((h - 1670 + f * 370) / 310, 0, 1) * blend((ny - 0.28) * 2, 0, 1))
-    if (h < 10) c.lerp(sand, blend(1 - h / 10, 0, 1))
-    // Multiscale ridges break up broad areas of bare rock without extra meshes.
-    const fault = noise((x + z * 0.37) / 153, (z - x * 0.37) / 405)
-    c.multiplyScalar(0.77 + 0.21 * fault + 0.15 * hash(i, 7))
-    c.toArray(color, i * 3)
-  }
-  geo.setAttribute('color', new T.BufferAttribute(color, 3))
   return geo
 }
 
@@ -71,9 +121,7 @@ function tileGeometry(grid: T.PlaneGeometry, start: number, side: number, origin
   }
   // Double the sampling density only around the winding valley. Include
   // touching blocks in both levels so that no half edge meets a whole one.
-  const halfWidth = 700,
-    north = -14000,
-    south = -2500
+  const { halfWidth, north, south } = fineValley
   const inValley = (n: number) =>
     Math.abs(p.getX(n)) <= halfWidth && p.getZ(n) >= north && p.getZ(n) <= south
   function touchesValley(a: number) {

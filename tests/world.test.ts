@@ -70,26 +70,25 @@ describe('airport inspection', () => {
 
 import { createForest } from '../src/world/forest'
 import { bridge, roadEnd } from '../src/world/bridgeLayout'
-import { trainingTerrain } from '../src/world/trainingTerrain'
+import { bakeRelief } from '../src/world/valleyRelief'
+import { drawnHeight, trainingTerrain } from '../src/world/trainingTerrain'
 import { gateRadius, valley } from '../src/missions/valley'
-import { Matrix4, MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry, type LOD } from 'three'
+import { MeshBasicMaterial, Raycaster, Vector3, type BufferGeometry, type LOD } from 'three'
 
 it('keeps the generated trees clear of the banks, road and both bridge ramps', () => {
-  const trees = createForest(),
-    matrix = new Matrix4()
-  expect(trees.count).toBeGreaterThan(7000)
-  for (let i = 0; i < trees.count; i++) {
-    trees.getMatrixAt(i, matrix)
-    const x = matrix.elements[12],
-      z = matrix.elements[14]
-    if (!clearOfCorridor(x, z)) throw Error('Tree inside the valley corridor at ' + [x, z])
-    const radius = 0.37 * Math.hypot(matrix.elements[0], matrix.elements[2])
-    if (
-      Math.abs(x - bridge.x) <= roadEnd + radius &&
-      Math.abs(z - bridge.z) <= bridge.halfWidth + radius
-    )
-      throw Error('Tree over the bridge or its ramps at ' + [x, z])
+  const forest = createForest(bakeRelief())
+  let count = 0
+  for (let z = -2000; z >= -14000; z -= 1500) {
+    forest.update(riverAxis(z), z, false, Infinity)
+    forest.each((x, _, z, height) => {
+      count++
+      if (!clearOfCorridor(x, z)) throw Error('Tree inside the valley corridor at ' + [x, z])
+      const radius = 0.4 * height
+      if (Math.abs(x - bridge.x) <= roadEnd + radius && Math.abs(z - bridge.z) <= bridge.halfWidth + radius)
+        throw Error('Tree over the bridge or its ramps at ' + [x, z])
+    })
   }
+  expect(count).toBeGreaterThan(7000)
 })
 
 // Bin the indexed triangles by northing, then interpolate inside the faces actually drawn.
@@ -173,10 +172,12 @@ for (const [q, centerLimit, sideLimit, ridgeX, ridgeZ] of profiles)
     () => {
       const tiles = trainingTerrain(q, new MeshBasicMaterial())
       const near = surfaceAt(tiles, 0),
-        far = surfaceAt(tiles, 1)
+        far = surfaceAt(tiles, 1),
+        stand = drawnHeight(q)
       for (const offset of [0, -gateRadius, gateRadius]) {
         let maxError = 0,
-          maxChange = 0
+          maxChange = 0,
+          maxStand = 0
         let x0 = 0,
           z0 = 0
         for (const [x1, , z1] of valley) {
@@ -187,11 +188,14 @@ for (const [q, centerLimit, sideLimit, ridgeX, ridgeZ] of profiles)
               b = far(x, z)
             maxError = Math.max(maxError, Math.abs(a - h), Math.abs(b - h))
             maxChange = Math.max(maxChange, Math.abs(a - b))
+            maxStand = Math.max(maxStand, Math.abs(a - stand(x, z)))
           }
           x0 = x1
           z0 = z1
         }
         expect(maxError).toBeLessThan(offset === 0 ? centerLimit : sideLimit)
+        // Trees stand on the triangles, not on the smooth height.
+        expect(maxStand).toBeLessThan(0.02)
         expect(maxChange).toBeLessThan(0.01)
       }
       // Landing practice and precision landing share the same approach to runway 36.

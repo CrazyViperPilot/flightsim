@@ -292,11 +292,12 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [W · Feinschliff Funk und Kunstflug](#paket-w--feinschliff-funk-und-kunstflug) | **integriert** (Gemini), Quest-Eindruck offen | `src/radio/index.ts`, `src/missions/aerobatics.ts`, `src/cockpit/index.ts`, `src/game.ts`, `tests/radio.test.ts`, `tests/aerobatics.test.ts`, `tests/xrFit.test.ts` | O, S und V integriert |
 | [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **aktiv** (Codex) · Basis `8eb28e6` | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | unabhängig von W |
 | [G1 · Licht, Himmel und Wolken](#paket-g1--licht-himmel-und-wolken) | **integriert** (Claude), Quest-Eindruck offen | `lighting.ts`, `sky.ts`, `sky.glsl`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `lightning.ts` und `aerial.glsl` in `src/world/`, `src/render/finish.ts` | H und J integriert, unabhängig von X und Z |
-| [G2 · Übungstal](#paket-g2--übungstal) | **aktiv** (Claude) · Basis `6463b2c` | `trainingTerrain.ts`, `forest.ts`, `landscape.ts`, `pavement.ts`, `index.ts` und neue Talmodule in `src/world/`, `tests/trainingValley.test.ts` (neu) | G1 und Y integriert, unabhängig von X |
+| [G2 · Übungstal](#paket-g2--übungstal) | **integriert** (Claude), Messung auf PC und Quest offen | `trainingTerrain.ts`, `forest.ts`, `landscape.ts`, `index.ts` und neu `valleyPlan.ts`, `valleyRelief.ts`, `valleyGround.ts`, `valleyGround.glsl`, `valleyLamps.ts`, `stars.ts` in `src/world/`, `tests/trainingValley.test.ts` (neu) | G1 und Y integriert, unabhängig von X |
 | [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **integriert** (Gemini), Probeflug offen | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, `tests/lightsAndWires.test.ts` (neu) | unabhängig von X und G1 |
 | [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **integriert** (Claude), Nachmessung am PC offen | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl`, `refresh.ts` (neu) und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
+| [CP1 · Cockpitfront nach Vorbild](#paket-cp1--cockpitfront-nach-vorbild) | **aktiv** (Claude) · Basis `4dea3d2` | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*` | S und Y integriert, unabhängig von G2, M3 und X |
 
-**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W, Y, G1 und Z sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S, W, Y, G1 und Z stehen noch aus.
+**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W, Y, G1, G2 und Z sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S, W, Y, G1, G2 und Z stehen noch aus.
 
 ### Regeln für Runde 3
 
@@ -967,6 +968,39 @@ In Performance kommen 8 bis 26 Dreiecke hinzu, in WebXR bis zu 48 für beide Aug
 
 Aus Punkt 2 und dem Talteil von Punkt 5 im [Grafik-Review](GRAFIK_REVIEW.md). Hänge mit Fels, Geröll, Gras und Schnee nach Steigung und Höhe im Shader, geschlossene Waldstücke mit lichten Rändern, unregelmäßige Felder mit Wegen und Hecken, ruhiger Fluss mit Kiesufer. Nachts werden die Pistenlampen mit der Entfernung kleiner und schwächer, Sterne stehen hinter den Wolken. Geländehöhen, Kollision, Missionen, Piste und Anflug bleiben unverändert. In Performance und WebXR höchstens 5 % mehr Renderaufrufe und Dreiecke, sonst höchstens 20 %, weiterhin 0 verspätete Bilder im Tiefflug auf Ultra. Keine Änderungen an Dateien der Pakete X, G1 und Z sowie an `foliage.ts` und `src/game.ts`.
 
+#### Abnahme G2 · Übungstal
+
+**Stand** – Status **integriert, Messung auf der RTX 4070 Ti Super und der Quest 3 offen** (Claude). Basis `6463b2c`, Reservierung `77e7752`, Umsetzung auf `claude/fervent-maxwell-t8w7dl`.
+
+- **Hänge** – Der Bodenshader mischt Gras, Geröll, Fels und Schnee nach Steigung, Höhe und einer Struktur mit vier Größen von 19 bis 690 m. Fels wird von der Seite projiziert und verschmiert deshalb an Steilwänden nicht. Licht und Bewuchs folgen einer einmal berechneten Reliefkarte (640 × 768, 36 m je Texel) statt den Dreiecken, dadurch sind deren Kanten nicht mehr zu sehen.
+- **Wald** – Geschlossene Waldstücke mit lichten Rändern an den Hängen, Hecken, Ufergehölz und einzelne Bäume in den Wiesen. Zwei Instanzgruppen mit 20 und 6 Dreiecken je Baum ersetzen die bisherige. Jeder Baum hat eine eigene Reichweite und schrumpft davor in die auf den Hang gemalten Kronen hinein. Die Zellen wachsen mit höchstens 0,5 ms je Bild voraus.
+- **Felder** – Streifen wechselnder Breite, geteilt durch schräge Grenzen und Querwege, mit Hecken, Wegen und Grasrändern. Die Rechenfunktion in `valleyPlan.ts` und der Shader nutzen dieselbe Aufteilung, ein Browsertest vergleicht beide.
+- **Fluss** – Ruhiges Wasser mit Tiefe, leichter Strömung und Himmelsspiegelung, Ufer aus Kies und hohem Gras. Das Wellenmuster ist weg.
+- **Nacht** – Die Lichthöfe der Pistenlampen werden mit der Entfernung kleiner und schwächer, jede zweite Lampe zuerst. Die Schwellen bleiben immer sichtbar. Sterne blenden hinter Wolken aus.
+- **Unverändert** – Geländehöhen (Prüfsumme über 10.000 Punkte), Kollision, Missionen, Ringe, Schießplatz, Flugplatz und Brücke. `foliage.ts`, `clouds.ts`, `height.ts`, `pavement.ts` und `src/game.ts` sind nicht geändert.
+
+**Schnittstellen** – `createWorld` ist unverändert. `createForest` nimmt jetzt die Reliefkarte und liefert `update`, `setGround`, `thin` und `each`. `valleyPaint` ist weiterhin die Farbkarte für Staub und Gischt, wird aber nicht mehr gezeichnet.
+
+**Vergleichsbilder** mit altem Stand links und neuem Stand rechts, gleicher Kamera und gleichem Flugzustand: [Tag](images/uebungstal-tag.webp) · [Abendrot](images/uebungstal-abendrot.webp) · [Nacht](images/uebungstal-nacht.webp). Von oben nach unten Tiefflug, Landetraining, Kunstflug und Schießplatz, jeweils Außenansicht und Cockpit. Ausgewogen, Chromium mit SwiftShader.
+
+**Messwerte** (Renderaufrufe / Dreiecke, vorher → nachher, sechs Orte zwischen Flugplatz und Gipfel, trockener Tag):
+
+| Ort | Performance Cockpit | Ausgewogen außen | Ultra Cockpit | WebXR, beide Augen |
+| --- | --- | --- | --- | --- |
+| Tal bei z = −7.000 | 45 / 187.097 → 46 / 156.191 | 139 / 262.876 → 140 / 180.848 | 45 / 355.448 → 46 / 273.420 | 98 / 331.872 → 100 / 306.248 |
+| Brücke | 50 / 200.720 → 51 / 166.490 | 143 / 271.346 → 144 / 175.656 | 50 / 392.956 → 51 / 297.266 | 104 / 342.692 → 106 / 313.540 |
+| Steilhang | 43 / 179.310 → 44 / 155.536 | 138 / 252.174 → 139 / 193.556 | 43 / 328.076 → 44 / 269.458 | 92 / 303.184 → 94 / 291.956 |
+
+Über alle sechs Orte und vier Profile höchstens 2,3 % mehr Renderaufrufe und überall weniger Dreiecke. Die Obergrenzen des Waldes liegen an der dichtesten Stelle bei 180.960 Dreiecken in Ausgewogen und Ultra (vorher fest 152.000) und 52.038 in Performance und WebXR (vorher 50.660), ein Test hält sie fest.
+
+- **Tiefflug mit 300 m/s bei 144 Bildern je Sekunde** – Die Auswahl der Bäume braucht im Mittel 0,09 ms, in 99 % der Bilder höchstens 1,0 ms, im längsten Bild 5,2 ms. Die längsten Skriptzeiten im Cockpit stammen vorher wie nachher vom Hochladen der Anzeigen (rund 23 und 20 ms). Kein Baum erscheint oder verschwindet in sichtbarer Größe.
+- **Bodenshader** – Auf SwiftShader dauert ein Bild im Tal in Performance rund 17 % und in Ultra rund 16 bis 23 % länger als vorher. Damit liegt das Tal auf Ultra gleichauf mit den Tiefflügen über Königssee und Schwarzwald. SwiftShader rechnet Texturzugriffe auf dem Prozessor, die Werte sind keine Zeiten einer Grafikkarte.
+- **Laden** – Reliefkarte und Strukturen entstehen beim Start und verlängern ihn hier um rund 0,5 s (2,9 → 3,4 s). Keine Downloads oder Abhängigkeiten.
+
+**Ausgeführte Prüfungen** – `npx tsc --noEmit`, `npm test` (67 Dateien, 487 Tests), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, Browsertests mit `VITE_BASE_PATH=/flightsim/` in zwei getrennten Teilen (zusammen 56 Tests) und `git diff --check`, alle fehlerfrei auf dem Stand mit `393e38f` von `main`.
+
+**Offen** – Verspätete Bilder im Tiefflug auf Ultra, außen und im Cockpit, auf der RTX 4070 Ti Super nachmessen. Bildrate und Eindruck auf einer echten Quest 3 prüfen.
+
 ### Paket Z · Messerflug und Lichterketten
 
 Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, bis 45° Kursänderung für 1,5 s mit 0,3-s-Ausreißertoleranz, höhere Punktzahl bei sauberer 90°-Lage), Live-Hinweis für Desktop und VR mit Schräglage, Korrekturhinweis oder Restzeit sowie JSBSim-Tastaturtests bei 30, 72 und 120 FPS ohne Verschlechterung des bestehenden Testflugs oder Änderungen an Physik und anderen Figuren. Teil 2 (Flughäfen und Leitungen in Deutschland, Punkte 5 und 10 aus `GRAFIK_REVIEW.md`): Pistenlampen mit Entfernungsabschwächung statt verschmelzender Balken bei gut erkennbarem Nachtanflug und weiches Ausblenden der Leitungsseile zwischen 1,5 und 3 km bei stehenden Masten — ohne zusätzliche Renderaufrufe, mit gleicher Wirkung in Performance und WebXR.
@@ -1003,6 +1037,10 @@ Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, b
   - Vollständige Suite auf `918d165` + Z: `npm test` (62 Dateien, 435 Tests), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `prettier --check`, `git diff --check` und vollständige Playwright-Browsersuite **55/55** bestanden (`22 + 18 + 15` in drei disjunkten Läufen gegen das 10-Minuten-Befehlslimit).
   - Nach Zusammenführung mit aktuellem `main` (`0e6b4e2` inkl. Paketen Y und G1): `npm test` (66 Dateien, 473 Tests, davon 17 in `tests/aerobatics.test.ts` und 3 in `tests/lightsAndWires.test.ts`), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build` (0 Warnungen), `npm run hangar`, `git diff --check` sowie die 6 betroffenen Browsertests (`München|Frankfurt|Felder der Börde|Kunstflug|COM 1`, 6/6) bestanden.
 - **Offen** – Persönlicher Probeflug im Messerflug (Tastatur und VR-Hinweisfeld auf echter Quest 3) sowie subjektive Sichtprüfung der Nachtanflüge und Freileitungen auf echter Grafikkarte und Quest 3 bleiben bei Daniel. Die Pistenlampen im Übungstal (`src/world/index.ts`) gehören wie im Grafik-Review getrennt zu G2.
+
+### Paket CP1 · Cockpitfront nach Vorbild
+
+Aus dem Pilotensitz soll man sofort das Cockpit einer F-16C Block 50 erkennen. Mittelkonsole mit Fahrtmesser, Höhenmesser, Anstellwinkelskala, künstlichem Horizont, Variometer, HSI und Kraftstofffeld. Linkes vorderes Pult mit Fahrwerk, Luftbremse, Flughilfe, Radbremse und Landelicht, rechtes mit Triebwerksanzeigen, Warnleuchtenfeld und Borduhr. Anstellwinkel-Anzeige und Bugradlenkung neben dem HUD, Warnleuchten am oberen Rand, je 20 Tasten um die beiden Bildschirme. Alles selbst modelliert, ohne fremde Bilder oder Texte. Zeiger sind Meshes, Skalen liegen in einer einmal hochgeladenen Textur, keine zusätzlichen Uploads im Flug. Höchstens 6 zusätzliche Renderaufrufe je Auge und 25 % mehr Cockpit-Dreiecke. Augenpunkt, HUD, Sicht nach vorn, beide MFDs, alle Bedienwege und die Seitenpulte bleiben erhalten. Keine Änderungen an Dateien der Pakete G2, M3 und X.
 
 ### Paket Y · Ruckelfreie Cockpit-Anzeigen
 
