@@ -290,11 +290,11 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [V · Funkverfahren](#paket-v--funkverfahren) | **integriert** (Gemini), Hörtest offen | `src/radio/`, `tools/radio.mjs`, `public/audio/radio.mp3`, `tests/radio.test.ts` | U integriert |
 | [W · Feinschliff Funk und Kunstflug](#paket-w--feinschliff-funk-und-kunstflug) | **integriert** (Gemini), Quest-Eindruck offen | `src/radio/index.ts`, `src/missions/aerobatics.ts`, `src/cockpit/index.ts`, `src/game.ts`, `tests/radio.test.ts`, `tests/aerobatics.test.ts`, `tests/xrFit.test.ts` | O, S und V integriert |
 | [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **aktiv** (Codex) · Basis `8eb28e6` | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | unabhängig von W |
-| [G1 · Licht, Himmel und Wolken](#paket-g1--licht-himmel-und-wolken) | **aktiv** (Claude) · Basis `3076b0e` | `lighting.ts`, `sky.ts`, `sky.glsl`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `lightning.ts` und `aerial.glsl` in `src/world/`, `src/render/finish.ts` | H und J integriert, unabhängig von X und Z |
+| [G1 · Licht, Himmel und Wolken](#paket-g1--licht-himmel-und-wolken) | **integriert** (Claude), Quest-Eindruck offen | `lighting.ts`, `sky.ts`, `sky.glsl`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `lightning.ts` und `aerial.glsl` in `src/world/`, `src/render/finish.ts` | H und J integriert, unabhängig von X und Z |
 | [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **aktiv** (Gemini) · Basis `4606cf6` | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, neue Tests | unabhängig von X und G1 |
 | [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **integriert** (Claude), Nachmessung am PC offen | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl`, `refresh.ts` (neu) und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
 
-**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W und Y sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S und W stehen noch aus.
+**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W, Y und G1 sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S und W stehen noch aus.
 
 ### Regeln für Runde 3
 
@@ -898,6 +898,57 @@ Aus 150 bis 1.000 m Höhe und bis 10 km Entfernung sollen Straßennetz, Quartier
 ### Paket G1 · Licht, Himmel und Wolken
 
 Aus den Punkten 1, 3, 7 und 9 im [Grafik-Review](GRAFIK_REVIEW.md). Der trockene Tag wird klar und sonnig, der Boden heller als bei Regen. Unter der Gewitterfront wird er dunkler und kühler, Blitze werden breiter mit weichem Schein. In großer Höhe steht ein klarer Horizont unter dunklerem Blau. Rundlichere Wolken in VR und Performance kommen nur, wenn die Renderaufrufe gleich bleiben und die überdeckte Bildfläche höchstens 10 % wächst. Abendrot, Nacht, Cockpit und HUD behalten ihre Wirkung, kein zusätzlicher Renderdurchgang.
+
+#### Abnahme G1 · Licht, Himmel und Wolken
+
+**Stand** – Status **integriert, Eindruck auf der Quest 3 offen** (Claude). Basis `4606cf6` (Reservierung), Umsetzung auf `claude/great-albattani-wzfeo4`, geprüft auf `7817a68` mit Paket Y.
+
+- **Tag** – Mehr Sonnen- und Himmelslicht bei Trockenheit, weniger bei Dauerregen. Ein Wolkenschatten nimmt 65 % des Sonnenlichts und lässt das Himmelslicht stehen, dadurch ist er heller und etwas kühler. Der Himmel ist blauer, Schleierwolken liegen nur noch in einzelnen Feldern. Die Vignette nimmt den Ecken 8 statt 20 % Licht.
+- **Gewitter** – Unter der Front sind Boden, Himmel und Regenwolken dunkler, das Licht ist kühler. Der Blitzkanal hat einen mehrere Pixel breiten Kern mit weichem, bläulichem Schein. Folge, Dauer und Mindestabstand der Blitze sind unverändert.
+- **Große Höhe** – Zwischen 4.000 und 8.000 m geht der Himmel in dunkleres Blau über, mit schmalem hellem Horizont. Der Dunst über dem Boden wird dünner. Hinter dem geladenen Gelände zeichnet der Himmelsshader fernes Land im selben Farbton weiter. Die Geländekacheln sind bei 32,9 km weiterhin ganz ausgeblendet, ihr Rand bei 36 km bleibt verborgen.
+- **Wolken in Performance und WebXR** – Umgesetzt, weil beide Grenzen eingehalten sind. Jede Wolke besteht aus vier kleineren, rundlichen Karten statt aus drei breiten. Steiler als etwa 51° über dem Horizont beginnen sie auszublenden, ab etwa 72° sind sie weg. Die Volumenwolken am Desktop behalten ihre Form.
+
+**Vergleichsbilder** mit gleicher Kamera und gleichem Flugzustand: [Börde, Königssee, Schwarzwald und Übungstal](images/licht-tag.webp) · [Gewitterfront und 9.500 m](images/licht-front-hoehe.webp) · [WebXR](images/licht-vr.webp) · [WebXR mit Blick nach oben](images/licht-wolken-vr.webp) · [Blitze](images/licht-blitz.webp) · [Abendrot und Nacht](images/licht-abend-nacht.webp). Chromium mit SwiftShader, 960 × 540 Pixel, WebXR mit IWER als Quest 3.
+
+**Bodenhelligkeit** (Mittelwert 0 bis 255, untere 45 % des Bildes links und rechts der F‑16, vorher → nachher):
+
+| Ort | Performance | Ausgewogen |
+| --- | --- | --- |
+| Börde, trocken | 89 → 103 | 76 → 95 |
+| Börde, Regen | 100 → 91 | 87 → 82 |
+| Königssee, trocken | 95 → 103 | 89 → 101 |
+| Königssee, Regen | 91 → 86 | 78 → 76 |
+| Schwarzwald, trocken | 58 → 63 | 52 → 60 |
+| Schwarzwald, Regen | 56 → 50 | 50 → 47 |
+| Übungstal, trocken | 81 → 88 | 68 → 79 |
+| Ab Berlin, trocken | 127 → 136 | 115 → 132 |
+| Ab Berlin, Gewitterfront | 114 → 67 | 102 → 58 |
+
+In WebXR, gemessen am sichtbaren Bodenstreifen über der Börde: trocken 110 → 121, Regen 121 → 114.
+
+**Kosten** – Kein zusätzlicher Renderdurchgang. Die Renderaufrufe sind in allen Bildpaaren gleich:
+
+| Szene | Performance | Ausgewogen | WebXR |
+| --- | --- | --- | --- |
+| Börde, Tag | 75 | 141 | 100 |
+| Königssee, Tag | 73 | 141 | 96 |
+| Schwarzwald, Tag | 72 | 138 | 94 |
+| Übungstal, Tag | 76 | 138 | 92 |
+| Gewitterfront | 75 | 79 | 98 |
+| 9.500 m, Tag | 68 | 130 | 86 |
+
+In Performance kommen 8 bis 26 Dreiecke hinzu, in WebXR bis zu 48 für beide Augen. Die von Wolkenkarten überdeckte Bildfläche ändert sich rechnerisch um −0,3 bis +7,6 %, gemittelt über viele Orte für Desktop, Headset und Blick nach oben bei trockenem und bedecktem Himmel. Die Laufzeit der Shader ist ohne Grafikkarte nicht gemessen.
+
+- **Abendrot und Nacht** – In Ausgewogen sind alle verglichenen Bilder pixelgleich, auch im Cockpit. In Performance und WebXR unterscheiden sich nur die Wolken, der Boden ist gleich hell.
+- **Blitzschutz** – Bei den drei geprüften Einschlägen sind höchstens 0,27 % der Pixel weiß (alle Kanäle ab 245), vorher 0,08 %.
+- **Grenzen** – Das Land hinter 33 km ist stilisiert und zeigt keine echten Orte. Über dem Übungstal bleibt unter dem dunkleren Himmel das helle Dunstband, weil dort Meer statt Land anschließt. Abendrot und Regen behalten in großer Höhe ihr bisheriges Band. `src/world/index.ts` gehört nicht zu G1, deshalb erkennt `sky.ts` die Deutschlandkarte am Geländeattribut `terrainLight`.
+
+**Prüfungen** (Node.js 22, Chromium mit SwiftShader)
+
+- Neu sind `tests/daylight.test.ts`, `tests/horizon.test.ts` und `tests/cloudCards.test.ts`, vor der Umsetzung rot, danach grün. In `tests/weatherFront.test.ts` ist die Front am Tag jetzt dunkler als Dauerregen statt gleich hell, in `tests/scenery.test.ts` gilt die neue Kartenzahl.
+- `npm test` (65 Dateien, 467 Tests), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check origin/main` bestanden.
+- Browsertests mit `VITE_BASE_PATH=/flightsim/`: Lauf über alle 55 Fälle noch nicht abgeschlossen.
+- **Offen** – Bildzeit und Eindruck auf einer echten Quest 3 und einer echten Grafikkarte.
 
 ### Paket Z · Messerflug und Lichterketten
 
