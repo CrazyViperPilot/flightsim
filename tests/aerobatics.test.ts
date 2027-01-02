@@ -1,0 +1,243 @@
+import { expect, it } from 'vitest'
+import { Recorder } from '../src/recording'
+import { createDisplaySmoke } from '../src/render/displaySmoke'
+import { Euler, Quaternion, Scene } from 'three'
+import { readFile } from 'node:fs/promises'
+import { JSBSimSdk } from '@0x62/jsbsim-wasm'
+import { wasmBinaryUrl, wasmModuleUrl } from '@0x62/jsbsim-wasm/wasm'
+import { files, initialize } from '../src/simulation/model'
+import { neutral, type FlightState } from '../src/contracts'
+import { Mission, missions } from '../src/missions'
+import { Aerobatics, aerobaticsId } from '../src/missions/aerobatics'
+
+const names = ['Rolle', 'Looping', 'Messerflug', 'Immelmann', 'Überflug']
+const pi = Math.PI
+// Generate physical rotations, then convert back to JSBSim's wrapped Euler angles.
+function programme(hz: number, target = -1, quality = 1) {
+  const judge = new Aerobatics()
+  const e = new Euler(0, 0, 0, 'YXZ'),
+    q = new Quaternion()
+  let time = 0
+  function fly(seconds: number, pose: (t: number) => number[]) {
+    for (let i = 0; i < seconds * hz; i++) {
+      const [roll, pitch, y, heading = 0, x = 0, z = -2000] = pose(i / (seconds * hz))
+      q.setFromEuler(e.set(pitch, -heading, -roll))
+      e.setFromQuaternion(q)
+      judge.step({
+        time: time++ / hz,
+        roll: -e.z,
+        pitch: e.x,
+        heading: (-e.y + 2 * pi) % (2 * pi),
+        y,
+        x,
+        z,
+        grounded: false,
+      })
+    }
+  }
+  for (let i = 0; i < 5; i++) {
+    const weak = target === i && quality === 0.5,
+      abort = target === i && quality === 0
+    const turn = abort ? 0.55 : 1
+    const drift = weak ? 0.5 : 0
+    if (i === 0) fly(4, (t) => [2 * pi * t * turn, 0, 500 + 350 * drift * t, -drift * t])
+    if (i === 1)
+      fly(16, (t) => [
+        0,
+        2 * pi * t * turn,
+        500 + 600 * (1 - Math.cos(2 * pi * t * turn)) + 850 * drift * t,
+        -drift * t,
+        0,
+        -2000 - 600 * Math.sin(2 * pi * t * turn),
+      ])
+    if (i === 2) fly(3, (t) => [abort ? 0.6 : weak ? 1.19 : pi / 2, 0, 500 - 150 * t * drift])
+    if (i === 3) {
+      fly(8, (t) => [0, pi * t, 500 + (weak ? 220 : 600) * (1 - Math.cos(pi * t)), drift * t])
+      fly(2, (t) => [-pi * t * (abort ? 0.3 : 1), pi, weak ? 940 : 1700, drift])
+    }
+    if (i === 4)
+      fly(5, (t) => [0, 0, abort ? 300 : weak ? 164 : 80, pi, weak ? 78 : 0, -1300 + 1000 * t])
+    if (i === target) break
+    if (i < 3) fly(1, () => [0, 0, 500])
+  }
+  return judge
+}
+
+it.each(names)('%s · sauber, schwach, abgebrochen', (name) => {
+  const i = names.indexOf(name)
+  const clean = programme(72, i),
+    weak = programme(72, i, 0.5)
+  expect(clean.scores[i]).toBeGreaterThanOrEqual(90)
+  expect(weak.scores[i]).toBeGreaterThan(0)
+  expect(weak.scores[i]).toBeLessThan(clean.scores[i])
+  expect(programme(72, i, 0).scores[i]).toBe(0)
+})
+it('identische Einzelnoten bei 30, 72 und 120 Hz, auch in der Senkrechten', () => {
+  for (let i = -1; i < 5; i++) {
+    const expected = programme(120, i, 0.5).scores
+    for (const hz of [30, 72]) expect(programme(hz, i, 0.5).scores).toEqual(expected)
+  }
+})
+it('keine Rolle durch Kurven, Kurswechsel und abgebrochene Versuche, danach neuer Versuch', () => {
+  const judge = new Aerobatics()
+  const sample = (t: number, roll: number, heading = 0) =>
+    judge.step({ time: t, x: 0, y: 500, z: 0, pitch: 0, heading, roll, grounded: false })
+  for (let i = 0; i < 1800; i++) sample(i / 30, Math.sin(i / 90) * 1.1, (i / 70) % (2 * pi))
+  for (let i = 0; i < 120; i++) sample(60 + i / 30, Math.sin((i * pi) / 120) * 2)
+  expect(judge.scores).toEqual([0, 0, 0, 0, 0])
+  for (let i = 0; i <= 120; i++) sample(64 + i / 30, (-2 * pi * i) / 120)
+  expect(judge.scores[0]).toBeGreaterThan(85)
+})
+it('elfte Karte · Zeitablauf behält Teilerfolg und zeigt alle fünf Noten', () => {
+  expect(aerobaticsId).toBe(10)
+  expect(missions[10].spawn).toBe('valley')
+  const m = new Mission(10)
+  function tick(time: number, roll = 0) {
+    return m.step({ time, roll, pitch: 0, heading: 0, x: 0, y: 500, z: 0 } as FlightState, 20)
+  }
+  for (let i = 0; i <= 120; i++) tick(i / 30, (2 * pi * i) / 120)
+  expect(tick(179.99)).toBeUndefined()
+  const result = tick(180)!
+  expect(result.score).toBe(20)
+  for (const name of names) expect(result.text).toContain(name)
+  expect(tick(181)).toBeUndefined()
+})
+it('JSBSim · alle fünf Figuren ab Talstart mit normalen Steuereingaben', async () => {
+  const sdk = await JSBSimSdk.create({
+    moduleUrl: wasmModuleUrl,
+    wasmUrl: wasmBinaryUrl,
+    log: { console: false },
+  })
+  try {
+    const model = initialize(
+      sdk,
+      await Promise.all(files.map((path) => readFile('public/jsbsim/' + path, 'utf8'))),
+      'valley',
+    )
+    const c = { ...neutral(), assist: false, throttle: 1 }
+    const judge = new Aerobatics()
+    const fps30 = new Aerobatics(),
+      fps72 = new Aerobatics()
+    let s = model.read(),
+      phase = 0,
+      when = 0,
+      halfStart = 0
+    // Same physical flight, sampled at the nearest 120 Hz physics ticks.
+    let frame72 = 0
+    const cap = (u: number) => Math.min(1, Math.max(-1, u))
+    for (let i = 0; i < 120 * 180 && !s.crashed; i++) {
+      if (i % 4 === 0) fps30.step(s)
+      if (i === Math.round((frame72 * 120) / 72)) {
+        fps72.step(s)
+        frame72++
+      }
+      judge.step(s)
+      const next = judge.scores.filter(Boolean).length
+      if (phase !== next) {
+        phase = next
+        when = s.time
+        if (phase === 2) expect(s.verticalSpeed).toBeGreaterThan(-10)
+      }
+      if (phase === 5 && s.time - when > 1 / 30) break
+      const elapsed = s.time - when
+      const roll = (a: number) => cap((a - s.roll) * 0.85)
+      const rate = sdk.getPropertyValue('velocities/q-rad_sec')
+      const climb = (v: number) => cap(((v - s.verticalSpeed) / s.speed) * 3 - rate * 1.3)
+      // Full right stick for four seconds, level the wings, then pull through.
+      c.roll = i < 485 ? 1 : roll(0)
+      c.pitch = 0
+      if (phase === 1 && i > 735) {
+        c.roll = 0
+        c.pitch = 1
+      }
+      if (phase === 2) {
+        c.throttle = 0.28
+        c.roll = elapsed < 2 ? roll(0) : roll(Math.PI / 2)
+        c.pitch = elapsed < 2 ? climb(30) : 0
+      }
+      // Leave space for the descent to runway 18 before reversing course.
+      if (phase === 3) {
+        c.roll = roll(0)
+        c.pitch = elapsed < 1 ? 0 : climb((670 - s.y) * 0.17)
+        if (elapsed > 19) c.throttle = 1
+        if (elapsed > 22 && !halfStart) {
+          c.pitch = 1
+          c.roll = 0
+          if (Math.cos(s.roll) < -0.8 && s.pitch < 0.24) {
+            halfStart = s.time
+          }
+        }
+        if (halfStart) {
+          c.pitch = 0
+          c.roll = s.time - halfStart < 1.46 ? 1 : roll(0)
+        }
+      }
+      if (phase === 4) {
+        c.throttle = 0.06
+        const heading = Math.atan2(Math.sin(s.heading - Math.PI), Math.cos(s.heading - Math.PI))
+        const goal = Math.atan2(s.x, Math.max(800, -s.z - 350))
+        c.roll = roll(cap((goal - heading) * 4))
+        c.pitch = climb(Math.max(-125, (90 - s.y) * 0.25))
+      }
+
+      model.step(c)
+      s = model.read()
+    }
+    expect(s.crashed).toBe(false)
+    expect(phase).toBe(5)
+    expect(judge.scores.every((n) => n > 0)).toBe(true)
+    expect(fps30.scores).toEqual(judge.scores)
+    expect(fps72.scores).toEqual(judge.scores)
+  } finally {
+    sdk.destroy()
+  }
+}, 30000)
+
+it('Rauch · Pause, Rücksprung, Lücken nur bei Aus, Ablauf und alte Frames', () => {
+  const recorder = new Recorder()
+  const scene = new Scene()
+  const smoke = createDisplaySmoke(scene)
+  const pose = (time: number) =>
+    ({ time, x: 0, y: 500, z: -200 * time, roll: time, pitch: 0, heading: 0 }) as FlightState
+  for (let i = 0; i < 2400; i++) recorder.record(pose(i / 120), i < 240 || (i >= 360 && i < 480))
+  const draw = (t: number, low = false) => smoke.update(pose(t), recorder.frames, low, false)
+  expect(draw(0)).toBe(false)
+  expect(draw(4)).toBe(true)
+  const mesh = scene.children[0] as import('three').Mesh
+  const geometry = mesh.geometry
+  const snapshot = () => Array.from(geometry.getAttribute('position').array)
+  const start = snapshot(),
+    count = geometry.drawRange.count
+  expect(count).toBeGreaterThan(0)
+  const attrs = geometry.getAttribute('plume')
+  const indices = geometry.index!
+  for (let i = 0; i < count; i += 3) {
+    // Every triangle stays within one wing's continuous emission period.
+    const a = indices.getX(i),
+      b = indices.getX(i + 2)
+    if (attrs.getY(a) !== attrs.getY(b) || Math.abs(attrs.getW(a) - attrs.getW(b)) > 0.065)
+      throw Error('Rauch verbindet getrennte Spuren')
+  }
+  expect(draw(4, true)).toBe(true)
+  expect(geometry.drawRange.count).toBeLessThan(count)
+  expect(draw(19.5)).toBe(false)
+  draw(4)
+  expect(snapshot()).toEqual(start)
+  expect(geometry.drawRange.count).toBe(count)
+  expect(smoke.update(pose(1), [pose(0), pose(0.5)], false, false)).toBe(false)
+})
+
+it('behält beim Kürzen des Freiflugs den Rauch vor dem ersten Kinobild', () => {
+  const recorder = new Recorder()
+  const scene = new Scene()
+  const smoke = createDisplaySmoke(scene)
+  for (let i = 0; i <= 3600; i++)
+    recorder.record(
+      { time: i / 16, x: 0, y: 500, z: -10 * i, heading: 0, roll: 0, pitch: 0 } as FlightState,
+      true,
+    )
+  const first = recorder.frames[0]
+  expect(first.time).toBe(300 / 16)
+  expect(smoke.update(first, recorder.frames, false, false, recorder.smokeLeadIn)).toBe(true)
+  expect((scene.children[0] as import('three').Mesh).geometry.drawRange.count).toBe(239 * 12)
+})

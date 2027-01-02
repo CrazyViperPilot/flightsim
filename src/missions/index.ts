@@ -1,3 +1,4 @@
+import { Aerobatics, aerobaticsId } from './aerobatics'
 import { Formation, formationId } from './formation'
 import { RangeMission, rangeId, type RangeProgress } from './range'
 import type { FlightState, Spawn } from '../contracts'
@@ -71,6 +72,12 @@ export const missions: { name: string; spawn: Spawn; description: string; goal: 
     description: 'Bekämpfe Bodenziele und Zieldrohnen im Tal mit der 20-mm-Bordkanone und zwei AIM-9X.',
     goal: 'Leertaste Feuer · X Waffe wechseln · 5 Minuten für alle Ziele',
   },
+  {
+    name: 'Kunstflug',
+    spawn: 'valley',
+    description: 'Zeige fünf Figuren in drei Minuten. Starte mit Vollschub und einer Rolle. Die Flughilfe ruht während der Show.',
+    goal: 'Rolle · Vollschub, ← oder → halten · O für Rauch',
+  },
 ]
 export const route: Point[] = [
   [0, 1100, 3300],
@@ -96,9 +103,11 @@ export class Mission {
   private lastSample?: FlightState
   readonly passes: { time: number; error: number; points: number }[] = []
   readonly formation?: Formation
+  readonly aerobatics?: Aerobatics
   readonly range?: RangeMission
   constructor(public id: number) {
     if (id === formationId) this.formation = new Formation()
+    if (id === aerobaticsId) this.aerobatics = new Aerobatics()
     if (id === rangeId) this.range = new RangeMission()
   }
   get points() {
@@ -127,6 +136,11 @@ export class Mission {
     if (missions[this.id].spawn === 'germany' && margin(s) < 0)
       return this.finish('Kartenrand erreicht', 'Du hast das Fluggebiet verlassen.', 0)
     if (s.crashed) return this.finish('Flug beendet', 'Die Maschine wurde beschädigt.', 0)
+    if (this.aerobatics) {
+      const result = this.aerobatics.step(s)
+      this.done = !!result
+      return result
+    }
     if (this.formation) {
       const result = this.formation.step(s)
       if (result) return this.finish(result.title, result.text, result.score)
@@ -209,6 +223,7 @@ export class Mission {
     this.lastVertical = s.verticalSpeed
   }
   finish(title: string, text: string, score: number) {
+    if (this.aerobatics) text += ' · ' + this.aerobatics.breakdown
     this.done = true
     return { title, text, score }
   }

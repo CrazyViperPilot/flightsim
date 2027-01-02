@@ -49,7 +49,9 @@ export interface FrameSummary {
   cpuHistogram: number[] | null
 }
 
-// Store bounded traces locally. Browser storage may be disabled in private mode.
+// Older recordings omit the switch and play without display smoke.
+export type RecordedFrame = FlightState & { smoke?: boolean }
+
 export interface Trace {
   mission: string
   model: string
@@ -63,7 +65,7 @@ export interface Trace {
   frameRates?: number[]
   /** True if the reported XR frameRate changed during the flight. */
   frameRateChanged?: boolean
-  frames: FlightState[]
+  frames: RecordedFrame[]
   metrics: Sample[]
   summary?: FrameSummary
 }
@@ -411,7 +413,9 @@ export async function buildExport(store?: StorageBackend): Promise<TraceExport |
 
 export class Recorder {
   readonly metrics: Sample[] = []
-  readonly frames: FlightState[] = []
+  readonly frames: RecordedFrame[] = []
+  // The 300 evicted samples cover at least 15 seconds at the 20 Hz limit.
+  smokeLeadIn?: RecordedFrame[]
   private readonly histogram = new Uint32Array(HISTOGRAM_BUCKETS + 1)
   private readonly cpuHistogram = new Uint32Array(HISTOGRAM_BUCKETS + 1)
   private readonly rateHistory: number[] = []
@@ -428,10 +432,13 @@ export class Recorder {
   private savedFrames = -1
   private savedSamples = -1
 
-  record(s: FlightState) {
+  record(s: FlightState, smoke = false) {
     if (s.crashed || !this.frames.length || s.time - this.frames.at(-1)!.time >= 0.05) {
-      this.frames.push(s)
-      if (this.frames.length > 3600) this.frames.splice(0, 300)
+      this.frames.push(smoke ? { ...s, smoke: true } : s)
+      if (this.frames.length > 3600) {
+        const previous = this.frames.splice(0, 300)
+        this.smokeLeadIn = previous.some((frame) => frame.smoke) ? previous : undefined
+      }
     }
   }
 

@@ -1,3 +1,4 @@
+import { smokeControl } from './render/displaySmoke'
 import { Radio } from './radio'
 import { radioPanel } from './radio/panel'
 import { replayPlayer } from './replayPlayer'
@@ -138,6 +139,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const groundAt = (x: number, z: number) =>
     country?.mesh.visible ? elevation(country.heights, x, z) : Math.max(0, terrainHeight(x, z))
   const wake = lowPass(scene, groundAt)
+  const smoke = smokeControl(scene, canvas, el('smoke'))
   const weapons = new WeaponSystem(rangeTargets(), groundAt)
   const weaponVisuals = createWeaponVisuals(scene)
   let weaponsActive = false,
@@ -165,7 +167,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   cockpit.root.add(hint)
   let radio = new Radio('training')
   const panel = radioPanel(() => {
-    if (!film && !paused && !demo && (prefs.radio || prefs.radioCaptions)) radio.transmit()
+    if (!film && !paused && !demo && !mission.aerobatics && (prefs.radio || prefs.radioCaptions))
+      radio.transmit()
   })
   let caption = '', previousCaption = ''
   let previousHint = ''
@@ -235,7 +238,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         ready = undefined
       }
       if (paused) return
-      recorder.record(s)
+      recorder.record(s, smoke.emitting(s))
       if (weaponsActive) {
         weapons.step(s, {
           fire: !demo && (pressed.has('Space') || buttonFire || xrFiring || fireQueued),
@@ -246,7 +249,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       }
       const ammo = weaponsActive ? weapons.ammo() : undefined
       const empty = weaponsActive && weapons.aliveCount() === 0
-      if (!s.crashed) radio.step(s, weaponsActive ? weapons.events : undefined, empty)
+      if (!s.crashed && !mission.aerobatics) radio.step(s, weaponsActive ? weapons.events : undefined, empty)
       const result = mission.step(
         s,
         country?.mesh.visible ? elevation(country.heights, s.x, s.z) : terrainHeight(s.x, s.z),
@@ -266,7 +269,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         saveFlight()
         if (isXR()) {
           pause(true)
-          xr.show(result.title + finalCall + ' · ' + result.score + ' / 100')
+          xr.show(result.title + finalCall + ' · ' + result.score + ' / 100', mission.aerobatics?.breakdown)
         } else ui.finish(result.title, result.text + finalCall, result.score)
       }
     },
@@ -382,7 +385,6 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     if (changeable) passFront(latest ?? { ...startPoint, y: 0, time: 0 })
     else setWeather(Number(wet), 0)
     el('stats').hidden = !prefs.stats
-    input.assist = prefs.assist
     fit()
   }
   // A separate lens follows landmarks or local air traffic without changing
@@ -472,15 +474,15 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     if (action === 'gear' && !latest?.grounded) input.gear = !input.gear
     if (action === 'airbrake') input.airbrake = !input.airbrake
     if (action === 'brakes') buttonBrake = !buttonBrake
+    if (action === 'smoke') {
+      if (!paused && !film) smoke.toggle()
+      return
+    }
     if (action === 'weapon') {
       if (weaponsActive && !paused && !film) switchQueued = true
       return
     }
-    if (action === 'radio') {
-      if (!paused && !film && !demo && (prefs.radio || prefs.radioCaptions)) radio.transmit()
-      return
-    }
-    if (action === 'assist') input.assist = prefs.assist = !prefs.assist
+    if (action === 'assist') prefs.assist = !prefs.assist
     if (action === 'grip') prefs.grip = !prefs.grip
     if (action === 'assist' || action === 'grip') {
       try {
@@ -546,6 +548,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     canvas.dataset.demo = String(demo)
     el('mobile').hidden = demo
     mission = new Mission(id)
+    smoke.reset(id === 0 || germany || !!mission.aerobatics, !!mission.aerobatics)
     radio = new Radio(
       germany ? 'germany' : mission.formation ? 'formation' : mission.range ? 'range' : 'training',
     )
@@ -576,7 +579,6 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     touchX = touchY = 0
     const airport = germany && startPoint.airport
     Object.assign(input, neutral(), {
-      assist: prefs.assist,
       gear: !!airport || spawn === 'runway' || spawn === 'approach' || spawn === 'apron',
       throttle: mission.formation ? formationThrottle : spawns[airport ? 'runway' : spawn][3],
     })
@@ -612,7 +614,9 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   const key = (name: string) => Number(pressed.has(name))
   window.addEventListener('keydown', (e) => {
     if (!playing || paused || isXR() || e.repeat) return
-    if (e.code === 'KeyU' && !film && !demo && (prefs.radio || prefs.radioCaptions)) radio.transmit()
+    if (e.code === 'KeyO') act('smoke')
+    if (e.code === 'KeyU' && !film && !demo && !mission.aerobatics && (prefs.radio || prefs.radioCaptions))
+      radio.transmit()
     if (e.code === 'Space') {
       e.preventDefault()
       if (weaponsActive && !film) fireQueued = true
@@ -698,6 +702,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     stickDown = false
     joy.firstElementChild!.removeAttribute('style')
   }
+  el('smoke').onclick = () => act('smoke')
   el('weapon').onclick = () => act('weapon')
   el('fire').onpointerdown = () => {
     buttonFire = true
@@ -711,6 +716,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   function sendInput() {
     input.turbulence = prefs.turbulence ? (isXR() ? 0.4 : 1) : 0
     input.weather = prefs.weather
+    input.assist = prefs.assist && !mission.aerobatics
     sim.input(input)
   }
   function controls(dt: number, frame?: XRFrame) {
@@ -952,16 +958,17 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     const call = !paused || film ? radio.at(s.time) : undefined
     const subtitle = prefs.radioCaptions ? call : undefined
     const radioPrompt =
-      !film && !paused && !demo && (prefs.radio || prefs.radioCaptions) ? radio.prompt(s.time) : undefined
-    caption = isXR()
-      ? (subtitle?.text ?? (prefs.radioCaptions && radioPrompt ? 'Funk · ' + radioPrompt.label : ''))
-      : ''
+      !film && !paused && !demo && !mission.aerobatics && (prefs.radio || prefs.radioCaptions)
+        ? radio.prompt(s.time)
+        : undefined
+    caption = isXR() ? (subtitle?.text ?? '') : ''
     if (!isXR()) panel(subtitle, radioPrompt)
     audio.radio?.play(
       prefs.radio && (!film || (film.playing && film.normalSpeed)) ? call : undefined,
       s.time,
     )
-    if (isXR() && mission.formation) guidance(formationHint(s, true))
+    if (isXR() && mission.aerobatics) guidance(mission.aerobatics.hint(s, prefs.assist, true))
+    else if (isXR() && mission.formation) guidance(formationHint(s, true))
     else if (isXR() && weaponHud)
       guidance(
         rangeHint(
@@ -1002,7 +1009,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     // Keep short turn cues and the moving map responsive at low frame rates.
     if (
       !isXR() && !film &&
-      (mission.formation ||
+      (mission.aerobatics || mission.formation ||
         weaponsActive ||
         low ||
         route.visible ||
@@ -1027,7 +1034,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       ]
         .filter(Boolean)
         .join('   ·   ')
-      el('goal').textContent = traffic
+      el('goal').textContent = mission.aerobatics?.hint(s, prefs.assist, false) ?? (traffic
         ? tracking
           ? startPoint.airport + ' · Flugverkehr · Bahn ' + traffic.runway + ' · Z zurück'
           : airportHint(s) + ' · Z Flugverkehr'
@@ -1070,7 +1077,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
                             false,
                             mission.id === 0,
                           )
-                        : missions[mission.id].goal
+                        : missions[mission.id].goal)
     }
     rain.update(s, tracking ? sight : camera, isXR() || prefs.quality === 'Performance', night)
     const viewCamera = tracking ? sight : camera
@@ -1079,6 +1086,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     const reflection = germany?.reflect(renderer, scene, viewCamera, prefs.quality)
     const detailed = !isXR() && prefs.quality !== 'Performance'
     const passes = [reflection, outside.draw(scene, detailed), shadePanels(scene, detailed && !ext)]
+    smoke.draw(s, recorder, !detailed, night)
     wake(s, records, germany?.surfaceAt ?? valleySurface, local.rain, !detailed)
     vision.update(prefs.gVision ? visionAt(records, s.time) : 0, isXR())
     if (weaponSnap) {
@@ -1086,6 +1094,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       weaponVisuals.update(s, weaponSnap, viewCamera, groundAt, !detailed, night)
     }
     draw(viewCamera, passes)
+    smoke.endFrame()
     vision.mesh.visible = false
     if (detailed) {
       finish.jet(viewCamera, ext ? plane.model : undefined, nozzleExit, clamp(s.rpm * 1.6 - 0.75, 0, 1))
