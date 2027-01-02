@@ -88,7 +88,7 @@ function* grow(cell: Cell, dense: boolean, relief: Relief, ground: Ground): Gene
       if (openGround(x, z, 8)) continue
       const d = hash(column + 3, row + offset + 77)
       const leafy = noise(x / 260 + 40, z / 260) + 0.28 * (d - 0.5)
-      const kind = leafy > 0.58 ? (d > 0.9 ? Kind.Ochre : Kind.Leaf) : Kind.Fir
+      const kind = leafy > 0.58 ? (d > 0.965 ? Kind.Ochre : Kind.Leaf) : Kind.Fir
       const margin_ = T.MathUtils.clamp((edge - 0.45) * 4, 0, 1)
       const grown = (0.56 + 0.44 * margin_) * (dense ? 0.82 : 1)
       const h = grown * (kind === Kind.Fir ? 17 + 13 * d : 12 + 9 * d)
@@ -116,7 +116,7 @@ function* grow(cell: Cell, dense: boolean, relief: Relief, ground: Ground): Gene
         z = north + (j + b) * lot
       if (openGround(x, z, 10)) continue
       if (c < bankTrees(x, z)) {
-        const kind = a > 0.86 ? Kind.Fir : b > 0.78 ? Kind.Ochre : Kind.Leaf
+        const kind = a > 0.86 ? Kind.Fir : b > 0.9 ? Kind.Ochre : Kind.Leaf
         const h = 8 + 12 * b
         add(x, z, h, h * (kind === Kind.Fir ? 0.5 : 0.84), 0.24 + 0.36 * a, kind, c)
         continue
@@ -218,7 +218,7 @@ function crowns() {
           vec3 transformed=vec3(turned(position.xz)*spread,(position.y+(size-1.)*.35)*site.w*size).xzy*mine+site.xyz;
           leafTint=kind<.5?mix(vec3(.026,.083,.042),vec3(.05,.152,.07),tone)
             :kind<1.5?mix(vec3(.052,.128,.034),vec3(.112,.212,.063),tone)
-            :kind<2.5?mix(vec3(.21,.15,.045),vec3(.27,.145,.036),tone)
+            :kind<2.5?mix(vec3(.15,.145,.038),vec3(.215,.15,.036),tone)
             :mix(vec3(.043,.098,.026),vec3(.088,.15,.038),tone);
           // Meet the colour of the crowns painted on the slopes.
           leafTint=mix(leafTint,dot(leafTint,vec3(.5))*vec3(.62,1.16,.5),smoothstep(700.,2600.,away)*.6);`,

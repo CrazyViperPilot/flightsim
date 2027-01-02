@@ -93,9 +93,13 @@ export function bakeRelief() {
   }
 }
 
-// Seamless structure for all distances, linear RGBA, 512 x 512. Generated once.
-// R fine grain, G broad patches, B tree crowns from above, A dipping rock beds.
-export function valleyTexture() {
+/** Slope of the rock per tile that fills the range of a byte. */
+export const rockSlope = 24
+// Seamless structures for all distances, linear RGBA, 512 x 512. Generated once.
+// nature: R fine grain, G broad patches, B tree crowns from above.
+// rock: broken slabs as a height field. RG its slope along U and V as
+// 128 + 127 * slope / rockSlope, B the height itself.
+export function valleyTextures() {
   const n = 512
   let seed = 20270102
   const random = () => {
@@ -123,7 +127,42 @@ export function valleyTexture() {
   }
   const cells = 56
   const crowns = Float32Array.from({ length: cells * cells * 3 }, random)
-  const pixels = new Uint8Array(n * n * 4)
+  // Slabs of rock, long along U: every one a tilted plane at its own depth, with
+  // an open joint towards its neighbours and thin beds across.
+  const across = 7,
+    up = 13,
+    mask = n - 1
+  const stones = Float32Array.from({ length: across * up * 5 }, random)
+  const slabs = new Float32Array(n * n)
+  for (let j = 0, p = 0; j < n; j++)
+    for (let i = 0; i < n; i++, p++) {
+      const x = i / n,
+        y = j / n
+      const sx = (x + 0.13 * wave(x, y, 4) + 0.06 * wave(x, y, 16) + 0.02 * wave(y, x, 64)) * across,
+        sy = (y + 0.16 * wave(y, x, 4) + 0.05 * wave(y, x, 16) + 0.02 * wave(x, y, 64)) * up
+      let first = 9,
+        second = 9,
+        level = 0
+      for (let b = Math.floor(sy) - 1; b <= Math.floor(sy) + 1; b++)
+        for (let a = Math.floor(sx) - 1; a <= Math.floor(sx) + 1; a++) {
+          const k = 5 * (((b + up) % up) * across + ((a + across) % across))
+          const dx = sx - a - stones[k],
+            dy = sy - b - stones[k + 1]
+          const d = Math.sqrt(dx * dx + dy * dy)
+          if (d < first) {
+            second = first
+            first = d
+            level = 0.3 * stones[k + 2] + 1.1 * (stones[k + 3] - 0.5) * dx + 1.2 * (stones[k + 4] - 0.2) * dy
+          } else if (d < second) second = d
+        }
+      // Joints open and close along their way.
+      const joint = Math.min(1, (second - first) * 5 + 1.5 * wave(x, y, 16) * wave(y, x, 32))
+      const bed = (sy * 3 + 1.5 * wave(x, y, 8)) % 1
+      slabs[p] = level + 0.26 * joint + 0.1 * bed - 0.3 * Math.abs(wave(y, x, 16) - 0.5)
+    }
+  const pixels = new Uint8Array(n * n * 4),
+    stone = new Uint8Array(n * n * 4),
+    height = new Float32Array(n * n)
   for (let j = 0, p = 0; j < n; j++)
     for (let i = 0; i < n; i++, p += 4) {
       const x = i / n,
@@ -152,28 +191,36 @@ export function valleyTexture() {
           }
         }
       const crown = Math.max(0, 1 - close * 1.5) * (0.62 + 0.38 * light) + 0.24 * (w128 - 0.5)
-      // Beds of rock: long along U, broken by ridged cracks.
-      const bend = 0.09 * wave(x, y, 4) + 0.03 * wave(x, y, 16)
-      let rock = 0
-      for (const [k, weight] of [
-        [8, 0.3],
-        [16, 0.26],
-        [32, 0.2],
-        [64, 0.14],
-        [128, 0.1],
-      ])
-        rock += weight * (1 - Math.abs(2 * wave(x + bend, y + bend * 0.7, k) - 1))
+      // Broken rock: the same slabs at three sizes, all whole fractions of the tile.
+      const rock =
+        0.5 * slabs[p / 4] +
+        0.3 * slabs[((j * 3 + 91) & mask) * n + ((i * 3 + 37) & mask)] +
+        0.2 * slabs[((j * 8 + 213) & mask) * n + ((i * 8 + 150) & mask)]
       pixels[p] = byte(255 * (0.5 + 1.55 * (grain - 0.5)))
       pixels[p + 1] = byte(255 * (0.5 + 1.6 * (broad - 0.5)))
       pixels[p + 2] = byte(255 * crown)
-      pixels[p + 3] = byte(255 * (0.5 + 1.9 * (rock - 0.5) + 0.25 * (w256 - 0.5)))
+      pixels[p + 3] = stone[p + 3] = 255
+      height[p / 4] = 0.5 + 1.45 * (rock - 0.345) + 0.2 * (w256 - 0.5)
+      stone[p + 2] = byte(255 * height[p / 4])
     }
-  const map = new T.DataTexture(pixels, n, n)
-  map.wrapS = map.wrapT = T.RepeatWrapping
-  map.magFilter = T.LinearFilter
-  map.minFilter = T.LinearMipmapLinearFilter
-  map.generateMipmaps = true
-  map.anisotropy = 4
-  map.needsUpdate = true
-  return map
+  const scale = (127 * n) / 2 / rockSlope
+  for (let j = 0, p = 0; j < n; j++)
+    for (let i = 0; i < n; i++, p += 4) {
+      const row = j * n
+      stone[p] = byte(128 + scale * (height[row + ((i + 1) & mask)] - height[row + ((i - 1) & mask)]))
+      stone[p + 1] = byte(
+        128 + scale * (height[((j + 1) & mask) * n + i] - height[((j - 1) & mask) * n + i]),
+      )
+    }
+  const texture = (data: Uint8Array<ArrayBuffer>) => {
+    const map = new T.DataTexture(data, n, n)
+    map.wrapS = map.wrapT = T.RepeatWrapping
+    map.magFilter = T.LinearFilter
+    map.minFilter = T.LinearMipmapLinearFilter
+    map.generateMipmaps = true
+    map.anisotropy = 4
+    map.needsUpdate = true
+    return map
+  }
+  return { nature: texture(pixels), rock: texture(stone) }
 }

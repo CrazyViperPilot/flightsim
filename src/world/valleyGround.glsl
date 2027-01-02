@@ -26,6 +26,14 @@ vec4 wide=texture2D(natureMap,m/2900.);
 vec4 area=texture2D(natureMap,turn*m/640.);
 vec4 mid=texture2D(natureMap,turn*m/131.);
 vec4 tuft=texture2D(natureMap,m/23.);
+// Steep slopes take the fine layers from the side, seen from above they smear.
+vec3 weight=ground*ground;
+float across=weight.x/max(.0001,weight.x+weight.z);
+float tilt=smoothstep(.09,.24,steep)*smoothstep(34.,60.,groundHeight);
+if(rich>.5&&groundHeight>34.){
+  mid=mix(mid,mix(texture2D(natureMap,vec2(m.x,groundHeight)/131.),texture2D(natureMap,vec2(m.y,groundHeight)/131.),across),tilt);
+  tuft=mix(tuft,mix(texture2D(natureMap,vec2(m.x,groundHeight)/23.),texture2D(natureMap,vec2(m.y,groundHeight)/23.),across),tilt);
+}else tuft=mix(tuft,vec4(.5),tilt);
 float broad=wide.g-.5, patchy=area.g-.5, speck=mid.r-.5, blade=tuft.r-.5;
 float h=groundHeight;
 
@@ -114,9 +122,9 @@ if(h<48.&&abs(m.x)<2600.){
   }
   // Road over the bridge, hidden below the deck.
   float ramp=abs(m.y+5500.);
-  float across=abs(m.x-bridgeX);
+  float along=abs(m.x-bridgeX);
   surface=mix(surface,vec3(.1,.102,.106)*(1.+.5*speck),
-    (1.-smoothstep(6.6,7.1+.5*pixelM,ramp))*(1.-smoothstep(226.,230.,across))*(1.-wet));
+    (1.-smoothstep(6.6,7.1+.5*pixelM,ramp))*(1.-smoothstep(226.,230.,along))*(1.-wet));
   // Worn ground of the shooting range, kept short around the targets.
   vec2 yard=smoothstep(vec2(112.,128.),vec2(88.,104.),abs(m-vec2(-215.,-3320.))+14.*patchy+6.*speck);
   float worn=yard.x*yard.y;
@@ -138,52 +146,48 @@ if(all(lessThan(abs(fieldUV-.5),vec2(.5)))){
 
 // Slopes. Loose stones gather below the cliffs, rock breaks through where it
 // is too steep for them, and each layer meets the next along its own structure.
-vec3 weight=ground*ground;
-float wall=weight.x+weight.z;
 if(h>34.){
-  float across=weight.x/max(.0001,wall);
-  // Two upright projections avoid the smear of a map laid over a cliff.
-  vec2 bed=vec2(0.,h+.18*m.x-.11*m.y);
-  float far=mix(texture2D(natureMap,vec2(m.x,bed.y)/vec2(690.,360.)).a,
-                texture2D(natureMap,vec2(m.y,bed.y)/vec2(690.,360.)).a,across)-.5;
-  float near=mix(texture2D(natureMap,vec2(m.x,bed.y)/vec2(118.,71.)).a,
-                 texture2D(natureMap,vec2(m.y,bed.y)/vec2(118.,71.)).a,across)-.5;
-  float grit=0.;
-  if(rich>.5&&rangeXZ<2600.)
-    grit=(mix(texture2D(natureMap,vec2(m.x,h)/vec2(19.,14.)).a,
-              texture2D(natureMap,vec2(m.y,h)/vec2(19.,14.)).a,across)-.5)*(1.-smoothstep(1300.,2600.,rangeXZ));
+  // Beds dip a little, so their lines do not follow the contours.
+  float dip=h+.42*m.x-.34*m.y;
+  vec4 farRock=rockAt(vec2(m.x,dip)/vec2(690.,360.),vec2(m.y,dip)/vec2(690.,360.),across);
+  vec4 nearRock=rockAt(vec2(m.x,dip)/vec2(118.,71.),vec2(m.y,dip)/vec2(118.,71.),across);
+  float far=farRock.w, near=nearRock.w, grit=0.;
+  vec3 lean=farRock.xyz*vec3(.045,.085,.045)+nearRock.xyz*vec3(.06,.1,.06);
+  if(rich>.5&&rangeXZ<2600.){
+    vec4 fineRock=rockAt(vec2(m.x,h)/vec2(19.,14.),vec2(m.y,h)/vec2(19.,14.),across);
+    float closeBy=1.-smoothstep(1300.,2600.,rangeXZ);
+    grit=fineRock.w*closeBy;
+    lean+=fineRock.xyz*.055*closeBy;
+  }
   float ragged=.62*far+.5*near+.22*patchy;
-  float bare=smoothstep(.27,.43,steep+.34*ragged+.07*crest+.1*smoothstep(900.,1500.,h));
-  float stones=smoothstep(.15,.27,steep+.2*ragged-.1*crest+.17*smoothstep(620.,1350.,h))*(1.-bare);
-  float chips=texture2D(natureMap,turn*m/47.).r-.5;
+  float bare=smoothstep(.21,.34,steep+.3*ragged+.09*crest+.1*smoothstep(900.,1500.,h));
+  float stones=smoothstep(.125,.22,steep+.2*ragged-.1*crest+.17*smoothstep(620.,1350.,h))*(1.-bare);
+  // Soil and roots hold under the woods, the cliffs between them stay bare.
+  float rooted=smoothstep(.1,.42,woods)*mapped;
+  bare*=1.-.9*rooted;
+  stones*=1.-.8*rooted;
+  float chips=mix(texture2D(natureMap,turn*m/47.).r-.5,.7*blade+.7*speck,tilt);
   vec3 scree=mix(vec3(.2,.188,.165),vec3(.42,.4,.36),clamp(.5+1.2*chips+.8*blade+.5*near,0.,1.));
   // Grass holds on in streaks between the stones.
   float cover=smoothstep(-.12,.16,patchy+.8*speck+.3*ragged+.35*(.5-smoothstep(700.,1300.,h)));
   scree=mix(scree,grass*.92,cover*.62);
   surface=mix(surface,scree,stones*smoothstep(34.,70.,h));
-  float shade=.5+1.05*far+1.25*near+1.1*grit+.25*crest;
+  float shade=.47+1.1*far+1.05*near+.9*grit+.5*crest;
   vec3 rock=mix(vec3(.064,.066,.072),vec3(.43,.41,.372),clamp(shade,0.,1.));
   rock*=mix(vec3(1.06,1.,.92),vec3(.93,.985,1.05),smoothstep(-.2,.2,broad+.5*patchy));
   // Lichen and turf on the ledges, dark seams where water runs down.
-  float ledge=smoothstep(.02,.3,.35*ground.y-.22+near*1.3+.35*far)*(1.-smoothstep(1050.,1500.,h));
-  rock=mix(rock,grass*vec3(.72,.78,.72),ledge*.66);
-  rock*=1.-.5*smoothstep(.1,.34,-near-.45*far);
+  float ledge=smoothstep(.0,.2,.6*ground.y-.5+.5*near+.5*far+.5*patchy)*(1.-smoothstep(1050.,1500.,h));
+  rock=mix(rock,grass*vec3(.72,.78,.72),ledge*.7);
+  rock*=1.-.55*smoothstep(.1,.34,-near-.45*far);
   surface=mix(surface,rock,bare*smoothstep(34.,90.,h));
-  forest*=1.-max(bare,stones*.55);
+  forest*=1.-bare;
   // Snow fills ledges and hollows first and slides off the steep faces.
   float lie=h+470.*patchy+360.*far+250.*near-250.*crest-950.*max(0.,steep-.3)-170.*ground.z;
   float snow=smoothstep(1500.,1690.,lie)*(1.-smoothstep(.5,.66,steep-.3*near));
   surface=mix(surface,vec3(.79,.845,.92)*(1.+.14*near+.1*speck),snow);
-  // Small relief of the rock in the light, filtered with the distance.
-  float bump=(near*9.+grit*2.6)*max(bare,.5*stones)*(1.-snow*.7);
-  vec3 px=dFdx(vViewPosition),py=dFdy(vViewPosition);
-  vec3 up=normalize(mat3(viewMatrix)*ground);
-  vec3 r1=cross(py,up),r2=cross(up,px);
-  float det=dot(px,r1);
-  vec3 lean=sign(det)*(dFdx(bump)*r1+dFdy(bump)*r2);
-  float calm=1.-smoothstep(1500.,5200.,rangeXZ);
-  vec3 bumped=normalize(abs(det)*up+lean*calm*.55);
-  ground=normalize(mix(ground,bumped*mat3(viewMatrix),step(1e-7,abs(det))));
+  // Slabs and ledges catch the light, calmed by the mipmaps in the distance.
+  lean*=max(bare,.35*stones)*(1.-snow*.7);
+  ground=normalize(ground-(lean-dot(lean,ground)*ground));
 }
 if(forest>0.){
   // Sunny and shaded side of each crown, taken from the slope of the picture.

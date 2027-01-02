@@ -57,41 +57,75 @@ const firstColumn = 190
 const columnWidth = 165
 /** Strips stop here even where the ground stays level. */
 const reach = 1480
-const columnStart = (i: number, side: number) =>
-  i < 0 ? 0 : firstColumn + i * columnWidth + 70 * (hash(i, 31 + side) - 0.5)
+/** A lane crosses the strips about here, and they start anew behind it. */
+const bandLength = 620
+const bandStart = (b: number) => b * bandLength + 190 * (hash(b, 77) - 0.5)
+const columnStart = (i: number, key: number) =>
+  i < 0 ? 0 : firstColumn + i * columnWidth + 104 * (hash(i, 31 + key) - 0.5)
 const kindOf = (h: number): Edge => (h < 0.42 ? 'hedge' : h < 0.6 ? 'track' : 'verge')
 
-// Strips along the river, each cut into plots of its own length. The cuts are
-// tilted and offset, so they meet the next strip anywhere, as grown fields do.
+// Strips along the river, each cut into plots of its own length. Lanes split
+// the strips into groups of their own widths, and the cuts are tilted, so
+// boundaries meet anywhere, as grown fields do, and no line runs to the horizon.
 export function plotAt(x: number, z: number): Plot | undefined {
   const u = x - riverAxis(min(z, spring))
   const side = u < 0 ? 1 : 0
   let a = abs(u)
-  const wander = 20 * sin(z * 0.0037 + 1.3 + 2 * side) + 8 * sin(z * 0.0113)
-  a += wander * clamp((a - 180) / 150)
+  const wander = 46 * sin(z * 0.0037 + 1.3 + 2 * side) + 11 * sin(z * 0.0113)
+  a += wander * clamp((a - 180) / 320)
   if (a > reach || (z < airfield[3] && a < firstColumn) || inside(x, z, airfield) || inside(x, z, range))
     return
+  const v = z + 0.1 * u + 34 * sin(u * 0.0062)
+  let band = floor(v / bandLength)
+  if (v < bandStart(band)) band--
+  else if (v >= bandStart(band + 1)) band++
+  const north = bandStart(band),
+    south = bandStart(band + 1)
+  const key = 2 * band + side
   let i = a < firstColumn ? -1 : floor((a - firstColumn) / columnWidth)
-  if (a < columnStart(i, side)) i--
-  else if (a >= columnStart(i + 1, side)) i++
-  const west = columnStart(i, side),
-    east = columnStart(i + 1, side)
-  const column = 2 * i + side
-  const v = z + 0.12 * u + 14 * sin(u * 0.008)
-  const length = 135 + 165 * hash(column, 11)
+  if (a < columnStart(i, key)) i--
+  else if (a >= columnStart(i + 1, key)) i++
+  let west = columnStart(i, key),
+    east = columnStart(i + 1, key),
+    column = 40 * key + i
+  let id = column
+  if (i < 0) {
+    // South of the airfield the two inner strips share a boundary that leans
+    // and jumps from lane to lane.
+    const inner =
+      u - 190 * (hash(band, 55) - 0.5) - 0.3 * (hash(band, 56) - 0.5) * (v - 0.5 * (north + south))
+    const half = inner < 0 ? 1 : 0
+    a = half === side ? a : -a
+    west = a - abs(inner)
+    id = 40 * (2 * band + half)
+    east = columnStart(0, 2 * band + half)
+    column = id + 39
+    id--
+  }
+  // Two to four plots between the lanes. Their cuts lean to either side.
+  const count = 2 + floor(3 * hash(column, 11))
+  const length = (south - north) / count
+  const middle = i < 0 ? 95 : 0.5 * (west + east)
   const cut = (j: number) =>
-    (j + 0.5 * (hash(column, j + 400) - 0.5)) * length +
-    0.34 * (hash(column, j + 800) - 0.5) * (a - 0.5 * (west + east))
-  let j = floor(v / length)
+    north +
+    (j <= 0 || j >= count
+      ? length * j
+      : (j + 0.36 * (hash(column, j + 400) - 0.5)) * length +
+        0.5 * (hash(column, j + 800) - 0.5) * (a - middle))
+  let j = floor((v - north) / length)
   if (v < cut(j)) j--
   else if (v >= cut(j + 1)) j++
-  const strip = floor(v / 520)
   const sides = [a - west, east - a, v - cut(j), cut(j + 1) - v]
   const edge = min(...sides)
   const n = sides.indexOf(edge)
-  const key =
-    n < 2 ? hash(2 * (i + n) + side, strip + 90000) : hash(column, j + n - 2 + 170000)
-  return { seed: hash(column, j + 50000), edge, kind: kindOf(key) }
+  const line = j + n - 2
+  const lot =
+    n < 2
+      ? hash(id + n, 90000)
+      : line === 0 || line === count
+        ? 0.24 + 0.3 * hash(band + (line === 0 ? 0 : 1), floor(a / 500) + 99000)
+        : hash(column, line + 170000)
+  return { seed: hash(column, j + 50000), edge, kind: kindOf(lot) }
 }
 /** Plots with this seed are pasture, without furrows or dust. */
 export const pasture = (seed: number) => seed > 0.78
@@ -147,38 +181,62 @@ export const valleyPlan = /* glsl */ `
   float riverHalf(float z){
     return smoothstep(0.,420.,-z-2100.)*(29.+7.*sin(z*.005)+2.5*sin(z*.0131+1.));
   }
-  float columnAt(int i,int side){
-    return i<0?0.:190.+float(i)*165.+70.*(planHash(i,31+side)-.5);
+  float bandAt(int b){ return float(b)*620.+190.*(planHash(b,77)-.5); }
+  float columnAt(int i,int key){
+    return i<0?0.:190.+float(i)*165.+104.*(planHash(i,31+key)-.5);
   }
-  float cutAt(int column,int j,float length_,float across){
-    return (float(j)+.5*(planHash(column,j+400)-.5))*length_+.34*(planHash(column,j+800)-.5)*across;
+  float cutAt(int column,int j,int count,float length_,float across){
+    return j<=0||j>=count?length_*float(j)
+      :(float(j)+.36*(planHash(column,j+400)-.5))*length_+.5*(planHash(column,j+800)-.5)*across;
   }
   // False outside the strips of fields.
   bool plan(vec2 m,out float seed,out float edge,out float kind,out vec2 furrows){
     float u=m.x-riverAt(min(m.y,-2100.));
     int side=u<0.?1:0;
     float a=abs(u);
-    a+=(20.*sin(m.y*.0037+1.3+2.*float(side))+8.*sin(m.y*.0113))*clamp((a-180.)/150.,0.,1.);
+    a+=(46.*sin(m.y*.0037+1.3+2.*float(side))+11.*sin(m.y*.0113))*clamp((a-180.)/320.,0.,1.);
     bool field=m.x>-640.&&m.x<410.&&m.y>-2100.&&m.y<1560.;
     bool targets=m.x>-390.&&m.x<-40.&&m.y>-3510.&&m.y<-3130.;
     if(a>1480.||(m.y<1560.&&a<190.)||field||targets) return false;
+    float v=m.y+.1*u+34.*sin(u*.0062);
+    int band=int(floor(v/620.));
+    if(v<bandAt(band)) band--;
+    else if(v>=bandAt(band+1)) band++;
+    float north=bandAt(band), south=bandAt(band+1);
+    int group=2*band+side;
     int i=a<190.?-1:int(floor((a-190.)/165.));
-    if(a<columnAt(i,side)) i--;
-    else if(a>=columnAt(i+1,side)) i++;
-    float west=columnAt(i,side), east=columnAt(i+1,side);
-    int column=2*i+side;
-    float v=m.y+.12*u+14.*sin(u*.008);
-    float span=135.+165.*planHash(column,11), across=a-.5*(west+east);
-    int j=int(floor(v/span));
-    if(v<cutAt(column,j,span,across)) j--;
-    else if(v>=cutAt(column,j+1,span,across)) j++;
-    vec4 d=vec4(a-west,east-a,v-cutAt(column,j,span,across),cutAt(column,j+1,span,across)-v);
+    if(a<columnAt(i,group)) i--;
+    else if(a>=columnAt(i+1,group)) i++;
+    float west=columnAt(i,group), east=columnAt(i+1,group);
+    int column=40*group+i, id=column;
+    float middle=.5*(west+east);
+    if(i<0){
+      float inner=u-190.*(planHash(band,55)-.5)-.3*(planHash(band,56)-.5)*(v-.5*(north+south));
+      int halfSide=inner<0.?1:0;
+      a=halfSide==side?a:-a;
+      west=a-abs(inner);
+      id=40*(2*band+halfSide);
+      east=columnAt(0,2*band+halfSide);
+      column=id+39;
+      id--;
+      middle=95.;
+    }
+    int count=2+int(floor(3.*planHash(column,11)));
+    float span=(south-north)/float(count), across=a-middle, w=v-north;
+    int j=int(floor(w/span));
+    if(w<cutAt(column,j,count,span,across)) j--;
+    else if(w>=cutAt(column,j+1,count,span,across)) j++;
+    vec4 d=vec4(a-west,east-a,w-cutAt(column,j,count,span,across),cutAt(column,j+1,count,span,across)-w);
     edge=min(min(d.x,d.y),min(d.z,d.w));
     float key;
-    if(edge==d.x) key=planHash(column,int(floor(v/520.))+90000);
-    else if(edge==d.y) key=planHash(column+2,int(floor(v/520.))+90000);
-    else if(edge==d.z) key=planHash(column,j+170000);
-    else key=planHash(column,j+170001);
+    if(edge==d.x) key=planHash(id,90000);
+    else if(edge==d.y) key=planHash(id+1,90000);
+    else{
+      int line=edge==d.z?j:j+1;
+      if(line==0) key=.24+.3*planHash(band,int(floor(a/500.))+99000);
+      else if(line==count) key=.24+.3*planHash(band+1,int(floor(a/500.))+99000);
+      else key=planHash(column,line+170000);
+    }
     kind=key<.42?0.:key<.6?1.:2.;
     seed=planHash(column,j+50000);
     furrows=fract(seed*7.)>.4?vec2(a,v):vec2(v,a);
