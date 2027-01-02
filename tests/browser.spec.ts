@@ -316,7 +316,8 @@ test('Quest 3 mit Projektionsschicht · umgekehrter Tiefenpuffer ohne WebGL-Fehl
   await page.goto('./')
   await page.locator('#vr').click()
   await expect(page.locator('#flight')).toBeVisible()
-  await expect(page.locator('#stats')).toContainText('Tiefe umgekehrt')
+  // The first statistics require a full sampling interval after stereo shader compilation.
+  await expect(page.locator('#stats')).toContainText('Tiefe umgekehrt', { timeout: 80000 })
   expect(await page.evaluate(() => (window as any).testLayer.depthFormat)).toBe(0)
   // Sky above and dark panel below, for each eye. A wrong depth range leaves one of them out.
   const [sky, panel] = await page.evaluate(async () => {
