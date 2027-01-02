@@ -1,0 +1,99 @@
+import { expect, it } from 'vitest'
+import { airports, apronPlan } from '../src/world/airports'
+import { cityNames, sites } from '../src/world/citySites'
+import { cities } from '../src/world/germany'
+import { house } from '../src/world/settlements'
+import { areas, clearLot, coreBlock, densityAt, inApproach, urbanLots } from '../src/world/urbanPlan'
+
+const berlin = areas.find((a) => a.name === 'Berlin')!
+const lot = { x: 125, z: 125, width: 88, depth: 20, angle: Math.PI / 4 }
+
+it('rejects a single reserved raster pixel inside a rotated wing, including away from centre and corners', () => {
+  expect(clearLot(lot, () => 4)).toBe(true)
+  for (const kind of [0, 1, 2, 3, 5]) {
+    expect(clearLot(lot, (x, z) => (x > 137.5 && x < 150 && z > 137.5 && z < 150 ? kind : 4))).toBe(
+      false,
+    )
+  }
+  expect(clearLot({ ...lot, x: sites.Berlin.x, z: sites.Berlin.z }, () => 4)).toBe(false)
+})
+
+it('reserves the runway, apron and both extensions of every runway', () => {
+  for (const code of Object.keys(airports) as (keyof typeof airports)[]) {
+    const { position, centre } = apronPlan(code)
+    const p = position(centre, 295)
+    expect(inApproach(p.x, p.z)).toBe(true)
+    for (const {
+      start: [x, z],
+      finish: [u, v],
+    } of airports[code].strips) {
+      const length = Math.hypot(u - x, v - z)
+      for (const m of [-3500, 0, length / 2, length, length + 3500]) {
+        expect(inApproach(x + ((u - x) * m) / length, z + ((v - z) * m) / length)).toBe(true)
+      }
+    }
+  }
+})
+
+it('repeats the same layout with a fixed seed, independently of traversal and profile', () => {
+  const plan = (i: number, simple = false) => urbanLots(203125 + i * 250, -143125, 0.73, berlin, simple)
+  const first = [1, 2, 3].map((i) => plan(i))
+  expect(first).toEqual([3, 2, 1].map((i) => plan(i)).reverse())
+  expect(first[0]).not.toEqual(first[1])
+  for (const b of plan(1, true)) expect(first[0]).toContainEqual(b)
+})
+
+it('increases coverage and building height from terraces to the core without exceeding the batch budget', () => {
+  const geometry = house()
+  expect(geometry.index!.count / 3).toBeLessThanOrEqual(26)
+  let lastArea = 0,
+    lastHeight = 0
+  for (const strength of [0.25, 0.55, 0.95]) {
+    let area = 0,
+      height = 0
+    for (let i = 0; i < 200; i++) {
+      const args = [125 + 250 * i, 125, strength, berlin] as const
+      const lots = urbanLots(...args, false)
+      expect(lots.length).toBeLessThanOrEqual(16)
+      expect(urbanLots(...args, true).length).toBeLessThanOrEqual(8)
+      for (const b of lots) {
+        area += b.width * b.depth
+        height += b.height
+        expect(b.height).toBeLessThanOrEqual(110)
+      }
+    }
+    expect(area).toBeGreaterThan(lastArea)
+    expect(height).toBeGreaterThan(lastHeight)
+    lastArea = area
+    lastHeight = height
+  }
+  expect(densityAt(berlin, berlin.x, berlin.z)).toBe(1)
+  expect(densityAt(berlin, berlin.x + berlin.radius, berlin.z)).toBe(0)
+})
+
+it('bounds core density, keeps towers away from the landmark and leaves a through street', () => {
+  let highest = 0
+  for (let i = -20; i <= 20; i++)
+    for (let j = -20; j <= 20; j++) {
+      const radius = 115 * Math.hypot(i, j)
+      const block = coreBlock(berlin, i, j, radius)
+      expect(block.length).toBeLessThanOrEqual(4)
+      for (const wing of block) {
+        expect(wing.setback + wing.depth / 2).toBeLessThanOrEqual(46)
+        expect(wing.width).toBeLessThanOrEqual(92)
+        if (radius < 300) expect(wing.height).toBeLessThan(42)
+        highest = Math.max(highest, wing.height)
+      }
+    }
+  expect(highest).toBeGreaterThan(70)
+  expect(highest).toBeLessThanOrEqual(110)
+})
+
+it('assigns the 15 landmark profiles first and provides a fallback for every other city', () => {
+  expect(areas.slice(0, 15).map((a) => a.name)).toEqual(cityNames)
+  expect(new Set(areas.map((a) => a.name))).toEqual(new Set(Object.keys(cities)))
+  const profile = (name: string) => areas.find((a) => a.name === name)!
+  expect(profile('Frankfurt').peak).toBeGreaterThan(berlin.peak)
+  expect(profile('Hamburg').brick).toBeGreaterThan(berlin.brick)
+  expect(profile('München').red).toBeGreaterThan(berlin.red)
+})
