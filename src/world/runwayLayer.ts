@@ -60,6 +60,20 @@ function* paint({ low, high, width }: Strip, length: number) {
   return texture.map
 }
 
+// Distance attenuation for German airport lamps: shrinks point size and dims
+// additive intensity with range, fading secondary lamps past 1.5-4.2 km so
+// distant rows remain distinct beads instead of merging into solid white bars.
+export function lampAttenuation(distance: number, secondary = false) {
+  const d = Math.max(0, distance)
+  const size = 0.36 + 0.64 / (1 + Math.pow(Math.max(0, d - 250) / 1800, 1.1))
+  let alpha = 0.28 + 0.72 / (1 + Math.pow(Math.max(0, d - 250) / 2200, 1.25))
+  if (secondary) {
+    const t = Math.min(1, Math.max(0, (d - 1500) / (4200 - 1500)))
+    alpha *= 1 - t * t * (3 - 2 * t)
+  }
+  return { size, alpha }
+}
+
 // Yields between steps, true where the next one belongs in another frame.
 function* buildStrip(code: AirportCode, strip: Strip) {
   const { length, heading, dx, dz } = axis(strip)
@@ -75,10 +89,12 @@ function* buildStrip(code: AirportCode, strip: Strip) {
   group.add(surface)
   yield* trafficModels()
   const coords: number[] = [],
-    rgb: number[] = []
-  function lamp(u: number, y: number, v: number, color: number) {
+    rgb: number[] = [],
+    tiers: number[] = []
+  function lamp(u: number, y: number, v: number, color: number, secondary = false) {
     coords.push(u, y, v)
     new T.Color(color).toArray(rgb, rgb.length)
+    tiers.push(secondary ? 1 : 0)
   }
   const airTraffic = addAirTraffic(group, code, strip)
   yield
@@ -90,28 +106,43 @@ function* buildStrip(code: AirportCode, strip: Strip) {
     group.add(apron)
     drive = groundTraffic(apron, code)
     yield
-    apronLights = yield* addApron(apron, code, (u, y, v, c) => lamp(u, y, v * apron.scale.z, c))
+    let apronIndex = 0
+    apronLights = yield* addApron(apron, code, (u, y, v, c) =>
+      lamp(u, y, v * apron.scale.z, c, apronIndex++ % 2 === 1),
+    )
     yield
   }
   const warm = 0xfff3d9
-  for (let u = 30; u < length - 15; u += 30) {
-    lamp(u, 0.15, 0, 0xc0cce2)
-    if (u % 60 === 30) for (const edge of [-1, 1]) lamp(u, 0.42, edge * (width / 2 + 1), warm)
+  for (let u = 30, edgeIdx = 0; u < length - 15; u += 30) {
+    // Keep every second centreline lamp primary; fade intermediates at range.
+    lamp(u, 0.15, 0, 0xc0cce2, u % 60 === 0)
+    if (u % 60 === 30) {
+      const secondaryEdge = edgeIdx++ % 2 === 1
+      for (const edge of [-1, 1]) lamp(u, 0.42, edge * (width / 2 + 1), warm, secondaryEdge)
+    }
   }
   // Approach lights and a crossbar outside each threshold.
   for (const end of [0, length]) {
     const sign = end === 0 ? -1 : 1
     for (let d = 30; d <= 300; d += 30) {
       const span = d === 150 ? 15 : 3
-      for (let v = -span; v <= span; v += 3) lamp(end + sign * d, 0.6, v, warm)
+      for (let v = -span; v <= span; v += 3) {
+        const primary =
+          (v === 0 && d % 60 === 30) ||
+          (d === 150 && (v === 0 || Math.abs(v) === 9 || Math.abs(v) === 15))
+        lamp(end + sign * d, 0.6, v, warm, !primary)
+      }
     }
   }
   const threshold = coords.length / 3
-  for (const end of [0, length]) for (let v = -5; v <= 5; v++) lamp(end, 0.4, (v * width) / 10, 0xff293a)
+  for (const end of [0, length])
+    for (let v = -5; v <= 5; v++)
+      lamp(end, 0.4, (v * width) / 10, 0xff293a, Math.abs(v) !== 5 && Math.abs(v) !== 2 && v !== 0)
   const lamps = new T.BufferGeometry()
   lamps.setAttribute('position', new T.Float32BufferAttribute(coords, 3))
   const colors = new T.Float32BufferAttribute(rgb, 3)
   lamps.setAttribute('color', colors)
+  lamps.setAttribute('aTier', new T.Float32BufferAttribute(tiers, 1))
   const canvas = document.createElement('canvas')
   canvas.width = canvas.height = 32
   const g = canvas.getContext('2d')!
@@ -122,18 +153,48 @@ function* buildStrip(code: AirportCode, strip: Strip) {
   glow.addColorStop(1, '#ffffff00')
   g.fillStyle = glow
   g.fillRect(0, 0, 32, 32)
-  const lights = new T.Points(
-    lamps,
-    new T.PointsMaterial({
-      vertexColors: true,
-      map: new T.CanvasTexture(canvas),
-      transparent: true,
-      blending: T.AdditiveBlending,
-      sizeAttenuation: false,
-      size: 5,
-      depthWrite: false,
-    }),
-  )
+  const lampMaterial = new T.PointsMaterial({
+    vertexColors: true,
+    map: new T.CanvasTexture(canvas),
+    transparent: true,
+    blending: T.AdditiveBlending,
+    sizeAttenuation: false,
+    size: 5,
+    depthWrite: false,
+  })
+  lampMaterial.customProgramCacheKey = () => 'runway-lamps-attenuated-v1'
+  lampMaterial.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+attribute float aTier;
+varying float vLampFade;`,
+      )
+      .replace(
+        'gl_PointSize = size;',
+        `float lampDist = length( mvPosition.xyz );
+float lampRange = max( 0.0, lampDist - 250.0 );
+float lampSize = 0.36 + 0.64 / ( 1.0 + pow( lampRange / 1800.0, 1.1 ) );
+float lampAlpha = 0.28 + 0.72 / ( 1.0 + pow( lampRange / 2200.0, 1.25 ) );
+float lampThin = 1.0 - smoothstep( 1500.0, 4200.0, lampDist );
+vLampFade = lampAlpha * mix( 1.0, lampThin, aTier );
+gl_PointSize = max( 1.4, size * lampSize ) * step( 0.005, vLampFade );`,
+      )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+varying float vLampFade;`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+if ( vLampFade < 0.005 ) discard;
+diffuseColor.a *= vLampFade;`,
+      )
+  }
+  const lights = new T.Points(lamps, lampMaterial)
   group.add(lights)
   let previous = 0
   return {

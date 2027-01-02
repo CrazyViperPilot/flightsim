@@ -291,10 +291,10 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [W · Feinschliff Funk und Kunstflug](#paket-w--feinschliff-funk-und-kunstflug) | **integriert** (Gemini), Quest-Eindruck offen | `src/radio/index.ts`, `src/missions/aerobatics.ts`, `src/cockpit/index.ts`, `src/game.ts`, `tests/radio.test.ts`, `tests/aerobatics.test.ts`, `tests/xrFit.test.ts` | O, S und V integriert |
 | [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **aktiv** (Codex) · Basis `8eb28e6` | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | unabhängig von W |
 | [G1 · Licht, Himmel und Wolken](#paket-g1--licht-himmel-und-wolken) | **integriert** (Claude), Quest-Eindruck offen | `lighting.ts`, `sky.ts`, `sky.glsl`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `lightning.ts` und `aerial.glsl` in `src/world/`, `src/render/finish.ts` | H und J integriert, unabhängig von X und Z |
-| [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **aktiv** (Gemini) · Basis `4606cf6` | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, neue Tests | unabhängig von X und G1 |
+| [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **integriert** (Gemini), Probeflug offen | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, `tests/lightsAndWires.test.ts` (neu) | unabhängig von X und G1 |
 | [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **integriert** (Claude), Nachmessung am PC offen | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl`, `refresh.ts` (neu) und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
 
-**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W, Y und G1 sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S und W stehen noch aus.
+**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W, Y, G1 und Z sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S, W, Y, G1 und Z stehen noch aus.
 
 ### Regeln für Runde 3
 
@@ -953,6 +953,39 @@ In Performance kommen 8 bis 26 Dreiecke hinzu, in WebXR bis zu 48 für beide Aug
 ### Paket Z · Messerflug und Lichterketten
 
 Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, bis 45° Kursänderung für 1,5 s mit 0,3-s-Ausreißertoleranz, höhere Punktzahl bei sauberer 90°-Lage), Live-Hinweis für Desktop und VR mit Schräglage, Korrekturhinweis oder Restzeit sowie JSBSim-Tastaturtests bei 30, 72 und 120 FPS ohne Verschlechterung des bestehenden Testflugs oder Änderungen an Physik und anderen Figuren. Teil 2 (Flughäfen und Leitungen in Deutschland, Punkte 5 und 10 aus `GRAFIK_REVIEW.md`): Pistenlampen mit Entfernungsabschwächung statt verschmelzender Balken bei gut erkennbarem Nachtanflug und weiches Ausblenden der Leitungsseile zwischen 1,5 und 3 km bei stehenden Masten — ohne zusätzliche Renderaufrufe, mit gleicher Wirkung in Performance und WebXR.
+
+#### Abnahme Z · Messerflug und Lichterketten
+
+**Stand** – Status **integriert, Probeflug offen** (Gemini). Basis `4606cf6`, Reservierung `1707e92`, TDD-Tests `a3f4fbd`, Umsetzung und Vergleichsbilder `64d46e3` auf `feature/z-messerflug-lichterketten`, zusammengeführt mit aktuellem `main` (`0e6b4e2` inklusive Paketen Y und G1). Keine Dateien aus Paket X oder G1 geändert.
+
+- **Teil 1 · Messerflug (`src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`)**
+  - **Toleranzen und Ausreißerpuffer** – Auf dem unveränderten 24-Hz-Simulationsraster gelten nun `60°` bis `120°` Schräglage (aus `atan2(|wing.y|, up)`, unabhängig vom Nickwinkel), Nase `±35°` über/unter dem Horizont und bis `45°` horizontale Kursänderung über `1,5 s` gültige Haltezeit. Kurze Ausreißer bis `0,3 s` pausieren nur die Haltezeit statt abzubrechen; erst nach `> 0,3 s` wird der Versuch zurückgesetzt. Die übrigen vier Figuren, die 35-s-Überspringlogik aus Paket W und die Flugphysik blieben unverändert.
+  - **Wertung** – Näher an `90°` Schräglage, geringere Kursänderung, weniger Höhenverlust, ruhigere Drehraten und weniger Ausreißer liefern mehr Punkte (`1..100`). Der bestehende JSBSim-Fünf-Figuren-Testflug in `tests/aerobatics.test.ts` verbesserte sich beim Messerflug von `83` auf `86` bei identischen übrigen vier Noten (`[96, 92, 86, 97, 62]`, gleich bei 30, 72 und 120 Hz).
+  - **Live-Hinweis (Desktop & VR)** – `hint()` zeigt beim Messerflug live die gerundete Schräglage (`XX°`) und genau was fehlt: `weiter rollen` (`< 60°`), `zurück rollen` (`> 120°`), `Nase hoch` (`< −35°`), `Nase runter` (`> +35°`), `nicht ziehen` (`> 45°` Kursänderung) oder `halten X,X s` mit Restzeit. Die VR-Kurzfassung bleibt bei `24–29` Zeichen (ohne 3-s-Vormeldung) und passt ungestaucht ins `800×92`-VR-Hinweisfeld.
+  - **Neue Tests** – Synthetische Grenz-, Ausreißer- (`0,2 s` vs. `0,45 s`) und Hinweisprüfungen (Desktop und VR) sowie echte JSBSim-Tastaturflüge (`assist: false`, voll rollen und bei `60°`, `70°`, `80°` und `90°` loslassen, links und rechts, mit und ohne Nachtippen sowie mit vollem Ziehen `pitch = 1`), jeweils identisch bei 30, 72 und 120 Hz.
+- **Teil 2 · Flughäfen und Leitungen in Deutschland (`src/world/runwayLayer.ts`, `src/world/powerLines.ts`, `tests/lightsAndWires.test.ts`)**
+  - **Pistenlampen (`runwayLayer.ts`)** – `PointsMaterial` mit `customProgramCacheKey` (`runway-lamps-attenuated-v1`) und `onBeforeCompile` skaliert Punktgröße (`1,0 → 0,36`) und additive Helligkeit (`1,0 → 0,28`) weich nach Kameradistanz `length(mvPosition.xyz)` und blendet sekundäre Zwischenlampen über das Vertex-Attribut `aTier` zwischen `1,5` und `4,2 km` aus. Die Piste bleibt im Nachtanflug klar mit Schwelle, Rand- und Rollweglichtern erkennbar, ohne zu weißen Balken zu verschmelzen. Exportierte Hilfsfunktion `lampAttenuation(distance, secondary)` für reine Unit-Tests.
+  - **Leitungsseile (`powerLines.ts`)** – `LineBasicMaterial` der Seile erhält über `customProgramCacheKey` (`power-wires-fade-v1`) und `onBeforeCompile` eine weiche Ausblendung `1.0 - smoothstep(1500.0, 3000.0, length(mvPosition.xyz))`. Die Gittermasten (`InstancedMesh`) bleiben unverändert stehen. Exportierte Hilfsfunktion `wireFade(distance)` für reine Unit-Tests.
+  - **Schnittstellen** – Bestehende Aufrufer (`src/world/germanyTerrain.ts`, `src/game.ts`, `src/missions/index.ts`) blieben vollständig unberührt.
+- **Vergleichsbilder und Kosten** – Gleicher eingefrorener Flugzustand (`t = 0 s`, Chromium mit SwiftShader, Desktop `960 × 540`, WebXR IWER Quest 3 `1200 × 660`, im Vergleichsbild auf `640 × 360` je Feld, links Vorher `1707e92`, rechts Nachher):
+  - **[Pistenlampen München Nachtanflug](images/z-pistenlampen.webp)** (`85700 / 315865`, 130 m über Grund, Kurs `083°`, Nacht, oben Ausgewogen Cockpit, unten WebXR Performance).
+  - **[Freileitungen Deutschland](images/z-freileitung.webp)** (`75000 / 330000`, 900 m Höhe, Kurs `020°`, Tag, oben Ausgewogen Cockpit, unten WebXR Performance).
+
+  | Szene und Profil | Draw Calls vorher → nachher | Dreiecke vorher → nachher | Texturen vorher → nachher |
+  | --- | ---: | ---: | ---: |
+  | München Nacht · Ausgewogen | 66 → 66 | 538.986 → 538.986 | 64 → 64 |
+  | München Nacht · Performance | 61 → 61 | 258.856 → 258.856 | 55 → 55 |
+  | München Nacht · WebXR Performance | 134 → 134 | 526.268 → 526.268 | 48 → 48 |
+  | Freileitung Tag · Ausgewogen | 54 → 54 | 413.346 → 413.346 | 61 → 61 |
+  | Freileitung Tag · Performance | 51 → 51 | 244.312 → 244.312 | 51 → 51 |
+  | Freileitung Tag · WebXR Performance | 108 → 108 | 493.492 → 493.492 | 45 → 45 |
+
+  Keine zusätzlichen Renderaufrufe, Dreiecke, Texturen oder Renderdurchgänge; identische Wirkung in Ausgewogen, Performance und WebXR (pro Auge über `mvPosition`).
+- **Prüfungen** (Node.js 22.23.5, Google Chrome `/usr/bin/google-chrome` mit SwiftShader):
+  - TDD-Vorlauf: `npx vitest run tests/aerobatics.test.ts tests/lightsAndWires.test.ts` vor Umsetzung wie erwartet mit 6 neuen Fehlschlägen rot; danach 20/20 grün.
+  - Vollständige Suite auf `918d165` + Z: `npm test` (62 Dateien, 435 Tests), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `prettier --check`, `git diff --check` und vollständige Playwright-Browsersuite **55/55** bestanden (`22 + 18 + 15` in drei disjunkten Läufen gegen das 10-Minuten-Befehlslimit).
+  - Nach Zusammenführung mit aktuellem `main` (`0e6b4e2` inkl. Paketen Y und G1): `npm test` (66 Dateien, 473 Tests, davon 17 in `tests/aerobatics.test.ts` und 3 in `tests/lightsAndWires.test.ts`), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build` (0 Warnungen), `npm run hangar`, `git diff --check` sowie die 6 betroffenen Browsertests (`München|Frankfurt|Felder der Börde|Kunstflug|COM 1`, 6/6) bestanden.
+- **Offen** – Persönlicher Probeflug im Messerflug (Tastatur und VR-Hinweisfeld auf echter Quest 3) sowie subjektive Sichtprüfung der Nachtanflüge und Freileitungen auf echter Grafikkarte und Quest 3 bleiben bei Daniel. Die Pistenlampen im Übungstal (`src/world/index.ts`) gehören wie im Grafik-Review getrennt zu G2.
 
 ### Paket Y · Ruckelfreie Cockpit-Anzeigen
 
