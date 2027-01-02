@@ -1031,6 +1031,7 @@ test('Formation · neunte Karte, Führung und bestehende Bestwerte', async ({ pa
   await page.goto('./')
   await page.evaluate(() => localStorage.setItem('viper.best.7', '83'))
   for (const [width, height] of [
+    [360, 740],
     [390, 844],
     [1024, 768],
     [1280, 720],

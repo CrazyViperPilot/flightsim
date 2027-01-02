@@ -240,6 +240,7 @@ Das ZIP enthält unter `Modelle/` zusätzlich **Viper-Cockpit.glb** und **Viper-
 | Pause | Esc oder P | Linken Stick drücken |
 | Schalter | Anklicken | Trigger mit Zeiger |
 | Außenansicht / Neustart | C / R | Neustart im VR-Pausenmenü |
+| Kunstflugrauch | O oder **Rauch** auf Touch | Rechten Stick drücken |
 | Funk bestätigen | U oder Roger auf Touch | Nur zuhören |
 | Hilfe / Leistungsdaten | H / T | Optionen vor dem Einstieg |
 
@@ -261,6 +262,22 @@ Bei **Greifsteuerung** die rechte Grifftaste halten und die Hand seitlich oder v
 - **Schießplatz** (und optional im Freiflug des Trainingsgebiets unter **Einstellungen → Waffen**) bietet die 20-mm-Bordkanone (**Leertaste**) und zwei AIM-9X (**X** wechselt die Waffe) gegen Bodenziele und Zieldrohnen. Alle Waffentöne werden im Browser erzeugt: durchgehendes Kanonenrattern mit kurzem Auslauf, Raketenstart mit Entfernungsabfall, Cockpit-Suchton der AIM-9X (Knurren bei Zielerfassung, höherer Ton bei festem Lock), Waffenwechsel-Klick sowie entfernte Explosionen und begrenzte Kanoneneinschläge mit 340 m/s Schallverzögerung, Dämpfung und Stereo-Verteilung — live und in der Kino-Wiederholung bei 0,25× bis 2× sowie nach dem Spulen.
 
 Im Trainingsgebiet beendet eine Kollision mit einer Halle, dem Tower, der Talbrücke oder einem der beiden Servicefahrzeuge den Flug. Die Kollisionserkennung verwendet vereinfachte Körper für Rumpf, Flügel und Leitwerk. Die Autos auf der Brücke, Bäume und Wohnhäuser haben keine Kollisionskörper.
+
+## [Kunstflug](https://crazyviperpilot.github.io/flightsim/?mission=aerobatics)
+
+Du hast drei Minuten für fünf Figuren im Trainingstal. Die Flughilfe setzt für diesen Flug aus. Deine Einstellung bleibt gespeichert. Die Hinweise zeigen die nächste Figur und nach jedem Erfolg kurz die Punkte. Misslingt ein Versuch, richte den Jet wieder aus und versuche dieselbe Figur erneut.
+
+| Figur | Tipp für den ersten Versuch |
+|---|---|
+| Rolle | Gib mit **W** Vollschub. Halte **A** oder **D** bei normaler Empfindlichkeit etwa vier Sekunden. Richte die Flügel waagerecht aus. |
+| Looping | Ziehe mit **↓** bei vollem Schub durch. Halte die Taste auch im Abschwung, bis der Jet wieder waagerecht fliegt. |
+| Messerflug | Steige etwas und rolle auf die Seite. Halte die Flügel 1,5 Sekunden möglichst senkrecht bei gleichbleibendem Kurs. |
+| Immelmann | Fliege zunächst etwa 20 Sekunden weiter ins Tal, damit du Platz zum Sinken hast. Ziehe einen halben Looping und rolle oben aus der Rückenlage um 180°. |
+| Überflug | Nimm Schub zurück und folge dem angezeigten Kurs zur Bahn. Bleibe mindestens 300 m entlang der Bahn unter 180 m über Grund. Ziele auf 60 m Höhe über der Mittellinie. |
+
+Jede Figur bringt bis zu 100 Punkte. Das Ergebnis ist der gerundete Mittelwert aller fünf Noten. Bei Zeitablauf zählen offene Figuren als null. Bei einer Kollision endet der Lauf wie in den anderen Missionen mit null Gesamtpunkten.
+
+Der [rot-blaue Rauch](docs/images/o-day-ext.webp) ist beim Kunstflug schon an. Du kannst ihn auch im Freiflug im Trainingsgebiet und über Deutschland einschalten. **O**, die Touch-Taste **Rauch** oder ein Druck auf den rechten Quest-Stick schalten ihn um. Wechsle mit **C** nach außen und ziehe die Kamera vor die F-16, um beide Spuren zu sehen. Nach dem Ausschalten verweht der letzte Rauch innerhalb von 15 Sekunden. Die Kino-Wiederholung zeigt die Spur auch beim Zurückspulen.
 
 ## Funkverkehr
 
