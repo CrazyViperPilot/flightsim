@@ -291,6 +291,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [W · Feinschliff Funk und Kunstflug](#paket-w--feinschliff-funk-und-kunstflug) | **integriert** (Gemini), Quest-Eindruck offen | `src/radio/index.ts`, `src/missions/aerobatics.ts`, `src/cockpit/index.ts`, `src/game.ts`, `tests/radio.test.ts`, `tests/aerobatics.test.ts`, `tests/xrFit.test.ts` | O, S und V integriert |
 | [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **aktiv** (Codex) · Basis `8eb28e6` | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | unabhängig von W |
 | [G1 · Licht, Himmel und Wolken](#paket-g1--licht-himmel-und-wolken) | **aktiv** (Claude) · Basis `3076b0e` | `lighting.ts`, `sky.ts`, `sky.glsl`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `lightning.ts` und `aerial.glsl` in `src/world/`, `src/render/finish.ts` | H und J integriert, unabhängig von X und Z |
+| [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **aktiv** (Gemini) · Basis `4606cf6` | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, neue Tests | unabhängig von X und G1 |
 
 **Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V und W sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S und W stehen noch aus.
 
@@ -896,3 +897,7 @@ Aus 150 bis 1.000 m Höhe und bis 10 km Entfernung sollen Straßennetz, Quartier
 ### Paket G1 · Licht, Himmel und Wolken
 
 Aus den Punkten 1, 3, 7 und 9 im [Grafik-Review](GRAFIK_REVIEW.md). Der trockene Tag wird klar und sonnig, der Boden heller als bei Regen. Unter der Gewitterfront wird er dunkler und kühler, Blitze werden breiter mit weichem Schein. In großer Höhe steht ein klarer Horizont unter dunklerem Blau. Rundlichere Wolken in VR und Performance kommen nur, wenn die Renderaufrufe gleich bleiben und die überdeckte Bildfläche höchstens 10 % wächst. Abendrot, Nacht, Cockpit und HUD behalten ihre Wirkung, kein zusätzlicher Renderdurchgang.
+
+### Paket Z · Messerflug und Lichterketten
+
+Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, bis 45° Kursänderung für 1,5 s mit 0,3-s-Ausreißertoleranz, höhere Punktzahl bei sauberer 90°-Lage), Live-Hinweis für Desktop und VR mit Schräglage, Korrekturhinweis oder Restzeit sowie JSBSim-Tastaturtests bei 30, 72 und 120 FPS ohne Verschlechterung des bestehenden Testflugs oder Änderungen an Physik und anderen Figuren. Teil 2 (Flughäfen und Leitungen in Deutschland, Punkte 5 und 10 aus `GRAFIK_REVIEW.md`): Pistenlampen mit Entfernungsabschwächung statt verschmelzender Balken bei gut erkennbarem Nachtanflug und weiches Ausblenden der Leitungsseile zwischen 1,5 und 3 km bei stehenden Masten — ohne zusätzliche Renderaufrufe, mit gleicher Wirkung in Performance und WebXR.
