@@ -18,8 +18,11 @@ import type { Group, Plan, Runway, Steerpoint } from './ufc'
 // game already has. The numbers stay the same in every mission of a map.
 
 const label = (name: string) => name.toUpperCase().slice(0, 24)
-const numbered = (group: Group, from: number, places: { name: string; x: number; z: number; y?: number }[]) =>
-  places.map((place, i): Steerpoint => ({ ...place, group, number: from + i }))
+const numbered = (
+  group: Group,
+  from: number,
+  places: { name: string; x: number; z: number; y?: number }[],
+) => places.map((place, i): Steerpoint => ({ ...place, group, number: from + i }))
 
 function germany(): Plan {
   const towns = Object.entries(cities).map(([name, [x, z]]) => ({ name: label(name), x, z }))

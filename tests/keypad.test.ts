@@ -88,12 +88,10 @@ describe('touch fields of the keypad', () => {
     for (const pad of pads)
       for (const eye of eyes) {
         ray.set(eye, pad.position.clone().sub(eye).normalize())
-        const hit = ray
-          .intersectObject(cockpit.root, true)
-          .find(({ object }) => {
-            const { material } = object as T.Mesh<T.BufferGeometry, T.Material>
-            return material.visible && !material.transparent
-          })
+        const hit = ray.intersectObject(cockpit.root, true).find(({ object }) => {
+          const { material } = object as T.Mesh<T.BufferGeometry, T.Material>
+          return material.visible && !material.transparent
+        })
         expect(hit!.distance - pad.position.distanceTo(eye), pad.userData.action).toBeGreaterThan(-0.012)
       }
   })
@@ -149,7 +147,8 @@ it('fits into the close-up between the buttons and the flight data of the page',
       const { min, max } = box(pad)
       return [min, max]
     })
-    for (const x of [0.28, 0.49]) for (const y of [-0.168, -0.096]) corners.push(new T.Vector3(x, y, -0.674))
+    for (const x of [0.28, 0.49])
+      for (const y of [-0.168, -0.096]) corners.push(new T.Vector3(x, y, -0.674))
     for (const corner of corners) {
       const { x, y } = corner.clone().project(camera)
       const name = `${width} × ${height}: ${corner.toArray()}`

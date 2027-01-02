@@ -86,7 +86,11 @@ export function readings({ s, c, gate, germany, nav }: Scene, controls: Avionics
   // chosen by the pilot comes first.
   const goal = nav?.steer
     ? nav.steer
-    : gate ? { x: gate[0], z: gate[2] } : germany ? undefined : { x: 0, z: 0 }
+    : gate
+      ? { x: gate[0], z: gate[2] }
+      : germany
+        ? undefined
+        : { x: 0, z: 0 }
   const way = goal && scale.bearingTo(s, goal)
   const degrees = MathUtils.euclideanModulo(Math.round(MathUtils.radToDeg(s.heading)), 360)
   const [hour, minute, second] = scale.clockAngles(s.time)

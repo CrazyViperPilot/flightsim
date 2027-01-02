@@ -51,24 +51,47 @@ const numbers: [Action, string, string?][] = [
 ]
 const hub: [number, number] = [column(0.5), row(2.5)]
 export const caps: readonly Cap[] = [
-  ...top.map(([action, text], i): Cap => ({ action, text, x: column(i), y: row(0), w: 0.047, h: 0.041 })),
-  ...numbers.map(
-    ([action, text, page], i): Cap => ({
-      action,
-      text,
-      page,
-      x: column(2 + (i % 4)),
-      y: row(1 + Math.floor(i / 4)),
-      w: 0.047,
-      h: 0.046,
-    }),
-  ),
+  ...top.map(([action, text], i): Cap => ({
+    action,
+    text,
+    x: column(i),
+    y: row(0),
+    w: 0.047,
+    h: 0.041,
+  })),
+  ...numbers.map(([action, text, page], i): Cap => ({
+    action,
+    text,
+    page,
+    x: column(2 + (i % 4)),
+    y: row(1 + Math.floor(i / 4)),
+    w: 0.047,
+    h: 0.046,
+  })),
   { action: 'icpPrev', text: 'PREV', arrow: 'left', x: column(0), y: row(1), w: 0.056, h: 0.041 },
   { action: 'icpNext', text: 'NEXT', arrow: 'right', x: column(1), y: row(1), w: 0.056, h: 0.041 },
   { action: 'dcsUp', arrow: 'up', x: hub[0], y: hub[1] + 0.0425, w: 0.052, h: 0.027, hub },
   { action: 'dcsDown', arrow: 'down', x: hub[0], y: hub[1] - 0.0425, w: 0.052, h: 0.027, hub },
-  { action: 'dcsRtn', text: 'RTN', arrow: 'left', x: hub[0] - 0.0405, y: hub[1], w: 0.033, h: 0.045, hub },
-  { action: 'dcsSeq', text: 'SEQ', arrow: 'right', x: hub[0] + 0.0405, y: hub[1], w: 0.033, h: 0.045, hub },
+  {
+    action: 'dcsRtn',
+    text: 'RTN',
+    arrow: 'left',
+    x: hub[0] - 0.0405,
+    y: hub[1],
+    w: 0.033,
+    h: 0.045,
+    hub,
+  },
+  {
+    action: 'dcsSeq',
+    text: 'SEQ',
+    arrow: 'right',
+    x: hub[0] + 0.0405,
+    y: hub[1],
+    w: 0.033,
+    h: 0.045,
+    hub,
+  },
 ]
 
 // The lettering lies in the panel atlas, 2048 × 768 px for 1.07 × 0.401 m.
@@ -81,7 +104,14 @@ export const plate = [690, 8, 668, 448] as const
 
 /** Draws the plate and all keys onto the atlas. */
 export function paintKeypad(g: CanvasRenderingContext2D) {
-  const rect = (x: number, y: number, w: number, h: number, fill: string | CanvasGradient, r: number) => {
+  const rect = (
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    fill: string | CanvasGradient,
+    r: number,
+  ) => {
     g.fillStyle = fill
     g.beginPath()
     g.roundRect(x, y, w, h, r)

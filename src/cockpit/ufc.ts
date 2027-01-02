@@ -147,8 +147,7 @@ export function ufc(capacity: number) {
   }
   function nearest<T extends { x: number; z: number }>(places: readonly T[]) {
     let best: T | undefined
-    for (const place of places)
-      if (!best || towards(place).miles < towards(best).miles) best = place
+    for (const place of places) if (!best || towards(place).miles < towards(best).miles) best = place
     return best
   }
 
@@ -433,7 +432,8 @@ export function ufc(capacity: number) {
       const { digits, value } = fields[page]![index]
       const active = index === (second ? 1 : 0)
       const hidden = invalid && Math.floor(time() * 3) % 2 === 1
-      const shown = !active || !entry ? String(value() || (page === 'STPT' ? '' : 0)) : hidden ? '' : entry
+      const shown =
+        !active || !entry ? String(value() || (page === 'STPT' ? '' : 0)) : hidden ? '' : entry
       const end = width - unit.length
       lines[line] = row(title, shown.padStart(digits) + unit)
       if (active) marked = { line, start: end - digits, length: digits }
@@ -450,7 +450,10 @@ export function ufc(capacity: number) {
         lines[0] = row('COM1 ' + plan.channel, 'STPT ' + number.padStart(4))
         lines[1] = row(target?.name.slice(0, 11), distance(''))
         lines[2] = row('TIME ' + clock(time()))
-        lines[3] = row('HDG ' + course(s?.heading ?? 0), landing ? 'ILS ' + plan.runways[runway].name : '')
+        lines[3] = row(
+          'HDG ' + course(s?.heading ?? 0),
+          landing ? 'ILS ' + plan.runways[runway].name : '',
+        )
         lines[4] = row(
           alow ? 'AL ' + alow : floor ? 'MSL ' + floor : '',
           bingoAt ? 'BNGO ' + bingoAt : '',

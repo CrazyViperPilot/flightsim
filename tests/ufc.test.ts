@@ -54,7 +54,19 @@ it('is plain logic without Three.js', () => {
 it('always fills five lines of 24 characters, on every page and after every key', () => {
   u.weapons = true
   const seen = new Set<string>()
-  for (const page of [[], [1], [2], [4], [5], [6], [7], [8], ['icpList', 2], ['icpList', 3], ['icpList']])
+  for (const page of [
+    [],
+    [1],
+    [2],
+    [4],
+    [5],
+    [6],
+    [7],
+    [8],
+    ['icpList', 2],
+    ['icpList', 3],
+    ['icpList'],
+  ])
     for (const key of [undefined, ...Object.keys(keys)] as (Key | undefined)[]) {
       u.reset()
       u.update(state({ time: 359999, x: -380000, z: 490000, y: 15000, speed: 680, heading: -0.001 }))
@@ -369,7 +381,8 @@ describe('CRUS', () => {
       own.load(plan)
       own.press('icpNext')
       own.press('icp5')
-      for (let i = 0; i <= 30 * hz; i++) own.update(state({ time: 10 + i / hz, fuel: 0.8 - (0.0001 * i) / hz }))
+      for (let i = 0; i <= 30 * hz; i++)
+        own.update(state({ time: 10 + i / hz, fuel: 0.8 - (0.0001 * i) / hz }))
       return own.screen().lines
     }
     expect(at(30)).toEqual(at(144))
@@ -489,7 +502,15 @@ describe('T-ILS', () => {
 })
 
 describe('reset', () => {
-  const nothing = { steer: undefined, ils: undefined, alow: 0, floor: 0, bingoAt: 0, low: false, bingo: false }
+  const nothing = {
+    steer: undefined,
+    ils: undefined,
+    alow: 0,
+    floor: 0,
+    bingoAt: 0,
+    low: false,
+    bingo: false,
+  }
   it('starts without any influence on the flight', () => {
     expect(u.nav()).toEqual(nothing)
   })
@@ -526,7 +547,18 @@ describe('reset', () => {
       const own = ufc(3800)
       own.load(plan)
       const shown: string[] = []
-      const list = ['icp4', 'icp2', 'icpEntr', 'dcsRtn', 'icp6', 'icpNext', 'dcsRtn', 'icp7', 'icpEntr', 'icp0']
+      const list = [
+        'icp4',
+        'icp2',
+        'icpEntr',
+        'dcsRtn',
+        'icp6',
+        'icpNext',
+        'dcsRtn',
+        'icp7',
+        'icpEntr',
+        'icp0',
+      ]
       for (let i = 0; i < 200; i++) {
         own.update(state({ time: i / 7, x: i * 30, fuel: 0.9 - i * 1e-4 }))
         if (i % 20 === 0) own.press(list[i / 20])
