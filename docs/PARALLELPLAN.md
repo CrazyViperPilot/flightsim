@@ -289,6 +289,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [U · Funkverkehr](#paket-u--funkverkehr) | **integriert** (Codex), Hörtest offen | `src/radio/`, `src/audio/radio.ts`, Funkbausteine und Tests | K, N, P, R · kleiner Anschluss mit T |
 | [V · Funkverfahren](#paket-v--funkverfahren) | **integriert** (Gemini), Hörtest offen | `src/radio/`, `tools/radio.mjs`, `public/audio/radio.mp3`, `tests/radio.test.ts` | U integriert |
 | [W · Feinschliff Funk und Kunstflug](#paket-w--feinschliff-funk-und-kunstflug) | **aktiv** (Gemini) · Basis `3735e7f` | `src/radio/index.ts`, `src/missions/aerobatics.ts`, `src/cockpit/index.ts`, `src/game.ts`, `tests/radio.test.ts`, `tests/aerobatics.test.ts` | O, S und V integriert |
+| [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **aktiv** (Codex) · Basis `8eb28e6` | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | unabhängig von W |
 
 **Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U und V sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R und S stehen noch aus.
 
@@ -868,3 +869,7 @@ Aufbauend auf Paket U: Freiwillige, kontextabhängige Pilot-Anfragen (Rollen, St
 
 Aufbauend auf O, S und V: Bedienung der Funkanfrage in VR über den Cockpit-Knopf **COM 1** (inklusive Haptik und Treffergenauigkeit bei 60–100 % Cockpitgröße und verstelltem Sitz) mit Vorschau auf der zweiten Zeile des VR-Hinweisfelds, Begrenzung des Hinweises auf fehlende Freigabe auf höchstens einmal pro Flug auf allen Geräten, sowie automatisches Überspringen blockierender Kunstflugfiguren nach Zeitlimit (mit Schutz laufender Versuche, 0 Punkten und Rückmeldung, bei offenem Überflug bis Zeitende). Physik, Waffen, Landschaft, Ton und Renderaufrufe bleiben unverändert.
 
+
+### Paket X · Städte aus der Luft
+
+Aus 150 bis 1.000 m Höhe und bis 10 km Entfernung sollen Straßennetz, Quartiere und Skyline erkennbar sein. Zuerst Berlin, danach die weiteren Städte mit und ohne Wahrzeichen. Tag und Nacht vergleichen, Verkehrswege und Anflüge freihalten. Höchstens 5 % mehr Renderaufrufe und Dreiecke in Performance und WebXR, sonst 15 %.
