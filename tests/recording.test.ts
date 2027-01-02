@@ -482,3 +482,44 @@ describe('multiple flights, restarts, and storage bounds', () => {
     expect(totalBytes).toBeLessThanOrEqual(maxBytes)
   })
 })
+
+describe('ground shader variant in telemetry export', () => {
+  it('records full, lite, and null ground shader variants and preserves backwards compatibility', async () => {
+    const store = memoryStore()
+
+    const liteFlight = new Recorder()
+    liteFlight.record(frameAt(0))
+    liteFlight.record(frameAt(0.1))
+    liteFlight.sample(14, 0.014, 0.014, 90, 680000, 7.2, 72)
+    await liteFlight.save('Deutschland', 'JSBSim', 'Balanced', true, 'reversed', store, undefined, 'lite')
+
+    const fullFlight = new Recorder()
+    fullFlight.record(frameAt(0))
+    fullFlight.record(frameAt(0.1))
+    fullFlight.sample(28, 0.028, 0.028, 90, 680000, 8.9, 72)
+    await fullFlight.save('Deutschland', 'JSBSim', 'Balanced', true, 'reversed', store, undefined, 'full')
+
+    const trainingFlight = new Recorder()
+    trainingFlight.record(frameAt(0))
+    trainingFlight.record(frameAt(0.1))
+    trainingFlight.sample(14, 0.014, 0.014, 70, 220000, 5.1, 72)
+    await trainingFlight.save('Tiefflug', 'JSBSim', 'Balanced', true, 'reversed', store)
+
+    const bundle = await buildExport(store)
+    expect(bundle).toBeDefined()
+    expect(bundle!.flights).toHaveLength(3)
+    expect(bundle!.flights[0].ground).toBe('lite')
+    expect(bundle!.flights[1].ground).toBe('full')
+    expect(bundle!.flights[2].ground).toBeNull()
+
+    // Legacy traces without ground or with unexpected values normalize safely to null.
+    const parsed = parseExport([
+      { ...bundle!.flights[0], ground: undefined },
+      { ...bundle!.flights[0], ground: 'unknown' },
+    ])
+    expect(parsed).toHaveLength(2)
+    expect(parsed[0].ground).toBeNull()
+    expect(parsed[1].ground).toBeNull()
+  })
+})
+
