@@ -72,7 +72,7 @@ const stations: Station[] = [
     column: 2,
     from: 0.0176,
     title: 'SETTINGS',
-    rows: [[{ push: 'restore', label: 'Anzeigen zurücksetzen', caption: 'RESET', above: 'DISPLAYS' }]],
+    rows: [[{ push: 'restore', label: 'Anzeigen zurücksetzen', caption: 'RESET', above: 'ALL' }]],
   },
   {
     side: -1,
@@ -142,7 +142,7 @@ const stations: Station[] = [
 
 /** Fixed hardware at `x`, `z` from the middle of its panel. */
 type Fitting = [
-  kind: 'toggle' | 'knob' | 'guard' | 'button' | 'wheel',
+  kind: 'toggle' | 'knob' | 'guard' | 'button' | 'wheel' | 'socket',
   x: number,
   z: number,
   caption: string,
@@ -212,10 +212,10 @@ const dummies: Dummy[] = [
     z: [0.2374, 0.325],
     title: 'FUEL',
     parts: [
-      ['guard', -0.024, -0.008, 'MASTER'],
+      ['guard', -0.024, -0.0045, 'MASTER'],
       ['knob', 0.02, -0.006, 'FEED'],
-      ['toggle', -0.022, 0.031, 'INERT'],
-      ['toggle', 0.022, 0.031, 'REFUEL'],
+      ['toggle', -0.022, 0.0295, 'INERT'],
+      ['toggle', 0.022, 0.0295, 'REFUEL'],
     ],
   },
   {
@@ -226,9 +226,9 @@ const dummies: Dummy[] = [
     parts: [
       ['knob', -0.022, -0.006, 'MASTER'],
       ['knob', 0.022, -0.006, 'CODE'],
-      ['toggle', -0.028, 0.031, 'REPLY'],
-      ['toggle', 0, 0.031, 'MODE'],
-      ['toggle', 0.028, 0.031, 'AUDIO'],
+      ['toggle', -0.028, 0.0295, 'REPLY'],
+      ['toggle', 0, 0.0295, 'MODE'],
+      ['toggle', 0.028, 0.0295, 'AUDIO'],
     ],
   },
   {
@@ -240,8 +240,8 @@ const dummies: Dummy[] = [
       ['toggle', -0.027, -0.008, 'BACKUP'],
       ['toggle', 0.002, -0.008, 'FLAPS'],
       ['button', 0.028, -0.008, 'TEST'],
-      ['toggle', -0.02, 0.031, 'SLATS'],
-      ['toggle', 0.02, 0.031, 'TERRAIN'],
+      ['toggle', -0.02, 0.0295, 'SLATS'],
+      ['toggle', 0.02, 0.0295, 'TERRAIN'],
     ],
   },
   {
@@ -252,8 +252,8 @@ const dummies: Dummy[] = [
     parts: [
       ['wheel', -0.024, -0.006, 'ROLL'],
       ['wheel', 0.024, -0.006, 'PITCH'],
-      ['knob', -0.018, 0.032, 'YAW'],
-      ['toggle', 0.024, 0.031, 'AUTO'],
+      ['knob', -0.018, 0.0295, 'YAW'],
+      ['toggle', 0.024, 0.0295, 'AUTO'],
     ],
   },
   {
@@ -266,9 +266,9 @@ const dummies: Dummy[] = [
       ['knob', -0.022, -0.008, 'COM 2'],
       ['knob', 0.022, -0.008, 'THREAT'],
       ['knob', 0.065, -0.008, 'MISSILE'],
-      ['knob', -0.045, 0.031, 'INTERCOM'],
-      ['toggle', 0, 0.031, 'HOT MIC'],
-      ['knob', 0.045, 0.031, 'TACAN'],
+      ['knob', -0.045, 0.0295, 'INTERCOM'],
+      ['toggle', 0, 0.0295, 'HOT MIC'],
+      ['knob', 0.045, 0.0295, 'TACAN'],
     ],
   },
   // Beside and behind the stick.
@@ -280,8 +280,8 @@ const dummies: Dummy[] = [
     parts: [
       ['toggle', -0.027, -0.014, 'L PYLON'],
       ['toggle', 0.027, -0.014, 'R PYLON'],
-      ['toggle', -0.027, 0.036, 'RADAR'],
-      ['toggle', 0.027, 0.036, 'RADAR ALT'],
+      ['toggle', -0.027, 0.039, 'RADAR'],
+      ['toggle', 0.027, 0.039, 'RADAR ALT'],
     ],
   },
   {
@@ -300,8 +300,10 @@ const dummies: Dummy[] = [
     z: [0.1458, 0.236],
     title: 'AIR COND',
     parts: [
-      ['knob', -0.022, 0, 'TEMP'],
-      ['knob', 0.022, 0, 'SOURCE'],
+      ['knob', -0.022, -0.008, 'TEMP'],
+      ['knob', 0.022, -0.008, 'SOURCE'],
+      ['toggle', -0.022, 0.0295, 'DEFOG'],
+      ['toggle', 0.022, 0.0295, 'VENT'],
     ],
   },
   {
@@ -310,8 +312,10 @@ const dummies: Dummy[] = [
     z: [0.1458, 0.236],
     title: 'ANTENNA',
     parts: [
-      ['toggle', -0.022, 0.002, 'IFF'],
-      ['toggle', 0.022, 0.002, 'UHF'],
+      ['toggle', -0.022, -0.008, 'IFF'],
+      ['toggle', 0.022, -0.008, 'UHF'],
+      ['knob', -0.02, 0.0295, 'DATA LINK'],
+      ['button', 0.024, 0.0295, 'NAV'],
     ],
   },
   {
@@ -320,10 +324,12 @@ const dummies: Dummy[] = [
     z: [0.239, 0.338],
     title: 'OXYGEN',
     parts: [
-      ['guard', -0.06, 0.006, 'EMERGENCY'],
-      ['toggle', -0.016, 0.006, 'DILUTER'],
-      ['toggle', 0.022, 0.006, 'SUPPLY'],
-      ['knob', 0.062, 0.006, 'PRESSURE'],
+      ['guard', -0.066, -0.01, 'EMERGENCY'],
+      ['toggle', -0.028, -0.01, 'DILUTER'],
+      ['toggle', 0.008, -0.01, 'SUPPLY'],
+      ['knob', -0.05, 0.034, 'PRESSURE'],
+      ['button', -0.01, 0.034, 'FLOW'],
+      ['socket', 0.057, 0.01, 'MASK HOSE'],
     ],
   },
   {
@@ -442,7 +448,7 @@ export function addConsoles(
       part(stub(0.0125, 0.012, 0.003, 12), x, top, z, charcoal)
       part(stub(0.0095, 0.008, 0.013, 9), x, top, z, metal)
       part(
-        new T.BoxGeometry(0.0014, 0.0006, 0.007).translate(0, 0, -0.004).rotateY(turn),
+        new T.BoxGeometry(0.0014, 0.0006, 0.007).translate(0, 0, -0.004).rotateY(turn * 0.72),
         x,
         top + 0.0133,
         z,
@@ -450,9 +456,15 @@ export function addConsoles(
       )
     },
     guard(x, z) {
-      box(0.021, 0.003, 0.032, x, top + 0.0015, z, black)
-      box(0.0135, 0.0125, 0.026, x, top + 0.009, z + 0.001, red)
-      box(0.017, 0.006, 0.005, x, top + 0.0055, z - 0.0135, metal)
+      box(0.021, 0.003, 0.028, x, top + 0.0015, z - 0.003, black)
+      // Folded lid: a slanted front, two cheeks and the hinge at the nose end.
+      const lid = new T.BoxGeometry(0.0135, 0.0115, 0.021)
+      const { position } = lid.attributes
+      for (let i = 0; i < position.count; i++)
+        if (position.getY(i) > 0 && position.getZ(i) > 0) position.setZ(i, 0.004)
+      lid.computeVertexNormals()
+      part(lid, x, top + 0.0085, z - 0.0025, red)
+      box(0.0172, 0.0055, 0.0045, x, top + 0.0055, z - 0.0145, metal)
     },
     button(x, z) {
       part(stub(0.0095, 0.009, 0.003, 10), x, top, z, metal)
@@ -468,12 +480,31 @@ export function addConsoles(
         metal,
       )
     },
+    socket(x, z) {
+      part(stub(0.0235, 0.0225, 0.005, 20), x, top, z, metal)
+      part(new T.CylinderGeometry(0.0165, 0.018, 0.014, 18, 1, true), x, top + 0.011, z, charcoal)
+      part(new T.TorusGeometry(0.0165, 0.0022, 5, 18), x, top + 0.018, z, metal, Math.PI / 2)
+      part(new T.CircleGeometry(0.016, 18), x, top + 0.0075, z, black, -Math.PI / 2)
+    },
   }
   /** A part for show. Its plain grey lettering has no frame around it. */
   function decoration(kind: Fitting[0], x: number, z: number, caption: string, brush: Brush) {
-    well(brush, x, z, 0.016)
-    brush.write(caption, x, z + 0.0185, 0.0062, dim)
-    fittings[kind](x, z, (turns++ % 7) - 3)
+    const { g, to, density } = brush
+    well(brush, x, z, kind === 'socket' ? 0.034 : 0.016)
+    brush.write(caption, x, z + (kind === 'socket' ? 0.031 : 0.0185), 0.0064, dim)
+    if (kind === 'knob') {
+      g.strokeStyle = dim
+      g.lineWidth = 0.0007 * density
+      for (let i = -3; i <= 3; i++) {
+        const s = Math.sin(i * 0.72),
+          c = Math.cos(i * 0.72)
+        g.beginPath()
+        g.moveTo(...to(x + 0.0134 * s, z - 0.0134 * c))
+        g.lineTo(...to(x + 0.0155 * s, z - 0.0155 * c))
+        g.stroke()
+      }
+    }
+    fittings[kind](x, z, ((turns++ * 3) % 7) - 3)
   }
 
   const cream = 0xe8e2cd
@@ -616,7 +647,7 @@ export function addConsoles(
       cz = (z[0] + z[1]) / 2
     plate(side < 0 ? [-x[1], -x[0]] : x, z, title, 1600, (brush) => {
       for (const [kind, dx, dz, caption] of parts)
-        decoration(kind, cx + dx, cz + dz - 0.006, caption, brush)
+        decoration(kind, cx + dx, cz + dz - 0.0085, caption, brush)
     })
   }
 
@@ -630,8 +661,10 @@ export function addConsoles(
   shelf(1, 0.4175, 0.525, -0.2918, -0.0785)
   shelf(1, 0.3395, 0.525, -0.0785, 0.511)
   // Lid of the map case at the end of the right shelf.
-  box(0.182, 0.008, 0.088, 0.432, top - 0.0035, 0.4635, charcoal, 0.003)
-  box(0.05, 0.007, 0.011, 0.432, top + 0.003, 0.436, black, 0.003)
+  box(0.182, 0.006, 0.089, 0.432, top - 0.003, 0.4635, charcoal, 0.0012)
+  box(0.052, 0.003, 0.016, 0.432, top + 0.0015, 0.462, black, 0.001)
+  box(0.04, 0.006, 0.005, 0.432, top + 0.0055, 0.462, metal, 0.0015)
+  for (const x of [0.372, 0.492]) box(0.024, 0.0045, 0.008, x, top + 0.002, 0.505, metal)
 
   for (const side of [-1, 1]) {
     // Clamped cable bundle below the sill. Keep clear of the moving levers and

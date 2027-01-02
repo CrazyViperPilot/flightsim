@@ -22,7 +22,7 @@ vec3 p=vec3(abs(enamelPoint.x),enamelPoint.yz);
 vec2 frame=abs(p.xy-vec2(.35,-.396));
 float keys=(1.-smoothstep(.012,.036,abs(max(frame.x,frame.y)-.155)))
           *(1.-smoothstep(.009,.025,abs(p.z+.641)));
-float shelf=(1.-smoothstep(.014,.045,abs(p.x-.396)))
+float shelf=(1.-smoothstep(.014,.045,abs(p.x-.34)))
            *(1.-smoothstep(.012,.036,abs(p.y+.475)))
            *smoothstep(-.45,-.37,p.z);
 float grip=(1.-smoothstep(.075,.105,max(p.x,abs(p.z))))*smoothstep(.0,.06,p.y);

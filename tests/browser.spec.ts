@@ -437,9 +437,9 @@ test('Fahrwerkshebel, Kontrolllampen und Rahmentasten im Hangar', async ({ page 
   await page.locator('#travel').fill('40')
   await expect.poll(lights).toBe('red')
   for (const [x, y, action] of [
-    [172, 520, 'airbrake'],
+    [172, 520, 'brakes'],
     [260, 494, 'assist'],
-    [195, 572, 'brakes'],
+    [195, 572, 'airbrake'],
     [280, 542, 'landing'],
     [800, 726, 'fuelTest'],
   ] as const) {
@@ -483,19 +483,19 @@ test('Nacht im Hangar mit Drehreglern, Schaltern und Rückstellung', async ({ pa
   await page.locator('#right').click()
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-flood', '2')
-  await page.mouse.click(385, 202)
+  await page.mouse.click(441, 296)
   await expect(canvas).toHaveAttribute('data-flood', '3')
   await expect(page.locator('#readout')).toContainText('Innenlicht')
-  await page.mouse.click(442, 286)
+  await page.mouse.click(369, 297)
   await expect(canvas).toHaveAttribute('data-hud', 'false')
-  await page.mouse.click(554, 319)
+  await page.mouse.click(424, 232)
   await expect(canvas).toHaveAttribute('data-mfd', 'off')
-  await page.mouse.click(756, 461)
-  await expect(canvas).toHaveAttribute('data-control', 'filter')
   await page.locator('#left').click()
-  await page.mouse.click(598, 228)
+  await page.mouse.click(452, 401)
+  await expect(canvas).toHaveAttribute('data-control', 'filter')
+  await page.mouse.click(463, 336)
   await expect(canvas).toHaveAttribute('data-range', '10')
-  await page.mouse.click(727, 115)
+  await page.mouse.click(484, 269)
   await expect(canvas).toHaveAttribute('data-mfd', 'engine')
   await expect(canvas).toHaveAttribute('data-hud', 'true')
   await expect(canvas).toHaveAttribute('data-flood', '2')
@@ -514,18 +514,18 @@ test('MFD BRT · fünf sichtbare Stufen und RESET auf die Nachtstufe', async ({ 
     const { channels } = await sharp(await page.screenshot({ clip })).stats()
     return channels[1].mean
   }
-  await page.locator('#right').click()
-  await page.mouse.click(290, 178)
-  await page.mouse.click(290, 178)
+  await page.locator('#left').click()
+  await page.mouse.click(510, 302)
+  await page.mouse.click(510, 302)
   const levels = [await brightness()]
   for (let i = 1; i < 5; i++) {
-    await page.locator('#right').click()
-    await page.mouse.click(315, 152)
+    await page.locator('#left').click()
+    await page.mouse.click(538, 337)
     levels.push(await brightness())
     expect(levels[i]).toBeGreaterThan(levels[i - 1])
   }
   await page.locator('#left').click()
-  await page.mouse.click(727, 115)
+  await page.mouse.click(484, 269)
   expect(Math.abs((await brightness()) - levels[2])).toBeLessThan(1)
 })
 
@@ -909,8 +909,8 @@ test('Nacht im Cockpit · Lampentest beleuchtet die Warnung und ihren Rahmen', a
   const off = await red(142)
   const surround = await red(158)
   async function toggleTest() {
-    await page.locator('#right').click()
-    await page.mouse.click(233, 115)
+    await page.locator('#left').click()
+    await page.mouse.click(528, 237)
     await expect(page.locator('canvas')).toHaveAttribute('data-control', 'lampTest')
     await page.locator('#panel').click()
   }
