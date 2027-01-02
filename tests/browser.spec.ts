@@ -1347,6 +1347,93 @@ test('Quest 3 mit IWER · Trigger am Schalter feuert nicht, freier Trigger feuer
   await expect(page.locator('#menu')).toBeVisible()
 })
 
+test('Quest 3 mit IWER · COM 1 funkt in VR bei 60, 75 und 100 % mit Haptik', async ({ page }) => {
+  await page.addInitScript({
+    content:
+      readFileSync('node_modules/iwer/build/iwer.min.js', 'utf8') +
+      `
+ const device=window.testDevice=new IWER.XRDevice(IWER.metaQuest3);
+ device.installRuntime({forceInstall:true});
+ window.hapticPulses=[];
+ const request=navigator.xr.requestSession.bind(navigator.xr);
+ navigator.xr.requestSession=async (...args)=>{
+   const session=window.testSession=await request(...args);
+   const origRaf=session.requestAnimationFrame.bind(session);
+   session.requestAnimationFrame=(cb)=>origRaf((t,frame)=>{
+     for(const src of frame.session.inputSources){
+       const pad=src.gamepad;
+       if(pad&&!pad._hapticPatched){
+         pad._hapticPatched=true;
+         const list=pad.hapticActuators;
+         if(list&&list[0]&&list[0].pulse){
+           const origPulse=list[0].pulse.bind(list[0]);
+           list[0].pulse=(v,d)=>{window.hapticPulses.push([v,d]);return origPulse(v,d)};
+         }else{
+           Object.defineProperty(pad,'hapticActuators',{configurable:true,value:[{pulse:(v,d)=>{window.hapticPulses.push([v,d]);return Promise.resolve(true)}}]});
+         }
+       }
+     }
+     return cb(t,frame);
+   });
+   return session;
+ };
+ if(!localStorage.getItem('viper.options'))
+   localStorage.setItem('viper.options', JSON.stringify({quality:'Performance',cockpitScale:0.75,seatForward:0.1,seatHeight:0.05}));
+ `,
+  })
+  await page.goto('./')
+  // Select Starttraining (mission 1, runway 36).
+  await page.locator('#next').click()
+  await expect(page.locator('#mission')).toHaveText('Starttraining')
+  const flight = page.locator('#flight')
+  const com1 = [-0.1353, -0.2437, -0.653]
+  const seen = (p: number[], k: number, y: number, z: number) => [k * p[0], y + k * p[1], z + k * p[2]]
+
+  // 75 % scale + moved seat (+10 cm forward, +5 cm height).
+  await page.locator('#vr').click()
+  await expect(flight).toHaveAttribute('data-cockpit', '0.75 -0.05 0.1')
+  await expect(flight).toHaveAttribute('data-paused', 'false')
+  await expect(flight).toHaveAttribute('data-radio', 'COM 1 · Startfreigabe anfragen')
+  await pullTrigger(page, seen(com1, 0.75, -0.05, 0.1))
+  await expect(flight).toHaveAttribute('data-control', 'com1')
+  await expect(flight).toHaveAttribute('data-radio', /Pilot · Startbereit, Bahn 36/)
+  expect(await page.evaluate(() => (window as any).hapticPulses.length)).toBeGreaterThanOrEqual(1)
+  // Tower replies after 1-2 s.
+  await expect(flight).toHaveAttribute('data-radio', /Tower · (Start frei|Warten), Bahn 36/, { timeout: 15000 })
+  await page.evaluate(() => (window as any).testSession.end())
+  await expect(page.locator('#menu')).toBeVisible()
+
+  // 60 % scale + moved seat (-8 cm forward, -5 cm height).
+  await page.locator('#settings').click()
+  await page.locator('#cockpitScale').fill('0.6')
+  await page.locator('#seatForward').fill('-0.08')
+  await page.locator('#seatHeight').fill('-0.05')
+  await page.locator('#ok').click()
+  await page.locator('#vr').click()
+  await expect(flight).toHaveAttribute('data-cockpit', '0.6 0.05 -0.08')
+  await expect(flight).toHaveAttribute('data-radio', 'COM 1 · Startfreigabe anfragen')
+  await pullTrigger(page, seen(com1, 0.6, 0.05, -0.08))
+  await expect(flight).toHaveAttribute('data-control', 'com1')
+  await expect(flight).toHaveAttribute('data-radio', /Pilot · Startbereit, Bahn 36/)
+  await page.evaluate(() => (window as any).testSession.end())
+  await expect(page.locator('#menu')).toBeVisible()
+
+  // 100 % scale + neutral seat.
+  await page.locator('#settings').click()
+  await page.locator('#cockpitScale').fill('1')
+  await page.locator('#seatForward').fill('0')
+  await page.locator('#seatHeight').fill('0')
+  await page.locator('#ok').click()
+  await page.locator('#vr').click()
+  await expect(flight).toHaveAttribute('data-cockpit', '1 0 0')
+  await expect(flight).toHaveAttribute('data-radio', 'COM 1 · Startfreigabe anfragen')
+  await pullTrigger(page, seen(com1, 1, 0, 0))
+  await expect(flight).toHaveAttribute('data-control', 'com1')
+  await expect(flight).toHaveAttribute('data-radio', /Pilot · Startbereit, Bahn 36/)
+  await page.evaluate(() => (window as any).testSession.end())
+  await expect(page.locator('#menu')).toBeVisible()
+})
+
 test.describe('Touch', () => {
   test.use({ hasTouch: true })
   test('Kino · Pause, Spulen, Tempo, Kamera und Weiterflug', async ({ page }) => {
