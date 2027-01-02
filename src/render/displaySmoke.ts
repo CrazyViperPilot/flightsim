@@ -1,6 +1,6 @@
 import * as T from 'three'
 import type { FlightState } from '../contracts'
-import type { RecordedFrame } from '../recording'
+import type { RecordedFrame, Recorder } from '../recording'
 
 // Two connected ribbons in a single draw. Each sample has two edges per
 // wingtip. Recorder keeps at most 20 samples/s plus the live end of the trace.
@@ -73,7 +73,13 @@ export function createDisplaySmoke(scene: T.Scene) {
     if (batch) batch.mesh.visible = false
     return false
   }
-  function update(s: FlightState, frames: readonly RecordedFrame[], low: boolean, night: boolean) {
+  function update(
+    s: FlightState,
+    frames: readonly RecordedFrame[],
+    low: boolean,
+    night: boolean,
+    leadIn?: readonly RecordedFrame[],
+  ) {
     let lo = 0,
       hi = frames.length
     while (lo < hi) {
@@ -82,21 +88,30 @@ export function createDisplaySmoke(scene: T.Scene) {
       else hi = mid
     }
     const last = lo - 1
+    if (last < 0) return hide()
+    const first = -(leadIn?.length ?? 0)
     let points = 0,
       indices = 0,
       linked = false,
       hasTangent = false
     // Work back from the displayed pose. Never read a future switch value.
-    for (let i = last + 1; i >= 0 && points < capacity; i--) {
-      const p = i > last ? s : frames[i]
+    for (let i = last + 1; i >= first && points < capacity; i--) {
+      const frame = i < 0 ? leadIn![i - first] : frames[Math.min(i, last)]
+      const p = i > last ? s : frame
       const age = s.time - p.time
       if (age >= lifetime) break
-      if (!frames[Math.min(i, last)]?.smoke) {
+      if (!frame.smoke) {
         linked = hasTangent = false
         continue
       }
       if (i === last && age < 0.00001) continue
-      if (low && linked && i < last && i > 0 && frames[i - 1].smoke && Math.floor(p.time * 20) % 2)
+      if (
+        low &&
+        linked &&
+        i < last &&
+        Math.floor(p.time * 20) % 2 &&
+        (i > 0 ? frames[i - 1] : leadIn?.[i - first - 1])?.smoke
+      )
         continue
       const { position, plume, index, tangent } = (batch ??= ribbons(scene))
       q.setFromEuler(e.set(p.pitch, -p.heading, -p.roll))
@@ -179,8 +194,9 @@ export function smokeControl(scene: T.Scene, canvas: HTMLCanvasElement, button: 
       lastEmission = s.time
       return true
     },
-    draw(s: FlightState, frames: readonly RecordedFrame[], low: boolean, night: boolean) {
-      if (s.time - lastEmission < lifetime) show(trail.update(s, frames, low, night))
+    draw(s: FlightState, recorder: Recorder, low: boolean, night: boolean) {
+      if (s.time - lastEmission < lifetime)
+        show(trail.update(s, recorder.frames, low, night, recorder.smokeLeadIn))
       else if (visible) show(trail.hide())
     },
   }

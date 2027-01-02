@@ -102,7 +102,7 @@ it('elfte Karte · Zeitablauf behält Teilerfolg und zeigt alle fünf Noten', ()
   for (const name of names) expect(result.text).toContain(name)
   expect(tick(181)).toBeUndefined()
 })
-it('JSBSim · Rolle und Looping aus dem normalen Talstart', async () => {
+it('JSBSim · alle fünf Figuren ab Talstart mit normalen Steuereingaben', async () => {
   const sdk = await JSBSimSdk.create({
     moduleUrl: wasmModuleUrl,
     wasmUrl: wasmBinaryUrl,
@@ -116,26 +116,82 @@ it('JSBSim · Rolle und Looping aus dem normalen Talstart', async () => {
     )
     const c = { ...neutral(), assist: false, throttle: 1 }
     const judge = new Aerobatics()
-    let s = model.read()
-    for (let i = 0; i < 40 * 120 && !s.crashed; i++) {
-      judge.step(s)
-      if (judge.scores[1]) break
-      c.roll = i < 485 ? 1 : Math.max(-1, Math.min(1, -s.roll * 0.8))
-      if (i > 735) {
-        c.pitch = 1
-        c.roll = 0
+    const fps30 = new Aerobatics(),
+      fps72 = new Aerobatics()
+    let s = model.read(),
+      phase = 0,
+      when = 0,
+      halfStart = 0
+    // Same physical flight, sampled at the nearest 120 Hz physics ticks.
+    let frame72 = 0
+    const cap = (u: number) => Math.min(1, Math.max(-1, u))
+    for (let i = 0; i < 120 * 180 && !s.crashed; i++) {
+      if (i % 4 === 0) fps30.step(s)
+      if (i === Math.round((frame72 * 120) / 72)) {
+        fps72.step(s)
+        frame72++
       }
+      judge.step(s)
+      const next = judge.scores.filter(Boolean).length
+      if (phase !== next) {
+        phase = next
+        when = s.time
+        if (phase === 2) expect(s.verticalSpeed).toBeGreaterThan(-10)
+      }
+      if (phase === 5 && s.time - when > 1 / 30) break
+      const elapsed = s.time - when
+      const roll = (a: number) => cap((a - s.roll) * 0.85)
+      const rate = sdk.getPropertyValue('velocities/q-rad_sec')
+      const climb = (v: number) => cap(((v - s.verticalSpeed) / s.speed) * 3 - rate * 1.3)
+      // Full right stick for four seconds, level the wings, then pull through.
+      c.roll = i < 485 ? 1 : roll(0)
+      c.pitch = 0
+      if (phase === 1 && i > 735) {
+        c.roll = 0
+        c.pitch = 1
+      }
+      if (phase === 2) {
+        c.throttle = 0.28
+        c.roll = elapsed < 2 ? roll(0) : roll(Math.PI / 2)
+        c.pitch = elapsed < 2 ? climb(30) : 0
+      }
+      // Leave space for the descent to runway 18 before reversing course.
+      if (phase === 3) {
+        c.roll = roll(0)
+        c.pitch = elapsed < 1 ? 0 : climb((670 - s.y) * 0.17)
+        if (elapsed > 19) c.throttle = 1
+        if (elapsed > 22 && !halfStart) {
+          c.pitch = 1
+          c.roll = 0
+          if (Math.cos(s.roll) < -0.8 && s.pitch < 0.24) {
+            halfStart = s.time
+          }
+        }
+        if (halfStart) {
+          c.pitch = 0
+          c.roll = s.time - halfStart < 1.46 ? 1 : roll(0)
+        }
+      }
+      if (phase === 4) {
+        c.throttle = 0.06
+        const heading = Math.atan2(Math.sin(s.heading - Math.PI), Math.cos(s.heading - Math.PI))
+        const goal = Math.atan2(s.x, Math.max(800, -s.z - 350))
+        c.roll = roll(cap((goal - heading) * 4))
+        c.pitch = climb(Math.max(-125, (90 - s.y) * 0.25))
+      }
+
       model.step(c)
       s = model.read()
     }
     expect(s.crashed).toBe(false)
-    expect(s.verticalSpeed).toBeGreaterThan(-10)
-    expect(judge.scores[0]).toBeGreaterThan(0)
-    expect(judge.scores[1]).toBeGreaterThan(0)
+    expect(phase).toBe(5)
+    expect(judge.scores.every((n) => n > 0)).toBe(true)
+    expect(fps30.scores).toEqual(judge.scores)
+    expect(fps72.scores).toEqual(judge.scores)
   } finally {
     sdk.destroy()
   }
-}, 15000)
+}, 30000)
 
 it('Rauch · Pause, Rücksprung, Lücken nur bei Aus, Ablauf und alte Frames', () => {
   const recorder = new Recorder()
@@ -153,6 +209,15 @@ it('Rauch · Pause, Rücksprung, Lücken nur bei Aus, Ablauf und alte Frames', (
   const start = snapshot(),
     count = geometry.drawRange.count
   expect(count).toBeGreaterThan(0)
+  const attrs = geometry.getAttribute('plume')
+  const indices = geometry.index!
+  for (let i = 0; i < count; i += 3) {
+    // Every triangle stays within one wing's continuous emission period.
+    const a = indices.getX(i),
+      b = indices.getX(i + 2)
+    if (attrs.getY(a) !== attrs.getY(b) || Math.abs(attrs.getW(a) - attrs.getW(b)) > 0.065)
+      throw Error('Rauch verbindet getrennte Spuren')
+  }
   expect(draw(4, true)).toBe(true)
   expect(geometry.drawRange.count).toBeLessThan(count)
   expect(draw(19.5)).toBe(false)
@@ -160,4 +225,19 @@ it('Rauch · Pause, Rücksprung, Lücken nur bei Aus, Ablauf und alte Frames', (
   expect(snapshot()).toEqual(start)
   expect(geometry.drawRange.count).toBe(count)
   expect(smoke.update(pose(1), [pose(0), pose(0.5)], false, false)).toBe(false)
+})
+
+it('behält beim Kürzen des Freiflugs den Rauch vor dem ersten Kinobild', () => {
+  const recorder = new Recorder()
+  const scene = new Scene()
+  const smoke = createDisplaySmoke(scene)
+  for (let i = 0; i <= 3600; i++)
+    recorder.record(
+      { time: i / 16, x: 0, y: 500, z: -10 * i, heading: 0, roll: 0, pitch: 0 } as FlightState,
+      true,
+    )
+  const first = recorder.frames[0]
+  expect(first.time).toBe(300 / 16)
+  expect(smoke.update(first, recorder.frames, false, false, recorder.smokeLeadIn)).toBe(true)
+  expect((scene.children[0] as import('three').Mesh).geometry.drawRange.count).toBe(239 * 12)
 })

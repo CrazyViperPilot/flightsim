@@ -138,8 +138,8 @@ export class Mission {
     if (s.crashed) return this.finish('Flug beendet', 'Die Maschine wurde beschädigt.', 0)
     if (this.aerobatics) {
       const result = this.aerobatics.step(s)
-      if (result) return this.finish(result.title, result.text, result.score)
-      return
+      this.done = !!result
+      return result
     }
     if (this.formation) {
       const result = this.formation.step(s)
@@ -223,7 +223,7 @@ export class Mission {
     this.lastVertical = s.verticalSpeed
   }
   finish(title: string, text: string, score: number) {
-    if (this.aerobatics && text !== this.aerobatics.breakdown) text += ' · ' + this.aerobatics.breakdown
+    if (this.aerobatics) text += ' · ' + this.aerobatics.breakdown
     this.done = true
     return { title, text, score }
   }

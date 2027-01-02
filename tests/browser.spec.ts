@@ -1427,6 +1427,7 @@ test.describe('Kunstflug', () => {
         constructor(url: string | URL, options?: WorkerOptions) {
           super(url, options)
           this.addEventListener('message', (e) => {
+            if (e.data.type === 'state' && e.data.state.time > 0.5) sessionStorage.hasTrace = '1'
             if (e.data.type === 'state' && sessionStorage.finishShow) e.data.state.time = 180
           })
         }
@@ -1438,6 +1439,7 @@ test.describe('Kunstflug', () => {
     const flight = page.locator('#flight')
     await expect(page.locator('#goal')).toContainText(/Rolle.*Flughilfe/)
     await expect(flight).toHaveAttribute('data-smoke', 'true')
+    await page.waitForFunction(() => sessionStorage.hasTrace)
     await page.keyboard.press('o')
     await expect(page.locator('#smoke')).toHaveAttribute('aria-pressed', 'false')
     await page.locator('#smoke').tap()

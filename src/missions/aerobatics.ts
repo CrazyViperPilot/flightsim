@@ -8,8 +8,8 @@ const duration = 180,
 const names = ['Rolle', 'Looping', 'Messerflug', 'Immelmann', 'Überflug']
 const shortCues = ['Vollgas ←/→', 'Vollgas ziehen', '90° · 1,5 s', '½ Looping']
 const cues = [
-  'Vollschub, ← oder → halten',
-  'Vollschub, ↓ durchziehen',
+  'Vollschub (W), ← oder → halten',
+  'Waagerecht ausrichten, dann ↓ durchziehen',
   '← / → auf 90°, 1,5 s halten',
   '↓ halber Looping, dann halb rollen',
 ]
@@ -48,8 +48,10 @@ export class Aerobatics {
     const feedback =
       s.time < this.feedbackUntil && i ? names[i - 1] + ' ' + this.scores[i - 1] + ' · ' : ''
     const bearing = i === 4 ? (Math.round(Math.atan2(-s.x, s.z) * deg) + 360) % 360 : 0
-    const cue =
-      i === 4
+    const extend = i === 3 && !this.inverted && this.rotation < 10 && Math.hypot(s.x, s.z) < 7500
+    const cue = extend
+      ? 'Erst geradeaus, dann ↓ und ½ Rolle'
+      : i === 4
         ? Math.abs(s.z) < 1500 && Math.abs(s.x) < 110
           ? 'Gerade halten · unter 180 m'
           : 'Zur Bahn ' + String(bearing).padStart(3, '0') + '° · unter 180 m'
@@ -58,8 +60,9 @@ export class Aerobatics {
           : cues[i]
     const note = assist && s.time < 10 ? ' · Flughilfe ruht' : ''
     if (vr) {
-      const short =
-        i === 4
+      const short = extend
+        ? 'Geradeaus, dann ↓'
+        : i === 4
           ? '↘ ' + bearing + '° <180 m'
           : i === 3 && this.inverted && this.rotation > 162
             ? '½ Rolle'

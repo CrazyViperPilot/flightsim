@@ -1078,7 +1078,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     const reflection = germany?.reflect(renderer, scene, viewCamera, prefs.quality)
     const detailed = !isXR() && prefs.quality !== 'Performance'
     const passes = [reflection, outside.draw(scene, detailed), shadePanels(scene, detailed && !ext)]
-    smoke.draw(s, records, !detailed, night)
+    smoke.draw(s, recorder, !detailed, night)
     wake(s, records, germany?.surfaceAt ?? valleySurface, local.rain, !detailed)
     vision.update(prefs.gVision ? visionAt(records, s.time) : 0, isXR())
     if (weaponSnap) {
