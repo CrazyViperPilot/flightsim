@@ -280,6 +280,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **integriert** (Codex) | `src/world/lowPass.ts`, `tests/lowPass.test.ts` | – |
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
+| [O · Kunstflug](#paket-o--kunstflug) | aktiv (Codex) · Basis 2ff3747 | `src/missions/aerobatics.ts`, `src/render/displaySmoke.ts`, `tests/aerobatics.test.ts` | K, P, Q, R und U integriert |
 | [P · Kino-Wiederholung](#paket-p--kino-wiederholung) | **integriert** (Codex) | `src/replay*.ts`, `tests/replay.test.ts` | Desktop und Touch |
 | [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | **integriert**, Probeflug offen (Codex) | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
 | [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | **integriert**, Probeflug offen (Gemini) | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
@@ -805,3 +806,7 @@ Tower, Flügelmann und Schießplatz mit vorab erzeugten Flite-Stimmen, deutschen
 **Bildvergleich** – Starttraining am Tag, stehender Jet auf Bahn 36, Performance, Touch 390 × 844, Chromium 158 mit SwiftShader. [Ohne Funk bei 7,57 s](images/radio-off.jpg) und [mit Funk bei 5,89 s](images/radio-on.jpg). Jeweils 61 Aufrufe, 232.664 Dreiecke und 37 Texturen, gemessen über die Renderdurchgänge und `renderer.info.memory.textures`. Kein zusätzlicher Renderdurchgang. Persönlicher Hörtest, echte Touch-Bedienung und Lesbarkeit auf einer physischen Quest 3 bleiben offen.
 
 **Prüfungen auf d86a5fb** – `npm test` (390 Tests), `npm run verify`, `npm run validate` (0 Fehler und Warnungen), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `VITE_BASE_PATH=/flightsim/ npm run e2e` (51/51 in 20,3 Minuten) und `git diff --check origin/main` bestanden. Für die Erweiterung im bewaffneten Freiflug liefen die vier betroffenen Browserfälle erneut (4/4), dazu verify, validate, Build und Hangar. Zwei bestehende Tests überschritten parallel zum Browserlauf fünf Sekunden, mit `npm test -- --maxWorkers=2` bestanden alle 392 Tests einschließlich acht Funkfällen. Chromium kam über `CHROMIUM_PATH=/tmp/chromium`. Die bekannte Vite-Warnung zum Flugzeugmodul über 850 kB bleibt bestehen.
+
+### Paket O · Kunstflug
+
+Elfte Karte im Trainingstal mit fünf einzeln gewerteten Figuren. Farbiger Rauch für Kunstflug und Freiflug mit Touch-, Tastatur- und VR-Bedienung sowie zeitgenauer Kino-Wiederholung. Die Flugphysik bleibt unverändert. Probeflug durch Daniel.
