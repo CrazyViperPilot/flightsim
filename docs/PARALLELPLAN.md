@@ -285,6 +285,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | **integriert**, Probeflug offen (Gemini) | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
 | [S · Cockpitgröße in VR](#paket-s--cockpitgröße-in-vr) | **integriert**, Quest-Eindruck offen (Claude) | `src/xr/fit.ts`, `tests/xrFit.test.ts`, `tests/support/cockpitFit.*` | – |
 | [T · Waffentöne](#paket-t--waffentöne) | aktiv (Gemini) · Basis fca0658 | `src/audio/weapons.ts` (neu), `src/audio/synth.ts`, `src/audio/index.ts`, `src/weapons/index.ts`, `src/weapons/types.ts`, `tests/weaponAudio.test.ts` (neu) | N, P und R integriert |
+| [U · Funkverkehr](#paket-u--funkverkehr) | aktiv (Codex) · Basis a569308 | `src/radio/`, `src/audio/radio.ts`, Funkbausteine und Tests | K, N, P, R · kleiner Anschluss mit T |
 
 **Reihenfolge** – H, J, K, L, M1, N, Q, R und S sind integriert. Der Hörtest zu N und die persönlichen Abnahmen von Q, R und S stehen noch aus. P ist integriert. Der Kunstflug O kann auf Q aufbauen.
 
@@ -762,3 +763,7 @@ Deterministische Kameras und Schnitte, eigene Zeitachse mit Pause, Tempo und Spu
 ### Paket T · Waffentöne
 
 Erzeugte Waffentöne für Bordkanone, AIM-9X-Start, Suchton im Cockpit, Waffenwechsel, Einschläge und Explosionen, live und in der Kino-Wiederholung (inklusive Spulen und 0,25× bis 2×). Reine Auswahlfunktion in `src/audio/weapons.ts` aus Ereignisprotokoll, Simulationszeit `s.time` und Position des Jets mit 340 m/s Schallverzögerung für entfernte Ereignisse. Trefferlogik, Waffendaten und Optik bleiben unverändert; `src/game.ts` enthält nur die Verdrahtung.
+
+### Paket U · Funkverkehr
+
+Tower, Flügelmann und Schießplatz mit vorab erzeugten Flite-Stimmen, deutschen Untertiteln, optionaler Antwort und zeitgenauer Kino-Wiederholung. Gemeinsame Dateien dienen nur der Anbindung.
