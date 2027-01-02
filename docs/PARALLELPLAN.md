@@ -947,7 +947,7 @@ In Performance kommen 8 bis 26 Dreiecke hinzu, in WebXR bis zu 48 für beide Aug
 
 - Neu sind `tests/daylight.test.ts`, `tests/horizon.test.ts` und `tests/cloudCards.test.ts`, vor der Umsetzung rot, danach grün. In `tests/weatherFront.test.ts` ist die Front am Tag jetzt dunkler als Dauerregen statt gleich hell, in `tests/scenery.test.ts` gilt die neue Kartenzahl.
 - `npm test` (65 Dateien, 467 Tests), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check origin/main` bestanden.
-- Browsertests mit `VITE_BASE_PATH=/flightsim/`: Lauf über alle 55 Fälle noch nicht abgeschlossen.
+- Browsertests mit `VITE_BASE_PATH=/flightsim/`: 55/55 bestanden, in drei gleichzeitigen Teilen (`19 + 18 + 18`) gegen einen gemeinsamen Vorschauserver statt über `npm run e2e`.
 - **Offen** – Bildzeit und Eindruck auf einer echten Quest 3 und einer echten Grafikkarte.
 
 ### Paket Z · Messerflug und Lichterketten
