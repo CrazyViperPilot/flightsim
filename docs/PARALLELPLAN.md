@@ -290,6 +290,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [V · Funkverfahren](#paket-v--funkverfahren) | **integriert** (Gemini), Hörtest offen | `src/radio/`, `tools/radio.mjs`, `public/audio/radio.mp3`, `tests/radio.test.ts` | U integriert |
 | [W · Feinschliff Funk und Kunstflug](#paket-w--feinschliff-funk-und-kunstflug) | **integriert** (Gemini), Quest-Eindruck offen | `src/radio/index.ts`, `src/missions/aerobatics.ts`, `src/cockpit/index.ts`, `src/game.ts`, `tests/radio.test.ts`, `tests/aerobatics.test.ts`, `tests/xrFit.test.ts` | O, S und V integriert |
 | [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **aktiv** (Codex) · Basis `8eb28e6` | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | unabhängig von W |
+| [G1 · Licht, Himmel und Wolken](#paket-g1--licht-himmel-und-wolken) | **aktiv** (Claude) · Basis `3076b0e` | `lighting.ts`, `sky.ts`, `sky.glsl`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `lightning.ts` und `aerial.glsl` in `src/world/`, `src/render/finish.ts` | H und J integriert, unabhängig von X und Z |
 
 **Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V und W sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S und W stehen noch aus.
 
@@ -891,3 +892,7 @@ Aufbauend auf O, S und V: Bedienung der Funkanfrage in VR über den Cockpit-Knop
 ### Paket X · Städte aus der Luft
 
 Aus 150 bis 1.000 m Höhe und bis 10 km Entfernung sollen Straßennetz, Quartiere und Skyline erkennbar sein. Zuerst Berlin, danach die weiteren Städte mit und ohne Wahrzeichen. Tag und Nacht vergleichen, Verkehrswege und Anflüge freihalten. Höchstens 5 % mehr Renderaufrufe und Dreiecke in Performance und WebXR, sonst 15 %.
+
+### Paket G1 · Licht, Himmel und Wolken
+
+Aus den Punkten 1, 3, 7 und 9 im [Grafik-Review](GRAFIK_REVIEW.md). Der trockene Tag wird klar und sonnig, der Boden heller als bei Regen. Unter der Gewitterfront wird er dunkler und kühler, Blitze werden breiter mit weichem Schein. In großer Höhe steht ein klarer Horizont unter dunklerem Blau. Rundlichere Wolken in VR und Performance kommen nur, wenn die Renderaufrufe gleich bleiben und die überdeckte Bildfläche höchstens 10 % wächst. Abendrot, Nacht, Cockpit und HUD behalten ihre Wirkung, kein zusätzlicher Renderdurchgang.
