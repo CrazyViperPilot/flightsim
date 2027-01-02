@@ -280,7 +280,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **integriert** (Codex) | `src/world/lowPass.ts`, `tests/lowPass.test.ts` | – |
 | [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
-| [O · Kunstflug](#paket-o--kunstflug) | aktiv (Codex) · Basis 2ff3747 | `src/missions/aerobatics.ts`, `src/render/displaySmoke.ts`, `tests/aerobatics.test.ts` | K, P, Q, R und U integriert |
+| [O · Kunstflug](#paket-o--kunstflug) | **integriert** (Codex), Probeflug offen | `src/missions/aerobatics.ts`, `src/render/displaySmoke.ts`, `tests/aerobatics.test.ts` | K, P, Q, R und U integriert |
 | [P · Kino-Wiederholung](#paket-p--kino-wiederholung) | **integriert** (Codex) | `src/replay*.ts`, `tests/replay.test.ts` | Desktop und Touch |
 | [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | **integriert**, Probeflug offen (Codex) | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
 | [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | **integriert**, Probeflug offen (Gemini) | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
@@ -289,7 +289,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [U · Funkverkehr](#paket-u--funkverkehr) | **integriert** (Codex), Hörtest offen | `src/radio/`, `src/audio/radio.ts`, Funkbausteine und Tests | K, N, P, R · kleiner Anschluss mit T |
 | [V · Funkverfahren](#paket-v--funkverfahren) | aktiv (Gemini) · Basis 3c23b7a | `src/radio/`, `src/audio/radio.ts`, `tools/radio.mjs`, `public/audio/radio.mp3`, `src/xr/index.ts`, `tests/radio.test.ts` | U integriert |
 
-**Reihenfolge** – H, J, K, L, M1, N, P, Q, R, S, T und U sind integriert. Die Hörtests zu N, T und U sowie die persönlichen Abnahmen von Q, R und S stehen noch aus. Der Kunstflug O kann auf Q aufbauen.
+**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T und U sind integriert. Die Hörtests zu N, T und U sowie die persönlichen Abnahmen von Q, R und S stehen noch aus. Der Probeflug zu O steht ebenfalls aus.
 
 ### Regeln für Runde 3
 
@@ -811,6 +811,39 @@ Tower, Flügelmann und Schießplatz mit vorab erzeugten Flite-Stimmen, deutschen
 ### Paket O · Kunstflug
 
 Elfte Karte im Trainingstal mit fünf einzeln gewerteten Figuren. Farbiger Rauch für Kunstflug und Freiflug mit Touch-, Tastatur- und VR-Bedienung sowie zeitgenauer Kino-Wiederholung. Die Flugphysik bleibt unverändert. Probeflug durch Daniel.
+
+#### Abnahme O · Kunstflug
+
+**Stand** – Basis `2ff3747`, Reservierung `3c23b7a`, Tests `bf0d6fa`, Umsetzung und Bilder `8cce511`, vollständiger JSBSim-Flug und Vorlauf für lange Aufzeichnungen `2820855` auf `feature/o-kunstflug`. Gemeinsame Basis mit der Reservierung von V ist `09f61e0`.
+
+**Mission** – Die [elfte Karte](https://crazyviperpilot.github.io/flightsim/?mission=aerobatics) belegt `viper.best.10`. `src/missions/index.ts` bindet `aerobatics.ts` an. Die Auswertung interpoliert Quaternionen auf ein 24-Hz-Raster der Simulationszeit. Relative Drehungen um die Flugzeugachsen, Orientierung, Höhenverlauf und Strecke über der Bahn entscheiden über die Figuren. Ein misslungener Versuch lässt die aktuelle Figur offen. Nach 180 Sekunden zählt der Mittelwert der fünf Noten einschließlich der Nullen. Das Ergebnis zeigt alle Einzelnoten, auch in VR.
+
+**Bedienung** – `src/main.ts`, `index.html`, `src/ui/style.css`, `src/game.ts` und `src/xr/index.ts` verbinden Auswahl, Hinweise, Ergebnis und Schalter. In der Mission ruht die Flughilfe nur am Eingang zur Simulation. Die gespeicherte Einstellung, das Flugmodell und die bisherigen Wertungen bleiben erhalten. Die automatischen Landehinweise des Towers pausieren beim Kunstflug. Rauch ist hier ab Start aktiv und in beiden Freiflügen zuschaltbar. O, die Touch-Taste „Rauch“ oder ein Druck auf den rechten Stick wechseln den Zustand.
+
+**Wiedergabe** – `src/recording.ts` markiert Rauch optional am aufgezeichneten Flugzustand. Ältere Aufnahmen ohne Markierung bleiben rauchfrei. Beim Kürzen langer Flüge bleiben bei Bedarf 300 vorherige Messpunkte für den Rauch am Filmanfang erhalten. `src/render/displaySmoke.ts` baut die beiden Spuren für die angezeigte Zeit aus höchstens 304 Querschnitten auf. Sie driften mit einem Viertel des Wolkenwinds, weiten sich und verblassen nach 15 Sekunden. Performance und WebXR reduzieren die Abtastung. Kein zusätzlicher Renderdurchgang. Die Geometrie entsteht erst bei Bedarf und wird nach dem Verwehen nicht mehr gezeichnet.
+
+**Messflug** – Der Test in `tests/aerobatics.test.ts` steuert JSBSim-WASM ab dem unveränderten Talstart bei 150 m/s mit Schub, Quer- und Höhenruder. Alle fünf Figuren gelangen in rund 99 s. Abtastung desselben Fluges bei 30, 72 und 120 Hz ergab jeweils 96, 92, 83, 97 und 62 Punkte, insgesamt 86/100. Der Test umfasst auch den Abfangbogen beim Looping. Vor dem Immelmann lässt der Testpilot etwa 22 Sekunden Platz für den späteren Sinkflug.
+
+**Vergleichsbilder** – Trainingstal im Abschwung des JSBSim-Loopings bei 23,92 s, Ausgewogen, 1080 × 608, Chromium 158 mit SwiftShader. Je Paar derselbe Flugzustand, die Kamera blickt von vorn oder aus dem Cockpit über die Schulter. Für den Vergleich wurde das Rauchobjekt ausgeblendet. Das [Kartenbild](images/aerobatics-card.webp) zeigt die Rolle bei 4,20 s.
+
+| Ansicht | Ohne Rauch | Mit Rauch |
+|---|---|---|
+| Tag außen | [Vorher](images/o-day-ext-off.webp) | [Nachher](images/o-day-ext.webp) |
+| Tag im Cockpit | [Vorher](images/o-day-seat-off.webp) | [Nachher](images/o-day-seat.webp) |
+| Nacht außen | [Vorher](images/o-night-ext-off.webp) | [Nachher](images/o-night-ext.webp) |
+| Nacht im Cockpit | [Vorher](images/o-night-seat-off.webp) | [Nachher](images/o-night-seat.webp) |
+
+**Kosten** – Gleicher Flugzustand wie oben, Außenansicht bei Tag, ohne → mit Rauch. Summen der Renderstatistik des Spiels und geladene Texturen aus `renderer.info.memory.textures` in derselben Sitzung nach dem Aufwärmen.
+
+| Profil | Renderaufrufe | Dreiecke | Texturen |
+|---|---:|---:|---:|
+| Performance | 94 → 95 | 137.114 → 137.630 | 45 → 45 |
+| Ausgewogen | 156 → 157 | 294.286 → 295.314 | 45 → 45 |
+| Ultra | 156 → 157 | 365.174 → 366.202 | 45 → 45 |
+
+**Prüfungen auf `44c8154`** – Vor der Implementierung schlug `npx vitest run tests/aerobatics.test.ts` am fehlenden Modul fehl. Danach bestanden alle elf neuen Fälle. Das gilt auch für den zusätzlichen Test, der vor der Korrektur den fehlenden Rauch nach dem Kürzen der Aufzeichnung reproduzierte. `npm test` bestand mit 418 Tests in 61 Dateien, `npm run verify`, `npm run validate` (0 Fehler, 0 Warnungen), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check origin/main` bestanden ebenfalls. Für `VITE_BASE_PATH=/flightsim/ npm run e2e` lief Chromium 158 über `CHROMIUM_PATH=/tmp/chromium`, weil der systemweite Starter auf eine fehlende Datei verwies. Nach den Korrekturen am Vorlauf und am Hochformat wurde die Suite neu gestartet. Der abschließende Lauf bestand mit 53/53 Fällen in 13,7 Minuten.
+
+`tests/browser.spec.ts` prüft die Mission mit aktivierter Hilfe, Tastatur, Touch, gespeicherten Bestwerten, Ergebnis und Zeitsprüngen. Der Test setzt nach dem Aufzeichnen die Worker-Zeit auf 180 s, um die Wartezeit abzukürzen. IWER prüft den rechten Stick im Freiflug. Die elfte Karte passt auch bei 360 × 740 Pixeln ins Menü. `tests/weapons.test.ts` prüft weiterhin die bisherigen Indizes. Persönlicher Probeflug am Desktop und auf der Quest 3, Stereoeindruck und Bildrate am Gerät bleiben bei Daniel.
 
 ### Paket V · Funkverfahren
 
