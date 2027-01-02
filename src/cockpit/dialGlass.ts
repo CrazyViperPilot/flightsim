@@ -7,18 +7,22 @@ export const dialRadius = 0.044
 const sag = 0.004
 const curvature = (dialRadius ** 2 + sag ** 2) / (2 * sag)
 
-export function dialCover() {
-  const geo = new T.RingGeometry(0, dialRadius, 56, 6)
-  const p = geo.attributes.position
+/** Cap with the same bulge for its size. The unit circle of its UVs is the rim. */
+export function dialCover(radius = dialRadius, segments = 56, rings = 6) {
+  const size = radius / dialRadius
+  const geo = new T.RingGeometry(0, radius, segments, rings)
+  const { position: p, normal } = geo.attributes
   for (let i = 0; i < p.count; i++) {
-    const r2 = p.getX(i) ** 2 + p.getY(i) ** 2
-    p.setZ(i, Math.sqrt(curvature ** 2 - r2) - curvature + sag)
+    const x = p.getX(i) / size,
+      y = p.getY(i) / size
+    const depth = Math.sqrt(curvature ** 2 - x * x - y * y)
+    p.setZ(i, (depth - curvature + sag) * size)
+    normal.setXYZ(i, x / curvature, y / curvature, depth / curvature)
   }
-  geo.computeVertexNormals()
   return geo
 }
 
-// Three covers share one draw. Compute the reflection per eye, using the
+// All covers share one draw. Compute the reflection per eye, using the
 // cockpit sill in local space and the sky gradient in world space.
 export function dialGlass(day: { value: number }, lights: PanelLighting) {
   return new T.ShaderMaterial({
@@ -28,15 +32,15 @@ export function dialGlass(day: { value: number }, lights: PanelLighting) {
       day,
       gauges: lights.gauges,
       sources: lights.sources,
-      slope: { value: dialRadius / curvature },
     },
     vertexShader: `
       #include <common>
       #include <logdepthbuf_pars_vertex>
       varying vec2 disc;
-      varying vec3 ray, up;
+      varying vec3 ray, up, bulge;
       void main(){
         disc=uv*2.-1.;
+        bulge=normal;
         ray=position-(inverse(modelViewMatrix)*vec4(0.,0.,0.,1.)).xyz;
         up=vec3(0.,1.,0.)*mat3(modelMatrix);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
@@ -45,14 +49,13 @@ export function dialGlass(day: { value: number }, lights: PanelLighting) {
     fragmentShader: `
       #include <logdepthbuf_pars_fragment>
       varying vec2 disc;
-      varying vec3 ray, up;
-      uniform float day, gauges, slope;
+      varying vec3 ray, up, bulge;
+      uniform float day, gauges;
       uniform vec4 sources;
       void main(){
         #include <logdepthbuf_fragment>
         float r=length(disc);
-        vec2 xy=disc*slope;
-        vec3 n=vec3(xy,sqrt(1.-dot(xy,xy)));
+        vec3 n=normalize(bulge);
         vec3 incident=normalize(ray);
         vec3 bounce=reflect(incident,n);
         float grazing=1.-clamp(-dot(incident,n),0.,1.);
@@ -79,26 +82,4 @@ export function dialGlass(day: { value: number }, lights: PanelLighting) {
         #include <colorspace_fragment>
       }`,
   })
-}
-
-// Project the moving hand onto the dial, retaining the static scale atlas.
-export function dialFace(map: T.Texture, hands: T.Vector4) {
-  const face = new T.MeshBasicMaterial({ map })
-  face.onBeforeCompile = (shader) => {
-    shader.uniforms.hands = { value: hands }
-    shader.fragmentShader =
-      'uniform vec4 hands;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        `
-        #include <map_fragment>
-        vec2 point=vec2(fract(vMapUv.x*2.),vMapUv.y)*2.-1.+vec2(-.024,.045);
-        vec2 axis=vMapUv.x<.5?hands.xy:hands.zw;
-        float along=clamp(dot(axis,point),-.16,.8);
-        float shade=1.-smoothstep(.012,.097,length(point-axis*along));
-        diffuseColor.rgb*=1.-.75*shade;
-      `,
-      )
-  }
-  return face
 }

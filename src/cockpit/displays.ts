@@ -317,7 +317,6 @@ export const atlas = [2048, 768] as const
 export const screens = {
   leftScreen: [96, 96, 512, 512],
   rightScreen: [1440, 96, 512, 512],
-  readouts: [704, 672, 640, 64],
 } as const
 export type Screens = Record<keyof typeof screens, T.Texture>
 
@@ -331,7 +330,7 @@ uniform sampler2D ${Object.keys(screens).join()};
 const vec2 atlasSize=${vec(atlas)};
 vec2 atlasPoint(vec2 uv){ return vec2(uv.x,1.-uv.y)*atlasSize; }
 bool within(vec2 p,vec4 r){
-  return all(lessThan(abs(p-r.xy-.5*r.zw),.5*r.zw-(r.w>64.?vec2(12.,8.):vec2(2.))));
+  return all(lessThan(abs(p-r.xy-.5*r.zw),.5*r.zw-vec2(12.,8.)));
 }
 vec2 screenPoint(vec2 p,vec4 r){
   vec2 q=(p-r.xy)/r.zw;
@@ -350,10 +349,9 @@ export function cluster() {
   const live = {
     leftScreen: surface(512, 512, 'Left MFD'),
     rightScreen: surface(512, 512, 'Right MFD'),
-    readouts: surface(640, 64, 'Readouts'),
   }
   // Every canvas is painted in atlas pixels.
-  for (const key of ['leftScreen', 'rightScreen', 'readouts'] as const)
+  for (const key of ['leftScreen', 'rightScreen'] as const)
     live[key].g.translate(-screens[key][0], -screens[key][1])
   let g = panel.g
   const rect = (
@@ -380,7 +378,7 @@ export function cluster() {
     rect(base, x, y + 4, w, h - 4, cap)
     text(base, label, x + w / 2, y + h / 2 + 3, Math.min(24, w * 0.25))
   }
-  rect(base, 0, 0, 2048, 768, '#242f34')
+  rect(base, 0, 0, 2048, 768, '#8b938e')
   for (const cx of [353, 1695]) {
     rect(base, cx - 339, 4, 678, 695, '#090d0d', 25)
     rect(base, cx - 247, 97, 494, 505, '#080c0f')
@@ -599,17 +597,7 @@ export function cluster() {
       g.fillStyle = 'rgba(3,8,12,.82)'
       g.fillRect(706, 8, 636, 440)
     }
-    dimGauges()
     panel.tex.needsUpdate = true
-  }
-  function dimGauges() {
-    const { gauges } = controls.switches
-    if (!controls.night && gauges) return
-    g.save()
-    g.globalCompositeOperation = 'multiply'
-    g.fillStyle = gauges ? '#ffbf74' : '#494f54'
-    g.fillRect(706, 450, 636, 286)
-    g.restore()
   }
   // Bezel, phosphor and softkeys of a screen, repainted with its settings only.
   function plate(cx: number) {
@@ -701,18 +689,13 @@ export function cluster() {
       },
     }
   }
-  // Independent standby gauges sit above these three numeric windows.
-  const readings = (s: FlightState) =>
-    [s.speed * 1.943844, (s.verticalSpeed * 60) / 0.3048, s.y / 0.3048].map(
-      (v, i) => (i === 1 && Math.round(v) > 0 ? '+' : '') + Math.round(v),
-    )
   /** In the order of painting: the live displays copy the bezel from the panel. */
   const displays: Display<Scene>[] = [
     {
       interval: Infinity,
       settings() {
-        const { keys, panel, gauges } = controls.switches
-        return [keys, gauges, controls.night, controls.night && keys && panel].join()
+        const { keys, panel } = controls.switches
+        return [keys, controls.night, controls.night && keys && panel].join()
       },
       content: () => '',
       paint: paintPanel,
@@ -729,37 +712,14 @@ export function cluster() {
       pageContent,
       ({ s, c }) => drawPage(s, c),
     ),
-    {
-      interval: 0.095,
-      settings: () => [controls.night, controls.switches.gauges].join(),
-      content: ({ s }) => readings(s).join(),
-      paint({ s }) {
-        g = live.readouts.g
-        const [x, y, w, h] = screens.readouts
-        g.drawImage(panel.g.canvas, x, y, w, h, x, y, w, h)
-        g.save()
-        g.beginPath()
-        for (let i = 0; i < 3; i++) g.roundRect(717 + 210 * i, 689, 196, 40, 5)
-        g.clip()
-        for (const [i, reading] of readings(s).entries()) {
-          const x = 815 + 210 * i
-          rect(g, x - 98, 689, 196, 40, '#050807', 0)
-          t(reading + ' ' + ['KT', 'FPM', 'FT'][i], x, 710, reading.length > 5 ? 19 : 23, '#fff6db')
-        }
-        dimGauges()
-        g.restore()
-        live.readouts.tex.needsUpdate = true
-      },
-    },
   ]
   const textures: Screens = {
     leftScreen: live.leftScreen.tex,
     rightScreen: live.rightScreen.tex,
-    readouts: live.readouts.tex,
   }
   /** Copies the live displays onto the panel for exports, which know one texture. */
   function flatten() {
-    for (const key of ['leftScreen', 'rightScreen', 'readouts'] as const)
+    for (const key of ['leftScreen', 'rightScreen'] as const)
       panel.g.drawImage(live[key].g.canvas, screens[key][0], screens[key][1])
     panel.tex.needsUpdate = true
   }
