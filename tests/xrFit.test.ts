@@ -167,3 +167,22 @@ it('moves the seat of the flight cockpit and puts it back exactly', () => {
   fitCockpit(cockpit, new T.Group(), undefined)
   expect(moved(original, positions())).toBe(0)
 })
+
+it('hits COM 1 accurately at 60, 75 and 100 % cockpit scale and moved seat', () => {
+  const cockpit = built()
+  const com1 = cockpit.buttons.find((b) => b.userData.action === 'com1')
+  expect(com1).toBeDefined()
+  const localCentre = com1!.position.clone()
+  const ray = new T.Raycaster()
+  for (const cockpitScale of [0.6, 0.75, 1])
+    for (const seatForward of [-0.15, 0, 0.15])
+      for (const seatHeight of [-0.15, 0, 0.15]) {
+        fitCockpit(cockpit, new T.Group(), { cockpitScale, seatForward, seatHeight })
+        cockpit.root.updateMatrixWorld(true)
+        const worldCentre = cockpit.root.localToWorld(localCentre.clone())
+        const origin = worldCentre.clone().add(new T.Vector3(0, 0, 0.15))
+        ray.set(origin, new T.Vector3(0, 0, -1))
+        const hit = ray.intersectObjects(cockpit.buttons, false)[0]
+        expect(hit?.object.userData.action, `${cockpitScale} ${seatForward} ${seatHeight}`).toBe('com1')
+      }
+})

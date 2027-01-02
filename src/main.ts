@@ -374,6 +374,7 @@ function help() {
     controls.map(([a, b]) => row(a, b)).join('') +
       '<p class="modaltext"><b>Quest Touch</b><br>Rechter Stick für Nick und Roll, linker für Schub und Seitenruder. Im Greifmodus die Grifftasten halten und die Hände wie Stick und Schubhebel bewegen. Mit dem Trigger Schalter betätigen; ohne Schalter im Strahl feuert der rechte Trigger und der linke wechselt die Waffe.</p>' +
       row('A · B · X · Y', 'Fahrwerk · Luftbremse · Bremse · Sitz') +
+      row('Cockpit · COM 1', 'Funk anfragen / bestätigen') +
       row('Rechten Stick drücken', 'Kunstflugrauch') +
       row('Linken Stick drücken', 'Pause / Weiter'),
     back,

@@ -82,11 +82,159 @@ it('keine Rolle durch Kurven, Kurswechsel und abgebrochene Versuche, danach neue
   const judge = new Aerobatics()
   const sample = (t: number, roll: number, heading = 0) =>
     judge.step({ time: t, x: 0, y: 500, z: 0, pitch: 0, heading, roll, grounded: false })
-  for (let i = 0; i < 1800; i++) sample(i / 30, Math.sin(i / 90) * 1.1, (i / 70) % (2 * pi))
-  for (let i = 0; i < 120; i++) sample(60 + i / 30, Math.sin((i * pi) / 120) * 2)
+  for (let i = 0; i < 600; i++) sample(i / 30, Math.sin(i / 90) * 1.1, (i / 70) % (2 * pi))
+  for (let i = 0; i < 120; i++) sample(20 + i / 30, Math.sin((i * pi) / 120) * 2)
   expect(judge.scores).toEqual([0, 0, 0, 0, 0])
-  for (let i = 0; i <= 120; i++) sample(64 + i / 30, (-2 * pi * i) / 120)
+  for (let i = 0; i <= 120; i++) sample(24 + i / 30, (-2 * pi * i) / 120)
   expect(judge.scores[0]).toBeGreaterThan(85)
+})
+it('überspringt eine blockierende Figur nach 35 s mit 0 Punkten, Rückmeldung und offenen Folgefiguren', () => {
+  const run = (hz: number) => {
+    const judge = new Aerobatics()
+    const level = (t: number) => ({
+      time: t,
+      x: 0,
+      y: 500,
+      z: -2000,
+      pitch: 0,
+      roll: 0,
+      heading: 0,
+      grounded: false,
+    })
+    let skipHint = '',
+      skipHintVr = ''
+    for (let i = 0; i <= 75 * hz; i++) {
+      const t = i / hz
+      const pose =
+        t >= 70 && t <= 73
+          ? { ...level(t), roll: pi / 2 }
+          : level(t)
+      judge.step(pose)
+      if (Math.abs(t - 70.5) < 0.6 / hz) {
+        skipHint = judge.hint(pose, false, false)
+        skipHintVr = judge.hint(pose, false, true)
+      }
+    }
+    return { scores: [...judge.scores], breakdown: judge.breakdown, skipHint, skipHintVr }
+  }
+  const r120 = run(120)
+  expect(r120.scores[0]).toBe(0)
+  expect(r120.scores[1]).toBe(0)
+  expect(r120.scores[2]).toBeGreaterThan(85)
+  expect(r120.skipHint).toContain('Looping ausgelassen')
+  expect(r120.skipHintVr).toContain('Looping ausgelassen')
+  expect(r120.breakdown).toContain('Rolle 0 · Looping 0 · Messerflug')
+  for (const hz of [30, 72]) {
+    const r = run(hz)
+    expect(r.scores).toEqual(r120.scores)
+    expect(r.breakdown).toEqual(r120.breakdown)
+  }
+})
+it('wartet bei erkanntem Versuch über 35 s hinaus und überspringt erst nach dessen Ende', () => {
+  const e = new Euler(0, 0, 0, 'YXZ'),
+    q = new Quaternion()
+  const makePose = (time: number, roll: number, pitch: number, y: number, z = -2000) => {
+    q.setFromEuler(e.set(pitch, 0, -roll))
+    e.setFromQuaternion(q)
+    return {
+      time,
+      roll: -e.z,
+      pitch: e.x,
+      heading: (-e.y + 2 * pi) % (2 * pi),
+      x: 0,
+      y,
+      z,
+      grounded: false,
+    }
+  }
+  // 1) Active roll started at 33 s completes at 37 s -> scored, NOT skipped at 35 s.
+  const finishRun = (hz: number) => {
+    const judge = new Aerobatics()
+    for (let i = 0; i <= 38 * hz; i++) {
+      const t = i / hz
+      const f = t >= 33 && t <= 37 ? (t - 33) / 4 : 0
+      judge.step(makePose(t, 2 * pi * f, 0, 500))
+    }
+    return [...judge.scores]
+  }
+  const finished120 = finishRun(120)
+  expect(finished120[0]).toBeGreaterThan(85)
+  for (const hz of [30, 72]) expect(finishRun(hz)).toEqual(finished120)
+
+  // 2) Active loop started at 36 s (limit ~39 s) and aborted at 42 s -> NOT skipped at 40 s, skipped after abort.
+  const abortRun = (hz: number) => {
+    const judge = new Aerobatics()
+    let hintAt40 = '',
+      hintAt43 = ''
+    for (let i = 0; i <= 45 * hz; i++) {
+      const t = i / hz
+      let pose
+      if (t <= 4) {
+        pose = makePose(t, (2 * pi * t) / 4, 0, 500)
+      } else if (t < 36) {
+        pose = makePose(t, 0, 0, 500)
+      } else if (t <= 41.5) {
+        const f = (t - 36) / 5.5
+        pose = makePose(t, 0, pi * f, 500 + 400 * (1 - Math.cos(pi * f)))
+      } else if (t <= 42.5) {
+        // Half-roll upright at the top (<290° pitch rotation -> aborts the loop).
+        const f = (t - 41.5) / 1
+        pose = makePose(t, pi * f, pi, 1300)
+      } else {
+        pose = makePose(t, pi, pi, 1300)
+      }
+      judge.step(pose)
+      if (Math.abs(t - 40) < 0.6 / hz) hintAt40 = judge.hint(pose, false, false)
+      if (Math.abs(t - 43.5) < 0.6 / hz) hintAt43 = judge.hint(pose, false, false)
+    }
+    return { scores: [...judge.scores], hintAt40, hintAt43 }
+  }
+  const abort120 = abortRun(120)
+  expect(abort120.scores[0]).toBeGreaterThan(85)
+  expect(abort120.scores[1]).toBe(0)
+  expect(abort120.hintAt40).toContain('Looping')
+  expect(abort120.hintAt40).not.toContain('ausgelassen')
+  expect(abort120.hintAt43).toContain('Looping ausgelassen')
+  expect(abort120.hintAt43).toContain('Messerflug')
+  for (const hz of [30, 72]) expect(abortRun(hz).scores).toEqual(abort120.scores)
+})
+it('lässt den abschließenden Überflug bis zum Ende der Zeit offen', () => {
+  const judge = programme(72, 3) // Complete first 4 figures (~36 s)
+  expect(judge.scores.slice(0, 4).every((n) => n > 85)).toBe(true)
+  expect(judge.scores[4]).toBe(0)
+  // Fly level away from the runway for 60 s (well past 35 s) on Überflug.
+  for (let i = 40 * 30; i <= 100 * 30; i++) {
+    const res = judge.step({
+      time: i / 30,
+      x: 500,
+      y: 500,
+      z: -2000,
+      pitch: 0,
+      roll: 0,
+      heading: 0,
+      grounded: false,
+    })
+    expect(res).toBeUndefined()
+  }
+  expect(judge.hint({ time: 100, x: 500, y: 500, z: -2000, pitch: 0, roll: 0, heading: 0, grounded: false }, false, false)).toContain('Überflug')
+  // Now fly the pass over the runway at t = 101..106 s -> still scores and completes!
+  let finalResult
+  for (let i = 0; i <= 5 * 30; i++) {
+    const f = i / (5 * 30)
+    finalResult = judge.step({
+      time: 101 + i / 30,
+      x: 0,
+      y: 80,
+      z: -1300 + 1000 * f,
+      pitch: 0,
+      roll: 0,
+      heading: pi,
+      grounded: false,
+    })
+    if (finalResult) break
+  }
+  expect(finalResult?.title).toBe('Kunstflug geschafft')
+  expect(judge.scores[4]).toBeGreaterThan(85)
 })
 it('elfte Karte · Zeitablauf behält Teilerfolg und zeigt alle fünf Noten', () => {
   expect(aerobaticsId).toBe(10)
@@ -185,7 +333,7 @@ it('JSBSim · alle fünf Figuren ab Talstart mit normalen Steuereingaben', async
     }
     expect(s.crashed).toBe(false)
     expect(phase).toBe(5)
-    expect(judge.scores.every((n) => n > 0)).toBe(true)
+    expect(judge.scores).toEqual([96, 92, 83, 97, 62])
     expect(fps30.scores).toEqual(judge.scores)
     expect(fps72.scores).toEqual(judge.scores)
   } finally {

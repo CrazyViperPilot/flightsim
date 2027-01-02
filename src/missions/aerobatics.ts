@@ -3,6 +3,7 @@ import type { FlightState } from '../contracts'
 
 export const aerobaticsId = 10
 const duration = 180,
+  figureLimit = 35,
   hz = 24,
   deg = 180 / Math.PI
 const names = ['Rolle', 'Looping', 'Messerflug', 'Immelmann', 'Überflug']
@@ -33,6 +34,7 @@ export class Aerobatics {
   private right = new Vector3()
   private entry = new Vector3()
   private start = -1
+  private figureSince = 0
   private height = 0
   private peak = 0
   private rotation = 0
@@ -46,7 +48,9 @@ export class Aerobatics {
     const i = this.index
     if (i === 5) return 'Kunstflug beendet'
     const feedback =
-      s.time < this.feedbackUntil && i ? names[i - 1] + ' ' + this.scores[i - 1] + ' · ' : ''
+      s.time < this.feedbackUntil && i
+        ? names[i - 1] + (this.scores[i - 1] ? ' ' + this.scores[i - 1] : ' ausgelassen') + ' · '
+        : ''
     const bearing = i === 4 ? (Math.round(Math.atan2(-s.x, s.z) * deg) + 360) % 360 : 0
     const extend = i === 3 && !this.inverted && this.rotation < 10 && Math.hypot(s.x, s.z) < 7500
     const cue = extend
@@ -91,6 +95,9 @@ export class Aerobatics {
         const t = this.tick++ / hz,
           f = clamp((t - last.time) / (s.time - last.time))
         this.pose.slerpQuaternions(this.a, this.b, f)
+        if (this.index < 4 && this.start < 0 && t - this.figureSince >= figureLimit - 1e-8) {
+          this.skip(t)
+        }
         this.sample(
           t,
           s.y - last.y >= -8 * (s.time - last.time),
@@ -98,6 +105,9 @@ export class Aerobatics {
           last.y + (s.y - last.y) * f,
           last.z + (s.z - last.z) * f,
         )
+        if (this.index < 4 && this.start < 0 && t - this.figureSince >= figureLimit - 1e-8) {
+          this.skip(t)
+        }
         this.previous.copy(this.pose)
       }
     }
@@ -117,6 +127,13 @@ export class Aerobatics {
   }
   private award(t: number, penalty: number) {
     this.scores[this.index++] = Math.max(1, Math.round(100 - penalty))
+    this.figureSince = t
+    this.feedbackUntil = t + 3
+    this.reset()
+  }
+  private skip(t: number) {
+    this.scores[this.index++] = 0
+    this.figureSince = t
     this.feedbackUntil = t + 3
     this.reset()
   }
