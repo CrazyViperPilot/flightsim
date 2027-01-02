@@ -1153,6 +1153,61 @@ test('Ton · Flug mit blockierten Audiodateien', async ({ page }) => {
   await expect(page.locator('#resume')).toBeVisible()
 })
 
+test('Waffentöne · Schießplatz feuern und Wiederholung ohne Fehler', async ({ page }) => {
+  const errors: string[] = []
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text())
+  })
+  const sound = await listen(page)
+  await page.addInitScript(() =>
+    localStorage.setItem('viper.options', JSON.stringify({ quality: 'Performance' })),
+  )
+  await page.goto('./?mission=range')
+  await page.locator('#start').click()
+  const flight = page.locator('#flight')
+  await expect(flight).toHaveAttribute('data-weapons', 'true')
+  await expect(flight).toHaveAttribute('data-weapon', 'gun')
+  await expect.poll(async () => (await sound()).rms).toBeGreaterThan(0.01)
+
+  // Kanone feuern, Waffe wechseln und AIM-9X starten
+  await page.keyboard.down('Space')
+  await expect
+    .poll(async () => Number((await flight.getAttribute('data-ammo')) ?? 510))
+    .toBeLessThan(505)
+  await page.keyboard.up('Space')
+  expect((await sound()).peak).toBeLessThan(1)
+
+  await page.keyboard.press('x')
+  await expect(flight).toHaveAttribute('data-weapon', 'aim9x')
+  await page.keyboard.press('Space')
+  await expect(flight).toHaveAttribute('data-ammo', '1')
+  expect((await sound()).peak).toBeLessThan(1)
+
+  // Pause schaltet sofort stumm, danach Wiederholung abspielen, Tempo wechseln und zurückspulen
+  await page.keyboard.press('Escape')
+  await expect(page.locator('#resume')).toBeVisible()
+  await expect.poll(async () => (await sound()).state).toBe('suspended')
+
+  await page.locator('#replay').click()
+  await expect(page.locator('#goal')).toContainText('Wiederholung')
+  await expect.poll(async () => (await sound()).state).toBe('running')
+  await expect.poll(async () => (await sound()).rms).toBeGreaterThan(0.01)
+  expect((await sound()).peak).toBeLessThan(1)
+
+  const timeline = page.locator('#film-time')
+  await page.selectOption('#film-speed', '2')
+  await page.waitForTimeout(200)
+  await timeline.press('Home')
+  await page.selectOption('#film-speed', '0.25')
+  await page.waitForTimeout(200)
+  expect((await sound()).peak).toBeLessThan(1)
+
+  await page.locator('#film-exit').click()
+  await expect(page.locator('#resume')).toBeVisible()
+  await expect.poll(async () => (await sound()).state).toBe('suspended')
+  expect(errors).toEqual([])
+})
+
 test('Schießplatz · Waffenwechsel, Feuer, Pause, Wiederholung und Freiflug-Option', async ({ page }) => {
   await page.goto('./')
   await page.evaluate(() => localStorage.setItem('viper.best.8', '91'))

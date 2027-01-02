@@ -1,4 +1,6 @@
 import type { FlightState } from '../contracts'
+import type { WeaponEvent } from '../weapons/types'
+import type { SeekerState } from './weapons'
 
 // What should be heard, without Web Audio. Gains run from 0 to about 1,
 // tones are upper limits in Hz and pans run from -1 left to 1 right.
@@ -15,6 +17,8 @@ export interface Surroundings {
   ground(x: number, z: number): number
   /** Second jet, relative to the own one. */
   escort?: { visible: boolean; position: { x: number; y: number; z: number } }
+  /** Active weapon event log and cockpit seeker state when weapons are enabled. */
+  weapons?: { events: readonly WeaponEvent[]; seeker: SeekerState }
 }
 
 export const silent = () => ({
@@ -123,6 +127,7 @@ export function flightLevels(out: Levels, s: FlightState, around: Surroundings, 
 export interface Before {
   time: number
   x: number
+  y: number
   z: number
   speed: number
   verticalSpeed: number
@@ -136,6 +141,7 @@ export function remember(before: Before | undefined, s: FlightState, flame: numb
   const b = before ?? ({} as Before)
   b.time = s.time
   b.x = s.x
+  b.y = s.y
   b.z = s.z
   b.speed = s.speed
   b.verticalSpeed = s.verticalSpeed

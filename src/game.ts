@@ -144,6 +144,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     fireQueued = false,
     switchQueued = false
   const around: Surroundings = { external: false, look: 0, burner: 0, rain: 0, ground: groundAt }
+  const weaponSound: NonNullable<Surroundings['weapons']> = { events: weapons.events, seeker: 'off' }
   const valleySurface = trainingSurface(paintSampler(world.valleyPaint, 512, 2048))
   const input = neutral()
   const xr = makeXR(renderer, rig, cockpit, prefs, act)
@@ -452,7 +453,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     if (action === 'gear' && !latest?.grounded) input.gear = !input.gear
     if (action === 'airbrake') input.airbrake = !input.airbrake
     if (action === 'brakes') buttonBrake = !buttonBrake
-    if (action === 'weapon' && weaponsActive && !paused && !film) switchQueued = true
+    if (action === 'weapon') {
+      if (weaponsActive && !paused && !film) switchQueued = true
+      return
+    }
     if (action === 'assist') input.assist = prefs.assist = !prefs.assist
     if (action === 'grip') prefs.grip = !prefs.grip
     if (action === 'assist' || action === 'grip') {
@@ -468,6 +472,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     ready = undefined
     playing = false
     pause(true)
+    audio.seek()
     renderer.setAnimationLoop(null)
     film?.close()
     film = undefined
@@ -518,6 +523,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     mission = new Mission(id)
     weapons.reset()
     weaponVisuals.reset()
+    audio.seek()
     cockpit.reset()
     paused = true
     playing = true
@@ -906,6 +912,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       around.burner = burner(s.throttle, s.rpm)
       around.rain = local.rain * rainIntensity(s.y)
       around.escort = escort?.root
+      if (weaponsActive) {
+        weaponSound.seeker = weaponHud?.locked ? 'locked' : weaponHud?.lockTargetId ? 'tracking' : 'off'
+        around.weapons = weaponSound
+      } else around.weapons = undefined
       audio.update(s, around)
       if (changeable) rumble(s, around.look)
     }

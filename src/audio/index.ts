@@ -2,6 +2,12 @@ import type { FlightState } from '../contracts.js'
 import { hash } from '../world/height'
 import { flightEvents, flightLevels, remember, silent, type Before, type Surroundings } from './levels'
 import { loopRate, loops, shots } from './synth'
+import {
+  createWeaponAudioFrame,
+  selectWeaponAudio,
+  type WeaponAudioListener,
+  type WeaponShot,
+} from './weapons'
 
 /** Loudness 0 to 1, upper limit in Hz and seconds of swelling at a distance in metres. */
 export function thunderTone(distance: number, strength: number) {
@@ -52,7 +58,12 @@ class Knob {
   }
 }
 
-type Shot = { source: AudioBufferSourceNode; gain: GainNode }
+type Shot = {
+  source: AudioBufferSourceNode
+  gain: GainNode
+  alert?: boolean
+  extra?: AudioNode[]
+}
 
 /** Simultaneous sources: the loops, which never stop, and the short sounds. */
 export const maxSources = 24
@@ -127,7 +138,8 @@ function createGraph(c: BaseAudioContext) {
   enginePan.connect(world)
   escortPan.connect(world)
   const hull = filter('lowpass', 800, 0.5, enginePan),
-    far = filter('lowpass', 800, 0.5, escortPan)
+    far = filter('lowpass', 800, 0.5, escortPan),
+    gunHull = filter('lowpass', 1400, 0.7, world)
   const gains = {
     idle: gain(hull),
     thrust: gain(hull),
@@ -144,6 +156,9 @@ function createGraph(c: BaseAudioContext) {
     rain: gain(world),
     escort: gain(far),
   }
+  const gunGain = gain(gunHull)
+  const seekerGrowlGain = gain(world)
+  const seekerLockGain = gain(world)
   const stall = gain(alerts)
   const air = filter('bandpass', 300, 0.5, gains.wind),
     wheels = filter('lowpass', 100, 0.7, gains.roll)
@@ -177,6 +192,9 @@ function createGraph(c: BaseAudioContext) {
   const whine = play(sounds.whine, gains.whine)
   for (const name of ['cabin', 'buffet', 'gear', 'brakes', 'rain'] as const)
     play(sounds[name], gains[name])
+  play(sounds.gun, gunGain)
+  play(sounds.seekerGrowl, seekerGrowlGain)
+  play(sounds.seekerLock, seekerLockGain)
   play(sounds.stall, stall)
   play(
     sounds.noise,
@@ -196,6 +214,10 @@ function createGraph(c: BaseAudioContext) {
     levels: Object.entries(gains).map(
       ([name, g]) => [name as keyof typeof gains, new Knob(g.gain)] as const,
     ),
+    gun: new Knob(gunGain.gain),
+    gunTone: new Knob(gunHull.frequency),
+    seekerGrowl: new Knob(seekerGrowlGain.gain),
+    seekerLock: new Knob(seekerLockGain.gain),
     duck: new Knob(duck.gain),
     stall: new Knob(stall.gain),
     engineTone: new Knob(hull.frequency),
@@ -210,7 +232,7 @@ function createGraph(c: BaseAudioContext) {
   }
 }
 
-/** Engine, air, gear, rain and warnings of a flight. Call start() from a user gesture. */
+/** Engine, air, gear, rain, weapons and warnings of a flight. Call start() from a user gesture. */
 export class FlightAudio {
   private ctx?: AudioContext
   private graph?: ReturnType<typeof createGraph>
@@ -223,6 +245,20 @@ export class FlightAudio {
   private sleep?: ReturnType<typeof setTimeout>
   private vol = 0.7
   private nextCall = 0
+  private weaponFrame = createWeaponAudioFrame()
+  private weaponListener: WeaponAudioListener = {
+    x: 0,
+    y: 0,
+    z: 0,
+    prevX: 0,
+    prevY: 0,
+    prevZ: 0,
+    heading: 0,
+    look: 0,
+    external: false,
+    seeker: 'off',
+    crashed: false,
+  }
   /** Begins a flight in silence. pause(false) opens the sound. */
   start(): void {
     if (!this.ctx) {
@@ -272,22 +308,22 @@ export class FlightAudio {
       g = this.graph
     if (!c || !g) return
     const t = c.currentTime
-    const happened = this.before && flightEvents(this.before, s, around.burner)
+    const prev = this.before
+    const happened = prev && flightEvents(prev, s, around.burner)
     const jump = !happened || happened.jump
     if (jump) {
       this.cut()
       this.slowing = 0
     } else {
-      const dt = s.time - this.before!.time
+      const dt = s.time - prev.time
       if (dt > 0)
-        this.slowing += ((this.before!.speed - s.speed) / dt - this.slowing) * (1 - Math.exp(-dt / 0.2))
+        this.slowing += ((prev.speed - s.speed) / dt - this.slowing) * (1 - Math.exp(-dt / 0.2))
       const near = around.external ? 0.7 : 1
       if (happened.touchdown) this.shot(g.shots.squeal, 0.75 * near * happened.touchdown)
       if (happened.locked) this.shot(g.shots.clunk, 0.5 * near)
       if (happened.ignition) this.shot(g.shots.ignition, around.external ? 0.9 : 0.6)
       if (happened.crash) this.shot(g.shots.crash, 1)
     }
-    this.before = remember(this.before, s, around.burner)
 
     const l = flightLevels(this.levels, s, around, this.slowing)
     const pace = jump ? 0.01 : glide
@@ -303,7 +339,7 @@ export class FlightAudio {
     g.engine.thrust.rate.to(0.55 + 0.45 * l.spool, t, pace)
     g.whineRate.to(l.spool, t, pace)
 
-    // Speech first, and everything else steps back behind a warning.
+    // Speech first, and everything else (including weapons) steps back behind a warning.
     g.stall.to(l.stall && !l.pullUp ? 0.5 : 0, t, 0.01)
     g.duck.to(l.pullUp ? 0.25 : l.stall ? 0.6 : 1, t, l.pullUp ? 0.015 : glide)
     if (l.pullUp && t >= this.nextCall) {
@@ -311,6 +347,41 @@ export class FlightAudio {
       this.shot(call, 1.5, g.alerts)
       this.nextCall = t + call.duration + 0.3
     }
+
+    // Weapon audio from the deterministic event log at displayed simulation time s.time.
+    if (around.weapons) {
+      const wl = this.weaponListener
+      wl.x = s.x
+      wl.y = s.y
+      wl.z = s.z
+      wl.prevX = prev ? prev.x : s.x
+      wl.prevY = prev ? prev.y : s.y
+      wl.prevZ = prev ? prev.z : s.z
+      wl.heading = s.heading
+      wl.look = around.look
+      wl.external = around.external
+      wl.seeker = around.weapons.seeker
+      wl.crashed = s.crashed
+      const wf = selectWeaponAudio(
+        around.weapons.events,
+        jump ? NaN : prev!.time,
+        s.time,
+        wl,
+        this.weaponFrame,
+      )
+      if (wf.jump && !jump) this.cut()
+      g.gun.to(wf.gun, t, jump ? 0.008 : 0.012)
+      g.gunTone.to(wf.gunTone, t, jump ? 0.008 : 0.04)
+      g.seekerGrowl.to(wf.seekerGrowl, t, jump ? 0.008 : 0.015)
+      g.seekerLock.to(wf.seekerLock, t, jump ? 0.008 : 0.015)
+      for (let i = 0; i < wf.shots.length; i++) this.playWeaponShot(wf.shots[i])
+    } else {
+      g.gun.to(0, t, 0.012)
+      g.seekerGrowl.to(0, t, 0.015)
+      g.seekerLock.to(0, t, 0.015)
+    }
+
+    this.before = remember(this.before, s, around.burner)
   }
   /** Clear one-shot sounds and event history, even on a short forward seek. */
   seek() {
@@ -341,25 +412,75 @@ export class FlightAudio {
     filter.frequency.value = cutoff
     side.pan.value = 0.7 * Math.max(-1, Math.min(1, pan))
     filter.connect(side).connect(this.graph!.world)
-    const shot = this.shot(this.graph!.roll, 0, filter)!
+    const shot = this.shot(this.graph!.roll, 0, filter, [filter, side])
+    if (!shot) {
+      filter.disconnect()
+      side.disconnect()
+      return
+    }
     shot.source.playbackRate.value = 1.12 - 0.3 * strength
     shot.gain.gain.setValueAtTime(0, c.currentTime)
     shot.gain.gain.linearRampToValueAtTime(gain, c.currentTime + swell)
   }
-  private shot(sound: AudioBuffer, level: number, to: AudioNode = this.graph!.world): Shot | undefined {
+  private playWeaponShot(w: WeaponShot): void {
+    const c = this.ctx,
+      g = this.graph
+    if (!c || !g || this.paused) return
+    if (w.kind === 'click') {
+      this.shot(g.shots.weaponClick, w.gain)
+      return
+    }
+    const buffer =
+      w.kind === 'missile'
+        ? g.shots.missile
+        : w.kind === 'explosion'
+          ? g.shots.explosion
+          : g.shots.impact
+    const filter = c.createBiquadFilter(),
+      side = c.createStereoPanner()
+    filter.type = 'lowpass'
+    filter.frequency.value = w.cutoff
+    filter.Q.value = 0.7
+    side.pan.value = Math.max(-1, Math.min(1, w.pan))
+    filter.connect(side).connect(g.world)
+    const shot = this.shot(buffer, w.gain, filter, [filter, side])
+    if (!shot) {
+      filter.disconnect()
+      side.disconnect()
+      return
+    }
+    if (w.kind === 'missile') {
+      const now = c.currentTime
+      filter.frequency.setValueAtTime(w.cutoff, now)
+      filter.frequency.exponentialRampToValueAtTime(Math.max(120, w.cutoff * 0.16), now + 2.2)
+    }
+  }
+  private shot(
+    sound: AudioBuffer,
+    level: number,
+    to: AudioNode = this.graph!.world,
+    extra?: AudioNode[],
+  ): Shot | undefined {
     const c = this.ctx
     if (!c || this.paused) return
-    // The oldest gives way, by then a fading roll of thunder in most cases.
-    if (this.playing.length >= maxSources - swapping - this.graph!.sources)
-      this.stop(this.playing.shift()!)
+    const isAlert = to === this.graph!.alerts
+    // The oldest non-alert sound gives way so spoken warnings are never cut short.
+    const limit = maxSources - swapping - this.graph!.sources
+    if (this.playing.length >= limit) {
+      const victimIdx = isAlert ? 0 : this.playing.findIndex((s) => !s.alert)
+      if (victimIdx < 0) return
+      const [victim] = this.playing.splice(victimIdx, 1)
+      this.stop(victim)
+    }
     const source = c.createBufferSource(),
       gain = c.createGain()
     source.buffer = sound
     gain.gain.value = level
     source.connect(gain).connect(to)
-    const shot = { source, gain }
+    const shot: Shot = { source, gain, alert: isAlert, extra }
     source.onended = () => {
       gain.disconnect()
+      extra?.forEach((n) => n.disconnect())
       const at = this.playing.indexOf(shot)
       if (at >= 0) this.playing.splice(at, 1)
     }
@@ -373,9 +494,15 @@ export class FlightAudio {
     gain.gain.setTargetAtTime(0, t, 0.006)
     source.stop(t + 0.03)
   }
-  /** Ends all short sounds, for a new flight or a leap in the replay. */
+  /** Ends all short sounds and silences continuous weapon loops on restart or seek. */
   private cut() {
     this.playing.splice(0).forEach((shot) => this.stop(shot))
     this.nextCall = 0
+    if (this.ctx && this.graph) {
+      const t = this.ctx.currentTime
+      this.graph.gun.to(0, t, 0.008)
+      this.graph.seekerGrowl.to(0, t, 0.008)
+      this.graph.seekerLock.to(0, t, 0.008)
+    }
   }
 }

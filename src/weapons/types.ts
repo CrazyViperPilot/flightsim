@@ -115,13 +115,6 @@ export type WeaponEvent =
       weapon: WeaponId
     }
 
-/** Audio hook events ready for Paket N sound integration. */
-export interface WeaponAudioEvent {
-  type: 'gun' | 'missile' | 'explosion' | 'impact'
-  time: number
-  position: Vec3
-}
-
 export interface MissileSample {
   time: number
   x: number

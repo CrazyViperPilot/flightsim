@@ -21,7 +21,6 @@ import type {
   TargetSnapshot,
   TargetSpec,
   Vec3,
-  WeaponAudioEvent,
   WeaponEvent,
   WeaponHudState,
   WeaponId,
@@ -120,7 +119,6 @@ interface TargetRuntime {
 export class WeaponSystem {
   selected: WeaponId = 'gun'
   readonly events: WeaponEvent[] = []
-  private readonly audioQueue: WeaponAudioEvent[] = []
   private readonly targetList: TargetRuntime[] = []
   private readonly targetMap = new Map<string, TargetRuntime>()
   private readonly bullets: LiveBullet[] = []
@@ -155,7 +153,6 @@ export class WeaponSystem {
   reset() {
     this.selected = 'gun'
     this.events.length = 0
-    this.audioQueue.length = 0
     this.targetList.length = 0
     this.targetMap.clear()
     for (const spec of this.specs) {
@@ -196,12 +193,6 @@ export class WeaponSystem {
 
   aliveCount() {
     return this.targetList.length - this.destroyedCount()
-  }
-
-  /** Consumes pending audio events (for Paket N sound hook). */
-  drainAudioEvents(): WeaponAudioEvent[] {
-    if (!this.audioQueue.length) return []
-    return this.audioQueue.splice(0, this.audioQueue.length)
   }
 
   /** Switches the active weapon immediately (also recorded in the event log). */
@@ -357,9 +348,6 @@ export class WeaponSystem {
         velocity,
         forward: dir,
       })
-      if (roundIdx % 3 === 0) {
-        this.audioQueue.push({ type: 'gun', time: s.time, position: origin })
-      }
       return
     }
 
@@ -418,7 +406,6 @@ export class WeaponSystem {
       forward: basis.forward,
       targetId,
     })
-    this.audioQueue.push({ type: 'missile', time: s.time, position: origin })
     // Reset seeker after launch so second missile acquires freshly
     this.seekerTargetId = undefined
     this.seekerTimer = 0
@@ -478,7 +465,6 @@ export class WeaponSystem {
           surface,
           weapon: b.weapon,
         })
-        this.audioQueue.push({ type: 'impact', time: hitTime, position: hitPos })
         this.projectileEndTimes.set(b.id, hitTime)
         this.bullets.splice(i, 1)
         continue
@@ -690,7 +676,6 @@ export class WeaponSystem {
           surface: ground <= 0.05 ? 'water' : 'ground',
           weapon: m.weapon,
         })
-        this.audioQueue.push({ type: 'explosion', time, position: hitPos })
         this.missiles.splice(i, 1)
         continue
       }
@@ -717,7 +702,6 @@ export class WeaponSystem {
           surface: 'air',
           weapon: m.weapon,
         })
-        this.audioQueue.push({ type: 'impact', time, position: nextPos })
         this.missiles.splice(i, 1)
       }
     }
@@ -754,7 +738,6 @@ export class WeaponSystem {
         weapon,
         kind: rt.spec.kind,
       })
-      this.audioQueue.push({ type: 'explosion', time, position: destroyPos })
     }
   }
 

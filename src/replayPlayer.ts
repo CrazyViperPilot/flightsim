@@ -65,6 +65,7 @@ export function replayPlayer(
   }
   let claps = thunderclaps()
   function toggle() {
+    if (clock.time === clock.end) audio.seek()
     clock.toggle(performance.now())
     sync()
   }
