@@ -331,7 +331,7 @@ npm run build
 npm run e2e
 ```
 
-Playwright verwendet Chromium unter `/usr/bin/chromium`, alternativ `CHROMIUM_PATH` oder das mit `npx playwright install chromium` installierte Chromium. Der Produktionstest startet einen eigenen lokalen Server auf Port 4189. Die Emulation wird nur im Test injiziert.
+Playwright verwendet Chromium unter `/usr/bin/chromium`, alternativ `CHROMIUM_PATH` oder das mit `npx playwright install chromium` installierte Chromium. Der Produktionstest startet einen eigenen lokalen Server auf Port 4189. Die Emulation wird nur im Test injiziert. GitHub Actions verteilt die Browsertests auf drei parallele Jobs, lokal etwa mit `npm run e2e -- --shard 1/3`.
 
 Für die optionale native Gegenprobe in einer Python-Umgebung mit `jsbsim==1.2.4` den Befehl `python3 tools/reference.py` ausführen. Für einen erneuten Modellexport mit Blender 4.3.2 und Meshopt dient `npm run assets`. Das fertige GLB liegt im Repository.
 
