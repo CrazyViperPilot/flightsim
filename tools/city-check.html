@@ -1,0 +1,106 @@
+<!doctype html>
+<meta charset="UTF-8" />
+<link rel="icon" href="data:," />
+<script type="module">
+  import * as T from 'three'
+  import { germanyTerrain } from '/src/world/germanyTerrain.ts'
+  import { elevation, cities } from '/src/world/germany.ts'
+  import { sites } from '/src/world/citySites.ts'
+  import { coverBudget } from '/src/world/regionalCover.ts'
+  import { skyDome } from '/src/world/sky.ts'
+  import { outdoorLighting } from '/src/world/lighting.ts'
+  const renderer = new T.WebGLRenderer({
+    antialias: true,
+    logarithmicDepthBuffer: true,
+    preserveDrawingBuffer: true,
+  })
+  const sky = skyDome(),
+    scene = new T.Scene(),
+    sun = new T.DirectionalLight(),
+    ambient = new T.HemisphereLight()
+  const map = await germanyTerrain()
+  scene.add(sky.mesh, map.mesh, sun, ambient)
+  const view = new T.PerspectiveCamera(42, 16 / 9, 0.05, 60000)
+  renderer.setSize(960, 540)
+  const rig = new T.Group()
+  rig.add(view)
+  scene.add(rig)
+  const gl = renderer.getContext()
+  // Synchronise the GPU before stopping the timer, without encoding an image.
+  function sync() {
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
+  }
+  window.shot = ({ name, d, day, q, save, fly = false, time = 15 }) => {
+    const [mx, mz] = cities[name]
+    const site = sites[name] ?? { x: mx, z: mz }
+    const x = site.x - (sites[name] ? 440 : 0),
+      z = site.z + d
+    const h = elevation(map.heights, x, z) + (fly ? 150 : d === 1000 ? 360 : d === 4000 ? 650 : 950)
+    const gaze = new T.Vector3(site.x - x, elevation(map.heights, site.x, site.z) - h - d * 0.145, -d)
+    if (renderer.xr.isPresenting) rig.lookAt(gaze.negate())
+    else view.lookAt(gaze)
+    outdoorLighting(sun, ambient, day)
+    scene.fog = new T.FogExp2(sky.setDay(day, false), day === 'day' ? 0.000094 : 0.00012)
+    sky.update(x, h, z, time)
+    map.setWeather(day, 0)
+    const start = performance.now()
+    map.update(x, z, time, q === 'Performance' || renderer.xr.isPresenting, false, undefined, h)
+    const cpu = performance.now() - start
+    map.send(renderer, scene, view)
+    const extra = map.reflect(renderer, scene, view, q)
+    renderer.render(scene, view)
+    sync()
+    const { calls, triangles } = renderer.info.render
+    return {
+      name,
+      d,
+      day,
+      q,
+      calls: calls + (extra?.calls ?? 0),
+      triangles: triangles + (extra?.triangles ?? 0),
+      textures: renderer.info.memory.textures,
+      cpu,
+      ms: performance.now() - start,
+      img: save ? renderer.domElement.toDataURL('image/webp', 0.94) : undefined,
+    }
+  }
+  window.fly = (q, d) => {
+    renderer.setSize(320, 180)
+    const frame = (i) => shot({ name: 'Berlin', d: d - i * 6, time: i / 60, day: 'day', q, fly: true })
+    coverBudget.ms = Infinity
+    frame(-2)
+    frame(-1)
+    coverBudget.ms = 2
+    const frames = Array.from({ length: 64 }, (_, i) => frame(i))
+    coverBudget.ms = Infinity
+    return frames
+  }
+  window.stereo = async (names) => {
+    const session = await navigator.xr.requestSession('immersive-vr')
+    renderer.xr.enabled = true
+    renderer.xr.setReferenceSpaceType('local')
+    await renderer.xr.setSession(session)
+    const rows = []
+    await new Promise((resolve, reject) => {
+      renderer.setAnimationLoop(() => {
+        try {
+          const i = rows.length
+          rows.push(
+            shot({
+              name: names[Math.floor(i / 6)],
+              d: [10000, 4000, 1000][i % 3],
+              day: i % 6 < 3 ? 'day' : 'night',
+              q: 'Balanced',
+            }),
+          )
+          if (rows.length === 6 * names.length) resolve()
+        } catch (e) {
+          reject(e)
+        }
+      })
+    })
+    renderer.setAnimationLoop(null)
+    await session.end()
+    return rows
+  }
+</script>

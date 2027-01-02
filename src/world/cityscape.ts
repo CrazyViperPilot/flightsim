@@ -17,12 +17,6 @@ import waterShader from './water.glsl?raw'
 import { illuminateLandmark, streetShader, type NightLevel } from './cityLighting'
 import { landmark } from './landmarks'
 
-// Generate the leaf atlas once, outside the streaming path. Districts own
-// their clones, so disposing a distant city never invalidates another one.
-let template: ReturnType<typeof foliage>
-function streetTrees() {
-  return { geometry: template.geometry.clone(), material: template.material.clone() }
-}
 const water = '#28657b',
   park = '#537048'
 const extent = 2560
@@ -277,6 +271,7 @@ function* neighbourhood(
   clear: T.Box3[],
   level: NightLevel,
   time: { value: number },
+  canopy: ReturnType<typeof foliage>,
 ) {
   const g = paintCanvas(1024, 1024)
   const area = areas.find((a) => a.name === city)!
@@ -418,8 +413,6 @@ function* neighbourhood(
   blocks.count = count
   // The park and street trees share a layered crown.
   yield
-  const canopy = streetTrees()
-  yield
   const trees = new T.InstancedMesh(canopy.geometry, canopy.material, 4500)
   let planted = 0
   const plant = (x: number, z: number) => {
@@ -526,6 +519,7 @@ function* build(
   waves: WaterUniforms,
   reflection: ReturnType<typeof cityReflection>,
   shadows: ReturnType<typeof cityShadows>,
+  canopy: ReturnType<typeof foliage>,
 ) {
   const { flowTime: time, nightLevel: level } = waves
   const site = sites[city],
@@ -541,6 +535,7 @@ function* build(
     footprints,
     level,
     time,
+    canopy,
   )
   group.add(feature, blocks, trees)
   const skylineStrength = { value: 0 }
@@ -627,7 +622,8 @@ export function cityscape(
   // inside it needs synchronous construction. Keep partially uploaded
   // textures until the generator completes, even after turning away.
   const loading = new Map<City, ReturnType<typeof build>>()
-  template ??= foliage(false, 1.1, 0)
+  // Generate the shared leaf atlas and material once, outside streaming.
+  const canopy = foliage(false, 1.1, 0)
   const reflection = cityReflection()
   const shadows = cityShadows()
   let nearest: City | undefined
@@ -653,9 +649,11 @@ export function cityscape(
       group.removeFromParent()
       group.traverse((o) => {
         if (o instanceof T.Mesh) {
-          o.geometry.dispose()
-          if (o.material.map !== template.material.map) o.material.map?.dispose()
-          o.material.dispose()
+          if (o.geometry !== canopy.geometry) {
+            o.geometry.dispose()
+            o.material.map?.dispose()
+            o.material.dispose()
+          }
           if (o instanceof T.InstancedMesh) o.dispose()
         }
       })
@@ -664,23 +662,23 @@ export function cityscape(
     const deadline = performance.now() + coverBudget.ms
     for (const city of cityNames) {
       const site = sites[city]
+      const distance = Math.hypot(site.x - x, site.z - z)
       let district = active.get(city)
       if (!district) {
-        const range = Math.hypot(site.x - x, site.z - z)
         let steps = loading.get(city)
         if (!steps) {
-          if (range > 19500) continue
-          steps = build(city, heights, nature, waves, reflection, shadows)
+          if (distance > 19500) continue
+          steps = build(city, heights, nature, waves, reflection, shadows, canopy)
           loading.set(city, steps)
         }
-        while (range <= 16000 || performance.now() < deadline) {
+        while (distance <= 16000 || performance.now() < deadline) {
           const step = steps.next()
           if (step.done) {
             district = step.value
             loading.delete(city)
             break
           }
-          if (step.value && range > 16000) break
+          if (step.value && distance > 16000) break
         }
         if (!district) continue
         active.set(city, district)
@@ -688,7 +686,6 @@ export function cityscape(
       }
       // Merge the silhouette into the ground in the far haze, before
       // switching off the entire district. Keep the local base fixed.
-      const distance = Math.hypot(site.x - x, site.z - z)
       const visibility = 1 - T.MathUtils.smoothstep(distance, 12000, 16000)
       district.group.visible = visibility > 0
       district.pavement.opacity = visibility

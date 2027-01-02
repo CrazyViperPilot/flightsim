@@ -188,7 +188,7 @@ export const streetShader = `
     float belt=(1.-smoothstep(8.-width,9.+width,abs(offset)))*asphalt*(1.-water);
     float median=1.-smoothstep(.75,1.52,abs(offset));
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.067,.07,.073),vec3(.16,.18,.09),median),belt);
-    diffuseColor.a=max(diffuseColor.a,.92*belt);
+    diffuseColor.a=max(diffuseColor.a,.92*belt*opacity);
     totalEmissiveRadiance+=nightLevel*belt*vec3(.28,.136,.045);
   }
 `

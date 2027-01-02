@@ -1,7 +1,9 @@
+import * as T from 'three'
+import { coverBytes, regionalCover } from '../src/world/regionalCover'
 import { expect, it } from 'vitest'
 import { airports, apronPlan } from '../src/world/airports'
 import { cityNames, sites } from '../src/world/citySites'
-import { cities } from '../src/world/germany'
+import { cities, sampleCount } from '../src/world/germany'
 import { house } from '../src/world/settlements'
 import { areas, clearLot, coreBlock, densityAt, inApproach, urbanLots } from '../src/world/urbanPlan'
 
@@ -118,4 +120,35 @@ it('keeps roof corners and the sides of curved arterial roads separate on both s
         }
     }
   expect(closest).toBeGreaterThan(9)
+})
+
+it('keeps the same silhouette across the 4.5 km tile boundary, with a bounded distant set', () => {
+  const [x, z] = cities.Karlsruhe
+  const root = new T.Group()
+  const cover = regionalCover(
+    root,
+    new Uint8Array(coverBytes).fill(170),
+    new Uint16Array(sampleCount).fill(60),
+    () => 4,
+  )
+  const buildings = root.children[0].children[2] as T.InstancedMesh
+  function towers(distance: number, simple: boolean) {
+    cover.update(x, z + distance, simple, 210)
+    const result: string[] = []
+    for (let i = 0; i < buildings.count; i++) {
+      const m = buildings.instanceMatrix.array
+      const h = m[i * 16 + 5] * 7
+      if (h < 37 || buildings.instanceColor!.getX(i) >= 0) continue
+      const east = m[i * 16 + 12] + cover.centre.x,
+        south = m[i * 16 + 14] + cover.centre.y
+      result.push([east, south, h].map(Math.round).join('/'))
+    }
+    return result.sort()
+  }
+  const near = towers(0, false)
+  expect(near.length).toBeGreaterThan(10)
+  const far = towers(7600, true)
+  expect(far.length).toBeLessThanOrEqual(128)
+  expect(far).toEqual(near)
+  expect(towers(0, true)).toEqual(near)
 })
