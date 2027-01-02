@@ -81,7 +81,7 @@ const stations: Station[] = [
     title: 'HSD',
     rows: [
       [
-        { dial: 'range', label: 'Kartenreichweite', caption: 'RANGE NM' },
+        { dial: 'range', label: 'Kartenreichweite', caption: 'RANGE' },
         { toggle: 'orientation', label: 'Norden oben', caption: 'MAP UP', on: 'NORTH', off: 'HDG' },
       ],
       [

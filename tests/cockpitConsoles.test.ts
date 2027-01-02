@@ -272,11 +272,14 @@ describe('cost', () => {
       T.MeshBasicMaterial
     >
     // Lettering of both consoles lies on their faces.
-    const { position } = faces.geometry.attributes
+    const { position, slide } = faces.geometry.attributes
     const sides = new Set<number>()
     for (let i = 0; i < position.count; i++)
-      if (position.getY(i) < -0.46 && position.getZ(i) > -0.42 && Math.abs(position.getX(i)) > 0.33)
+      if (position.getY(i) < -0.46 && position.getZ(i) > -0.42 && Math.abs(position.getX(i)) > 0.33) {
         sides.add(Math.sign(position.getX(i)))
+        // No lamp there that could show the state of a system the game does not have.
+        expect(slide.getW(i)).toBe(0)
+      }
     expect(sides.size).toBe(2)
     const meshes: T.Mesh[] = []
     flight.root.traverse((o) => o instanceof T.Mesh && meshes.push(o))
