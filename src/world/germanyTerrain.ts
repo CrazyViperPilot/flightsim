@@ -32,6 +32,7 @@ import { surfaceLayer } from './reflection'
 import type { Day } from '../missions'
 import { skyColors } from './lighting'
 import waterShader from './water.glsl?raw'
+import urbanGround from './urbanGround.glsl?raw'
 import landscapeShader from './countryside.glsl?raw'
 import { hash, noise } from './height'
 import { groundShaderPrefix, terrainProgramKey, type GroundVariant } from './groundShader'
@@ -130,6 +131,7 @@ export async function germanyTerrain() {
         gardenActive: vegetation.gardens.active,
         gardenSpan: { value: gardenSpan },
         treeCentre: { value: vegetation.centre },
+        urbanAreas: { value: vegetation.urbanAreas },
       })
       const varying = 'varying vec4 terrainProfile; varying vec2 terrainExposure;\n'
       shader.vertexShader =
@@ -158,6 +160,7 @@ export async function germanyTerrain() {
         varying +
         waterDeclarations +
         frontShader +
+        urbanGround +
         `uniform vec2 frontLight;
        uniform float gardenSpan,gardenActive,rockDetail;
        uniform sampler2D gardenMap, reliefMap, rockMap, cloudShadow, detailMap;
@@ -234,6 +237,7 @@ export async function germanyTerrain() {
         plant(px, pz, yaw)
       }),
     air,
+    (x, z) => (land.residential(x, z) && !reserved(x, z) ? 4 : 0),
   )
   const runways = runwayLayer(mesh)
   const surface = {
@@ -251,7 +255,8 @@ export async function germanyTerrain() {
     child.traverse((part) => {
       if ('material' in part) {
         const m = part as T.Mesh
-        if (m.material === materials.full || m.material === materials.lite) m.material = materials[activeGround]
+        if (m.material === materials.full || m.material === materials.lite)
+          m.material = materials[activeGround]
         fresh.push(m)
       }
     }),

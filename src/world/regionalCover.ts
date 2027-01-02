@@ -518,7 +518,7 @@ export function regionalCover(
     urbanAreas.forEach((v, i) => {
       const a = close[i]
       if (a) v.set(a.x, a.z, 1 / a.radius)
-      else v.set(0, 0, 1)
+      else v.set(0, 0, 0)
     })
     yards.commit()
     harvest.update(cx, cz, !simple && heightBand <= 1500 ? bales : undefined)

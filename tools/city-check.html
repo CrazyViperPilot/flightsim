@@ -84,6 +84,7 @@
   }
   window.stereo = async (names) => {
     const session = await navigator.xr.requestSession('immersive-vr')
+    map.setGroundVariant?.('lite')
     renderer.xr.enabled = true
     renderer.xr.setReferenceSpaceType('local')
     await renderer.xr.setSession(session)

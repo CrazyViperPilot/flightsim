@@ -194,3 +194,15 @@ it('reserves the same quantised park plots as the blue channel of the terrain de
     }
   expect(mismatches).toBe(0)
 })
+
+it('uses the same street plan and night mask in both ground variants without extra samplers', async () => {
+  const { preprocessGroundVariant } = await import('../src/world/groundShader')
+  const { default: landscape } = await import('../src/world/countryside.glsl?raw')
+  for (const variant of ['full', 'lite'] as const) {
+    const source = preprocessGroundVariant(landscape, variant)
+    expect(source).toContain('urbanGround(')
+    expect(source).toContain('avenueLight.y')
+  }
+  const { default: urban } = await import('../src/world/urbanGround.glsl?raw')
+  expect(urban).not.toMatch(/\b(?:texture\w*|sampler\w*)\b/)
+})

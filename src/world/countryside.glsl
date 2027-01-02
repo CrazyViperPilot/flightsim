@@ -4,8 +4,7 @@
 // beyond ~560 m, collapsing redundant noise octaves into detailMap + one
 // natureMap lookup, skipping rock strata in lowlands, and gating gardens,
 // night lights, and wetness to their active masks.
-// Desktop compiles the untouched #else branch below for pixel-exact parity
-// and clean merges with Paket X.
+// Both branches use the same positions and light mask on urban ground.
 #include <map_fragment>
 vec2 km = vMapUv * vec2(800.,1024.);
 vec2 localKm = (vMapUv - rasterOrigin) * vec2(800.,1024.);
@@ -37,6 +36,7 @@ vec2 patchUV = (localKm + grain.ab*.011) / rasterWidth + .5;
 vec3 detail = vec3(0.);
 float region = 0., road = 0., town = 0., depth = 0., forest = 0., stand = 0., canopyShade = 0.;
 float amber = 0.;
+vec2 avenueLight = vec2(0.);
 
 float distantFarm = smoothstep(.017,.072,under.g-under.b)*(1.-smoothstep(.14,.28,under.b));
 vec3 backdrop = mix(under,under*(.55+crop*1.91),distantFarm*.76);
@@ -102,11 +102,13 @@ if (fade > .001) {
   if (town > .06) {
     vec3 townFar = vec3(.29,.25,.19)*(1.+grain.g);
     vec3 townCol = townFar;
-    if (rangeXZ < 4400.) {
-      vec2 mapM = (km-vec2(400.,512.))*vec2(1000.,-1000.);
-      vec2 plan = mapM;
+    vec2 plan = (km-vec2(400.,512.))*vec2(1000.,-1000.);
+    avenueLight.x = urbanStrength(plan);
+    if (rangeXZ < 4400. || avenueLight.x > 0.) {
       plan.y -= 31.*sin(plan.x*.0054);
       plan.x -= 29.*sin(plan.y*.0061);
+    }
+    if (rangeXZ < 4400. && avenueLight.x < 1.) {
       vec2 street = abs(fract(plan/vec2(250.,125.)+.5)-.5)*vec2(250.,125.);
       float kerb = min(street.x,street.y);
       float lane = 1.-smoothstep(3.35,4.1,kerb);
@@ -124,6 +126,10 @@ if (fade > .001) {
       vec3 tar = vec3(.086,.092,.099)*(1.+.45*soil.g-.37*gutter);
       vec3 village = mix(gardens,tar,lane);
       townCol = mix(village,townFar,smoothstep(2450.,4400.,rangeXZ));
+    }
+    if (avenueLight.x > 0.) {
+      vec3 city = urbanGround(plan,kmPixel*1000.,rangeM,grain.b*.22+detail.g*.53,nightLevel,avenueLight.y);
+      townCol = mix(townCol,city,avenueLight.x);
     }
     surface = mix(surface,townCol,smoothstep(.06,.84,town));
   }
@@ -205,6 +211,7 @@ if (nightLevel > .01 && buildings > .001) {
   float glow = exp(-length(spot)*9.);
   float blur = smoothstep(.15,.82,kmPixel*22.);
   float remoteLight = mix(glow*step(.55,occupied),.032,blur);
+  remoteLight = mix(remoteLight,avenueLight.y,avenueLight.x);
   totalEmissiveRadiance += nightLevel*nightLevel*buildings*vec3(1.,.53,.21)*remoteLight;
 }
 if (wetness > .001 && road > .001 && region > .001) {
@@ -403,7 +410,16 @@ gardens=mix(gardens,vec3(.24,.236,.214)*(1.+soil.g*.82+.105*joints),pavement);
 float gutter=smoothstep(2.84,3.38,kerb);
 vec3 tar=vec3(.086,.092,.099)*(1.+.45*soil.g+.24*fleck.g-.37*gutter);
 vec3 village=mix(gardens,tar,lane);
-surface=mix(surface,mix(village,vec3(.29,.25,.19)*(1.+grain.g),smoothstep(2450.,4400.,length(worldDelta.xz))),smoothstep(.06,.84,town));
+vec3 homes=mix(village,vec3(.29,.25,.19)*(1.+grain.g),smoothstep(2450.,4400.,length(worldDelta.xz)));
+vec2 avenueLight=vec2(0.);
+if(town>.06 && region>.001){
+  avenueLight.x=urbanStrength(mapM);
+  if(avenueLight.x>0.){
+    vec3 city=urbanGround(plan,pixel,length(worldDelta),grain.b*.22+detail.g*.53+fleck.g*.64,nightLevel,avenueLight.y);
+    homes=mix(homes,city,avenueLight.x);
+  }
+}
+surface=mix(surface,homes,smoothstep(.06,.84,town));
 // BKG industrial land. Keep the loading yards free of residential gardens.
 float industry = 1.-smoothstep(.02,.13,length(patchData.rgb-vec3(125.,106.,0.)/255.));
 vec3 paving = mix(vec3(.21,.205,.182),vec3(.118,.13,.14),lane);
@@ -515,6 +531,7 @@ vec2 lampDelta=plan-(lampCell*vec2(50.,125.)+vec2(10.,side*3.17));
 float pool=exp(-dot(lampDelta,lampDelta)*.0094)*.43;
 float remoteLight=mix(glow*step(.55,occupied),.032,blur);
 float lightingMix=mix(remoteLight,pool,nearYard*(1.-industry));
+lightingMix=mix(lightingMix,avenueLight.y,avenueLight.x);
 totalEmissiveRadiance+=nightLevel*nightLevel*buildings*vec3(1.,.53,.21)*lightingMix;
 float sheen=1.-abs(dot(normalize(vViewPosition),mat3(viewMatrix)*vec3(0.,1.,0.)));
 diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.64+vec3(.16,.21,.23)*pow(sheen,3.),wetness*road*region);
