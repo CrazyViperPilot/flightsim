@@ -979,7 +979,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         })
       const scene = [s, input, false, gate, germany?.chart, weaponHud, groundAt, traffic] as const
       const { steer, low: below } = cockpit.update(...scene)
-      canvas.dataset.ded = cockpit.controls.ded
+      const { mfd, ded } = cockpit.controls
+      canvas.dataset.mfd = mfd.page('right')
+      canvas.dataset.leftMfd = mfd.page('left')
+      canvas.dataset.contact = mfd.selected?.name ?? ''
+      canvas.dataset.ded = ded
       canvas.dataset.steer = steer?.name ?? ''
       canvas.dataset.alow = String(below)
     }

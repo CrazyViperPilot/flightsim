@@ -197,9 +197,25 @@ describe('cockpit displays', () => {
     let last = ''
     for (let i = 0; i <= 288; i++) {
       const s = turning(i / 144)
-      cockpit.update(s, neutral(), false, undefined, undefined, undefined, () => 0, () => [
-        { id: 'a', name: 'A', x: s.x + 300 * Math.sin(s.heading + i / 200), y: s.y, z: s.z - 2000, speed: 90 },
-      ])
+      cockpit.update(
+        s,
+        neutral(),
+        false,
+        undefined,
+        undefined,
+        undefined,
+        () => 0,
+        () => [
+          {
+            id: 'a',
+            name: 'A',
+            x: s.x + 300 * Math.sin(s.heading + i / 200),
+            y: s.y,
+            z: s.z - 2000,
+            speed: 90,
+          },
+        ],
+      )
       const shown = cockpit.controls.mfd.contacts.map((c) => c.u.toFixed(3) + c.v.toFixed(3)).join()
       if (shown !== last) left[0]++
       last = shown

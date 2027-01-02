@@ -5,7 +5,7 @@ import { titles } from './checklists'
 import { mapLayer } from './movingMap'
 import type { Page, Side, Softkey } from './pages'
 import { steps, type Scene } from './refresh'
-import { mile, radius, rise } from './scope'
+import { labelAt, mile, radius, rise } from './scope'
 
 // The pages of both screens. Every page draws around the middle of the screen in
 // the 474 × 484 px of the glass, X to the right and Y down. `frame` holds what
@@ -56,15 +56,6 @@ function rect(g: Context, x: number, y: number, w: number, h: number, fill: stri
   g.fill()
 }
 
-/** Distance between two keys in pixels. */
-const pitch = 115
-/** Middle of the label of a key. */
-export function labelAt(key: number): [x: number, y: number] {
-  if (key <= 5) return [(key - 3) * pitch, -218]
-  if (key <= 10) return [196, (key - 8) * pitch]
-  if (key <= 15) return [Math.max(-196, (13 - key) * pitch), 218]
-  return [-196, (18 - key) * pitch]
-}
 export function paintLabel(g: Context, { key, text: words, lit }: Softkey) {
   const [x, y] = labelAt(key)
   rect(g, x - 38, y - 21, 76, 42, lit ? green : '#18382d', 4)
@@ -128,8 +119,7 @@ export function screenPages(controls: Avionics): { menu: Painter } & Record<Page
         g.restore()
         // Way to the steerpoint, the next ring or the runway, held on the rim.
         const goal =
-          nav?.steer ??
-          (gate ? { x: gate[0], z: gate[2] } : auto(germany, nav?.steer) && { x: 0, z: 0 })
+          nav?.steer ?? (gate ? { x: gate[0], z: gate[2] } : auto(germany, nav?.steer) && { x: 0, z: 0 })
         if (goal) {
           const { at, outside } = view.hold(view.project(goal.x, goal.z))
           g.lineWidth = 3
@@ -197,7 +187,7 @@ export function screenPages(controls: Avionics): { menu: Painter } & Record<Page
       ] as const) {
         if (!loaded) continue
         missile(g, side * 131, 12, selected === 'aim9x')
-        text(g, 'AIM-9X', side * 112, 82, 22, tone('aim9x', 1))
+        text(g, 'AIM-9X', side * 131, -48, 22, tone('aim9x', 1))
       }
       const active = selected === 'gun' ? 'GUN  ' + gunAmmo : 'AIM-9X  ' + missileAmmo
       const empty = !(selected === 'gun' ? gunAmmo : missileAmmo)
@@ -245,8 +235,8 @@ export function screenPages(controls: Avionics): { menu: Painter } & Record<Page
             g.strokeRect(u - 14, v - 14, 28, 28)
           }
           // Height in thousands of feet.
-          const below = v < radius - 40
-          text(g, (y / feet / 1000).toFixed(1), u, v + (below ? 27 : -27), 20, ink)
+          const away = v < radius - 42 ? 30 : -30
+          text(g, (y / feet / 1000).toFixed(1), u, v + away, 21, ink)
         }
       })
       if (selected) {
@@ -261,7 +251,14 @@ export function screenPages(controls: Avionics): { menu: Painter } & Record<Page
     content: () =>
       mfd.contacts
         .map(({ id, u, v, y, distance, speed }) =>
-          [id, steps(u, 0.25), steps(v, 0.25), steps(y, feet), steps(distance, 185), steps(speed, knot)].join(),
+          [
+            id,
+            steps(u, 0.25),
+            steps(v, 0.25),
+            steps(y, feet),
+            steps(distance, 185),
+            steps(speed, knot),
+          ].join(),
         )
         .join(';'),
   }
@@ -364,7 +361,7 @@ export function screenPages(controls: Avionics): { menu: Painter } & Record<Page
     paint(g, scene) {
       const items = mfd.checks(scene)
       for (const [i, { text: words, done }] of items.entries()) {
-        const y = -156 + 56 * i
+        const y = -158 + 53 * i
         g.lineWidth = 3
         g.strokeStyle = done ? green : amber
         g.strokeRect(-136, y - 14, 28, 28)

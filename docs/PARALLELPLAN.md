@@ -1154,9 +1154,9 @@ Tasten im Uhrzeigersinn: 1–5 oben von links, 6–10 rechts von oben, 11–15 u
 | --- | --- | --- | --- |
 | alle | 15 | SWAP | tauscht linken und rechten Bildschirm mit allen Seiten |
 | alle | 14, 13, 12 | Seitenname | öffnet die Seite auf diesem Platz. Auf der aktiven Seite öffnet und schließt die Taste das Menü |
-| alle | Wippe oben rechts | – | Helligkeit dieses Bildschirms, oben heller |
-| alle | Wippe oben links | – | Kontrast dieses Bildschirms, oben stärker |
-| Menü | 19, 18, 17, 3, 7, 8, 9 | HSD, SMS, FCR, CHKL, ENG, ADI, SYS | legt die Seite auf den aktiven Platz. Liegt sie schon woanders, tauschen beide Plätze |
+| alle | Wippe oben links | – | Helligkeit dieses Bildschirms, oben heller |
+| alle | Wippe oben rechts | – | Kontrast dieses Bildschirms, oben stärker |
+| Menü | 19, 18, 17, 3, 7, 8, 9 | FCR, ENG, ADI, CHKL, SMS, HSD, SYS | legt die Seite auf den aktiven Platz. Liegt sie schon woanders, tauschen beide Plätze |
 | HSD | 19, 18 | RNG+, RNG− | Reichweite 2, 5, 10, 20 oder 40 Seemeilen |
 | HSD | 17 | CLR | hebt den gewählten Wegpunkt auf, nur mit Wegpunkt |
 | HSD | 7 | CEN, DEP | Flugzeug in der Mitte oder weiter hinten mit mehr Sicht nach vorn |
@@ -1173,6 +1173,45 @@ Tasten im Uhrzeigersinn: 1–5 oben von links, 6–10 rechts von oben, 11–15 u
 | ENG, ADI, SYS | – | – | nur Anzeige |
 
 Die Tasten 1, 2, 4, 5, 6, 10, 11, 16 und 20 sowie die beiden unteren Wippen bleiben ohne Beschriftung und ohne Trefferfläche. So passen in VR bei 75 % überall 4,5 cm große Tastfelder neben die übrigen.
+
+#### Abnahme CP4 · Bildschirme mit Seiten
+
+**Stand** – Status **integriert, Eindruck auf der Quest 3 offen** (Claude). Basis `23aaddb`, Reservierung `79f1fe8`, Umsetzung auf `claude/elegant-fermi-l3sdcb`. FCR und CHKL sind enthalten, ein Folgepaket ist nicht nötig.
+
+- **Bedienung** – Alle Seiten aus der Tabelle sind fertig. Ein Test drückt auf jeder Seite und im Menü alle 20 Tasten und verlangt: Beschriftete Tasten ändern etwas, alle anderen reagieren nicht. Eine Seite liegt nie doppelt auf den sechs Plätzen.
+- **HSD und UFC** – Beide lesen denselben Wegpunkt. Ein Klick auf die Karte wählt das nächste Ziel im Umkreis von 42 Pixeln der Anzeige. Zeigt der Strahl auf eine leere Stelle der Karte, feuert der Trigger in VR wie bisher.
+- **FCR** – Zeigt Drohnen, Führungsflugzeug, Flügelmann und die Verkehrsflugzeuge der deutschen Flughäfen, solange das Spiel sie fliegen lässt. Suche 30 Grad nach oben und unten, höchstens zweimal pro Sekunde. Gelände zwischen beiden Flugzeugen verdeckt den Kontakt. Die Waffen kennen das Radar nicht.
+- **CHKL** – Jeder Punkt kommt aus einem Zustand des Spiels und hakt sich selbst ab. Punkte zum Abhaken von Hand gibt es nicht.
+- **SMS** – Das Flugzeugmodell trägt außer den zwei AIM-9X an den Flügelspitzen keine Außenlasten, deshalb zeigt die Seite nur diese und die Bordkanone.
+- **Tastfelder** – 20 Felder zu 60 mm passen nicht um einen 35 cm breiten Rahmen. Die Tasten haben jetzt 60 statt 46 mm Abstand. Nutzbar sind die 13 Tasten neben den Beschriftungen und die beiden oberen Wippen mit je zwei Feldern. Jedes misst 60 mm, bei 75 % also 45 mm, ohne Überlappung untereinander. Auch die Schrift im Glas löst die Taste aus. Der Fahrwerkshebel steht vor dem linken Rand des linken Bildschirms. Von den Augen und vom Körper aus sind alle Tasten frei, nur ein Strahl genau geradeaus von links trifft dort den Hebel.
+- **Nahansicht** – **I** und der Knopf oben rechts schalten Tastatur, linken Bildschirm, rechten Bildschirm und normale Sicht durch. Aus der normalen Sicht liegen bei waagerechtem Blick die unteren Tasten unter dem Bildrand, ihre Schrift ist sichtbar und anklickbar.
+- **Abgleich mit der Anleitung** – Die nachgereichte PDF zu den Bildschirmen ließ sich öffnen und diente nur als Referenz. Danach änderten sich die Plätze im Menü und die Seiten der Wippen. Abweichungen: Die Wippen sitzen oben statt unten, weil unten die Tastfelder der Seiten liegen. **DEP** und **CEN** sitzen rechts statt oben. Abwurf, Zielbehälter, Datenlink und Testseiten fehlen, weil das Spiel diese Systeme nicht hat. Nichts aus der Anleitung liegt im Repository.
+- **Grenzen** – `src/game.ts` reicht Mauszeiger, Nahansicht und die Liste der anderen Flugzeuge weiter. Dateien in `src/world/` blieben unverändert, keine neuen Abhängigkeiten. Aufnahmen und Physik sind unverändert.
+- **Zeichenzeit und Uploads** (`tests/support/cockpitBench.ts`, je 2 Sekunden im gleichen Flug, SwiftShader, Startbelegung)
+
+  | Anzeige | Uploads je Sekunde, Deutschland 144 Hz | Übungstal 72 Hz | Zeichnen je Bild in ms, Deutschland | Übungstal |
+  | --- | --- | --- | --- | --- |
+  | HUD | 29 → 29 | 24 → 24 | 2,0 → 2,0 | 2,0 → 1,9 |
+  | Linker Bildschirm | 10 → 10 | 9,5 → 9,5 | 1,3 → 2,4 | 2,0 → 2,3 |
+  | DED | 5 → 5 | 5 → 5 | 0,5 → 0,4 | 0,4 → 0,5 |
+  | Rechter Bildschirm | 3 → 3 | 3 → 3 | 0,4 → 0,4 | 0,5 → 0,4 |
+
+  Texturgrößen und übertragene Texturpixel sind gleich, weiterhin höchstens ein Upload pro Bild. Drehen und Kopieren der fertigen Karte mit ihren zusätzlichen Zielen kostet auf dem Prozessor etwas mehr als vorher, das Aufzeichnen der Zeichenbefehle dafür weniger (29,8 → 22,0 ms je Sekunde in Deutschland, 15,8 → 17,3 im Übungstal). Die langsamsten 1 % der Bilder brauchen für alle Anzeigen 12,3 → 13,5 ms in Deutschland und 14,1 → 13,0 ms im Übungstal.
+- **Kosten** (Cockpit allein, gleicher Zustand, beide Stände direkt nacheinander, `tests/support/cockpitViews.html`)
+
+  | Ansicht | Renderaufrufe vorher → nachher | Dreiecke vorher → nachher |
+  | --- | --- | --- |
+  | Blick im Flug | 28 → 28 | 101.447 → 102.927 |
+  | Pilot im Hangar | 35 → 35 | 106.339 → 107.819 |
+  | VR 75 %, geradeaus, beide Augen | 56 → 56 | 202.894 → 205.854 |
+  | VR 75 %, Blick nach links, beide Augen | 61 → 61 | 207.308 → 209.860 |
+  | VR 75 %, Blick nach rechts, beide Augen | 58 → 58 | 207.580 → 210.132 |
+  | Texturen im Speicher | 12 → 12 | – |
+
+  Solange eine Taste oder ein Ziel hervorgehoben ist, kommt ein Renderaufruf je Auge dazu. Bildzeiten auf einer Grafikkarte ließen sich hier nicht messen.
+- **Bilder** – [Alle Seiten bei Tag und Nacht](images/mfd-seiten.webp) · [Nahansicht links und rechts](images/mfd-nah.webp) · [Pilotensicht bei Tag und Nacht](images/mfd-pilot.webp) · [VR bei 75 %, Tag und Nacht](images/mfd-vr.webp). Flugzustand, Waffen und Kontakte sind für die Bilder gestellt. Die VR-Bilder sind am Rechner gerendert, nicht im Headset aufgenommen.
+@@CHECKS@@
+- **Offen** – Lesbarkeit, Reichweite und Haptik auf der Quest 3 sowie Bildzeiten auf der RTX 4070 Ti Super. `Viper-Cockpit.blend` wurde ohne Blender nicht neu erzeugt.
 
 ### Paket CP3 · UFC mit ICP und DED
 

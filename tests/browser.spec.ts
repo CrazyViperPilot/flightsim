@@ -3,6 +3,8 @@ import { test, expect, type Page } from '@playwright/test'
 import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
 import * as T from 'three'
+import { labelSpot } from '../src/cockpit/bezels'
+import { perMetre, rise, type Side } from '../src/cockpit/scope'
 import { caps, front } from '../src/cockpit/keypad'
 import { closeUpPose } from '../src/cockpit/closeUp'
 import { keys } from '../src/cockpit/ufc'
@@ -97,7 +99,7 @@ test('UFC · Wegpunkt wählen, Mindesthöhe eingeben, Nahansicht und Neustart', 
   await expect(flight).toHaveAttribute('data-ded', 'CNI')
 
   await page.keyboard.press('i')
-  await expect(flight).toHaveAttribute('data-close-up', 'true')
+  await expect(flight).toHaveAttribute('data-close-up', 'keypad')
   await expect(page.locator('#icpView')).toHaveAttribute('aria-pressed', 'true')
   const pose = closeUpPose(width / height, height)
   const camera = new T.PerspectiveCamera(pose.fov, width / height)
@@ -119,8 +121,10 @@ test('UFC · Wegpunkt wählen, Mindesthöhe eingeben, Nahansicht und Neustart', 
   await page.keyboard.down('w')
   await expect.poll(async () => Number(await flight.getAttribute('data-power'))).toBeGreaterThan(power)
   await page.keyboard.up('w')
-  await page.locator('#icpView').click()
-  await expect(flight).toHaveAttribute('data-close-up', 'false')
+  for (const view of ['left', 'right', 'false']) {
+    await page.locator('#icpView').click()
+    await expect(flight).toHaveAttribute('data-close-up', view)
+  }
   await expect(page.locator('#icpView')).toHaveAttribute('aria-pressed', 'false')
 
   await page.keyboard.press('r')
@@ -142,6 +146,120 @@ test('UFC · A-A und A-G wählen die vorhandenen Waffen', async ({ page }) => {
     await page.mouse.click(...key(action))
     await expect(flight).toHaveAttribute('data-weapon', weapon)
   }
+})
+
+/** Where the pilot sees the label of a key. The lower keys themselves lie below the picture. */
+const bezelOnScreen = (camera: T.PerspectiveCamera, width: number, height: number) => {
+  camera.updateMatrixWorld()
+  return (side: Side, key: number): [number, number] => {
+    const { x, y } = labelSpot(side, key).project(camera)
+    return [((1 + x) / 2) * width, ((1 - y) / 2) * height]
+  }
+}
+/** Where the pilot sees a point of the scope, in display pixels from its middle. */
+const scopeOnScreen = (camera: T.PerspectiveCamera, width: number, height: number) => {
+  camera.updateMatrixWorld()
+  return (side: Side, u: number, v: number): [number, number] => {
+    const { x, y } = new T.Vector3(
+      (side === 'left' ? -0.35 : 0.35) + u / perMetre,
+      -0.396 + (rise - v) / perMetre,
+      -0.665,
+    ).project(camera)
+    return [((1 + x) / 2) * width, ((1 - y) / 2) * height]
+  }
+}
+
+for (const [width, height] of [
+  [1280, 720],
+  [1920, 1080],
+])
+  test(`MFD · Seiten wechseln, Menü und Tauschen mit der Maus bei ${width} × ${height}`, async ({
+    page,
+  }) => {
+    await flyAt(page, width, height)
+    const flight = page.locator('#flight')
+    const key = bezelOnScreen(pilotCamera(width, height), width, height)
+    const shown = () => flight.evaluate((e: HTMLElement) => [e.dataset.leftMfd, e.dataset.mfd])
+    await expect.poll(shown).toEqual(['HSD', 'ENG'])
+    for (const [side, number, title, pages] of [
+      ['left', 13, 'SMS · Waffen und Außenlasten', ['SMS', 'ENG']],
+      ['right', 15, 'Bildschirme tauschen', ['ENG', 'SMS']],
+      ['left', 14, 'Menü aller Seiten', ['ENG', 'SMS']],
+      ['left', 3, 'CHKL · Checklisten', ['CHKL', 'SMS']],
+    ] as const) {
+      await page.mouse.click(...key(side, number))
+      await expect(flight).toHaveAttribute('title', title)
+      await expect(flight).toHaveAttribute('data-control', (side === 'left' ? 'mfdL' : 'mfdR') + number)
+      await expect.poll(shown).toEqual(pages)
+    }
+    // A key without a label neither answers nor lights up.
+    await page.mouse.click(...key('right', 9))
+    await expect(flight).toHaveAttribute('title', '')
+    await expect(flight).toHaveAttribute('data-control', 'mfdL3')
+    await page.keyboard.press('r')
+    await expect.poll(shown).toEqual(['HSD', 'ENG'])
+  })
+
+test('MFD · Ziel auf der Karte wird Wegpunkt des UFC, auch in der Nahansicht', async ({ page }) => {
+  const [width, height] = [1280, 720]
+  await flyAt(page, width, height)
+  const flight = page.locator('#flight')
+  await page.keyboard.press('i')
+  await page.keyboard.press('i')
+  await expect(flight).toHaveAttribute('data-close-up', 'left')
+  const pose = closeUpPose(width / height, height, 'left')
+  const camera = new T.PerspectiveCamera(pose.fov, width / height)
+  camera.position.copy(pose.position)
+  const key = bezelOnScreen(camera, width, height)
+  const scope = scopeOnScreen(camera, width, height)
+  // Wait until the camera has arrived.
+  await expect
+    .poll(async () => {
+      await page.mouse.move(width / 2, 20)
+      await page.mouse.move(...key('left', 18))
+      return flight.getAttribute('title')
+    })
+    .toBe('Kartenbereich kleiner')
+  // The pointer names what it would choose.
+  let name = ''
+  search: for (const r of [0, 50, 100, 140])
+    for (let i = 0; i < (r ? 8 : 1); i++) {
+      const a = (i * Math.PI) / 4
+      await page.mouse.move(...scope('left', r * Math.sin(a), -r * Math.cos(a)))
+      name = (await flight.getAttribute('title')) ?? ''
+      if (name) {
+        await page.mouse.down()
+        await page.mouse.up()
+        break search
+      }
+    }
+  expect(name).not.toBe('')
+  await expect(flight).toHaveAttribute('data-control', /^mfdL:\d+$/)
+  await expect(flight).toHaveAttribute('data-steer', name)
+  await page.mouse.click(...key('left', 17))
+  await expect(flight).toHaveAttribute('data-steer', '')
+})
+
+test('MFD · Radar findet die Drohnen, SMS wählt die Waffe', async ({ page }) => {
+  await flyAt(page, 1280, 720, { weapons: true })
+  const flight = page.locator('#flight')
+  const key = bezelOnScreen(pilotCamera(1280, 720), 1280, 720)
+  await page.mouse.click(...key('left', 12))
+  await expect(flight).toHaveAttribute('data-left-mfd', 'FCR')
+  await page.mouse.click(...key('left', 19))
+  await expect(flight).toHaveAttribute('data-control', 'mfdL19')
+  await expect
+    .poll(async () => {
+      await page.mouse.click(...key('left', 7))
+      return flight.getAttribute('data-contact')
+    })
+    .toMatch(/^DRONE \d$/)
+  await expect(flight).toHaveAttribute('data-weapon', 'gun')
+  await page.mouse.click(...key('left', 13))
+  await expect(flight).toHaveAttribute('data-left-mfd', 'SMS')
+  await page.mouse.click(...key('left', 18))
+  await expect(flight).toHaveAttribute('data-weapon', 'aim9x')
+  await expect(flight).toHaveAttribute('data-ammo', '2')
 })
 
 test('Missionen, Audio, Einstellungen und Hilfe', async ({ page }) => {
@@ -222,9 +340,13 @@ test('Quest 3 mit IWER · Neuzentrierung und beide Controller', async ({ page })
   await expect(page.locator('#stats')).toContainText('JSBSim')
   // No layers API here, so the headset keeps its fixed-point depth buffer.
   await expect(page.locator('#stats')).toContainText('Tiefe logarithmisch')
-  await page.evaluate(() => (window as any).testDevice.controllers.right.updateButtonValue('thumbstick', 1))
+  await page.evaluate(() =>
+    (window as any).testDevice.controllers.right.updateButtonValue('thumbstick', 1),
+  )
   await expect(page.locator('#flight')).toHaveAttribute('data-smoke', 'true')
-  await page.evaluate(() => (window as any).testDevice.controllers.right.updateButtonValue('thumbstick', 0))
+  await page.evaluate(() =>
+    (window as any).testDevice.controllers.right.updateButtonValue('thumbstick', 0),
+  )
   await page.evaluate(() => (window as any).testDevice.controllers.left.updateAxes('thumbstick', 0, -1))
   await expect(page.locator('#flight')).not.toHaveAttribute('data-power', '28')
   await page.evaluate(() =>
@@ -359,13 +481,13 @@ test('Quest 3 mit IWER · Cockpitgröße, Sitz und Zeigestrahl', async ({ page }
     await frame()
     device.controllers.left.updateButtonValue('y-button', 0)
   })
-  // Right softkey of the right display, in metres from the design eye.
-  const systems = [0.442, -0.513, -0.662]
+  // Labels below the right display, in metres from the design eye.
+  const systems = labelSpot('right', 12).toArray()
   const seen = (p: number[], k: number, y: number, z: number) => [k * p[0], y + k * p[1], z + k * p[2]]
   await pullTrigger(page, systems)
   await expect(flight).not.toHaveAttribute('data-control')
   await pullTrigger(page, seen(systems, 0.75, -0.05, 0.1))
-  await expect(flight).toHaveAttribute('data-control', 'systems')
+  await expect(flight).toHaveAttribute('data-control', 'mfdR12')
 
   // The session ends. The screen shows the cockpit as before.
   await page.evaluate(() => (window as any).testSession.end())
@@ -388,9 +510,9 @@ test('Quest 3 mit IWER · Cockpitgröße, Sitz und Zeigestrahl', async ({ page }
   await page.locator('#vr').click()
   await expect(flight).toHaveAttribute('data-cockpit', '0.6 -0.05 0.1')
   await expect(flight).toHaveAttribute('data-paused', 'false')
-  const engine = [0.258, -0.513, -0.662]
+  const engine = labelSpot('right', 14).toArray()
   await pullTrigger(page, seen(engine, 0.6, -0.05, 0.1))
-  await expect(flight).toHaveAttribute('data-control', 'engine')
+  await expect(flight).toHaveAttribute('data-control', 'mfdR14')
 })
 
 test('Cockpit sieht in jeder Größe vom Augenpunkt aus gleich aus', async ({ page }) => {
@@ -515,10 +637,7 @@ test('Cockpit im Hangar öffnet Anzeigen und kehrt zum Außenmodell zurück', as
   await page.locator('#panel').click()
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-range', '5')
-  const camera = new T.PerspectiveCamera(
-    T.MathUtils.radToDeg(2 * Math.atan(1.17 / 1.6)),
-    1.6,
-  )
+  const camera = new T.PerspectiveCamera(T.MathUtils.radToDeg(2 * Math.atan(1.17 / 1.6)), 1.6)
   camera.position.set(0, -0.07, 0.03)
   camera.lookAt(0, -0.42, -0.665)
   const key = keysOnScreen(camera, 960, 600)
@@ -535,12 +654,13 @@ test('Cockpit im Hangar öffnet Anzeigen und kehrt zum Außenmodell zurück', as
     await expect(canvas).toHaveAttribute('data-ded', mode)
   }
   // Display keys at 16:10.
-  await page.mouse.click(656, 342)
-  await expect(canvas).toHaveAttribute('data-mfd', 'attitude')
-  await page.mouse.click(350, 342)
+  const bezel = bezelOnScreen(camera, 960, 600)
+  await page.mouse.click(...bezel('right', 13))
+  await expect(canvas).toHaveAttribute('data-mfd', 'ADI')
+  await page.mouse.click(...bezel('left', 19))
   await expect(canvas).toHaveAttribute('data-range', '10')
-  await page.mouse.click(702, 342)
-  await expect(canvas).toHaveAttribute('data-mfd', 'systems')
+  await page.mouse.click(...bezel('right', 12))
+  await expect(canvas).toHaveAttribute('data-mfd', 'SYS')
   await page.locator('#seat').click()
   await expect(page.locator('#seat')).toHaveAttribute('aria-pressed', 'true')
   await page.locator('#inside').click()
@@ -588,10 +708,14 @@ test('Fahrwerkshebel, Kontrolllampen und Rahmentasten im Hangar', async ({ page 
     await expect(canvas).toHaveAttribute('data-control', action)
   }
   await expect(page.locator('#brakes')).toHaveAttribute('aria-pressed', 'true')
-  await page.mouse.click(526, 514)
+  const camera = new T.PerspectiveCamera(T.MathUtils.radToDeg(2 * Math.atan(1.17 / 1.6)), 1.6)
+  camera.position.set(0, -0.07, 0.03)
+  camera.lookAt(0, -0.42, -0.665)
+  const bezel = bezelOnScreen(camera, 1440, 900)
+  await page.mouse.click(...bezel('left', 19))
   await expect(canvas).toHaveAttribute('data-range', '10')
-  await page.mouse.click(984, 514)
-  await expect(canvas).toHaveAttribute('data-mfd', 'attitude')
+  await page.mouse.click(...bezel('right', 13))
+  await expect(canvas).toHaveAttribute('data-mfd', 'ADI')
 })
 
 test('Direktlink zu den Rundinstrumenten im Hochformat', async ({ page }) => {
@@ -601,7 +725,7 @@ test('Direktlink zu den Rundinstrumenten im Hochformat', async ({ page }) => {
   await page.goto('./hangar.html?view=analog')
   await expect(page.locator('#status')).toBeHidden()
   await expect(page.locator('#analog')).toHaveAttribute('aria-pressed', 'true')
-  await expect(page.locator('canvas')).toHaveAttribute('data-mfd', 'engine')
+  await expect(page.locator('canvas')).toHaveAttribute('data-mfd', 'ENG')
   for (const name of ['pilot', 'panel', 'analog', 'left', 'right', 'seat']) {
     await expect(page.locator('#' + name)).toBeInViewport({ ratio: 1 })
   }
@@ -637,7 +761,7 @@ test('Nacht im Hangar mit Drehreglern, Schaltern und Rückstellung', async ({ pa
   await page.mouse.click(463, 336)
   await expect(canvas).toHaveAttribute('data-range', '10')
   await page.mouse.click(484, 269)
-  await expect(canvas).toHaveAttribute('data-mfd', 'engine')
+  await expect(canvas).toHaveAttribute('data-mfd', 'ENG')
   await expect(canvas).toHaveAttribute('data-hud', 'true')
   await expect(canvas).toHaveAttribute('data-flood', '2')
   await expect(canvas).toHaveAttribute('data-range', '5')
@@ -1445,20 +1569,24 @@ test('Quest 3 mit IWER · Trigger am Schalter feuert nicht, freier Trigger feuer
   await expect(flight).toHaveAttribute('data-weapon', 'gun')
   await expect(flight).toHaveAttribute('data-ammo', '510')
 
-  // Rechter Strahl auf rechte MFD-Taste (attitude bei 75 %-VR-Cockpitgröße: x=0.2625, y=-0.385, z=-0.497): bedient nur Schalter, feuert NICHT
-  await page.evaluate(async () => {
-    const { testDevice: device, testSession: session } = window as any
-    const { right } = device.controllers
-    const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
-    await frame()
-    right.position.set(device.position.x + 0.2625, device.position.y - 0.385, device.position.z - 0.2)
-    await frame()
-    right.updateButtonValue('trigger', 1)
-    for (let i = 0; i < 6; i++) await frame()
-    right.updateButtonValue('trigger', 0)
-    await frame()
-  })
-  await expect(flight).toHaveAttribute('data-control', 'attitude')
+  // Rechter Strahl auf die Taste der Seite ADI bei 75 % Cockpitgröße: bedient nur die Taste, feuert nicht
+  const [x, y] = labelSpot('right', 13).multiplyScalar(0.75).toArray()
+  await page.evaluate(
+    async ([x, y]) => {
+      const { testDevice: device, testSession: session } = window as any
+      const { right } = device.controllers
+      const frame = () => new Promise((resolve) => session.requestAnimationFrame(resolve))
+      await frame()
+      right.position.set(device.position.x + x, device.position.y + y, device.position.z - 0.2)
+      await frame()
+      right.updateButtonValue('trigger', 1)
+      for (let i = 0; i < 6; i++) await frame()
+      right.updateButtonValue('trigger', 0)
+      await frame()
+    },
+    [x, y],
+  )
+  await expect(flight).toHaveAttribute('data-control', 'mfdR13')
   await expect(flight).toHaveAttribute('data-ammo', '510')
 
   // Rechter Strahl ins freie Sichtfeld (kein Schalter): Trigger feuert
@@ -1538,8 +1666,7 @@ test('Quest 3 mit IWER · COM 1 funkt in VR bei 60, 75 und 100 % mit Haptik', as
   const seen = (p: number[], k: number, y: number, z: number) => [k * p[0], y + k * p[1], z + k * p[2]]
 
   // Track every data-radio transition so slow SwiftShader frames never miss a short Pilot call.
-  const radioLog = async () =>
-    page.evaluate(() => (window as any).radioSeen as string[])
+  const radioLog = async () => page.evaluate(() => (window as any).radioSeen as string[])
   const resetRadioLog = async () =>
     page.evaluate(() => {
       const w = window as any
@@ -1789,7 +1916,10 @@ test('Felder im Übungstal: Shader und Rechencode ziehen dieselben Grenzen', asy
       const gl = canvas.getContext('webgl2', { preserveDrawingBuffer: true })!
       const program = gl.createProgram()
       for (const [type, source] of [
-        [gl.VERTEX_SHADER, 'void main(){gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0,1);}'],
+        [
+          gl.VERTEX_SHADER,
+          'void main(){gl_Position=vec4(vec2(gl_VertexID%2,gl_VertexID/2)*4.-1.,0,1);}',
+        ],
         [
           gl.FRAGMENT_SHADER,
           `precision highp float; precision highp int; out vec4 ink; ${plan}

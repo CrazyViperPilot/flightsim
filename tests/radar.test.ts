@@ -61,7 +61,10 @@ describe('aircraft of the mission', () => {
     const { x, y, z, vx, vy, vz } = droneAt(0, s.time)
     expect(all[0]).toMatchObject({ x, y, z })
     expect(all[0].speed).toBeCloseTo(Math.hypot(vx, vy, vz))
-    expect(airTraffic(s, { targets: targets('drone-2') }).map((c) => c.id)).toEqual(['drone-1', 'drone-3'])
+    expect(airTraffic(s, { targets: targets('drone-2') }).map((c) => c.id)).toEqual([
+      'drone-1',
+      'drone-3',
+    ])
   })
   it('include the leader and the wingman', () => {
     const lead = leaderAt(s.time)

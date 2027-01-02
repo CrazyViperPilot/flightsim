@@ -6,7 +6,8 @@
 import * as T from 'three'
 import { createCockpit } from '../../src/cockpit'
 import { sampleState } from '../../src/cockpit/inspection'
-import { neutral } from '../../src/contracts'
+import { neutral, type FlightState } from '../../src/contracts'
+import { terrainHeight } from '../../src/world/height'
 
 const renderer = new T.WebGLRenderer({ preserveDrawingBuffer: true, antialias: true })
 renderer.setSize(960, 600)
@@ -86,6 +87,16 @@ export function flight(t: number) {
     fuel: 0.83 - t * 0.0004,
   })
 }
+/** Two aircraft ahead that circle each other, for the radar. */
+const traffic = (s: FlightState) =>
+  [0, Math.PI].map((phase, i) => ({
+    id: 'craft-' + i,
+    name: 'CRAFT ' + i,
+    x: s.x + 3000 * Math.sin(s.heading) + 900 * Math.sin(s.time / 5 + phase),
+    y: s.y + 120,
+    z: s.z - 3000 * Math.cos(s.heading) + 900 * Math.cos(s.time / 5 + phase),
+    speed: 180,
+  }))
 const quantile = (list: number[], q: number) =>
   list.length ? [...list].sort((a, b) => a - b)[Math.floor((list.length - 1) * q)] : 0
 const round = (n: number) => Math.round(n * 100) / 100
@@ -113,7 +124,7 @@ async function run({ seconds = 6, hz = 144, night = false, germany = true, view 
     uploads = []
     const start = performance.now()
     if (everyFrame || Math.abs(s.time - last) >= 0.033) {
-      cockpit.update(s, input, false, undefined, map)
+      cockpit.update(s, input, false, undefined, map, undefined, terrainHeight, () => traffic(s))
       last = s.time
     }
     const painted = performance.now()

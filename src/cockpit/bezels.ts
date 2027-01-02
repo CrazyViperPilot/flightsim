@@ -3,9 +3,7 @@ import type { CockpitKit } from './kit'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import type { Avionics } from './avionics'
 import type { Highlight } from './highlight'
-import { prefix, sides, type Side } from './pages'
-import { perMetre, radius, rise } from './scope'
-import { labelAt } from './screens'
+import { labelAt, perMetre, prefix, radius, rise, sides, type Side } from './scope'
 
 // The two displays in metres from the design eye. 20 keys surround each of them,
 // numbered clockwise from the upper left. A fingertip needs 60 mm here, which are
@@ -24,7 +22,7 @@ const pitch = 0.06
 /** Middle of the rockers in the corners. */
 const corner = [0.153, 0.156] as const
 type Rocker = `${'brt' | 'con'}${'+' | '-'}`
-/** Brightness sits on the right of each screen, contrast on the left. */
+/** Brightness sits on the left of each screen, contrast on the right. */
 const rockers: Rocker[] = ['brt+', 'brt-', 'con+', 'con-']
 const touchable = [2, 3, 4, 7, 8, 9, 12, 13, 14, 15, 17, 18, 19]
 
@@ -40,7 +38,7 @@ export function bezelSpot(side: Side, key: number | Rocker) {
   let x: number, y: number
   if (typeof key === 'number') [x, y] = keyAt(key)
   else {
-    x = key.startsWith('brt') ? corner[0] : -corner[0]
+    x = key.startsWith('brt') ? -corner[0] : corner[0]
     y = corner[1] + (key.endsWith('+') ? 0.0075 : -0.0075)
   }
   return new T.Vector3(middle[side] + x, centre + y, capZ)
@@ -56,12 +54,7 @@ export function labelSpot(side: Side, key: number) {
  * and answers only while the key has one. The scopes are asked separately, so
  * that a pointer on an empty place of the map passes for no control at all.
  */
-export function bezelPads(
-  root: T.Object3D,
-  buttons: T.Object3D[],
-  { mfd }: Avionics,
-  light: Highlight,
-) {
+export function bezelPads(root: T.Object3D, buttons: T.Object3D[], { mfd }: Avionics, light: Highlight) {
   const touch = new T.MeshBasicMaterial({ visible: false })
   const plane = (w: number, h: number, x: number, y: number, z: number) =>
     new T.PlaneGeometry(w, h).translate(x, y, z)
@@ -98,13 +91,13 @@ export function bezelPads(
           plane(0.04, upright ? 0.055 : 0.028, ...label, glassZ),
         ]),
         mergeGeometries([
-          plane(upright ? 0.026 : 0.038, upright ? 0.038 : 0.027, x, y, capZ + 0.001),
+          plane(upright ? 0.019 : 0.03, upright ? 0.03 : 0.019, x, y, capZ + 0.001),
           plane(0.041, 0.023, ...label, glassZ),
         ]),
       )
     }
     for (const key of rockers) {
-      const x = key.startsWith('brt') ? 1 : -1,
+      const x = key.startsWith('brt') ? -1 : 1,
         y = key.endsWith('+') ? 1 : -1
       add(
         side,
@@ -113,7 +106,10 @@ export function bezelPads(
         plane(0.02, 0.0145, x * corner[0], corner[1] + y * 0.0075, capZ + 0.001),
       )
     }
-    const scope = new T.Mesh(plane((2 * radius + 8) / perMetre, (2 * radius + 8) / perMetre, 0, 0, 0), touch)
+    const scope = new T.Mesh(
+      plane((2 * radius + 8) / perMetre, (2 * radius + 8) / perMetre, 0, 0, 0),
+      touch,
+    )
     scope.position.set(middle[side], centre + rise / perMetre, glassZ)
     root.add(scope)
     light.add(scope, new T.RingGeometry(0.0095, 0.0125, 24))
@@ -238,9 +234,7 @@ export function displayFrames({ box, part, metal, black, charcoal }: CockpitKit,
       const [dx, dy] = keyAt(key)
       const upright = Math.abs(dx) > 0.15
       const sized = (w: number, h: number, d: number, at: number, m: T.Material, r = 0) =>
-        upright
-          ? box(h, w, d, x + dx, y + dy, z + at, m, r)
-          : box(w, h, d, x + dx, y + dy, z + at, m, r)
+        upright ? box(h, w, d, x + dx, y + dy, z + at, m, r) : box(w, h, d, x + dx, y + dy, z + at, m, r)
       sized(0.038, 0.027, 0.004, 0.001, black)
       sized(0.032, 0.021, 0.012, 0.006, metal, 0.004)
       sized(0.028, 0.017, 0.004, 0.012, charcoal, 0.002)

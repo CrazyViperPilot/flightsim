@@ -187,16 +187,25 @@ Die Zeiger werfen Schatten auf die Skalen. Beim Schwenken wandert der Lichtrefle
 
 Der [Sitz im Stil des ACES II](docs/images/block50-seat.jpg) ist um 30 Grad nach hinten geneigt. Der Sidestick bewegt sich nur wenig, auch wenn du voll ausschlägst. Die Bewegungen der Griffe zeigen die Steuereingaben. Die kleinen Tasten an den Griffen sind dekorativ.
 
-Pro Display sind die drei unteren beschrifteten Felder und die drei darunter mit einem Strich markierten Rahmentasten bedienbar. Die Markierungen erlöschen mit dem jeweiligen Display. Nachts schaltet **KEYS** ihre Beleuchtung. Im Flug mit der Maus oder dem Zeiger des Quest-Controllers auswählen.
+Beide Bildschirme haben Seiten, die du über die Tasten am Rahmen bedienst. Eine Taste reagiert nur, wenn auf dem Bildschirm daneben etwas steht. Du kannst die Taste oder die Schrift anklicken, antippen oder in VR mit dem Zeiger und dem Trigger auslösen. Am Start zeigt links das HSD die Karte und rechts ENG das Triebwerk. Ein Neustart stellt das wieder her.
 
-| Anzeige | Bedienung |
+![Nahansicht beider Bildschirme mit Karte und Radar](docs/images/mfd-nah.webp)
+
+**Seite wechseln** – Unten liegen drei Seiten je Bildschirm. Ein Druck auf die leuchtende Seite öffnet das Menü, dort legst du eine andere Seite auf diesen Platz. **SWAP** tauscht links und rechts. Die Wippe oben links am Rahmen regelt die Helligkeit, die oben rechts den Kontrast.
+
+| Seite | Inhalt und Tasten |
 |---|---|
-| Links · HSD | **RNG −** und **RNG +** wählen 2, 5, 10, 20 oder 40 Seemeilen. **HDG UP** und **N UP** wechseln zwischen Flugrichtung und Norden oben. Die Geländekarte zeigt die Berge, die Küste und den Fluss. Im Tiefflug markiert Orange den nächsten Ring. Die durchgezogene türkise Linie führt dorthin, die gestrichelte zeigt den weiteren Kurs. Gelb markiert die Bahnmitte. Ein Kreis am Rand und **OUT** kennzeichnen eine Position außerhalb des Maßstabs. |
-| Rechts · ENG | Drehzahl, Treibstoffanteil bezogen auf die Startmenge, Schubhebelstellung und Flugwerte |
-| Rechts · ADI | Künstlicher Horizont mit Kurs, wahrer Fluggeschwindigkeit und Höhe |
-| Rechts · SYS | Fahrwerk, Luftbremse, Radbremsen, Flughilfe, Bugradlenkung und Lastvielfaches |
+| HSD | Karte mit Bahnen, Flughäfen, Städten, Route und Reichweitenringen. **Klicke ein Ziel auf der Karte an**, dann wird es zum Wegpunkt, auch auf HUD und DED. **CLR** hebt die Wahl auf. **RNG+** und **RNG−** wählen 2, 5, 10, 20 oder 40 Seemeilen. **HDG** oder **N UP** zeigt, was oben liegt. **CEN** oder **DEP** zeigt, ob das Flugzeug in der Mitte oder weiter hinten steht. **MAP** schaltet das Gelände. Im Tiefflug markiert Orange den nächsten Ring |
+| SMS | Flugzeug von oben mit den geladenen AIM-9X, Munition und aktiver Waffe. **GUN** und **AAM** wechseln die Waffe. Ohne Waffen in der Mission steht dort **NO WEAPONS** |
+| FCR | Radar nach vorn. Es zeigt Drohnen, Führungsflugzeug, Flügelmann und in Deutschland die Verkehrsflugzeuge. Berge verdecken sie. Ein Klick auf einen Kontakt oder **NEXT** zeigt Entfernung, Höhe und Geschwindigkeit. **DROP** wählt ihn ab, **AZ** ändert den Suchbereich. Auf die Waffen hat das Radar keinen Einfluss |
+| ENG | Drehzahl, Treibstoffanteil bezogen auf die Startmenge, Schubhebelstellung und Flugwerte |
+| ADI | Künstlicher Horizont mit Kurs, wahrer Fluggeschwindigkeit und Höhe |
+| SYS | Fahrwerk, Luftbremse, Radbremsen, Flughilfe, Bugradlenkung und Lastvielfaches |
+| CHKL | Kurze Checklisten für Start (**T/O**), Landung (**LDG**) und Waffeneinsatz (**ARM**). Alle Punkte haken sich selbst ab |
 
-Der Fahrwerkshebel und die vier Kippschalter sitzen auf dem linken Pult neben dem Kartendisplay. **LDG LIGHT** schaltet dasselbe Licht wie **LDG LIGHT** auf der linken Konsole. Die übrigen Rahmentasten und der Sitzgriff sind dekorativ.
+[Alle Seiten bei Tag und Nacht](docs/images/mfd-seiten.webp) · [Pilotensicht](docs/images/mfd-pilot.webp) · [Ansicht in VR](docs/images/mfd-vr.webp)
+
+Der Fahrwerkshebel und die vier Kippschalter sitzen auf dem linken Pult neben dem Kartendisplay. **LDG LIGHT** schaltet dasselbe Licht wie **LDG LIGHT** auf der linken Konsole.
 
 **Fahrwerk im Hangar prüfen** – Öffne [Panel](https://crazyviperpilot.github.io/flightsim/hangar.html?view=panel) und klicke auf den weißen Radgriff. Der Hebel bewegt sich sofort. Die drei Lampen zeigen gemeinsam den Fahrwerkszustand an. Beim Ein- oder Ausfahren leuchten sie rot, ab 95 % Ausfahrweg grün. Bei eingefahrenem Fahrwerk sind sie aus. Die Kontrolllampe neben **SPD BRK** bleibt an, bis die Luftbremse wieder eingefahren ist.
 
@@ -208,7 +217,7 @@ Die Anzeigen zeichnen sich nur neu, wenn sich ihr Bild sichtbar ändert, und ver
 
 ![Nahansicht der Tastatur und der Datenanzeige, Ziel ist Ring 2](docs/images/ufc-nah.webp)
 
-Über die Tastatur in der Mitte wählst du Ziele, Grenzen und Landehilfe. Die fünfzeilige Datenanzeige rechts neben dem HUD zeigt dazu die passende Seite. Tasten anklicken, antippen oder in VR mit dem Zeiger und dem Trigger auslösen. Am PC holt **I** oder der Tastaturknopf oben rechts beides nah heran. Der Flug läuft weiter und alle Steuertasten bleiben gleich.
+Über die Tastatur in der Mitte wählst du Ziele, Grenzen und Landehilfe. Die fünfzeilige Datenanzeige rechts neben dem HUD zeigt dazu die passende Seite. Tasten anklicken, antippen oder in VR mit dem Zeiger und dem Trigger auslösen. Am PC holt **I** oder der Tastaturknopf oben rechts beides nah heran, der nächste Druck den linken, dann den rechten Bildschirm und danach wieder die normale Sicht. Der Flug läuft weiter und alle Steuertasten bleiben gleich.
 
 **So gibst du etwas ein**
 
@@ -253,7 +262,7 @@ Auf beiden Konsolen zusammen lassen sich 16 Kippschalter, vier Drehregler und zw
 | Links · TEST | **LAMP TEST** schaltet den Test der Warn- und Statuslampen sowie der vier unteren Schalter auf dem vorderen Pult ein oder aus. |
 | Links · DISPLAYS | Helligkeit beider Bildschirme (**MFD BRT**) |
 | Links · SETTINGS | **RESET** setzt Anzeigen und Lichter passend zur Tageszeit zurück. Der Flug läuft weiter. |
-| Links · HSD | Reichweite der Karte, Norden oder Kurs oben, Bahnsymbol, Geländekarte mit Raster (**MAP**) und Grünfilter (**GREEN**) |
+| Links · HSD | Reichweite der Karte, Norden oder Kurs oben, Bahnsymbol, Geländekarte (**MAP**) und Grünfilter (**GREEN**) |
 | Rechts vorn · HUD | Helligkeit des Visiers, Lastvielfaches, Geschwindigkeits- und Höhenskalen, Nickleiter und Kurs |
 | Rechts · AVIONICS POWER | Visier und beide Bildschirme einzeln schalten |
 | Rechts · INT LIGHTING | Innenlicht (**FLOOD**), Beleuchtung der Konsolen, der Instrumente und der Tasten |
@@ -281,7 +290,7 @@ Das ZIP enthält unter `Modelle/` zusätzlich **Viper-Cockpit.glb** und **Viper-
 | Umschauen / Zentrieren | Ziehen / Doppelklick | Kopfbewegung / Y |
 | Pause | Esc oder P | Linken Stick drücken |
 | Schalter | Anklicken | Trigger mit Zeiger |
-| Tastatur und DED nah zeigen | I | – |
+| Nahansicht: Tastatur, linker, rechter Bildschirm | I | – |
 | Außenansicht / Neustart | C / R | Neustart im VR-Pausenmenü |
 | Kunstflugrauch | O oder **Rauch** auf Touch | Rechten Stick drücken |
 | Funk anfragen / bestätigen | U oder Funkknopf | Cockpit-Taste **COM 1** |

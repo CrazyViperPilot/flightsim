@@ -20,13 +20,12 @@ const at = (origin: T.Vector3, target: T.Vector3) => {
   ray.set(origin, target.clone().sub(origin).normalize())
   return cockpit.aim(ray)
 }
-const live = () =>
-  cockpit.buttons.filter((b) => b.userData.screen && b.layers.mask) as T.Mesh[]
+const live = () => cockpit.buttons.filter((b) => b.userData.screen && b.layers.mask) as T.Mesh[]
 const box = (pad: T.Mesh) => {
   pad.geometry.computeBoundingBox()
   return pad.geometry.boundingBox!.clone().translate(pad.position)
 }
-const keyOf: Record<Page, number> = { HSD: 19, SMS: 18, FCR: 17, CHKL: 3, ENG: 7, ADI: 8, SYS: 9 }
+const keyOf: Record<Page, number> = { FCR: 19, ENG: 18, ADI: 17, CHKL: 3, SMS: 7, HSD: 8, SYS: 9 }
 const update = () =>
   cockpit.update(state, neutral(), false, undefined, undefined, undefined, () => 0, traffic)
 function open(page: Page) {
@@ -137,6 +136,13 @@ describe('touch fields of the screens', () => {
           )
           for (const origin of [...eyes, hand]) expect(at(origin, spot)?.action).toBe(prefix[side] + key)
         }
+    }
+  })
+  it('put the brightness on the left and the contrast on the right', () => {
+    for (const side of sides) {
+      const { x } = bezelSpot(side, 13)
+      expect(bezelSpot(side, 'brt+').x).toBeLessThan(x)
+      expect(bezelSpot(side, 'con+').x).toBeGreaterThan(x)
     }
   })
   it('sit on keys that no part of the cockpit hides', () => {

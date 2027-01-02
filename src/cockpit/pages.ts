@@ -2,7 +2,7 @@ import type { ControlInput, FlightState } from '../contracts'
 import type { WeaponHudState } from '../weapons/types'
 import { checklist, lists, type List } from './checklists'
 import { scan, type Contact, type Craft } from './radar'
-import { mapView, nearest } from './scope'
+import { mapView, nearest, prefix, sides, type Side } from './scope'
 import type { Ufc } from './ufc'
 
 // Pages and keys of the two screens. Plain logic without rendering. Everything
@@ -14,10 +14,7 @@ import type { Ufc } from './ufc'
 
 export const pages = ['HSD', 'SMS', 'FCR', 'ENG', 'ADI', 'SYS', 'CHKL'] as const
 export type Page = (typeof pages)[number]
-export const sides = ['left', 'right'] as const
-export type Side = (typeof sides)[number]
-/** Actions start with this, as in mfdL14, mfdRbrt+, mfdLcon- and mfdL:31 for a target. */
-export const prefix: Record<Side, string> = { left: 'mfdL', right: 'mfdR' }
+export { prefix, sides, type Side }
 export const ranges = [2, 5, 10, 20, 40] as const
 
 const titles: Record<Page, string> = {
@@ -31,7 +28,7 @@ const titles: Record<Page, string> = {
 }
 const swapKey = 15
 const slotKeys = [14, 13, 12] as const
-const menuKeys: Record<Page, number> = { HSD: 19, SMS: 18, FCR: 17, CHKL: 3, ENG: 7, ADI: 8, SYS: 9 }
+const menuKeys: Record<Page, number> = { FCR: 19, ENG: 18, ADI: 17, CHKL: 3, SMS: 7, HSD: 8, SYS: 9 }
 const searches = [60, 30, 10] as const
 const highest = 4
 

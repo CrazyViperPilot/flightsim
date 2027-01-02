@@ -1,5 +1,5 @@
-// Geometry of the round map and the square radar scope on a screen, without
-// rendering. Pixels of the screen canvas from the centre of the scope, X to the
+// Geometry of the two screens, of the round map and of the square radar scope,
+// without rendering. Pixels of the screen canvas from the centre of the scope, X to the
 // right and Y down. World in metres, angles in radians.
 
 export const mile = 1852
@@ -9,6 +9,21 @@ export const radius = 151
 export const rise = 16
 /** The screen canvas has 2048 px per 1.07 m. */
 export const perMetre = 2048 / 1.07
+
+export const sides = ['left', 'right'] as const
+export type Side = (typeof sides)[number]
+/** Actions start with this, as in mfdL14, mfdRbrt+, mfdLcon- and mfdL:31 for a target. */
+export const prefix: Record<Side, string> = { left: 'mfdL', right: 'mfdR' }
+
+/** Distance between two keys in pixels. */
+const pitch = 115
+/** Middle of the label of a key. */
+export function labelAt(key: number): [x: number, y: number] {
+  if (key <= 5) return [(key - 3) * pitch, -218]
+  if (key <= 10) return [196, (key - 8) * pitch]
+  if (key <= 15) return [Math.max(-196, (13 - key) * pitch), 218]
+  return [-196, (18 - key) * pitch]
+}
 
 export type Spot = readonly [u: number, v: number]
 type View = { x: number; z: number; heading: number }
@@ -21,9 +36,7 @@ export function mapView(s: View, range: number, northUp: boolean, depressed: boo
     sin = Math.sin(turn)
   // With more to see ahead the aircraft moves back, against its direction of flight.
   const back = depressed ? 0.6 * radius : 0
-  const own: Spot = northUp
-    ? [-back * Math.sin(s.heading), back * Math.cos(s.heading)]
-    : [0, back]
+  const own: Spot = northUp ? [-back * Math.sin(s.heading), back * Math.cos(s.heading)] : [0, back]
   return {
     radius,
     scale,

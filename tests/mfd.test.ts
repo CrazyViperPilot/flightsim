@@ -29,7 +29,7 @@ const press = (...actions: string[]) => {
 }
 const texts = (side: Side) => Object.fromEntries(m.keys(side).map(({ key, text }) => [key, text]))
 /** Opens a page on the left screen from the menu. */
-const menuKey: Record<Page, number> = { HSD: 19, SMS: 18, FCR: 17, CHKL: 3, ENG: 7, ADI: 8, SYS: 9 }
+const menuKey: Record<Page, number> = { FCR: 19, ENG: 18, ADI: 17, CHKL: 3, SMS: 7, HSD: 8, SYS: 9 }
 const open = (page: Page) => {
   while (!m.menu('left')) press('mfdL14')
   press('mfdL' + menuKey[page])
@@ -77,7 +77,7 @@ describe('pages and slots', () => {
     // From the same screen and from the other one both slots change places.
     press('mfdR14', 'mfdR9')
     expect(texts('right')).toMatchObject({ 14: 'SYS', 13: 'ADI', 12: 'CHKL' })
-    press('mfdR14', 'mfdR19')
+    press('mfdR14', 'mfdR8')
     expect(m.page('right')).toBe('HSD')
     expect(m.page('left')).toBe('SYS')
   })
@@ -112,8 +112,7 @@ describe('bezel keys', () => {
           press('icpNext')
           update({ ...contacts, s: { ...state, time: state.time + 100 } })
         }
-        const shown = () =>
-          [m.signature('left'), m.signature('right'), a.ufc.nav().steer?.number].join()
+        const shown = () => [m.signature('left'), m.signature('right'), a.ufc.nav().steer?.number].join()
         setup()
         const named = m.keys('left').map((k) => k.key)
         for (let key = 1; key <= 20; key++) {

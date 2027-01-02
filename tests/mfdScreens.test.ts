@@ -42,9 +42,14 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const keyOf: Record<Page, number> = { HSD: 19, SMS: 18, FCR: 17, CHKL: 3, ENG: 7, ADI: 8, SYS: 9 }
+const keyOf: Record<Page, number> = { FCR: 19, ENG: 18, ADI: 17, CHKL: 3, SMS: 7, HSD: 8, SYS: 9 }
 const hud = (selected: 'gun' | 'aim9x', missileAmmo: number) =>
-  ({ selected, gunAmmo: 321, missileAmmo, ammo: selected === 'gun' ? 321 : missileAmmo }) as WeaponHudState
+  ({
+    selected,
+    gunAmmo: 321,
+    missileAmmo,
+    ammo: selected === 'gun' ? 321 : missileAmmo,
+  }) as WeaponHudState
 function screens(more: Partial<Scene> = {}) {
   const panel = cluster()
   const { controls } = panel

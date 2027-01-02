@@ -9,7 +9,7 @@ import { neutral } from '../src/contracts'
 export async function exportModel() {
   const cockpit = createCockpit(true)
   const s = sampleState()
-  cockpit.select('attitude')
+  cockpit.select('mfdR13')
   cockpit.update(s, { ...neutral(), gear: s.gear, throttle: s.throttle })
   cockpit.flatten()
   cockpit.root.traverse((n) => {

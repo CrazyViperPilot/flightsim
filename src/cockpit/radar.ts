@@ -65,9 +65,7 @@ export function scan(
   return found.sort((a, b) => a.distance - b.distance)
 }
 
-const drones = new Map(
-  rangeTargets().flatMap(({ id, orbit }) => (orbit ? [[id, orbit] as const] : [])),
-)
+const drones = new Map(rangeTargets().flatMap(({ id, orbit }) => (orbit ? [[id, orbit] as const] : [])))
 /** Airliners fly only while the airport is drawn, see world/runwayLayer.ts. */
 const drawn = 19000
 const circuits = airportCodes.map((code) => ({ code, route: undefined as Route | undefined }))

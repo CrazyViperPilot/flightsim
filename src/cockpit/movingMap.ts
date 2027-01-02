@@ -45,7 +45,7 @@ export function terrainChart() {
 
 const size = 768
 /** What the darkening over the chart covers, by contrast of the screen. */
-const veils = { germany: [0.3, 0.43, 0.56, 0.68, 0.8], valley: [0, 0, 0, 0.3, 0.55] }
+const veils = { germany: [0.3, 0.43, 0.56, 0.68, 0.8], valley: [0, 0.12, 0.25, 0.42, 0.6] }
 type Symbols = {
   map: MapView
   range: number

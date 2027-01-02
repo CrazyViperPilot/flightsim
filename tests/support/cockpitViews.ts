@@ -7,6 +7,8 @@ import { createCockpit } from '../../src/cockpit'
 import { closeUpPose } from '../../src/cockpit/closeUp'
 import { flightPlan } from '../../src/cockpit/waypoints'
 import { sampleState } from '../../src/cockpit/inspection'
+import type { Craft } from '../../src/cockpit/radar'
+import type { WeaponHudState } from '../../src/weapons/types'
 import { neutral, type ControlInput, type FlightState } from '../../src/contracts'
 import { fitCockpit } from '../../src/xr/fit'
 
@@ -49,26 +51,61 @@ type Setup = {
   actions?: string[]
   /** Starts this mission afresh, so that `actions` can press keys of the keypad. */
   mission?: number
+  /** Shows the chart of Germany. Wait for `cockpitViews.chart.decode()` first. */
+  germany?: boolean
+  weapon?: Partial<WeaponHudState>
+  /** Other aircraft for the radar. */
+  traffic?: Craft[]
   /** Action of the key that is highlighted. */
   hover?: string
 }
+const chart = new Image()
+chart.src = '/germany/land.webp'
 let taps: string[] = []
 function show(
   name: string,
-  { night = false, state, input, size = [960, 600], vr, actions = [], mission, hover }: Setup = {},
+  {
+    night = false,
+    state,
+    input,
+    size = [960, 600],
+    vr,
+    actions = [],
+    mission,
+    hover,
+    germany,
+    weapon,
+    traffic = [],
+  }: Setup = {},
 ) {
   renderer.setSize(...size)
   cockpit.setNight(night)
   const flight = { ...sampleState(), time: 3.7, ...state },
     controls = { ...neutral(), ...input }
-  const update = () => cockpit.update(flight, controls, true, undefined, undefined, undefined, () => 0)
+  const weaponHud =
+    weapon && ({ markers: [], targetsTotal: 0, label: 'GUN', ...weapon } as unknown as WeaponHudState)
+  cockpit.controls.ufc.weapons = !!weapon
+  const update = () =>
+    cockpit.update(
+      flight,
+      controls,
+      true,
+      undefined,
+      germany ? chart : undefined,
+      weaponHud,
+      () => 0,
+      () => traffic,
+    )
   if (mission === undefined) for (const a of taps) cockpit.select(a)
   else {
     cockpit.reset(flightPlan(mission))
     cockpit.setNight(night)
     update()
   }
-  for (const a of actions) cockpit.select(a)
+  for (const a of actions) {
+    cockpit.select(a)
+    update()
+  }
   taps = mission === undefined ? actions : []
   cockpit.hover(cockpit.buttons.find((b) => b.userData.action === hover))
   scene.background = night ? dark : day
@@ -78,9 +115,11 @@ function show(
   fitCockpit(cockpit, new T.Group(), vr ? { cockpitScale: vr } : undefined)
   cockpit.root.updateMatrixWorld(true)
   const aspect = size[0] / size[1] / (vr ? 2 : 1)
-  const { position: near, fov: nearFov } = closeUpPose(aspect, size[1])
-  const [x, y, z, tx, ty, tz, fov] =
-    name === 'close' ? [near.x, near.y, near.z, near.x, near.y, near.z - 1, nearFov] : views[name]
+  const target = name === 'closeLeft' ? 'left' : name === 'closeRight' ? 'right' : undefined
+  const { position: near, fov: nearFov } = closeUpPose(aspect, size[1], target)
+  const [x, y, z, tx, ty, tz, fov] = name.startsWith('close')
+    ? [near.x, near.y, near.z, near.x, near.y, near.z - 1, nearFov]
+    : views[name]
   const camera = new T.PerspectiveCamera(fov, aspect, 0.02, 40)
   const eyes = vr ? [-0.032, 0.032] : [0]
   renderer.info.reset()
@@ -98,4 +137,4 @@ function show(
   const { calls, triangles } = renderer.info.render
   return { calls, triangles, textures: renderer.info.memory.textures }
 }
-Object.assign(window, { cockpitViews: { show, cockpit, scene, renderer, T } })
+Object.assign(window, { cockpitViews: { show, chart, cockpit, scene, renderer, T } })
