@@ -11,9 +11,9 @@ type State = Pick<
 export type Mode = 'training' | 'germany' | 'formation' | 'range'
 
 const DEFAULT_SEED = 0x56495052
-const AUTO_TAXI_DELAY = 6.0
-const AUTO_TAKEOFF_DELAY = 6.0
-const AUTO_LAND_DELAY = 5.0
+const AUTO_TAXI_DELAY = 15.0
+const AUTO_TAKEOFF_DELAY = 18.0
+const AUTO_LAND_DELAY = 10.0
 
 const phrases = {
   taxi: 'Rollfreigabe erteilt, Bahn ',

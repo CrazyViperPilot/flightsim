@@ -41,8 +41,8 @@ function stepRange(
 
 function autoFlight(fps: number) {
   const radio = new Radio('training')
-  stepRange(radio, 0, 56, fps, (t) =>
-    t < 12 ? runway36 : t < 24 ? climb : t < 44 ? inbound : runway36,
+  stepRange(radio, 0, 74, fps, (t) =>
+    t < 24 ? runway36 : t < 34 ? climb : t < 60 ? inbound : runway36,
   )
   return radio
 }
@@ -79,12 +79,12 @@ test('flight without any pilot requests still receives delayed automatic clearan
   const r30 = autoFlight(30)
   const log = r30.log
   expect(log.map((m) => m.kind)).toEqual(['takeoff', 'depart', 'land', 'welcome'])
-  // Automatic takeoff clearance leaves room for the pilot to ask first.
-  expect(log[0].time).toBeGreaterThanOrEqual(4)
-  expect(log[0].time).toBeLessThanOrEqual(10)
-  // Automatic landing clearance also waits briefly after entering approach.
-  expect(log[2].time).toBeGreaterThanOrEqual(27)
-  expect(log[2].time).toBeLessThan(40)
+  // Automatic takeoff clearance leaves ample room for the pilot to ask first.
+  expect(log[0].time).toBeGreaterThanOrEqual(16)
+  expect(log[0].time).toBeLessThanOrEqual(20)
+  // Automatic landing clearance also waits after entering approach.
+  expect(log[2].time).toBeGreaterThanOrEqual(42)
+  expect(log[2].time).toBeLessThan(54)
   for (const fps of [72, 120]) expect(autoFlight(fps).log).toEqual(log)
 })
 
@@ -316,25 +316,25 @@ test('go-around allows a fresh landing clearance on the next approach', () => {
 test('second takeoff after landing is possible both from runway and after vacating', () => {
   // Path 1: Land, stop on runway, request second takeoff.
   const r1 = autoFlight(10)
-  // After welcome finishes (~49 s), prompt on runway allows requesting a second takeoff.
-  stepRange(r1, 57, 60, 10, () => runway36)
+  // After welcome finishes (~65 s), prompt on runway allows requesting a second takeoff.
+  stepRange(r1, 75, 78, 10, () => runway36)
   expect(r1.prompt()?.kind).toBe('reqTakeoff')
   expect(r1.transmit()).toBe(true)
-  stepRange(r1, 60.1, 86, 10, (t) => (t < 80 ? runway36 : climb))
+  stepRange(r1, 78.1, 106, 10, (t) => (t < 100 ? runway36 : climb))
   expect(r1.log.filter((m) => m.kind === 'takeoff').length).toBe(2)
   expect(r1.log.filter((m) => m.kind === 'depart').length).toBe(2)
 
   // Path 2: Land, vacate runway, report vacated, return to runway, get second takeoff.
   const r2 = autoFlight(10)
-  stepRange(r2, 57, 58, 10, () => vacated)
+  stepRange(r2, 75, 76, 10, () => vacated)
   expect(r2.prompt()?.kind).toBe('reqVacate')
   expect(r2.transmit()).toBe(true)
-  stepRange(r2, 58.1, 68, 10, () => vacated)
+  stepRange(r2, 76.1, 86, 10, () => vacated)
   expect(r2.log.map((m) => m.kind)).toContain('vacatedAck')
-  stepRange(r2, 69, 70, 10, () => runway36)
+  stepRange(r2, 87, 88, 10, () => runway36)
   expect(r2.prompt()?.kind).toBe('reqTakeoff')
   expect(r2.transmit()).toBe(true)
-  stepRange(r2, 70.1, 95, 10, (t) => (t < 90 ? runway36 : climb))
+  stepRange(r2, 88.1, 115, 10, (t) => (t < 110 ? runway36 : climb))
   expect(r2.log.filter((m) => m.kind === 'takeoff').length).toBe(2)
 })
 
@@ -400,11 +400,11 @@ test('gear warning beats pending readback and landing clearance, with spacing', 
     (t) => ({
       ...inbound,
       gear: false,
-      y: t < 7 ? 220 : 70,
-      z: t < 7 ? 5000 : 2000,
+      y: t < 12 ? 220 : 70,
+      z: t < 12 ? 5000 : 2000,
     }),
     (t) => {
-      if (Math.abs(t - 6) < 0.05) r.reply()
+      if (Math.abs(t - 11) < 0.05) r.reply()
     },
   )
   expect(r.log.map((m) => m.kind)).toEqual(['land', 'around'])
@@ -458,15 +458,15 @@ test('formation calls and range events remain unchanged', () => {
 
 test('armed free flight retains tower and reads range events until the last target', () => {
   const r = new Radio('training')
-  const events = [{ type: 'hit', time: 24 }]
-  for (let time = 0; time <= 45; time += 0.25)
-    r.step(time < 12 ? { ...runway36, time } : { ...inbound, time, z: -3100 }, events, time >= 26)
+  const events = [{ type: 'hit', time: 36 }]
+  for (let time = 0; time <= 60; time += 0.25)
+    r.step(time < 24 ? { ...runway36, time } : { ...inbound, time, z: -3100 }, events, time >= 38)
   expect(r.log.map((m) => m.kind)).toEqual(['takeoff', 'depart', 'range', 'hit', 'clear'])
-  expect(r.log.at(-1)!.time).toBeGreaterThan(26)
+  expect(r.log.at(-1)!.time).toBeGreaterThan(38)
 })
 
 test('no repeat departure or arrival call on a long rollout without pilot request', () => {
   const r = autoFlight(72)
-  for (let time = 57; time <= 150; time++) r.step({ ...runway36, time })
+  for (let time = 75; time <= 170; time++) r.step({ ...runway36, time })
   expect(r.log.slice(4).map((m) => m.kind)).toEqual(['traffic'])
 })
