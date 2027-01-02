@@ -1,6 +1,7 @@
 #include <logdepthbuf_pars_fragment>
 varying vec3 local,eye,n,axis;
-uniform sampler2D panel,readout,grain;
+// finish.ts puts `panel`, panelEcho() and panelGlow() in front of this source.
+uniform sampler2D readout,grain;
 uniform float day;
 uniform vec3 sun,weather;
 uniform vec4 flash;
@@ -65,7 +66,7 @@ void main(){
   vec2 uv=vec2(.5)+(panelPoint+vec2(0.,.415))/vec2(1.07,.401);
   vec2 fall=smoothstep(vec2(.0),vec2(.04),min(uv,1.-uv));
   float lod=clamp(log2(max(1.,length(fwidth(panelPoint))*1900.))+.7,2.1,5.5);
-  vec3 echo=textureLod(panel,clamp(uv,.0,1.),lod).rgb*fall.x*fall.y;
+  vec3 echo=panelEcho(clamp(uv,.0,1.),lod)*fall.x*fall.y;
   vec2 dataPoint=local.xy+(local.z+.674)*slope.xy;
   vec2 ded=.5+(dataPoint-vec2(.385,-.132))/vec2(.206,.068);
   vec2 mask=smoothstep(vec2(0.),vec2(.06),min(ded,1.-ded));
@@ -127,7 +128,7 @@ void main(){
     wet*=weather.x*shield*(1.-smoothstep(.12,.35,-dir.y));
     float opacity=min(.52,wet.x*.46);
     // Average glow of the nearer half of the panel. Dims with its display.
-    vec3 glow=textureLod(panel,vec2(clamp(.5+.6*local.x,.18,.82),.5),7.).rgb;
+    vec3 glow=panelGlow(clamp(.5+.6*local.x,.18,.82));
     float level=max(glow.r,max(glow.g,glow.b));
     float outdoors=min(1.,day+.7*flash.w);
     vec3 light=mix(glow/max(.001,level),vec3(.69,.86,1.),outdoors);

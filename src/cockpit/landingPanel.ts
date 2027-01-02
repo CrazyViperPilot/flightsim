@@ -127,7 +127,7 @@ export function landingPanel(
   const updateLevers = build('Landing controls')
   // An independent lamp atlas keeps the legends dimmable without dimming the
   // telltales. The flight model supplies one travel signal for all three legs.
-  const lamps = surface(384, 64)
+  const lamps = surface(384, 64, 'Landing lamps')
   const lens = new T.MeshBasicMaterial({ map: lamps.tex })
   const positions = [
     [-0.18, -0.648],

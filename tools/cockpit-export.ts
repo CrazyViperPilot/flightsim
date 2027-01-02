@@ -11,6 +11,7 @@ export async function exportModel() {
   const s = sampleState()
   cockpit.select('attitude')
   cockpit.update(s, { ...neutral(), gear: s.gear, throttle: s.throttle })
+  cockpit.flatten()
   cockpit.root.traverse((n) => {
     if (n instanceof Mesh && (n.material instanceof ShaderMaterial || !n.material.visible))
       n.visible = false

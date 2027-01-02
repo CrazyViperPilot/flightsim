@@ -5,6 +5,7 @@ import type { FlightState } from '../contracts'
 import type { CockpitKit } from './kit'
 import type { Avionics } from './avionics'
 import { surface } from './displays'
+import { steps, type Display, type Scene } from './refresh'
 
 const turn = Math.PI * 2
 // Positive dial angles run clockwise from twelve o'clock. One full turn of
@@ -22,8 +23,8 @@ export function standby(
 ) {
   const { part, box, metal, black, charcoal } = kit
   // Paint the outer scales once. Only the small attitude face is uploaded in flight.
-  const scales = surface(768, 384)
-  const { g, tex } = surface(384, 384)
+  const scales = surface(768, 384, 'Dials')
+  const { g, tex } = surface(384, 384, 'Attitude')
   const hands = new T.Vector4()
   const dial = dialFace(scales.tex, hands)
   const glass = dialGlass(day, lights)
@@ -187,10 +188,14 @@ export function standby(
     g.restore()
     tex.needsUpdate = true
   }
-  let last = -Infinity,
-    roll = NaN,
-    pitch = NaN
-  return (s: FlightState, force: boolean) => {
+  const display: Display<Scene> = {
+    interval: 0.033,
+    settings: () => '',
+    // A quarter of a pixel at the rim of the ball and along the pitch ladder.
+    content: ({ s }) => steps(s.roll, 1 / 600) + ',' + steps(s.pitch, 1 / 1146),
+    paint: ({ s }) => horizon(s.roll, s.pitch),
+  }
+  function update(s: FlightState) {
     needles[0].rotation.z = -speedAngle(s.speed * 1.943844)
     needles[1].rotation.z = -altitudeAngle(s.y / 0.3048)
     const speed = -needles[0].rotation.z,
@@ -200,11 +205,6 @@ export function standby(
     dial.color.setHex(light)
     ivory.color.setHex(light).multiply(pointerColor)
     attitude.color.copy(dial.color)
-    if ((force || Math.abs(s.time - last) >= 1 / 30) && (s.roll !== roll || s.pitch !== pitch)) {
-      last = s.time
-      roll = s.roll
-      pitch = s.pitch
-      horizon(roll, pitch)
-    }
   }
+  return { update, display }
 }
