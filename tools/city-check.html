@@ -80,10 +80,17 @@
     renderer.xr.enabled = true
     renderer.xr.setReferenceSpaceType('local')
     await renderer.xr.setSession(session)
+    // IWER applies the far plane requested by Three.js on a later XR
+    // frame. Do not compare the initial short-range projection.
+    let warmup = 3
     const rows = []
     await new Promise((resolve, reject) => {
       renderer.setAnimationLoop(() => {
         try {
+          if (warmup-- > 0) {
+            shot({ name: names[0], d: 10000, day: 'day', q: 'Balanced' })
+            return
+          }
           const i = rows.length
           rows.push(
             shot({

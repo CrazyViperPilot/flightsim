@@ -128,7 +128,7 @@ export function villageMaterial(level: NightLevel, centre: T.Vector2, time = { v
         }
         // Ground takes over before a new 1 km placement tile is committed.
         float distanceM=length((modelViewMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz);
-        float fade=urban.x>37.?smoothstep(8250.,9580.,distanceM):smoothstep(2300.,3470.,distanceM);
+        float fade=urban.x>37.?smoothstep(9450.,10350.,distanceM):smoothstep(2300.,3470.,distanceM);
         transformed.y=mix(transformed.y,-3.,fade);
       }
     `,

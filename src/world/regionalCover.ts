@@ -8,7 +8,6 @@ import * as T from 'three'
 import type { PlantHedge, BaleSite } from './fieldPlots'
 import { canopyRange, foliage, understory } from './foliage'
 import { halfWidth, halfDepth, elevation } from './germany'
-import { cityNames, sites } from './citySites'
 import { house, villageMaterial, warehouse, storage, streetLights } from './settlements'
 import { hash, noise } from './height'
 
@@ -174,7 +173,7 @@ export function regionalCover(
   }
   function* build(cx: number, cz: number, simple: boolean, rate: number, band: number) {
     const [broadleaf, pine, buildings, churches, halls, tanks, lamps, saplings, firs] = drafts
-    const near = cityNames.filter((k) => Math.hypot(sites[k].x - cx, sites[k].z - cz) < 8000)
+    const near = areas.filter((a) => a.landmark && Math.hypot(a.x - cx, a.z - cz) < 8000)
     const towns = areas.filter((a) => Math.hypot(a.x - cx, a.z - cz) < a.radius + 4500)
     draftCentre.set(cx, cz)
     yards.begin(!simple && band < 3500)
@@ -227,10 +226,21 @@ export function regionalCover(
         const wx = cx + (i + 0.5) * cell,
           wz = cz + (j + 0.5) * cell
         const dist = Math.hypot(wx - cx, wz - cz)
-        if (dist > 4500 || near.some((k) => Math.hypot(sites[k].x - wx, sites[k].z - wz) < 2440))
+        if (dist > 4500) continue
+        const kind = landClass(data, wx, wz)
+        // Cells straddling the belt have room for a partial frontage.
+        // Only urban lots test individual footprints against the ring.
+        const core = near.find((a) => Math.hypot(a.x - wx, a.z - wz) < 2440)
+        if (core) {
+          if (kind === 2 && Math.hypot(core.x - wx, core.z - wz) >= 2150) {
+            for (const lot of urbanLots(wx, wz, densityAt(core, wx, wz), core, simple))
+              place(lot, core, false)
+            yield
+          }
           continue
+        }
         yield
-        if (landClass(data, wx, wz) === 2) {
+        if (kind === 2) {
           // Keep the whole footprint away from roads, water and landmarks.
           for (let k = 0; k < 4; k++) {
             const px = wx + (k % 2 ? 62 : -62),
@@ -451,7 +461,7 @@ export function regionalCover(
     // buildings. The near and far selection use the very same lots.
     const localCount = buildings.count
     for (const town of areas) {
-      if (town.landmark || Math.hypot(town.x - cx, town.z - cz) > 13500) continue
+      if (town.landmark || Math.hypot(town.x - cx, town.z - cz) > 14200) continue
       const x0 = Math.floor(town.x / cell) * cell + 125,
         z0 = Math.floor(town.z / cell) * cell + 125
       for (let j = -11; j <= 11; j++) {
@@ -461,10 +471,11 @@ export function regionalCover(
           const wx = x0 + cell * i,
             wz = z0 + cell * j
           const distance = Math.hypot(wx - cx, wz - cz)
-          if (distance <= 4500 || distance > 11000 || landClass(data, wx, wz) !== 2) continue
+          if (distance <= 4500 || distance > 11500 || landClass(data, wx, wz) !== 2) continue
           const density = densityAt(town, wx, wz)
           if (density <= 0.54) continue
           for (const lot of urbanLots(wx, wz, density, town, true)) {
+            if (buildings.count >= localCount + 128) break
             if (lot.height >= 38) place(lot, town, true)
           }
         }
@@ -472,7 +483,7 @@ export function regionalCover(
     }
     if (!simple)
       hedges?.(cx, cz, (px, pz) => {
-        if (near.some((k) => Math.hypot(sites[k].x - px, sites[k].z - pz) < 2440)) return
+        if (near.some((a) => Math.hypot(a.x - px, a.z - pz) < 2440)) return
         const base = elevation(heights, px, pz)
         if (base <= 0 || base > 950) return
         const n = hash(px, pz),

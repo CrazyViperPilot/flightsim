@@ -137,7 +137,8 @@ export function urbanLots(
       const c = Math.cos(angle),
         s = Math.sin(angle)
       const park = hash(Math.floor(u / 125) & 511, Math.floor(v / 125) & 511)
-      if (park < 0.073) {
+      // Same truncation as the Uint8Array backing detailMap.
+      if (Math.floor(255 * park) < 19) {
         plantPark?.(x, z)
         continue
       }

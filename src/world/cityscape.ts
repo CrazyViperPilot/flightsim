@@ -300,6 +300,14 @@ function* neighbourhood(
   const { angle, x: seed } = sites[city],
     cos = Math.cos(angle),
     sin = Math.sin(angle)
+  // Reserve the entire plot, including garden paths and parking bays.
+  // Three metre spacing covers even a single 5 m canal or bridge texel.
+  function freeBlock(x: number, z: number) {
+    for (let u = -54; u <= 54; u += 3)
+      for (let v = -54; v <= 54; v += 3)
+        if (!free(x + u * cos - v * sin, z + u * sin + v * cos)) return false
+    return true
+  }
   const yards: number[] = []
   const parking: ParkingSpace[] = []
   let count = 0
@@ -312,15 +320,8 @@ function* neighbourhood(
       const x = (i * cos - j * sin) * 115,
         z = (i * sin + j * cos) * 115
       const radius = Math.hypot(x, z)
-      if (radius > 2240 || hash(i + seed, j) < Math.max(0, radius - 1550) / 1660) continue
-      if (
-        !free(x, z) ||
-        !free(x - 53, z - 53) ||
-        !free(x + 53, z + 53) ||
-        !free(x - 53, z + 53) ||
-        !free(x + 53, z - 53)
-      )
-        continue
+      if (radius > 2240) continue
+      if (!free(x, z) || !freeBlock(x, z)) continue
       if (
         radius < 1100 &&
         clear.some((b) => x > b.min.x - 68 && x < b.max.x + 68 && z > b.min.z - 68 && z < b.max.z + 68)
@@ -331,7 +332,7 @@ function* neighbourhood(
       g.translate(x, z)
       g.rotate(angle)
       // Keep some blocks open as pocket parks in the inner city.
-      if (radius < 1550 && hash(i + seed, j) < 0.055) {
+      if (hash(i + seed, j) < 0.055 + Math.max(0, radius - 1550) / 4400) {
         g.fillStyle = '#5e7947'
         g.fillRect(-50, -50, 100, 100)
         g.fillStyle = '#ac9e83'
@@ -340,10 +341,11 @@ function* neighbourhood(
           g.fillRect(-66, -2.5, 132, 5)
           g.rotate((-turn * Math.PI) / 4)
         }
-        for (const u of [-28, 0, 28])
-          for (const v of [-28, 0, 28]) {
-            yards.push(x + u * cos - v * sin, z + u * sin + v * cos)
-          }
+        if (radius < 1550)
+          for (const u of [-28, 0, 28])
+            for (const v of [-28, 0, 28]) {
+              yards.push(x + u * cos - v * sin, z + u * sin + v * cos)
+            }
         g.restore()
         continue
       }
@@ -381,18 +383,6 @@ function* neighbourhood(
         const a = angle + turn,
           bx = x + setback * Math.sin(a),
           bz = z - setback * Math.cos(a)
-        // The centre and corner probes miss the thin canals. Check the
-        // actual wing, including its rotated ends, against the 5 m plan.
-        const c = Math.cos(a),
-          s = Math.sin(a)
-        let fits = true
-        for (let u = -w / 2 - 2; fits && u <= w / 2 + 2; u += 3)
-          for (let v = -d / 2 - 2; v <= d / 2 + 2; v += 3)
-            if (!free(bx + u * c - v * s, bz + u * s + v * c)) {
-              fits = false
-              break
-            }
-        if (!fits) continue
         pose.position.set(bx, ground(bx, bz) + h / 2 - 5, bz)
         pose.scale.set(w, h + 10, d)
         pose.rotation.y = -a

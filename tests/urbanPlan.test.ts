@@ -1,3 +1,4 @@
+import { hash } from '../src/world/height'
 import * as T from 'three'
 import { coverBytes, regionalCover } from '../src/world/regionalCover'
 import { expect, it } from 'vitest'
@@ -151,6 +152,13 @@ it('keeps the same silhouette across the 4.5 km tile boundary, with a bounded di
   expect(far.length).toBeLessThanOrEqual(128)
   expect(far).toEqual(near)
   expect(towers(0, true)).toEqual(near)
+  // At 10 km the centre and the near side of the skyline must already
+  // be in the buffer, including a half-tile offset of the aircraft.
+  const approach = towers(10000, true)
+  for (const address of near) {
+    const [, south] = address.split('/').map(Number)
+    if (south >= z) expect(approach).toContain(address)
+  }
 })
 
 it('varies downtown rooflines with setbacks and leaves the belt clear of all four corners', () => {
@@ -171,4 +179,18 @@ it('varies downtown rooflines with setbacks and leaves the belt clear of all fou
         }
       }
   expect(stepped).toBeGreaterThan(30)
+})
+
+it('reserves the same quantised park plots as the blue channel of the terrain detail atlas', () => {
+  let mismatches = 0
+  for (let i = -150; i < 150; i++)
+    for (let j = -6; j < 6; j++) {
+      const expected = [0, 1, 2, 3].filter(
+        (k) => Math.floor(hash((i * 2 + (k % 2)) & 511, (j * 2 + (k >> 1)) & 511) * 255) < 0.073 * 255,
+      )
+      let parks = 0
+      urbanLots(250 * i + 125, 250 * j + 125, 0.73, berlin, false, () => parks++)
+      if (parks !== expected.length) mismatches++
+    }
+  expect(mismatches).toBe(0)
 })

@@ -118,7 +118,7 @@ export const streetShader = `
   float dist=min(length(vec2(edges.x,bulbs.y)),length(vec2(bulbs.x,edges.y)));
   float asphalt=1.-smoothstep(.009,.051,abs(diffuseColor.r-diffuseColor.g)+abs(diffuseColor.b-diffuseColor.g));
   float radius=length(metres);
-  float visibility=1.-smoothstep(2010.,2310.,radius);
+  float visibility=1.-smoothstep(2220.,2340.,radius);
   float land=visibility*(1.-water);
   float pavement=land*asphalt;
   float nearEdge=min(edges.x,edges.y);
@@ -186,9 +186,9 @@ export const streetShader = `
   if(abs(radius-${beltRadius}.)<40.){
     float offset=radius-${beltRadius}.-15.*cos(metres.x*.003)*cos(metres.y*.002);
     float belt=(1.-smoothstep(8.-width,9.+width,abs(offset)))*asphalt*(1.-water);
-    float median=1.-smoothstep(.75,1.52,abs(offset));
+    float median=(1.-smoothstep(.75,1.52,abs(offset)))*(1.-road);
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.067,.07,.073),vec3(.16,.18,.09),median),belt);
     diffuseColor.a=max(diffuseColor.a,.92*belt*opacity);
-    totalEmissiveRadiance+=nightLevel*belt*vec3(.28,.136,.045);
+    totalEmissiveRadiance+=nightLevel*belt*vec3(.135,.064,.021);
   }
 `
