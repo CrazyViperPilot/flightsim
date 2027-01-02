@@ -75,6 +75,26 @@ try {
     save('stats', result)
     check('stats', result)
   }
+  if (selected('pass')) {
+    const rows = []
+    for (const d of [2450, 0])
+      for (const day of ['day', 'night'])
+        for (const q of ['Balanced', 'Performance', 'Ultra']) {
+          const { img, ...row } = await page.evaluate((a) => window.shot(a), {
+            name: 'Berlin',
+            d,
+            day,
+            q,
+            pass: true,
+            save: q === 'Balanced',
+          })
+          if (img)
+            writeFileSync(out + 'pass' + d + day + '.webp', Buffer.from(img.split(',')[1], 'base64'))
+          rows.push(row)
+        }
+    save('pass', rows)
+    check('pass', rows)
+  }
   if (selected('fly'))
     for (const q of ['Performance', 'Balanced'])
       for (const d of [19680, 16180, 5940, 4530]) {

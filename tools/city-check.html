@@ -4,7 +4,7 @@
 <script type="module">
   import * as T from 'three'
   import { germanyTerrain } from '/src/world/germanyTerrain.ts'
-  import { elevation, cities } from '/src/world/germany.ts'
+  import { elevation, cities, berlinPass, lowFlights } from '/src/world/germany.ts'
   import { sites } from '/src/world/citySites.ts'
   import { coverBudget } from '/src/world/regionalCover.ts'
   import { skyDome } from '/src/world/sky.ts'
@@ -30,13 +30,20 @@
   function sync() {
     gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4))
   }
-  window.shot = ({ name, d, day, q, save, fly = false, time = 15 }) => {
+  window.shot = ({ name, d, day, q, save, fly = false, time = 15, pass = false }) => {
     const [mx, mz] = cities[name]
     const site = sites[name] ?? { x: mx, z: mz }
-    const x = site.x - (sites[name] ? 440 : 0),
-      z = site.z + d
-    const h = elevation(map.heights, x, z) + (fly ? 150 : d === 1000 ? 360 : d === 4000 ? 650 : 950)
-    const gaze = new T.Vector3(site.x - x, elevation(map.heights, site.x, site.z) - h - d * 0.145, -d)
+    const startPoint = lowFlights.get(berlinPass)
+    const azimuth = T.MathUtils.degToRad(startPoint.heading)
+    // For the direct link, d is distance to the start, on course 024.
+    const x = pass ? startPoint.x - d * Math.sin(azimuth) : site.x - (sites[name] ? 440 : 0)
+    const z = pass ? startPoint.z + d * Math.cos(azimuth) : site.z + d
+    const h =
+      elevation(map.heights, x, z) +
+      (pass ? startPoint.heightAGL : fly ? 150 : d === 1000 ? 360 : d === 4000 ? 650 : 950)
+    const gaze = pass
+      ? new T.Vector3(Math.sin(azimuth), -0.16, -Math.cos(azimuth))
+      : new T.Vector3(site.x - x, elevation(map.heights, site.x, site.z) - h - d * 0.145, -d)
     if (renderer.xr.isPresenting) rig.lookAt(gaze.negate())
     else view.lookAt(gaze)
     outdoorLighting(sun, ambient, day)
