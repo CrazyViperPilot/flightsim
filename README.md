@@ -205,7 +205,7 @@ Beide Bildschirme haben Seiten, die du über die Tasten am Rahmen bedienst. Eine
 
 [Alle Seiten bei Tag und Nacht](docs/images/mfd-seiten.webp) · [Pilotensicht](docs/images/mfd-pilot.webp) · [Ansicht in VR](docs/images/mfd-vr.webp)
 
-Der Fahrwerkshebel und die vier Kippschalter sitzen auf dem linken Pult neben dem Kartendisplay. **LDG LIGHT** schaltet dasselbe Licht wie **LDG LIGHT** auf der linken Konsole.
+Der Fahrwerkshebel und die vier Kippschalter sitzen auf dem linken Pult neben dem Kartendisplay. **LDG LIGHT** schaltet dasselbe Licht wie **LDG LIGHT** auf der linken Konsole. Der Sitzgriff ist dekorativ.
 
 **Fahrwerk im Hangar prüfen** – Öffne [Panel](https://crazyviperpilot.github.io/flightsim/hangar.html?view=panel) und klicke auf den weißen Radgriff. Der Hebel bewegt sich sofort. Die drei Lampen zeigen gemeinsam den Fahrwerkszustand an. Beim Ein- oder Ausfahren leuchten sie rot, ab 95 % Ausfahrweg grün. Bei eingefahrenem Fahrwerk sind sie aus. Die Kontrolllampe neben **SPD BRK** bleibt an, bis die Luftbremse wieder eingefahren ist.
 

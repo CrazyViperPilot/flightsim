@@ -298,7 +298,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [CP1 · Cockpitfront nach Vorbild](#paket-cp1--cockpitfront-nach-vorbild) | **integriert** (Claude), Quest-Eindruck offen | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*`, `tools/export-cockpit.mjs` | S und Y integriert, unabhängig von G2, M3 und X |
 | [CP2 · Seitenpulte nach Vorbild](#paket-cp2--seitenpulte-nach-vorbild) | **integriert** (Claude), Quest-Eindruck offen | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*` | CP1 integriert, unabhängig von M3 und X |
 | [CP3 · UFC mit ICP und DED](#paket-cp3--ufc-mit-icp-und-ded) | **integriert** (Claude), Quest-Eindruck offen | `ufc.ts`, `waypoints.ts`, `keypad.ts`, `closeUp.ts` (neu), `dataEntry.ts`, `avionics.ts`, `displays.ts`, `signals.ts`, `index.ts` in `src/cockpit/`, `tests/ufc.test.ts`, `waypoints.test.ts`, `keypad.test.ts` (neu), kleine Verdrahtung in `src/game.ts` und `src/xr/index.ts` | CP1, CP2 und Y integriert, unabhängig von X |
-| [CP4 · Bildschirme mit Seiten](#paket-cp4--bildschirme-mit-seiten) | aktiv (Claude) · Basis `23aaddb` | `src/cockpit/`, neue Seitenlogik ohne Three.js, `tests/mfd*.test.ts` (neu), kleine Verdrahtung in `src/game.ts` und `src/xr/` | CP1 bis CP3 und Y integriert, unabhängig von G4 |
+| [CP4 · Bildschirme mit Seiten](#paket-cp4--bildschirme-mit-seiten) | integriert, Eindruck auf der Quest 3 offen (Claude) · Basis `23aaddb` | `src/cockpit/`, neue Seitenlogik ohne Three.js, `tests/mfd*.test.ts` (neu), kleine Verdrahtung in `src/game.ts` und `src/xr/` | CP1 bis CP3 und Y integriert, unabhängig von G4 |
 | [G4 · Wald, Hänge, Felder und Stadtrand](#paket-g4--wald-hänge-felder-und-stadtrand) | aktiv (Codex) · Basis `63d7bf9` | Deutschlandboden in `src/world/`, zugehörige Tests | nach X und M3, unabhängig von CP3 |
 
 **Reihenfolge** – H, J, K, L, M1, M3, N, O, P, Q, R, S, T, U, V, W, Y, G1, G2, Z, CP1 und CP2 sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen bzw. Gerätemessungen von M2/M3, O, Q, R, S, W, Y, G1, G2, Z, CP1 und CP2 stehen noch aus.
@@ -1210,7 +1210,11 @@ Die Tasten 1, 2, 4, 5, 6, 10, 11, 16 und 20 sowie die beiden unteren Wippen blei
 
   Solange eine Taste oder ein Ziel hervorgehoben ist, kommt ein Renderaufruf je Auge dazu. Bildzeiten auf einer Grafikkarte ließen sich hier nicht messen.
 - **Bilder** – [Alle Seiten bei Tag und Nacht](images/mfd-seiten.webp) · [Nahansicht links und rechts](images/mfd-nah.webp) · [Pilotensicht bei Tag und Nacht](images/mfd-pilot.webp) · [VR bei 75 %, Tag und Nacht](images/mfd-vr.webp). Flugzustand, Waffen und Kontakte sind für die Bilder gestellt. Die VR-Bilder sind am Rechner gerendert, nicht im Headset aufgenommen.
-@@CHECKS@@
+- **Prüfungen** (Node.js 22, Chromium mit SwiftShader)
+  - Neu: `tests/mfd.test.ts` (Seitenwahl, Belegung, Tauschen, Kartenauswahl, Waffen, Radarseite, Zurücksetzen), `tests/radar.test.ts`, `tests/checklists.test.ts`, `tests/mfdBezel.test.ts` (Tastfelder, Sicht, Hervorhebung, Nahansicht) und `tests/mfdScreens.test.ts` (Inhalt und Schriftgröße der Seiten, Zwischenspeicher der Karte). In `tests/browser.spec.ts` vier Tests mit echten Mausklicks: Seitenwechsel, Menü und Tauschen bei 1280 × 720 und 1920 × 1080, Zielwahl auf der Karte in der Nahansicht, Radar und Waffenwahl.
+  - `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `node tools/export-cockpit.mjs` und `git diff --check` bestanden.
+  - `npm test` in zwei gleichzeitigen Teilen: 681 von 682 Tests bestanden. In `tests/trainingValley.test.ts` überschritt ein Test unter dieser Last die Grenze von 5 Sekunden. Allein lief die Datei fehlerfrei durch (14 Tests).
+  - Browsertests mit `VITE_BASE_PATH=/flightsim/` in zwei gleichzeitigen Teilen: 71 von 71 bestanden (36 + 35).
 - **Offen** – Lesbarkeit, Reichweite und Haptik auf der Quest 3 sowie Bildzeiten auf der RTX 4070 Ti Super. `Viper-Cockpit.blend` wurde ohne Blender nicht neu erzeugt.
 
 ### Paket CP3 · UFC mit ICP und DED
