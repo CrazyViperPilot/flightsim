@@ -2,21 +2,30 @@
 import { execFileSync } from 'node:child_process'
 import { writeFileSync, statSync } from 'node:fs'
 
+const digits = 'zero one two three four five six seven eight niner'.split(' ')
+const pilotDigits = Object.fromEntries(digits.map((word, i) => ['p' + i, word]))
+
 const tower = {
-  taxi: 'Viper One, cleared to taxi.',
+  taxi: 'Viper One, cleared to taxi, runway',
   takeoff: 'Viper One, runway',
   wind: 'wind calm, cleared for takeoff.',
+  hold: 'Viper One, hold position, runway',
   land: 'Viper One, cleared to land, runway',
+  cont: 'Viper One, continue approach, runway',
+  lowpass: 'Viper One, cleared low approach, runway',
   around: 'Viper One, go around! Check gear!',
   welcome: 'Viper One, welcome back.',
+  vacatedAck: 'Viper One, roger, taxi to apron.',
   depart: 'Viper One, good departure. Have a nice flight.',
+  noticeTakeoff: 'Viper One, next time call before departure. Have a nice flight.',
+  noticeLand: 'Viper One, next time call before landing. Welcome back.',
   range: 'Viper One, range is hot. Cleared in.',
   hit: 'Hit confirmed.',
   clear: 'Range clear.',
   left: 'Left',
   right: 'Right',
   center: 'Center',
-  ...'zero one two three four five six seven eight niner'.split(' '),
+  ...digits,
 }
 const wing = {
   position: 'Viper One, two is in position.',
@@ -25,6 +34,23 @@ const wing = {
 }
 const pilot = {
   roger: 'Roger, Viper One.',
+  pcall: 'Viper One.',
+  pleft: 'Left',
+  pright: 'Right',
+  pcenter: 'Center',
+  ...pilotDigits,
+  reqTaxi: 'Tower, Viper One, request taxi, runway',
+  reqTakeoff: 'Tower, Viper One, ready for departure, runway',
+  reqLand: 'Tower, Viper One, request landing, runway',
+  reqLowPass: 'Tower, Viper One, request low approach, runway',
+  reqVacate: 'Tower, Viper One, clear of runway',
+  rbTaxi: 'Cleared to taxi, runway',
+  rbTakeoff: 'Cleared for takeoff, runway',
+  rbLand: 'Cleared to land, runway',
+  rbLowPass: 'Cleared low approach, runway',
+  rbHold: 'Holding position, runway',
+  rbCont: 'Continuing approach, runway',
+  rbAround: 'Going around, Viper One.',
   traffic: 'Falcon three, turning base.',
   traffic2: 'Tower, Eagle six, runway vacated.',
 }

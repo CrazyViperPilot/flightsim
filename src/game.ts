@@ -166,7 +166,10 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   hint.position.set(...hintPlace)
   cockpit.root.add(hint)
   let radio = new Radio('training')
-  const panel = radioPanel(() => radio.reply())
+  const panel = radioPanel(() => {
+    if (!film && !paused && !demo && !mission.aerobatics && (prefs.radio || prefs.radioCaptions))
+      radio.transmit()
+  })
   let caption = '', previousCaption = ''
   let previousHint = ''
   function guidance(text: string) {
@@ -612,7 +615,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   window.addEventListener('keydown', (e) => {
     if (!playing || paused || isXR() || e.repeat) return
     if (e.code === 'KeyO') act('smoke')
-    if (e.code === 'KeyU' && !film) radio.reply()
+    if (e.code === 'KeyU' && !film && !demo && !mission.aerobatics && (prefs.radio || prefs.radioCaptions))
+      radio.transmit()
     if (e.code === 'Space') {
       e.preventDefault()
       if (weaponsActive && !film) fireQueued = true
@@ -953,8 +957,12 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     const call = !paused || film ? radio.at(s.time) : undefined
     const subtitle = prefs.radioCaptions ? call : undefined
-    caption = isXR() ? subtitle?.text ?? '' : ''
-    if (!isXR()) panel(subtitle, !film && (prefs.radio || prefs.radioCaptions) && radio.canReply(call))
+    const radioPrompt =
+      !film && !paused && !demo && !mission.aerobatics && (prefs.radio || prefs.radioCaptions)
+        ? radio.prompt(s.time)
+        : undefined
+    caption = isXR() ? (subtitle?.text ?? '') : ''
+    if (!isXR()) panel(subtitle, radioPrompt)
     audio.radio?.play(
       prefs.radio && (!film || (film.playing && film.normalSpeed)) ? call : undefined,
       s.time,

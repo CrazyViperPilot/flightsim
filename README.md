@@ -241,7 +241,7 @@ Das ZIP enthält unter `Modelle/` zusätzlich **Viper-Cockpit.glb** und **Viper-
 | Schalter | Anklicken | Trigger mit Zeiger |
 | Außenansicht / Neustart | C / R | Neustart im VR-Pausenmenü |
 | Kunstflugrauch | O oder **Rauch** auf Touch | Rechten Stick drücken |
-| Funk bestätigen | U oder Roger auf Touch | Nur zuhören |
+| Funk anfragen / bestätigen | U oder Funkknopf | Automatische Freigaben (keine freie Taste) |
 | Hilfe / Leistungsdaten | H / T | Optionen vor dem Einstieg |
 
 Schiebe den Schub am Desktop ganz nach vorn und wechsle mit **C** in die Außenansicht. Dann siehst du den **Nachbrenner**. In engen Kurven bei hohem Tempo und geringer Höhe bildet sich Kondensation über den Flügelwurzeln. Lichthöfe, Hitzeflimmern und Schatten im Cockpit zeigen **Ausgewogen** und **Ultra**.
@@ -281,11 +281,13 @@ Der [rot-blaue Rauch](docs/images/o-day-ext.webp) ist beim Kunstflug schon an. D
 
 ## Funkverkehr
 
-Im [Rolltraining](https://crazyviperpilot.github.io/flightsim/?mission=taxi) erteilt der Tower die Rollfreigabe. **U** oder **Roger** antwortet mit „Roger, Viper One“. Die Antwort ist freiwillig und hat keinen Einfluss auf die Wertung. Im Starttraining nennt der Tower die Bahn und meldet Windstille. Das Flugmodell simuliert am Boden keinen horizontalen Wind.
+Mit **U** oder dem [Funkknopf](docs/images/funkverfahren.webp) (Desktop und [Touch](docs/images/radio-v-touch.jpg)) sendest du ohne Menü immer die gerade passende Meldung: **Rollfreigabe anfragen**, **Startfreigabe anfragen**, **Landefreigabe anfragen** (Fahrwerk ausgefahren), **Tiefen Überflug anfragen** (Fahrwerk eingefahren) oder **Bahn verlassen melden** nach dem Verlassen der Piste. Der Knopf zeigt die nächste Meldung vorab an. Liegt eine offene Freigabe oder Anweisung vor, liest der Pilot sie mit derselben Taste zurück.
 
-Im Trainingsgebiet und an den 29 deutschen Flughäfen richten sich die Freigaben nach Position und Flugrichtung. Achte im Anflug auf die Fahrwerkswarnung. Der Flügelmann meldet Position, zu geringen Abstand und den Abschluss des Formationsflugs. Am Schießplatz bestätigt die Bodenstelle Treffer. Beim letzten Ziel erscheint „Platz leer“ im Ergebnisfenster. Im bewaffneten Freiflug hörst du die Meldung auch, da der Flug weiterläuft.
+Der Tower antwortet im Trainingsgebiet und an allen 29 deutschen Flughäfen nach ein bis zwei Sekunden mit Bahnkennung und Anweisung. Manchmal heißt es zunächst **Warten** oder **Anflug fortsetzen**; die eigentliche Freigabe folgt spätestens nach 15 Sekunden von selbst. Wer nicht funkt, erhält die Freigaben weiterhin automatisch, aber erst nach einer kurzen Wartezeit, damit Raum für die eigene Anfrage bleibt. Start oder Landung ohne Freigabe lösen nur einen freundlichen Hinweis aus — ohne Sperre und ohne Punktabzug. Nach einem Durchstarten ist eine neue Landefreigabe möglich, nach der Landung auch ein weiterer Start. Das Flugmodell simuliert am Boden keinen horizontalen Wind.
 
-**Funkverkehr** schaltet die englischen Stimmen, **Funk-Untertitel** die deutschen Texte. Beide sind anfangs aktiv. In VR steht der Text unter dem Missionshinweis. Bei fehlender Audiodatei bleiben die Untertitel verfügbar. Die Wiederholung folgt der aufgezeichneten Funkfolge einschließlich deiner Antworten. Bei verändertem Tempo bleibt der Funk stumm.
+Achte im Anflug ohne Überflugfreigabe auf die Fahrwerkswarnung. Der Flügelmann meldet Position, zu geringen Abstand und den Abschluss des Formationsflugs. Am Schießplatz bestätigt die Bodenstelle Treffer; beim letzten Ziel erscheint „Platz leer“ im Ergebnisfenster (im bewaffneten Freiflug auch hörbar). Im Kunstflug ruht der Tower-Funk.
+
+**Funkverkehr** schaltet die englischen Stimmen, **Funk-Untertitel** die deutschen Texte. Beide sind anfangs aktiv. In VR steht der Text unter dem Missionshinweis; da alle Quest-Touch-Tasten bereits belegt sind, laufen dort weiterhin die automatischen Freigaben. Bei fehlender Audiodatei bleiben die Untertitel verfügbar. Die Wiederholung folgt der aufgezeichneten Funkfolge einschließlich deiner Anfragen und Rückmeldungen. Bei verändertem Tempo bleibt der Funk stumm.
 
 Die [Flite-Stimmen](public/licenses/flite.txt) entstehen offline mit `node tools/radio.mjs` und FFmpeg mit aktiviertem Flite-Filter. Der Befehl erzeugt die MP3 und den zugehörigen Index gemeinsam.
 

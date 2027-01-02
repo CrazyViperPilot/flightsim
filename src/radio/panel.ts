@@ -1,26 +1,33 @@
-import type { Message } from './index'
+import type { Message, Prompt } from './index'
 import './panel.css'
 
-export function radioPanel(reply: () => void) {
+export function radioPanel(transmit: () => void) {
   const panel = document.createElement('div')
   panel.id = 'radio-panel'
   panel.innerHTML =
-    '<span id="transmission"></span><button type="button" aria-label="Funk bestätigen">Roger</button>'
+    '<span id="transmission"></span><button id="radio-action" type="button" aria-label="Funken"></button>'
   const caption = panel.querySelector('span')!,
     button = panel.querySelector('button')!
-  button.onclick = reply
+  button.onclick = () => {
+    button.blur()
+    transmit()
+  }
   panel.hidden = true
   document.body.append(panel)
-  let previous = '',
-    active = false
-  return (message?: Message, canReply = false) => {
+  let previousText = '',
+    previousLabel = ''
+  return (message?: Message, prompt?: Prompt) => {
     const text = message?.text ?? ''
-    if (text === previous && active === canReply) return
-    previous = text
-    active = canReply
+    const label = prompt?.label ?? ''
+    if (text === previousText && label === previousLabel) return
+    previousText = text
+    previousLabel = label
     caption.textContent = text
     caption.hidden = !text
-    button.hidden = !canReply
-    panel.hidden = !text && !canReply
+    button.textContent = label
+    button.title = label ? label + ' (U)' : ''
+    button.setAttribute('aria-label', label || 'Funken')
+    button.hidden = !label
+    panel.hidden = !text && !label
   }
 }

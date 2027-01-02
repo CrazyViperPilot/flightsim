@@ -360,7 +360,7 @@ function help() {
     ['Schub erhöhen / senken', 'W / S'],
     ['Fahrwerk · Luftbremse · Radbremse', 'G · F · B halten'],
     ['Kunstflugrauch', 'O'],
-    ['Funk bestätigen', 'U · optional'],
+    ['Funk anfragen / bestätigen', 'U · optional'],
     ['Feuern · Waffe wechseln', 'Leertaste · X'],
     ['Landelicht · Positionslichter', 'L · J'],
     ['Anzeigen und Licht zurücksetzen', 'V'],
