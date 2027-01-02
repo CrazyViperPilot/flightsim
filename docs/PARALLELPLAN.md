@@ -289,6 +289,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [U · Funkverkehr](#paket-u--funkverkehr) | **integriert** (Codex), Hörtest offen | `src/radio/`, `src/audio/radio.ts`, Funkbausteine und Tests | K, N, P, R · kleiner Anschluss mit T |
 | [V · Funkverfahren](#paket-v--funkverfahren) | **integriert** (Gemini), Hörtest offen | `src/radio/`, `tools/radio.mjs`, `public/audio/radio.mp3`, `tests/radio.test.ts` | U integriert |
 | [W · Feinschliff Funk und Kunstflug](#paket-w--feinschliff-funk-und-kunstflug) | **integriert** (Gemini), Quest-Eindruck offen | `src/radio/index.ts`, `src/missions/aerobatics.ts`, `src/cockpit/index.ts`, `src/game.ts`, `tests/radio.test.ts`, `tests/aerobatics.test.ts`, `tests/xrFit.test.ts` | O, S und V integriert |
+| [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **aktiv** (Codex) · Basis `8eb28e6` | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | unabhängig von W |
 
 **Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V und W sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S und W stehen noch aus.
 
@@ -886,3 +887,7 @@ Aufbauend auf O, S und V: Bedienung der Funkanfrage in VR über den Cockpit-Knop
   - `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build` (0 Warnungen), `npm run hangar`, `git diff --check origin/main`: alle bestanden.
   - Vollständige Playwright-Browsersuite (`VITE_BASE_PATH=/flightsim/ npm run e2e`): **55/55** bestanden in drei disjunkten Läufen (`22 + 17 + 16`), inklusive neuem IWER-Test `Quest 3 mit IWER · COM 1 funkt in VR bei 60, 75 und 100 % mit Haptik`.
 - **Offen** – Persönliche Abnahme der Handhabung von **COM 1** (Erreichbarkeit, Lesbarkeit der zweiten Zeile, Haptik) auf einer physischen Meta Quest 3 sowie Probeflug im Kunstflug bleiben bei Daniel.
+
+### Paket X · Städte aus der Luft
+
+Aus 150 bis 1.000 m Höhe und bis 10 km Entfernung sollen Straßennetz, Quartiere und Skyline erkennbar sein. Zuerst Berlin, danach die weiteren Städte mit und ohne Wahrzeichen. Tag und Nacht vergleichen, Verkehrswege und Anflüge freihalten. Höchstens 5 % mehr Renderaufrufe und Dreiecke in Performance und WebXR, sonst 15 %.
