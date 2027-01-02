@@ -140,9 +140,9 @@ export function gardens(projection: T.Vector2) {
 
 // One pole per 50 m frontage, alternate pavements. The inverse warp and
 // lamp centres in countryside.glsl must match even across negative cells.
-export function streetLamp(column: number, row: number) {
+export function streetLamp(column: number, row: number, kerb = 4.65) {
   const side = (column + row) & 1 ? -1 : 1
-  const gridZ = row * 125 + side * 4.65
+  const gridZ = row * 125 + side * kerb
   const x = column * 50 + 10 + 29 * Math.sin(gridZ * 0.0061)
   const z = gridZ + 31 * Math.sin(x * 0.0054)
   return { x, z, side }

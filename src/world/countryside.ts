@@ -117,6 +117,15 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
     const k = 4 * (inset + i + (resolution - 1 - inset - j) * resolution)
     return data[k + 3] < 160 ? -1 : k
   }
+  // Distant skyline lots also need the outer band of the existing raster.
+  // Leave the sample window for traffic, rivers and crossings unchanged.
+  const residential = (x: number, z: number) => {
+    const i = Math.floor((x - centre.x) / metres) + resolution / 2
+    const j = Math.floor((z - centre.y) / metres) + resolution / 2
+    if (i < 0 || j < 0 || i >= resolution || j >= resolution) return 0
+    const k = 4 * (i + (resolution - 1 - j) * resolution)
+    return pixels[k] > 175 && pixels[k + 1] > 130 && pixels[k + 2] <= 24 && pixels[k + 3] >= 160 ? 4 : 0
+  }
   const sample = (x: number, z: number) => {
     const k = pixelIndex(x, z)
     if (k < 0 || pixels[k + 2] > 24) return 0
@@ -326,6 +335,7 @@ export function countryside(buffer: ArrayBuffer, cover: Uint8Array) {
       return routes
     },
     sample,
+    residential,
     paved,
     open,
     arable,

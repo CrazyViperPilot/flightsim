@@ -1,3 +1,6 @@
+import { areas, coreBlock, inApproach } from './urbanPlan'
+import { coverBudget } from './regionalCover'
+import { paintCanvas, stripTexture, flushCanvas } from './stripTexture'
 import { cityTraffic, streetRoutes } from './cityTraffic'
 import { cityShadows } from './cityShadows'
 import { districtDetails, type ParkingSpace } from './districtDetails'
@@ -14,6 +17,12 @@ import waterShader from './water.glsl?raw'
 import { illuminateLandmark, streetShader, type NightLevel } from './cityLighting'
 import { landmark } from './landmarks'
 
+// Generate the leaf atlas once, outside the streaming path. Districts own
+// their clones, so disposing a distant city never invalidates another one.
+let template: ReturnType<typeof foliage>
+function streetTrees() {
+  return { geometry: template.geometry.clone(), material: template.material.clone() }
+}
 const water = '#28657b',
   park = '#537048'
 const extent = 2560
@@ -262,16 +271,16 @@ function districts(g: CanvasRenderingContext2D, city: City) {
 
 // Instanced blocks share one facade material. A separate colour on the roof
 // avoids placing the window pattern horizontally. All dimensions in metres.
-function neighbourhood(
+function* neighbourhood(
   city: City,
   ground: (x: number, z: number) => number,
   clear: T.Box3[],
   level: NightLevel,
   time: { value: number },
 ) {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 1024
-  const g = canvas.getContext('2d')!
+  const g = paintCanvas(1024, 1024)
+  const area = areas.find((a) => a.name === city)!
+  yield
   g.translate(512, 512)
   g.scale(0.2, 0.2)
   g.fillStyle = '#777776'
@@ -283,16 +292,16 @@ function neighbourhood(
   // Vary the tarmac and embankments without creating additional meshes.
   const pixels = g.getImageData(0, 0, 1024, 1024)
   for (let i = 0; i < mask.length; i += 4) {
+    if (i % 131072 === 0) yield
     const grain = 19 * (hash(i, 337) - 0.5)
     for (let channel = 0; channel < 3; channel++) pixels.data[i + channel] += grain
   }
   g.putImageData(pixels, 0, 0)
   const geo = blockGeometry()
-  const mat = blockMaterial(level, time)
+  const mat = blockMaterial(level, time, area.brick)
   const blocks = new T.InstancedMesh(geo, mat, 41 * 41 * 4)
   const pose = new T.Object3D(),
     color = new T.Color()
-  const roofs = [0x864637, 0xae6449, 0x735952, 0x838388, 0x615e5f, 0xaba29a]
   const { angle, x: seed } = sites[city],
     cos = Math.cos(angle),
     sin = Math.sin(angle)
@@ -301,10 +310,14 @@ function neighbourhood(
   let count = 0
   for (let i = -20; i <= 20; i++)
     for (let j = -20; j <= 20; j++) {
+      if (j === -20) {
+        flushCanvas(g)
+        yield
+      }
       const x = (i * cos - j * sin) * 115,
         z = (i * sin + j * cos) * 115
       const radius = Math.hypot(x, z)
-      if (radius > 2330 || hash(i + seed, j) < Math.max(0, radius - 1550) / 1200) continue
+      if (radius > 2240 || hash(i + seed, j) < Math.max(0, radius - 1550) / 1660) continue
       if (
         !free(x, z) ||
         !free(x - 53, z - 53) ||
@@ -318,6 +331,7 @@ function neighbourhood(
         clear.some((b) => x > b.min.x - 68 && x < b.max.x + 68 && z > b.min.z - 68 && z < b.max.z + 68)
       )
         continue
+      if (inApproach(sites[city].x + x, sites[city].z + z, 70)) continue
       g.save()
       g.translate(x, z)
       g.rotate(angle)
@@ -338,8 +352,13 @@ function neighbourhood(
         g.restore()
         continue
       }
-      const rows = hash(i + seed, j + 310) < 0.24
-      const green = rows || hash(i + seed, j + 200) > 0.39
+      const wings = coreBlock(area, i, j, radius)
+      if (!wings.length) {
+        g.restore()
+        continue
+      }
+      const rows = wings.length === 2
+      const green = rows || (wings.length > 1 && hash(i + seed, j + 200) > 0.39)
       g.fillStyle = green ? '#677945' : '#a69c88'
       g.fillRect(-51, -51, 102, 102)
       if (green) {
@@ -350,7 +369,7 @@ function neighbourhood(
       }
       // Park along the southern kerb, opposite the avenue trees. Leave
       // driveways, crossings and the water mask clear.
-      if (radius < 1710 && hash(i + seed, j + 4) > 0.32) {
+      if (radius < 1710 && j % 6 !== 0 && hash(i + seed, j + 4) > 0.32) {
         g.fillStyle = '#575859'
         g.fillRect(-39, 48, 78, 5)
         for (let bay = -5; bay <= 5; bay++) {
@@ -363,26 +382,28 @@ function neighbourhood(
           parking.push({ x: px, y: ground(px, pz) + 0.35, z: pz, angle })
         }
       }
-      for (let side = 0; side < 4; side++) {
-        const n = hash(seed + i * 4 + side, j + 40)
-        if (rows ? side % 2 !== 0 : n < 0.12) continue
-        const w = (side % 2 === 0 ? 94 : 49) * (0.64 + 0.36 * n),
-          d = 15 + n * (side % 2 ? 8 : 6),
-          h = 8 + hash(i + side * 91, j) * 16 + Math.max(0, 1 - radius / 1400) * 7
-        const turn = (side * Math.PI) / 2 + (rows && hash(i, j + 789) > 0.5 ? Math.PI / 2 : 0)
+      for (const { turn, setback, width: w, depth: d, height: h, roof } of wings) {
         const a = angle + turn,
-          setback = rows ? 24 : 35,
           bx = x + setback * Math.sin(a),
           bz = z - setback * Math.cos(a)
+        // The centre and corner probes miss the thin canals. Check the
+        // actual wing, including its rotated ends, against the 5 m plan.
+        const c = Math.cos(a),
+          s = Math.sin(a)
+        let fits = true
+        for (let u = -w / 2 - 2; fits && u <= w / 2 + 2; u += 3)
+          for (let v = -d / 2 - 2; v <= d / 2 + 2; v += 3)
+            if (!free(bx + u * c - v * s, bz + u * s + v * c)) {
+              fits = false
+              break
+            }
+        if (!fits) continue
         pose.position.set(bx, ground(bx, bz) + h / 2 - 5, bz)
         pose.scale.set(w, h + 10, d)
         pose.rotation.y = -a
         pose.updateMatrix()
         blocks.setMatrixAt(count, pose.matrix)
-        blocks.setColorAt(
-          count++,
-          color.setHex(roofs[Math.floor(hash(i + 3 * side, j + seed) * roofs.length)]),
-        )
+        blocks.setColorAt(count++, color.setHex(roof))
         g.save()
         g.rotate(turn)
         g.translate(0, -setback)
@@ -396,7 +417,9 @@ function neighbourhood(
     }
   blocks.count = count
   // The park and street trees share a layered crown.
-  const canopy = foliage(false, 1.1, 0)
+  yield
+  const canopy = streetTrees()
+  yield
   const trees = new T.InstancedMesh(canopy.geometry, canopy.material, 4500)
   let planted = 0
   const plant = (x: number, z: number) => {
@@ -414,6 +437,10 @@ function neighbourhood(
     g.fill()
   }
   for (let i = 0; i < 12000; i++) {
+    if (i % 1000 === 0) {
+      flushCanvas(g)
+      yield
+    }
     const x = (hash(i, seed) - 0.5) * 3000,
       z = (hash(i, 11) - 0.5) * 3000
     if (
@@ -423,6 +450,10 @@ function neighbourhood(
       plant(x, z)
   }
   for (let i = 0; i < yards.length; i += 2) {
+    if (i % 500 === 0) {
+      flushCanvas(g)
+      yield
+    }
     const x = yards[i],
       z = yards[i + 1]
     if (x * x + z * z > 1550 ** 2) continue
@@ -434,12 +465,17 @@ function neighbourhood(
   }
   for (let i = -12; i <= 12; i++)
     for (let j = -12; j <= 12; j++) {
+      if (j === -12) {
+        flushCanvas(g)
+        yield
+      }
       const x = (i * cos - j * sin) * 115,
         z = (i * sin + j * cos) * 115
       if (!free(x, z) || Math.hypot(x, z) < 130) continue
+      const verge = j % 6 === 0 ? 48 : 51
       for (let k = -2; k <= 2; k++) {
-        const tx = x + cos * k * 20 - sin * 51,
-          tz = z + sin * k * 20 + cos * 51
+        const tx = x + cos * k * 20 - sin * verge,
+          tz = z + sin * k * 20 + cos * verge
         if (free(tx, tz)) plant(tx, tz)
       }
     }
@@ -450,6 +486,7 @@ function neighbourhood(
   const point = new T.Vector3()
   const shaded = g.getImageData(0, 0, 1024, 1024)
   for (let i = 0; i < mask.length; i += 4) {
+    if (i % 262144 === 0) yield
     if (mask[i + 2] - mask[i + 1] < 18) continue
     const pixel = i / 4
     waterBounds.expandByPoint(
@@ -464,9 +501,9 @@ function neighbourhood(
   g.globalCompositeOperation = 'destination-in'
   g.fillStyle = edge
   g.fillRect(-extent, -extent, 2 * extent, 2 * extent)
-  const texture = new T.CanvasTexture(canvas)
-  texture.colorSpace = T.SRGBColorSpace
-  texture.anisotropy = 4
+  const strips = stripTexture(1024, 1024, { colorSpace: T.SRGBColorSpace, anisotropy: 4 })
+  yield* strips.read(g)
+  const texture = strips.map
   // The paint mask is no longer needed for texture generation. Reserve
   // landmark footprints in it once, before sampling the street centre lines.
   for (const { min, max } of clear) {
@@ -482,7 +519,7 @@ function neighbourhood(
   return { blocks, texture, trees, waterBounds, parking, routes }
 }
 
-function build(
+function* build(
   city: City,
   heights: Uint16Array,
   nature: T.Texture,
@@ -495,9 +532,10 @@ function build(
     group = new T.Group()
   const ground = (x: number, z: number) => elevation(heights, site.x + x, site.z + z)
   const { mesh: feature, footprints } = landmark(city)
+  yield
   illuminateLandmark(feature.material, level, time)
   feature.position.y = ground(0, 0)
-  const { blocks, texture, trees, waterBounds, parking, routes } = neighbourhood(
+  const { blocks, texture, trees, waterBounds, parking, routes } = yield* neighbourhood(
     city,
     ground,
     footprints,
@@ -562,6 +600,7 @@ function build(
   group.add(new T.Mesh(geo, mat))
   return {
     group,
+    pavement: mat,
     routes,
     ground,
     sunlight,
@@ -582,7 +621,13 @@ export function cityscape(
   surface: ReflectionSurface,
 ) {
   const { flowTime: time, nightLevel: level, wetness } = waves
-  const active = new Map<City, ReturnType<typeof build>>()
+  type District = ReturnType<typeof build> extends Generator<unknown, infer R> ? R : never
+  const active = new Map<City, District>()
+  // Begin before the 16 km visibility boundary. Only a start or a jump
+  // inside it needs synchronous construction. Keep partially uploaded
+  // textures until the generator completes, even after turning away.
+  const loading = new Map<City, ReturnType<typeof build>>()
+  template ??= foliage(false, 1.1, 0)
   const reflection = cityReflection()
   const shadows = cityShadows()
   let nearest: City | undefined
@@ -604,32 +649,59 @@ export function cityscape(
   function update(x: number, z: number, altitude: number, simple: boolean) {
     nearest = nearbyCity(x, z)
     for (const [city, { group }] of active) {
-      if (Math.hypot(sites[city].x - x, sites[city].z - z) < 17500) continue
+      if (Math.hypot(sites[city].x - x, sites[city].z - z) < 20500) continue
       group.removeFromParent()
       group.traverse((o) => {
         if (o instanceof T.Mesh) {
           o.geometry.dispose()
-          o.material.map?.dispose()
+          if (o.material.map !== template.material.map) o.material.map?.dispose()
           o.material.dispose()
           if (o instanceof T.InstancedMesh) o.dispose()
         }
       })
       active.delete(city)
     }
+    const deadline = performance.now() + coverBudget.ms
     for (const city of cityNames) {
       const site = sites[city]
       let district = active.get(city)
       if (!district) {
-        if (Math.hypot(site.x - x, site.z - z) > 16000) continue
-        district = build(city, heights, nature, waves, reflection, shadows)
+        const range = Math.hypot(site.x - x, site.z - z)
+        let steps = loading.get(city)
+        if (!steps) {
+          if (range > 19500) continue
+          steps = build(city, heights, nature, waves, reflection, shadows)
+          loading.set(city, steps)
+        }
+        while (range <= 16000 || performance.now() < deadline) {
+          const step = steps.next()
+          if (step.done) {
+            district = step.value
+            loading.delete(city)
+            break
+          }
+          if (step.value && range > 16000) break
+        }
+        if (!district) continue
         active.set(city, district)
         parent.add(district.group)
       }
+      // Merge the silhouette into the ground in the far haze, before
+      // switching off the entire district. Keep the local base fixed.
+      const distance = Math.hypot(site.x - x, site.z - z)
+      const visibility = 1 - T.MathUtils.smoothstep(distance, 12000, 16000)
+      district.group.visible = visibility > 0
+      district.pavement.opacity = visibility
+      district.group.scale.y = Math.max(0.001, visibility)
       for (const mesh of district.silhouettes) {
         if (city === nearest) mesh.layers.enable(skylineLayer)
         else mesh.layers.disable(skylineLayer)
       }
-      district.group.position.set(site.x - x - parent.position.x, 0, site.z - z - parent.position.z)
+      district.group.position.set(
+        site.x - x - parent.position.x,
+        (1 - visibility) * district.elevation,
+        site.z - z - parent.position.z,
+      )
     }
     if (traffic) traffic.group.visible = false
     if (details) details.mesh.visible = false

@@ -10,7 +10,23 @@ float endWall=step(.8,abs(localFace.x));
 float u=mix(facade.x,facade.z,endWall);
 float floorM=facade.y;
 vec2 grid=vec2(u/3.6+.5,floorM/3.5);
-if(wall>.5){
+if(urban.x>0.){
+  float section=floor(u/17.);
+  float finish=lightSeed(vec2(seed,section));
+  if(roof>.5){
+    float strips=step(.84,fract(facade.z/8.))*urban.y;
+    diffuseColor.rgb*=.78+.36*finish+.29*strips*detail;
+  }else{
+    vec2 cell=abs(fract(grid)-.5);
+    float pane=1.-smoothstep(.21,.26,max(cell.x*(1.-.4*urban.y),cell.y));
+    vec3 surface=mix(vec3(.64,.568,.48),vec3(.34,.122,.069),urban.z);
+    surface=mix(surface,vec3(.34,.4,.43),urban.y*.66)*(.65+.55*finish);
+    vec3 glass=vec3(.053,.102,.136);
+    diffuseColor.rgb=mix(surface,glass,mix(.24+.14*urban.y,pane,detail));
+    diffuseColor.rgb*=.5+.5*smoothstep(0.,5.,floorM);
+    totalEmissiveRadiance+=litWindows(grid,pane,detail,seed);
+  }
+}else if(wall>.5){
   // Separate plaster, brick and stone finishes. A darker foundation
   // anchors the walls. The overhanging eave shades the upper storey.
   vec3 plaster=mix(vec3(.47,.442,.361),vec3(.93,.85,.67),variant);

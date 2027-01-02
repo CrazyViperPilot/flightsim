@@ -22,8 +22,8 @@ if(face.y<.01){
   float office=max(terrace,step(.92,style));
   vec3 plaster=mix(vec3(.39,.335,.245),vec3(.88,.81,.68),finish);
   vec3 masonry=mix(vec3(.205,.062,.032),vec3(.46,.19,.108),finish);
-  vec3 wall=style<.28?masonry:plaster;
-  wall=mix(wall,mix(vec3(.14,.156,.159),vec3(.64,.673,.65),finish),office);
+  vec3 wall=style<brickShare?masonry:plaster;
+  wall=mix(wall,mix(vec3(.09,.154,.205),vec3(.64,.673,.65),finish),office);
   float corner=abs(fract(address)-.5);
   float base=1.-smoothstep(.91,1.04,grid.y);
   float shop=base*step(.42,style);
@@ -60,7 +60,7 @@ if(face.y<.01){
   facade=mix(facade,cloth,shop*lintel*detail);
   float foundation=.52+.48*smoothstep(0.,6.,block.y-10.);
   diffuseColor.rgb=facade*foundation*(.6+.4*smoothstep(.0,1.15,top));
-  totalEmissiveRadiance+=litWindows(grid,glass*(1.-mullion*fine)*(1.-shade*.86),detail,id);
+  totalEmissiveRadiance+=(.66+finish*.88+office*.34)*litWindows(grid,glass*(1.-mullion*fine)*(1.-shade*.86),detail,id);
   totalEmissiveRadiance+=nightLevel*shop*glass*detail*vec3(.47,.27,.12);
 }else{
   float ridge=abs(block.z-span.z*.5);

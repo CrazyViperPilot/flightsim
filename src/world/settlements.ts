@@ -14,7 +14,12 @@ export function house(church = false) {
   const w = church ? 27 : 18,
     h = church ? 12 : 7,
     d = church ? 14 : 12
-  box(0, (h - 3) / 2, 0, w, h + 3, d, church ? stone : plaster)
+  // Omit the buried foundation and the faces under the roof.
+  const shell = new T.BoxGeometry(w, h + 3, d).translate(0, (h - 3) / 2, 0)
+  const indices = Array.from(shell.index!.array)
+  indices.splice(12, 12)
+  shell.setIndex(indices)
+  part(shell, church ? stone : plaster)
   // Hard roof normals keep both slopes distinct, unlike a smooth cylinder.
   // The gable is plaster, with the slates projecting over it on both ends.
   const eave = d / 2 + 0.68,
@@ -44,8 +49,12 @@ export function house(church = false) {
     box(-11, 46, 0, 0.4, 4, 0.4, 0xb69142)
     box(-11, 47, 0, 0.4, 0.4, 2.4, 0xb69142)
   } else {
-    box(-5, 10, 1.8, 1.45, 6.6, 1.4, 0x904933)
-    box(1, 1.35, 6.05, 1.65, 2.7, 0.12, 0x564633)
+    const chimney = new T.BoxGeometry(1.45, 6.6, 1.4).translate(-5, 10, 1.8)
+    const faces = Array.from(chimney.index!.array)
+    faces.splice(18, 6)
+    chimney.setIndex(faces)
+    part(chimney, 0x904933)
+    part(new T.PlaneGeometry(1.65, 2.7).translate(1, 1.35, 6.11), 0x564633)
   }
   return finish()
 }
@@ -79,13 +88,22 @@ export function villageMaterial(level: NightLevel, centre: T.Vector2, time = { v
     shader.uniforms.villageCentre = { value: centre }
     if (air) aerial(shader, air)
     else shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', localHaze)
-    const varying = 'varying vec3 facade,localFace; flat varying float wall,roof,seed,southFacing;\n'
+    const varying =
+      'varying vec3 facade,localFace; flat varying vec3 urban; flat varying float wall,roof,seed,southFacing;\n'
     shader.vertexShader =
       'uniform vec2 villageCentre;\n' +
       varying +
-      shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        `
+      shader.vertexShader
+        .replace(
+          '#include <beginnormal_vertex>',
+          `
+        #include <beginnormal_vertex>
+        if(instanceColor.r<0. && instanceColor.b>abs(instanceColor.r)*.95 && normal.y>.5)
+          objectNormal=vec3(0.,1.,0.);`,
+        )
+        .replace(
+          '#include <begin_vertex>',
+          `
       #include <begin_vertex>
       facade=position;
       localFace=normal;
@@ -95,8 +113,26 @@ export function villageMaterial(level: NightLevel, centre: T.Vector2, time = { v
       seed=dot(mod(floor(instanceMatrix[3].xz+villageCentre),vec2(2179.,1871.)),vec2(1.,2.));
       // Preserve light plaster while varying the tiles with the house tint.
       vColor.rgb=roof>.5 ? instanceColor.rgb : color;
+      // Negative red marks a long frontage in this same batch. The green
+      // sign selects brick. Heights above the eave stay in metres.
+      urban=vec3(0.);
+      if(instanceColor.r<0.){
+        vec3 scale=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));
+        bool terrace=instanceColor.b>abs(instanceColor.r)*.95;
+        urban=vec3(scale.y*7.,float(terrace),float(instanceColor.g<0.));
+        if(color.g<.13 && roof<.5)transformed=vec3(0.);
+        else {
+          transformed.y=min(position.y,7.)+max(0.,position.y-7.)*(terrace?0.:.85/scale.y);
+          facade=transformed*scale;
+          vColor.rgb=abs(instanceColor);
+        }
+        // Ground takes over before a new 1 km placement tile is committed.
+        float distanceM=length((modelViewMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz);
+        float fade=urban.x>37.?smoothstep(8250.,9580.,distanceM):smoothstep(2300.,3470.,distanceM);
+        transformed.y=mix(transformed.y,-3.,fade);
+      }
     `,
-      )
+        )
     shader.fragmentShader =
       varying + windowShader + shader.fragmentShader.replace('#include <color_fragment>', houseShader)
   }

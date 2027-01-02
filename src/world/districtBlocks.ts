@@ -48,9 +48,10 @@ export function blockGeometry() {
 
 // Split long perimeter buildings into addresses with individual finishes.
 // Coordinates in metres keep floors and roof tiles at a consistent scale.
-export function blockMaterial(level: NightLevel, time: { value: number }) {
+export function blockMaterial(level: NightLevel, time: { value: number }, brick = 0.28) {
   const mat = new T.MeshLambertMaterial()
   mat.onBeforeCompile = (shader) => {
+    shader.uniforms.brickShare = { value: brick }
     shader.uniforms.nightLevel = level
     shader.uniforms.cityTime = time
     // Interpolating a large seed even by one ULP changes the material hash.
@@ -81,7 +82,10 @@ export function blockMaterial(level: NightLevel, time: { value: number }) {
     `,
         )
     shader.fragmentShader =
-      varying + windowShader + shader.fragmentShader.replace('#include <color_fragment>', facadeShader)
+      'uniform float brickShare;\n' +
+      varying +
+      windowShader +
+      shader.fragmentShader.replace('#include <color_fragment>', facadeShader)
   }
   return mat
 }

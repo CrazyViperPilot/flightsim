@@ -97,3 +97,25 @@ it('assigns the 15 landmark profiles first and provides a fallback for every oth
   expect(profile('Hamburg').brick).toBeGreaterThan(berlin.brick)
   expect(profile('München').red).toBeGreaterThan(berlin.red)
 })
+
+it('keeps roof corners and the sides of curved arterial roads separate on both sides of the map', () => {
+  let closest = Infinity
+  for (let i = -16; i <= 16; i++)
+    for (let j = -16; j <= 16; j++) {
+      for (const density of [0.27, 0.52, 0.9])
+        for (const lot of urbanLots(250 * i + 125, 250 * j + 125, density, berlin, false)) {
+          const c = Math.cos(lot.angle),
+            s = Math.sin(lot.angle)
+          for (const a of [-0.54, 0, 0.54])
+            for (const b of [-0.56, 0, 0.56]) {
+              const x = lot.x + a * lot.width * c - b * lot.depth * s
+              const z = lot.z + a * lot.width * s + b * lot.depth * c
+              const v = z - 31 * Math.sin(x * 0.0054),
+                u = x - 29 * Math.sin(v * 0.0061)
+              for (const m of [u, v])
+                closest = Math.min(closest, Math.abs(m - Math.round(m / 125) * 125))
+            }
+        }
+    }
+  expect(closest).toBeGreaterThan(9)
+})

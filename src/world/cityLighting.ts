@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { beltRadius } from './urbanPlan'
 
 // Night intensity is shared by all cached districts, including ones loaded
 // after a change of time of day. Grids use metres, never screen coordinates.
@@ -116,20 +117,23 @@ export const streetShader = `
   vec2 bulbs=abs(fract(street*(3./115.))-.5)*(115./3.);
   float dist=min(length(vec2(edges.x,bulbs.y)),length(vec2(bulbs.x,edges.y)));
   float asphalt=1.-smoothstep(.009,.051,abs(diffuseColor.r-diffuseColor.g)+abs(diffuseColor.b-diffuseColor.g));
-  float visibility=1.-smoothstep(1650.,2370.,length(metres));
+  float radius=length(metres);
+  float visibility=1.-smoothstep(2010.,2310.,radius);
   float land=visibility*(1.-water);
   float pavement=land*asphalt;
   float nearEdge=min(edges.x,edges.y);
   float along=max(edges.x,edges.y);
   float pixel=length(fwidth(street));
+  vec2 avenues=abs(fract((street-57.5)/690.+.5)-.5)*690.;
+  float major=1.-smoothstep(8.,11.,min(avenues.x,avenues.y));
   float width=clamp(pixel*.4,.04,.94);
-  float kerb=smoothstep(4.1-width,4.1+width,nearEdge);
+  float kerb=smoothstep(4.1-width,4.1+width,nearEdge-2.6*major);
   float walk=kerb*(1.-smoothstep(6.6,7.5,nearEdge));
   float lane=1.-smoothstep(.085-width,.135+width,nearEdge);
   float stripe=step(.49,fract(along/8.))*smoothstep(10.3,11.5,along);
   float paint=lane*stripe*min(1.,.165/width)*(1.-smoothstep(.65,2.,pixel));
   float road=1.-kerb;
-  diffuseColor.rgb*=1.+pavement*(.42*walk-.39*road);
+  diffuseColor.rgb*=1.+pavement*(.42*walk-(.39+.22*major)*road);
   diffuseColor.rgb+=vec3(.52,.51,.46)*paint*pavement;
   // Local material grain uses the same fixed map projection as the rivers.
   // Paint is depth-filtered so crossings merge smoothly on climb-out.
@@ -175,5 +179,16 @@ export const streetShader = `
   totalEmissiveRadiance+=vec3(.83,.38,.07)*streak*(.18+wetPatch+grazing);
   float cone=.14*exp(-dist*.085)+1.55*exp(-dist*.65);
   float aa=smoothstep(3.,16.,pixel);
-  totalEmissiveRadiance+=nightLevel*pavement*vec3(1.,.48,.13)*mix(cone,.105,aa);
+  float lamps=mix(asphalt*cone,.008+.17*road*asphalt,aa);
+  totalEmissiveRadiance+=nightLevel*land*vec3(1.,.48,.13)*(1.+major*1.65)*lamps;
+  // Collect streets from the rotated centre and the outer curved grid.
+  // Only asphalt in the hand-painted plan can carry the ring road.
+  if(abs(radius-${beltRadius}.)<40.){
+    float offset=radius-${beltRadius}.-15.*cos(metres.x*.003)*cos(metres.y*.002);
+    float belt=(1.-smoothstep(8.-width,9.+width,abs(offset)))*asphalt*(1.-water);
+    float median=1.-smoothstep(.75,1.52,abs(offset));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.067,.07,.073),vec3(.16,.18,.09),median),belt);
+    diffuseColor.a=max(diffuseColor.a,.92*belt);
+    totalEmissiveRadiance+=nightLevel*belt*vec3(.28,.136,.045);
+  }
 `
