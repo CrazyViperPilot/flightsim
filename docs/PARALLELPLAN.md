@@ -1146,6 +1146,34 @@ Zuerst den Berliner Stadtrand begrünen, dann Waldkronen, Hangbewuchs, Feldraine
 
 Setzt CP1 bis CP3 fort. Beide Bildschirme lassen sich über ihre Randtasten bedienen wie in einer F-16C. Unten liegen je drei belegbare Seiten und SWAP, die aktive Seite öffnet das Menü. Seiten: HSD mit anklickbaren Zielen, SMS, FCR, ENG, ADI, SYS und CHKL. Beschriftet sind nur Tasten mit Wirkung. Start mit HSD links und ENG rechts, ohne Eingabe bleiben Missionen, Wertung und Hinweise gleich. Höchstens eine Anzeige pro Bild, gleiche oder kleinere Texturen, keine höhere Zeichenrate, höchstens 1 zusätzlicher Renderaufruf je Auge. Dateien von G4 in `src/world/` bleiben unberührt.
 
+#### Seiten und Randtasten
+
+Tasten im Uhrzeigersinn: 1–5 oben von links, 6–10 rechts von oben, 11–15 unten von rechts, 16–20 links von unten. Die Schrift steht neben der Taste. Eine Taste ist nur beschriftet, solange sie etwas ändert, zum Beispiel fehlt **RNG+** in der größten Reichweite.
+
+| Seite | Taste | Beschriftung | Wirkung |
+| --- | --- | --- | --- |
+| alle | 15 | SWAP | tauscht linken und rechten Bildschirm mit allen Seiten |
+| alle | 14, 13, 12 | Seitenname | öffnet die Seite auf diesem Platz. Auf der aktiven Seite öffnet und schließt die Taste das Menü |
+| alle | Wippe oben rechts | – | Helligkeit dieses Bildschirms, oben heller |
+| alle | Wippe oben links | – | Kontrast dieses Bildschirms, oben stärker |
+| Menü | 19, 18, 17, 3, 7, 8, 9 | HSD, SMS, FCR, CHKL, ENG, ADI, SYS | legt die Seite auf den aktiven Platz. Liegt sie schon woanders, tauschen beide Plätze |
+| HSD | 19, 18 | RNG+, RNG− | Reichweite 2, 5, 10, 20 oder 40 Seemeilen |
+| HSD | 17 | CLR | hebt den gewählten Wegpunkt auf, nur mit Wegpunkt |
+| HSD | 7 | CEN, DEP | Flugzeug in der Mitte oder weiter hinten mit mehr Sicht nach vorn |
+| HSD | 8 | HDG, N UP | Flugrichtung oder Norden oben |
+| HSD | 9 | MAP | Geländekarte an oder aus |
+| HSD | Kartenfläche | – | Das nächste Ziel unter dem Zeiger wird Wegpunkt des UFC |
+| SMS | 19, 18 | GUN, AAM | wählt Bordkanone oder AIM-9X, angeboten wird die jeweils andere Waffe |
+| FCR | 19, 18 | RNG+, RNG− | Reichweite 2, 5, 10, 20 oder 40 Seemeilen |
+| FCR | 17 | AZ60, AZ30, AZ10 | Suchbereich zu beiden Seiten in Grad |
+| FCR | 7 | NEXT | wählt den nächsten Kontakt, nur mit Kontakten |
+| FCR | 8 | DROP | hebt die Auswahl auf, nur mit Auswahl |
+| FCR | Radarfläche | – | wählt den Kontakt unter dem Zeiger |
+| CHKL | 19, 18, 17 | T/O, LDG, ARM | Liste für Start, Landung oder Waffeneinsatz, angeboten werden die beiden anderen |
+| ENG, ADI, SYS | – | – | nur Anzeige |
+
+Die Tasten 1, 2, 4, 5, 6, 10, 11, 16 und 20 sowie die beiden unteren Wippen bleiben ohne Beschriftung und ohne Trefferfläche. So passen in VR bei 75 % überall 4,5 cm große Tastfelder neben die übrigen.
+
 ### Paket CP3 · UFC mit ICP und DED
 
 Setzt CP1 und CP2 fort. Tastatur und Datenanzeige lassen sich bedienen wie in einer F-16C: Seite wählen, Feld wählen, Wert eintippen, mit ENTR bestätigen. Jede Eingabe hat im Spiel eine sichtbare Wirkung, Systeme ohne Gegenstück im Spiel melden **NOT AVAIL**. Ohne Eingabe bleiben Wertung, Ziele, Ringe und Hinweise aller Missionen gleich. Alle Tasten sind mit Maus, Touch, Greifhand und Zeigestrahl bedienbar und messen in VR bei 75 % mindestens 4,5 cm. Dazu kommt am PC eine Nahansicht von Tastatur und DED. Das DED wird nur bei Änderung über die Verteilung aus Y gezeichnet, höchstens rund zehnmal pro Sekunde. Keine weitere im Flug hochgeladene Textur, höchstens 1 zusätzlicher Renderaufruf je Auge. Dateien von X in `src/world/` bleiben unberührt.

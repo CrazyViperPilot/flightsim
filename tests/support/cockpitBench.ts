@@ -24,7 +24,14 @@ camera.rotation.order = 'YXZ'
 const chart = new Image()
 chart.src = '/germany/land.webp'
 
-type Upload = { size: string; raster: number; upload: number; mipmaps: number }
+// Names of the displays by their canvas, as the two screens have the same size.
+const names = new Map<unknown, string>()
+cockpit.root.traverse((o) => {
+  const { material } = o as T.Mesh<T.BufferGeometry, T.ShaderMaterial & T.MeshBasicMaterial>
+  for (const value of [material?.map, ...Object.values(material?.uniforms ?? {}).map((u) => u.value)])
+    if (value instanceof T.CanvasTexture) names.set(value.image, value.name)
+})
+type Upload = { name: string; size: string; raster: number; upload: number; mipmaps: number }
 let uploads: Upload[] = [],
   clock = false
 const pixel = new Uint8Array(4)
@@ -46,6 +53,7 @@ function timed<K extends 'texSubImage2D' | 'generateMipmap'>(name: K) {
       const ms = performance.now() - start
       if (canvas)
         uploads.push({
+          name: names.get(canvas) ?? '',
           size: canvas.width + ' × ' + canvas.height,
           raster: start - before,
           upload: ms,
@@ -118,7 +126,7 @@ async function run({ seconds = 6, hz = 144, night = false, germany = true, view 
     total.push(painted - start + copied)
     perFrame.push(uploads.length)
     texels.push(uploads.reduce((sum, u) => sum + u.size.split(' × ').reduce((n, v) => n * +v, 1), 0))
-    for (const u of uploads) sizes.set(u.size, [...(sizes.get(u.size) ?? []), u])
+    for (const u of uploads) sizes.set(u.name, [...(sizes.get(u.name) ?? []), u])
   }
   clock = false
   const spread = (list: number[]) => ({
@@ -137,8 +145,9 @@ async function run({ seconds = 6, hz = 144, night = false, germany = true, view 
     mostTexels: Math.max(...texels),
     texelsPerSecond: Math.round(texels.reduce((a, b) => a + b, 0) / seconds),
     calls: renderer.info.render.calls,
-    textures: [...sizes].map(([size, list]) => ({
-      size,
+    textures: [...sizes].map(([name, list]) => ({
+      name,
+      size: list[0].size,
       perSecond: round(list.length / seconds),
       raster: round(
         quantile(

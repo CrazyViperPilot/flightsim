@@ -122,7 +122,8 @@ export function ufc(capacity: number) {
 
   let steer: Steerpoint | undefined
   let marks: Steerpoint[] = [],
-    stored = 0
+    stored = 0,
+    places = 0
   let alow = 0,
     floor = 0,
     bingoAt = 0
@@ -270,6 +271,7 @@ export function ufc(capacity: number) {
       marks = marks.filter((mark) => mark.number !== number)
       marks.push({ number, name: 'MARK ' + (slot + 1), group: 'MARK', x, z })
       marks.sort((a, b) => a.number - b.number)
+      places++
       return
     }
     const active = field()
@@ -572,6 +574,7 @@ export function ufc(capacity: number) {
     open('CNI')
   }
   function reset() {
+    places++
     home()
     now = undefined
     around = {}
@@ -592,6 +595,29 @@ export function ufc(capacity: number) {
     load(next: Plan) {
       plan = next
       reset()
+    },
+    /** Chooses a steerpoint by its number, 0 for none. False if there is no such point. */
+    steerTo(number: number) {
+      const point = find(number)
+      if (number && !point) return false
+      version++
+      steer = point
+      return true
+    },
+    /** Everything that can be steered to, marks of the pilot included. */
+    get points() {
+      return all()
+    },
+    /** Changes with the list of points. */
+    get places() {
+      return places
+    },
+    get steerpoint() {
+      return steer
+    },
+    /** Whether the landing aid is on. */
+    get landing() {
+      return landing
     },
     /** The weapon picked with A-A or A-G since the last call. */
     takeWeapon() {
