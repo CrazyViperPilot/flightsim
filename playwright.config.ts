@@ -8,7 +8,8 @@ export default defineConfig({
   // Lets --shard split the single spec file by test. One worker still runs them one at a time.
   fullyParallel: true,
   reporter: 'list',
-  timeout: 110000,
+  // Three VR sessions or six clicks at 1920 × 1080 take almost two minutes on a slow CI machine.
+  timeout: 180000,
   expect: { timeout: 35000 },
   use: {
     baseURL,

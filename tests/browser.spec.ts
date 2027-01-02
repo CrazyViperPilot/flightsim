@@ -148,120 +148,6 @@ test('UFC · A-A und A-G wählen die vorhandenen Waffen', async ({ page }) => {
   }
 })
 
-/** Where the pilot sees the label of a key. The lower keys themselves lie below the picture. */
-const bezelOnScreen = (camera: T.PerspectiveCamera, width: number, height: number) => {
-  camera.updateMatrixWorld()
-  return (side: Side, key: number): [number, number] => {
-    const { x, y } = labelSpot(side, key).project(camera)
-    return [((1 + x) / 2) * width, ((1 - y) / 2) * height]
-  }
-}
-/** Where the pilot sees a point of the scope, in display pixels from its middle. */
-const scopeOnScreen = (camera: T.PerspectiveCamera, width: number, height: number) => {
-  camera.updateMatrixWorld()
-  return (side: Side, u: number, v: number): [number, number] => {
-    const { x, y } = new T.Vector3(
-      (side === 'left' ? -0.35 : 0.35) + u / perMetre,
-      -0.396 + (rise - v) / perMetre,
-      -0.665,
-    ).project(camera)
-    return [((1 + x) / 2) * width, ((1 - y) / 2) * height]
-  }
-}
-
-for (const [width, height] of [
-  [1280, 720],
-  [1920, 1080],
-])
-  test(`MFD · Seiten wechseln, Menü und Tauschen mit der Maus bei ${width} × ${height}`, async ({
-    page,
-  }) => {
-    await flyAt(page, width, height)
-    const flight = page.locator('#flight')
-    const key = bezelOnScreen(pilotCamera(width, height), width, height)
-    const shown = () => flight.evaluate((e: HTMLElement) => [e.dataset.leftMfd, e.dataset.mfd])
-    await expect.poll(shown).toEqual(['HSD', 'ENG'])
-    for (const [side, number, title, pages] of [
-      ['left', 13, 'SMS · Waffen und Außenlasten', ['SMS', 'ENG']],
-      ['right', 15, 'Bildschirme tauschen', ['ENG', 'SMS']],
-      ['left', 14, 'Menü aller Seiten', ['ENG', 'SMS']],
-      ['left', 3, 'CHKL · Checklisten', ['CHKL', 'SMS']],
-    ] as const) {
-      await page.mouse.click(...key(side, number))
-      await expect(flight).toHaveAttribute('title', title)
-      await expect(flight).toHaveAttribute('data-control', (side === 'left' ? 'mfdL' : 'mfdR') + number)
-      await expect.poll(shown).toEqual(pages)
-    }
-    // A key without a label neither answers nor lights up.
-    await page.mouse.click(...key('right', 9))
-    await expect(flight).toHaveAttribute('title', '')
-    await expect(flight).toHaveAttribute('data-control', 'mfdL3')
-    await page.keyboard.press('r')
-    await expect.poll(shown).toEqual(['HSD', 'ENG'])
-  })
-
-test('MFD · Ziel auf der Karte wird Wegpunkt des UFC, auch in der Nahansicht', async ({ page }) => {
-  const [width, height] = [1280, 720]
-  await flyAt(page, width, height)
-  const flight = page.locator('#flight')
-  await page.keyboard.press('i')
-  await page.keyboard.press('i')
-  await expect(flight).toHaveAttribute('data-close-up', 'left')
-  const pose = closeUpPose(width / height, height, 'left')
-  const camera = new T.PerspectiveCamera(pose.fov, width / height)
-  camera.position.copy(pose.position)
-  const key = bezelOnScreen(camera, width, height)
-  const scope = scopeOnScreen(camera, width, height)
-  // Wait until the camera has arrived.
-  await expect
-    .poll(async () => {
-      await page.mouse.move(width / 2, 20)
-      await page.mouse.move(...key('left', 18))
-      return flight.getAttribute('title')
-    })
-    .toBe('Kartenbereich kleiner')
-  // The pointer names what it would choose.
-  let name = ''
-  search: for (const r of [0, 50, 100, 140])
-    for (let i = 0; i < (r ? 8 : 1); i++) {
-      const a = (i * Math.PI) / 4
-      await page.mouse.move(...scope('left', r * Math.sin(a), -r * Math.cos(a)))
-      name = (await flight.getAttribute('title')) ?? ''
-      if (name) {
-        await page.mouse.down()
-        await page.mouse.up()
-        break search
-      }
-    }
-  expect(name).not.toBe('')
-  await expect(flight).toHaveAttribute('data-control', /^mfdL:\d+$/)
-  await expect(flight).toHaveAttribute('data-steer', name)
-  await page.mouse.click(...key('left', 17))
-  await expect(flight).toHaveAttribute('data-steer', '')
-})
-
-test('MFD · Radar findet die Drohnen, SMS wählt die Waffe', async ({ page }) => {
-  await flyAt(page, 1280, 720, { weapons: true })
-  const flight = page.locator('#flight')
-  const key = bezelOnScreen(pilotCamera(1280, 720), 1280, 720)
-  await page.mouse.click(...key('left', 12))
-  await expect(flight).toHaveAttribute('data-left-mfd', 'FCR')
-  await page.mouse.click(...key('left', 19))
-  await expect(flight).toHaveAttribute('data-control', 'mfdL19')
-  await expect
-    .poll(async () => {
-      await page.mouse.click(...key('left', 7))
-      return flight.getAttribute('data-contact')
-    })
-    .toMatch(/^DRONE \d$/)
-  await expect(flight).toHaveAttribute('data-weapon', 'gun')
-  await page.mouse.click(...key('left', 13))
-  await expect(flight).toHaveAttribute('data-left-mfd', 'SMS')
-  await page.mouse.click(...key('left', 18))
-  await expect(flight).toHaveAttribute('data-weapon', 'aim9x')
-  await expect(flight).toHaveAttribute('data-ammo', '2')
-})
-
 test('Missionen, Audio, Einstellungen und Hilfe', async ({ page }) => {
   await page.goto('./')
   await expect(page.locator('.mission')).toHaveCount(11)
@@ -2041,4 +1927,124 @@ test('Quest 3 mit IWER · Deutschland nutzt lite-Geländeshader, ?ground=full er
   expect(exported.version).toBe(3)
   expect(exported.flights.map((f: { ground: unknown }) => f.ground)).toEqual(['lite', 'full'])
   expect(errors).toEqual([])
+})
+
+/** Where the pilot sees the label of a key. The lower keys themselves lie below the picture. */
+const bezelOnScreen = (camera: T.PerspectiveCamera, width: number, height: number) => {
+  camera.updateMatrixWorld()
+  return (side: Side, key: number): [number, number] => {
+    const { x, y } = labelSpot(side, key).project(camera)
+    return [((1 + x) / 2) * width, ((1 - y) / 2) * height]
+  }
+}
+/** Where the pilot sees a point of the scope, in display pixels from its middle. */
+const scopeOnScreen = (camera: T.PerspectiveCamera, width: number, height: number) => {
+  camera.updateMatrixWorld()
+  return (side: Side, u: number, v: number): [number, number] => {
+    const { x, y } = new T.Vector3(
+      (side === 'left' ? -0.35 : 0.35) + u / perMetre,
+      -0.396 + (rise - v) / perMetre,
+      -0.665,
+    ).project(camera)
+    return [((1 + x) / 2) * width, ((1 - y) / 2) * height]
+  }
+}
+
+for (const [width, height] of [
+  [1280, 720],
+  [1920, 1080],
+])
+  test(`MFD · Seiten wechseln, Menü und Tauschen mit der Maus bei ${width} × ${height}`, async ({
+    page,
+  }) => {
+    await flyAt(page, width, height)
+    const flight = page.locator('#flight')
+    const key = bezelOnScreen(pilotCamera(width, height), width, height)
+    const shown = () => flight.evaluate((e: HTMLElement) => [e.dataset.leftMfd, e.dataset.mfd])
+    // One query for all answers, because SwiftShader takes long for a frame of this size.
+    const state = () =>
+      flight.evaluate((e: HTMLElement) => [
+        e.title,
+        e.dataset.control,
+        e.dataset.leftMfd,
+        e.dataset.mfd,
+      ])
+    await expect.poll(shown).toEqual(['HSD', 'ENG'])
+    for (const [side, number, title, pages] of [
+      ['left', 13, 'SMS · Waffen und Außenlasten', ['SMS', 'ENG']],
+      ['right', 15, 'Bildschirme tauschen', ['ENG', 'SMS']],
+      ['left', 14, 'Menü aller Seiten', ['ENG', 'SMS']],
+      ['left', 3, 'CHKL · Checklisten', ['CHKL', 'SMS']],
+    ] as const) {
+      await page.mouse.click(...key(side, number))
+      const action = (side === 'left' ? 'mfdL' : 'mfdR') + number
+      await expect.poll(state).toEqual([title, action, ...pages])
+    }
+    // A key without a label neither answers nor lights up.
+    await page.mouse.click(...key('right', 9))
+    await expect.poll(state).toEqual(['', 'mfdL3', 'CHKL', 'SMS'])
+    await page.keyboard.press('r')
+    await expect.poll(shown).toEqual(['HSD', 'ENG'])
+  })
+
+test('MFD · Ziel auf der Karte wird Wegpunkt des UFC, auch in der Nahansicht', async ({ page }) => {
+  const [width, height] = [1280, 720]
+  await flyAt(page, width, height)
+  const flight = page.locator('#flight')
+  await page.keyboard.press('i')
+  await page.keyboard.press('i')
+  await expect(flight).toHaveAttribute('data-close-up', 'left')
+  const pose = closeUpPose(width / height, height, 'left')
+  const camera = new T.PerspectiveCamera(pose.fov, width / height)
+  camera.position.copy(pose.position)
+  const key = bezelOnScreen(camera, width, height)
+  const scope = scopeOnScreen(camera, width, height)
+  // Wait until the camera has arrived.
+  await expect
+    .poll(async () => {
+      await page.mouse.move(width / 2, 20)
+      await page.mouse.move(...key('left', 18))
+      return flight.getAttribute('title')
+    })
+    .toBe('Kartenbereich kleiner')
+  // The pointer names what it would choose.
+  let name = ''
+  search: for (const r of [0, 50, 100, 140])
+    for (let i = 0; i < (r ? 8 : 1); i++) {
+      const a = (i * Math.PI) / 4
+      await page.mouse.move(...scope('left', r * Math.sin(a), -r * Math.cos(a)))
+      name = (await flight.getAttribute('title')) ?? ''
+      if (name) {
+        await page.mouse.down()
+        await page.mouse.up()
+        break search
+      }
+    }
+  expect(name).not.toBe('')
+  await expect(flight).toHaveAttribute('data-control', /^mfdL:\d+$/)
+  await expect(flight).toHaveAttribute('data-steer', name)
+  await page.mouse.click(...key('left', 17))
+  await expect(flight).toHaveAttribute('data-steer', '')
+})
+
+test('MFD · Radar findet die Drohnen, SMS wählt die Waffe', async ({ page }) => {
+  await flyAt(page, 1280, 720, { weapons: true })
+  const flight = page.locator('#flight')
+  const key = bezelOnScreen(pilotCamera(1280, 720), 1280, 720)
+  await page.mouse.click(...key('left', 12))
+  await expect(flight).toHaveAttribute('data-left-mfd', 'FCR')
+  await page.mouse.click(...key('left', 19))
+  await expect(flight).toHaveAttribute('data-control', 'mfdL19')
+  await expect
+    .poll(async () => {
+      await page.mouse.click(...key('left', 7))
+      return flight.getAttribute('data-contact')
+    })
+    .toMatch(/^DRONE \d$/)
+  await expect(flight).toHaveAttribute('data-weapon', 'gun')
+  await page.mouse.click(...key('left', 13))
+  await expect(flight).toHaveAttribute('data-left-mfd', 'SMS')
+  await page.mouse.click(...key('left', 18))
+  await expect(flight).toHaveAttribute('data-weapon', 'aim9x')
+  await expect(flight).toHaveAttribute('data-ammo', '2')
 })

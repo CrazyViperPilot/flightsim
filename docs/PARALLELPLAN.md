@@ -1215,6 +1215,7 @@ Die Tasten 1, 2, 4, 5, 6, 10, 11, 16 und 20 sowie die beiden unteren Wippen blei
   - `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `node tools/export-cockpit.mjs` und `git diff --check` bestanden.
   - `npm test` in zwei gleichzeitigen Teilen: 681 von 682 Tests bestanden. In `tests/trainingValley.test.ts` überschritt ein Test unter dieser Last die Grenze von 5 Sekunden. Allein lief die Datei fehlerfrei durch (14 Tests).
   - Browsertests mit `VITE_BASE_PATH=/flightsim/` in zwei gleichzeitigen Teilen: 71 von 71 bestanden (36 + 35).
+  - Der erste CI-Lauf auf `b873d71` scheiterte an zwei Zeitüberschreitungen (MFD bei 1920 × 1080, VR-Funk), Pages blieb beim alten Stand. Der CI-Rechner war in diesem Lauf bei vielen Tests 1,4- bis 1,9-mal langsamer als zuvor. Der VR-Funktest braucht hier auf altem und neuem Stand gleich lang (58,4 und 58,3 s, je zwei Läufe gleichzeitig). Danach fragt der MFD-Test je Klick nur einmal statt dreimal ab, die MFD-Tests stehen am Ende der Datei, und das Zeitlimit je Test beträgt 180 statt 110 Sekunden. Keine Prüfung entfiel.
 - **Offen** – Lesbarkeit, Reichweite und Haptik auf der Quest 3 sowie Bildzeiten auf der RTX 4070 Ti Super. `Viper-Cockpit.blend` wurde ohne Blender nicht neu erzeugt.
 
 ### Paket CP3 · UFC mit ICP und DED
