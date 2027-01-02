@@ -290,7 +290,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [U · Funkverkehr](#paket-u--funkverkehr) | **integriert** (Codex), Hörtest offen | `src/radio/`, `src/audio/radio.ts`, Funkbausteine und Tests | K, N, P, R · kleiner Anschluss mit T |
 | [V · Funkverfahren](#paket-v--funkverfahren) | **integriert** (Gemini), Hörtest offen | `src/radio/`, `tools/radio.mjs`, `public/audio/radio.mp3`, `tests/radio.test.ts` | U integriert |
 | [W · Feinschliff Funk und Kunstflug](#paket-w--feinschliff-funk-und-kunstflug) | **integriert** (Gemini), Quest-Eindruck offen | `src/radio/index.ts`, `src/missions/aerobatics.ts`, `src/cockpit/index.ts`, `src/game.ts`, `tests/radio.test.ts`, `tests/aerobatics.test.ts`, `tests/xrFit.test.ts` | O, S und V integriert |
-| [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **aktiv** (Codex) · Basis `8eb28e6` | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | unabhängig von W |
+| [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **integriert** (Codex), Geräteprüfung offen | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | M3 integriert, unabhängig von W |
 | [G1 · Licht, Himmel und Wolken](#paket-g1--licht-himmel-und-wolken) | **integriert** (Claude), Quest-Eindruck offen | `lighting.ts`, `sky.ts`, `sky.glsl`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `lightning.ts` und `aerial.glsl` in `src/world/`, `src/render/finish.ts` | H und J integriert, unabhängig von X und Z |
 | [G2 · Übungstal](#paket-g2--übungstal) | **integriert** (Claude), Messung auf PC und Quest offen | `trainingTerrain.ts`, `forest.ts`, `landscape.ts`, `index.ts` und neu `valleyPlan.ts`, `valleyRelief.ts`, `valleyGround.ts`, `valleyGround.glsl`, `valleyLamps.ts`, `stars.ts` in `src/world/`, `tests/trainingValley.test.ts` (neu) | G1 und Y integriert, unabhängig von X |
 | [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **integriert** (Gemini), Probeflug offen | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, `tests/lightsAndWires.test.ts` (neu) | unabhängig von X und G1 |
@@ -963,14 +963,15 @@ Aufbauend auf O, S und V: Bedienung der Funkanfrage in VR über den Cockpit-Knop
 
 Aus 150 bis 1.000 m Höhe und bis 10 km Entfernung sollen Straßennetz, Quartiere und Skyline erkennbar sein. Zuerst Berlin, danach die weiteren Städte mit und ohne Wahrzeichen. Tag und Nacht vergleichen, Verkehrswege und Anflüge freihalten. Höchstens 5 % mehr Renderaufrufe und Dreiecke in Performance und WebXR, sonst 15 %.
 
-#### Zwischenstand X · Städte aus der Luft
+#### Abnahme X · Städte aus der Luft
 
-**Stand** – Basis `8eb28e6`, Reservierung `528c00e`, erste Tests `566ba96`, Berliner Probelauf und Übertragung auf die anderen Städte auf `feature/x-staedte` mit `378081a`, `6229a7f`, `cd1bd2b` und `18d1ff3`. M3 arbeitet am Geländeshader. Dessen Anschluss für den äußeren Stadtboden und die Fernansicht bleibt bis zur Übernahme von M3 offen.
+**Stand** – Basis `8eb28e6`, Reservierung `528c00e`, erste Tests `566ba96`, Berliner Probelauf und Übertragung auf die anderen Städte auf `feature/x-staedte` mit `378081a`, `6229a7f`, `cd1bd2b` und `18d1ff3`. Nach Integration von M3 auf `82c078b` folgte der gemeinsame Shader-Anschluss in `cdc1081`.
 
-- **Quartiere** – `urbanPlan.ts` steuert Größe, Höhe, Backstein und Ziegelanteil. Die 15 Wahrzeichen bekommen eigene Werte, die 43 weiteren Stadtstarts regionale Vorgaben. Die Landnutzung bestimmt, wo Stadt entstehen darf. Straßen und Häuser sind stilisiert. Der feste Orts-Seed hält die Auswahl über Kachelwechsel und Wiederholungen stabil.
-- **Stadtbild** – `regionalCover.ts`, `gardens.ts`, `settlements.ts` und `houses.glsl` nutzen die vorhandene Gebäudegruppe auch für Wohnzeilen, Gewerbedächer und die fern sichtbaren Bürotürme. `cityscape.ts`, `cityLighting.ts` und `districtBlocks.*` legen im Zentrum Innenhöfe, kleine Parks, gestufte Hochhäuser und beleuchtete Hauptstraßen mit einem Ring an. Gebäude wachsen im Dunst zwischen 16 und 12 km aus der Bodenansicht. Die Vorbereitung beginnt bei 19,5 km, verteilt auf mehrere Bilder.
+- **Quartiere** – `urbanPlan.ts` steuert Größe, Höhe, Backstein und Ziegelanteil. Die 15 Städte mit Wahrzeichen bekommen eigene Werte, die 43 weiteren Stadtstarts regionale Vorgaben. Die Landnutzung bestimmt, wo Stadt entstehen darf. Straßen und Häuser sind stilisiert. Der feste Orts-Seed hält die Auswahl über Kachelwechsel und Wiederholungen stabil.
+- **Stadtbild** – `regionalCover.ts`, `gardens.ts`, `settlements.ts` und `houses.glsl` nutzen die vorhandene Gebäudegruppe auch für Wohnzeilen, Gewerbedächer und die fern sichtbaren Bürotürme. `cityscape.ts`, `cityLighting.ts` und `districtBlocks.*` legen im Zentrum Innenhöfe, kleine Parks, gestufte Hochhäuser und beleuchtete Hauptstraßen mit einem Ring an. Die Gebäude der 15 Detailpläne wachsen im Dunst zwischen 16 und 12 km aus der Bodenansicht. Die Vorbereitung beginnt bei 19,5 km, verteilt auf mehrere Bilder.
+- **Stadtboden** – `germanyTerrain.ts` übergibt bis zu vier Stadtzentren und ihre Radien an das Material. `countryside.glsl` und `urbanGround.glsl` zeichnen beide Bodenvarianten mit denselben gebogenen Straßen im Abstand von 125 m. Jede sechste ist eine Hauptstraße. Dieselbe Regel bestimmt die Lampen und die Freiräume zwischen den Häuserzeilen. WebXR spart Gehwegdetails und Mittelmarkierungen. Die Stadtflächen brauchen keine zusätzlichen Texturzugriffe. `countryside.ts` prüft die fernen Turmstandorte auf der vorhandenen 25-km-Kachel.
 - **Freiflächen** – Äußere Grundstücke prüfen das gedrehte Dach gegen alle betroffenen 12,5-m-Rasterfelder sowie die Anflüge auf 41 Bahnen. In den Detailplänen gelten die bisherigen Flüsse, Hafenflächen, Plätze und Wahrzeichen. Das ganze Grundstück wird alle 3 m gegen den 5-m-Plan geprüft. Bestehende Modelle, Verkehrswege und Flugphysik bleiben unverändert. X führt weder Gebäudekollisionen noch zusätzliche Downloads oder Abhängigkeiten ein.
-- **Vergleich** – Zuerst 24 Referenzbilder vor der Umsetzung, dann Berlin allein, anschließend Hamburg, Frankfurt und Karlsruhe ohne eigenes Wahrzeichen. Für die Vergleichspaare auf dem gemeinsamen Stand wurde die Referenz wegen G1 mit gleicher Beleuchtung erneut aufgenommen. Links vorher, rechts mit X. Die Zeilen zeigen 10, 4 und 1 km südlich des Zentrums in 950, 650 und 360 m über Grund. Bei Wahrzeichen liegt die Kamera zusätzlich 440 m westlich. Trockener Tag und Nacht, Ausgewogen, 15 s Simulationszeit, Blick auf das Zentrum. Jede Aufnahme zeigt 960 × 540 Pixel mit Spielgelände und Himmel ohne Flugzeug und HUD.
+- **Vergleich** – Zuerst 24 Referenzbilder vor der Umsetzung, dann Berlin allein, anschließend Hamburg, Frankfurt und als Beispiel ohne Wahrzeichen Karlsruhe. Für die Vergleichspaare auf dem gemeinsamen Stand wurde die Referenz nach G1 und M3 mit gleicher Beleuchtung erneut aufgenommen. Links vorher, rechts mit X. Die Zeilen zeigen 10, 4 und 1 km südlich des Zentrums in 950, 650 und 360 m über Grund. Bei Wahrzeichen liegt die Kamera zusätzlich 440 m westlich. Trocken bei Tag und Nacht, Ausgewogen, 15 s Simulationszeit, Blick auf das Zentrum. Jede Aufnahme zeigt 960 × 540 Pixel mit Spielgelände und Himmel ohne Flugzeug und HUD.
 
 | Stadt | Tag | Nacht |
 | --- | --- | --- |
@@ -981,29 +982,29 @@ Aus 150 bis 1.000 m Höhe und bis 10 km Entfernung sollen Straßennetz, Quartier
 
 Der [Tiefflug am Tag](images/x-tiefflug-day.webp) und [bei Nacht](images/x-tiefflug-night.webp) folgt Kurs 024° in 150 m Höhe. Oben liegt die Kamera 2,45 km vor dem Start auf der verlängerten Kurslinie, rund 4 km vom Fernsehturm. Unten steht sie am tatsächlichen Startpunkt von `?mission=germany&start=berlin`.
 
-**Kosten** – Referenz `5158b4a` und X `53ff1c5` mit identischer Spielbeleuchtung. Die drei mittleren Spalten zeigen Berlin am Tag bei 4 km, einschließlich Spiegelung und Schatten, soweit aktiv. Die letzten beiden Spalten geben für jede Kennzahl die größte relative Änderung über die 24 Vergleiche des Profils an. Renderaufrufe und Dreiecke wurden pro Kamerapaar geprüft. In Performance und WebXR kommt kein Renderdurchgang hinzu.
+**Kosten** – Referenz `82c078b` und X `cdc1081` mit identischer Spielbeleuchtung. Die Spalten für Aufrufe, Dreiecke und Texturen zeigen Berlin am Tag bei 4 km, einschließlich Spiegelung und Schatten, soweit aktiv. Die letzten beiden Spalten geben für jede Kennzahl die größte relative Änderung über die 24 Vergleiche des Profils an. Renderaufrufe und Dreiecke wurden pro Kamerapaar geprüft. In Performance und WebXR kommt kein Renderdurchgang hinzu.
 
 | Profil | Renderaufrufe | Dreiecke | Texturen | Max. Aufrufe | Max. Dreiecke |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Ausgewogen | 25 → 24 | 522516 → 404304 | 28 → 28 | 0 % | -0,66 % |
-| Performance | 14 → 13 | 273082 → 222618 | 28 → 28 | 0 % | -2,03 % |
-| Ultra | 25 → 24 | 522516 → 404304 | 28 → 28 | 0 % | -0,66 % |
-| WebXR (IWER) | 28 → 26 | 546164 → 445236 | 23 → 23 | 0 % | -2,03 % |
+| Ausgewogen | 25 → 24 | 522.516 → 404.304 | 28 → 28 | 0 % | −0,55 % |
+| Performance | 14 → 13 | 273.082 → 222.618 | 28 → 28 | 0 % | −1,69 % |
+| Ultra | 25 → 24 | 522.516 → 404.304 | 28 → 28 | 0 % | −0,55 % |
+| WebXR (IWER) | 28 → 26 | 546.164 → 445.236 | 21 → 21 | 0 % | −1,69 % |
 
 Auch die 12 zusätzlichen Aufnahmen auf Kurs 024° liegen innerhalb der Grenzen. Bei 4 km, Ausgewogen und Tag sinkt die Zahl der Aufrufe von 27 auf 26 und die der Dreiecke von 570.080 auf 423.212 bei jeweils 25 Texturen.
 
-**Nachladen** – Vorläufiger Vergleich mit dem ursprünglichen Stand `528c00e` und dem lokalen Berliner Entwurf vor der letzten Ringanpassung. Vier Abschnitte ab 19.680, 16.180, 5.940 und 4.530 m südlich des Fernsehturms, jeweils 64 Bilder bei 360 m/s und 150 m über Grund. Zeitschritt 1/60 s, 2 ms Arbeitsbudget je Ladeschritt, 320 × 180 Pixel, Chromium mit SwiftShader. Gemessen wurde die Zeit ab Geländeaktualisierung bis zur synchronen Pixelrückgabe. Die CPU-Spalte misst allein die Geländeaktualisierung. Die Maxima können aus verschiedenen Bildern stammen.
+**Nachladen** – Berlin mit denselben beiden Ständen, nacheinander ohne parallelen Browserlauf. Vier Abschnitte ab 19.680, 16.180, 5.940 und 4.530 m südlich des Fernsehturms, jeweils 64 Bilder bei 360 m/s und 150 m über Grund. Zeitschritt 1/60 s, 2 ms Arbeitsbudget je Ladeschritt, 320 × 180 Pixel, Chromium mit SwiftShader. Gemessen wurde die Zeit ab Geländeaktualisierung bis zur synchronen Pixelrückgabe. Die CPU-Spalte misst allein die Geländeaktualisierung. Die Maxima können aus verschiedenen Bildern stammen.
 
 | Profil | 95. Perzentil in ms | Längstes Bild in ms | Längste CPU-Aktualisierung in ms |
 | --- | ---: | ---: | ---: |
-| Performance | 489,8 → 397,9 | 1.029,4 → 499,4 | 180,0 → 23,4 |
-| Ausgewogen | 711,7 → 603,8 | 1.495,1 → 669,9 | 195,7 → 9,1 |
+| Performance | 455,7 → 395,0 | 827,9 → 586,7 | 153,7 → 34,8 |
+| Ausgewogen | 608,1 → 587,8 | 1.068,0 → 665,7 | 149,8 → 19,9 |
 
-Der bisherige CPU-Ausschlag bei 15.988 m entfällt. Software-Rendering und schwankende Systemlast erlauben keine Aussage zur tatsächlichen Bildrate auf einer Grafikkarte oder Quest 3.
+Bei 15.988 m sank die CPU-Zeit von 153,7 auf 0,5 ms in Performance und von 149,8 auf 0,3 ms in Ausgewogen. Die neuen Maxima traten bei 5.670 bzw. 19.488 m auf. Das 95. Perzentil der CPU-Zeit in Performance stieg von 3,3 auf 4,2 ms, in Ausgewogen sank es von 4,7 auf 3,9 ms. Alle 512 Bildpaare blieben innerhalb der Grenzen für Aufrufe und Dreiecke. Das Vorladen belegt zeitweise zwei zusätzliche Texturen. Bei den 108 festen Ansichten stieg die Texturzahl in keinem Vergleich. Software-Rendering und schwankende Systemlast erlauben keine Aussage zur tatsächlichen Bildrate auf einer Grafikkarte oder Quest 3. Einzelne lange Bilder sind weiterhin möglich.
 
 **Nachstellen** – Beide Dateien `tools/city-check.*` auch im Referenzverzeichnis ablegen. In beiden Arbeitskopien `node tools/city-check.mjs shots`, `node tools/city-check.mjs pass`, `node tools/city-check.mjs xr` und `node tools/city-check.mjs fly` getrennt ausführen. Für X die Umgebungsvariable `CITY_BASELINE` auf das absolute Verzeichnis `.cache/city-check` der Referenz setzen. Das Werkzeug speichert Bilder und Messdaten in der jeweiligen Arbeitskopie. Es prüft die Grenzen je Kamera, Tageszeit und Profil. IWER emuliert die Quest 3 mit beiden Augen.
 
-**Prüfungen** – `npm test` mit 527 Tests, darunter 10 Stadtplantests, `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check` erfolgreich. Browserprüfungen, Schlussmessung auf gemeinsamem Stand, Integration nach M3, CI und Pages stehen noch aus. Persönliche Sichtprüfung und Bildzeitmessung auf einer physischen Quest 3 bleiben offen.
+**Prüfungen** – `npm test` mit 548 Tests, darunter 11 Stadtplantests, `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar` und `git diff --check` erfolgreich. `VITE_BASE_PATH=/flightsim/ npm run e2e` bestand alle 57 Browserprüfungen in 25,1 Minuten. Zwei Zeitüberschreitungen bei paralleler Last in Vorläufen (VR-Pausenmenü und Dreiecksprüfung im Übungstal) traten bei getrennten Läufen mit unveränderten Zeitlimits nicht mehr auf. Persönliche Sichtprüfung und Bildzeitmessung auf einer physischen Quest 3 bleiben offen.
 
 ### Paket G1 · Licht, Himmel und Wolken
 
