@@ -278,7 +278,8 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [J · Gewitter](#paket-j--gewitter) | **integriert** (Claude) | `src/world/lightning.ts`, `weatherFront.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl`, `src/audio/index.ts`, `src/cockpit/canopy.glsl` | H integriert |
 | [K · Formationsflug](#paket-k--formationsflug) | **integriert** (Codex) | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **integriert** (Codex) | `src/world/lowPass.ts`, `tests/lowPass.test.ts` | – |
-| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
+| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 erste Messungen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, erste Quest-3-Messwerte vorhanden, Dauerlauf weiter offen |
+| [M3 · Flüssiges VR über Deutschland](#m3--flüssiges-vr-über-deutschland) | **aktiv** (Gemini) · Basis `77e7752` | Geländeshader-WebXR-Variante (`src/world/countryside.glsl`, `germanyTerrain.ts`, `src/xr/index.ts`, `src/recording.ts`, Tests) | G2-Dateien unberührt, übersichtlich für X |
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 | [O · Kunstflug](#paket-o--kunstflug) | **integriert** (Codex), Probeflug offen | `src/missions/aerobatics.ts`, `src/render/displaySmoke.ts`, `tests/aerobatics.test.ts` | K, P, Q, R und U integriert |
 | [P · Kino-Wiederholung](#paket-p--kino-wiederholung) | **integriert** (Codex) | `src/replay*.ts`, `tests/replay.test.ts` | Desktop und Touch |
@@ -294,6 +295,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [G2 · Übungstal](#paket-g2--übungstal) | **aktiv** (Claude) · Basis `6463b2c` | `trainingTerrain.ts`, `forest.ts`, `landscape.ts`, `pavement.ts`, `index.ts` und neue Talmodule in `src/world/`, `tests/trainingValley.test.ts` (neu) | G1 und Y integriert, unabhängig von X |
 | [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **integriert** (Gemini), Probeflug offen | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, `tests/lightsAndWires.test.ts` (neu) | unabhängig von X und G1 |
 | [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **integriert** (Claude), Nachmessung am PC offen | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl`, `refresh.ts` (neu) und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
+| [CP1 · Cockpitfront nach Vorbild](#paket-cp1--cockpitfront-nach-vorbild) | **aktiv** (Claude) · Basis `4dea3d2` | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*` | S und Y integriert, unabhängig von G2, M3 und X |
 
 **Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W, Y, G1 und Z sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S, W, Y, G1 und Z stehen noch aus.
 
@@ -548,6 +550,17 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
   - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep-invert 'Deutschland'`: bestanden (19 / 19 in 5,2 min).
   - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep 'Deutschland.*blick'`: bestanden (10 / 10 in 3,9 min).
 - Node-Auswertungsskript aus `docs/quest-check.md` gegen Beispiel-JSON in `version: 3`, `version: 2` und Altformat v1 ausgeführt: bestanden (v3-Werte inklusive `hzGeaendert` und `cpuP95MsOhneGpu` korrekt; fehlende Felder in v2 und v1 bleiben `null`).
+
+#### M3 · Flüssiges VR über Deutschland
+
+**Messwerte auf einer echten Quest 3 bei 72 Hz (M2-Zwischenstand)**
+
+- Deutschland bei Berlin, Ausgewogen, 110 s: 61,2 % pünktliche Bilder, 95. Perzentil 30 ms, JavaScript 9 ms. Geradeaus im Schnitt 61 FPS, bei über 45° Schräglage 40 FPS und 33 verspätete Bilder pro Sekunde, bei gleicher Dreieckszahl (rund 700.000).
+- Im steilen Steigflug rund 70 FPS.
+- Tiefflug im Übungstal: Ultra 95,6 %, Ausgewogen 96,3 %, Performance 98,3 % pünktlich.
+- Folgerung (noch nicht bewiesen): Die Kosten je Bodenpixel im Geländeshader bremsen.
+
+**Ziel** – Mindestens 95 % pünktliche Bilder auf der Quest 3 über Deutschland, auch in Kurven, bei möglichst gleichem Aussehen (bei pixelgleichem Desktop in allen Profilen).
 
 ### Paket N · Sound
 
@@ -991,6 +1004,10 @@ Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, b
   - Vollständige Suite auf `918d165` + Z: `npm test` (62 Dateien, 435 Tests), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `prettier --check`, `git diff --check` und vollständige Playwright-Browsersuite **55/55** bestanden (`22 + 18 + 15` in drei disjunkten Läufen gegen das 10-Minuten-Befehlslimit).
   - Nach Zusammenführung mit aktuellem `main` (`0e6b4e2` inkl. Paketen Y und G1): `npm test` (66 Dateien, 473 Tests, davon 17 in `tests/aerobatics.test.ts` und 3 in `tests/lightsAndWires.test.ts`), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build` (0 Warnungen), `npm run hangar`, `git diff --check` sowie die 6 betroffenen Browsertests (`München|Frankfurt|Felder der Börde|Kunstflug|COM 1`, 6/6) bestanden.
 - **Offen** – Persönlicher Probeflug im Messerflug (Tastatur und VR-Hinweisfeld auf echter Quest 3) sowie subjektive Sichtprüfung der Nachtanflüge und Freileitungen auf echter Grafikkarte und Quest 3 bleiben bei Daniel. Die Pistenlampen im Übungstal (`src/world/index.ts`) gehören wie im Grafik-Review getrennt zu G2.
+
+### Paket CP1 · Cockpitfront nach Vorbild
+
+Aus dem Pilotensitz soll man sofort das Cockpit einer F-16C Block 50 erkennen. Mittelkonsole mit Fahrtmesser, Höhenmesser, Anstellwinkelskala, künstlichem Horizont, Variometer, HSI und Kraftstofffeld. Linkes vorderes Pult mit Fahrwerk, Luftbremse, Flughilfe, Radbremse und Landelicht, rechtes mit Triebwerksanzeigen, Warnleuchtenfeld und Borduhr. Anstellwinkel-Anzeige und Bugradlenkung neben dem HUD, Warnleuchten am oberen Rand, je 20 Tasten um die beiden Bildschirme. Alles selbst modelliert, ohne fremde Bilder oder Texte. Zeiger sind Meshes, Skalen liegen in einer einmal hochgeladenen Textur, keine zusätzlichen Uploads im Flug. Höchstens 6 zusätzliche Renderaufrufe je Auge und 25 % mehr Cockpit-Dreiecke. Augenpunkt, HUD, Sicht nach vorn, beide MFDs, alle Bedienwege und die Seitenpulte bleiben erhalten. Keine Änderungen an Dateien der Pakete G2, M3 und X.
 
 ### Paket Y · Ruckelfreie Cockpit-Anzeigen
 
