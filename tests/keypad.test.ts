@@ -3,7 +3,7 @@ import * as T from 'three'
 import { cluster, hud } from '../src/cockpit/displays'
 import { avionics } from '../src/cockpit/avionics'
 import { instruments } from '../src/cockpit/dataEntry'
-import { closeUpPose } from '../src/cockpit/closeUp'
+import { closeUp, closeUpPose } from '../src/cockpit/closeUp'
 import { sampleState } from '../src/cockpit/inspection'
 import { readings } from '../src/cockpit/signals'
 import { bearingTo, hidden } from '../src/cockpit/gauges'
@@ -130,13 +130,21 @@ describe('highlight', () => {
   })
 })
 
-it('the close view frames every key and the data display in any window', () => {
-  for (const aspect of [0.46, 1, 1.25, 16 / 9, 21 / 9]) {
-    const camera = new T.PerspectiveCamera(64, aspect, 0.05, 10)
-    const pose = closeUpPose(aspect)
+it('fits into the close-up between the buttons and the flight data of the page', () => {
+  for (const [width, height] of [
+    [1280, 720],
+    [1920, 1080],
+    [844, 390],
+    [390, 844],
+    [800, 540],
+  ]) {
+    const pose = closeUpPose(width / height, height)
+    const camera = new T.PerspectiveCamera(pose.fov, width / height, 0.05, 10)
     camera.position.copy(pose.position)
     camera.quaternion.copy(pose.rotation)
     camera.updateMatrixWorld()
+    // Not behind the seat.
+    expect(pose.position.z).toBeLessThan(0)
     const corners = pads.flatMap((pad) => {
       const { min, max } = box(pad)
       return [min, max]
@@ -144,10 +152,41 @@ it('the close view frames every key and the data display in any window', () => {
     for (const x of [0.28, 0.49]) for (const y of [-0.168, -0.096]) corners.push(new T.Vector3(x, y, -0.674))
     for (const corner of corners) {
       const { x, y } = corner.clone().project(camera)
-      expect(Math.max(Math.abs(x), Math.abs(y)), `${aspect} ${corner.toArray()}`).toBeLessThan(0.99)
+      const name = `${width} × ${height}: ${corner.toArray()}`
+      expect(Math.abs(x), name).toBeLessThan(0.99)
+      const row = ((1 - y) / 2) * height
+      expect(row, name).toBeGreaterThan(60)
+      expect(row, name).toBeLessThan(height - 33)
     }
     for (const pad of pads) expect(from(camera.position, pad.position)).toBe(pad.userData.action)
   }
+})
+
+it('moves the camera closer and gives it back exactly', () => {
+  const camera = new T.PerspectiveCamera(64, 390 / 844)
+  const near = closeUp(camera)
+  const frame = () => {
+    camera.position.set(0, 0.056, 0)
+    camera.rotation.set(-0.16, 0.3, 0, 'YXZ')
+    near.apply(0.1, 844)
+    return [...camera.position.toArray(), ...camera.quaternion.toArray(), camera.fov]
+  }
+  const usual = frame()
+  near.on = true
+  const first = frame()
+  expect(first).not.toEqual(usual)
+  for (let i = 0; i < 3; i++) frame()
+  const { position, fov } = closeUpPose(390 / 844, 844)
+  expect(camera.position.distanceTo(position)).toBeLessThan(1e-9)
+  expect(camera.fov).toBeCloseTo(fov, 9)
+  near.on = false
+  for (let i = 0; i < 3; i++) frame()
+  expect(frame()).toEqual(usual)
+  near.on = true
+  frame()
+  near.reset()
+  expect(camera.fov).toBe(64)
+  expect(frame()).toEqual(usual)
 })
 
 describe('what the displays make of it', () => {

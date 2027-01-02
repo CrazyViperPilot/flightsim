@@ -500,7 +500,9 @@ select {
   letter-spacing: 0.6px;
 }
 #telemetry {
-  bottom: 14px;
+  /* Below the lowest row of the keypad as the pilot sees it. */
+  bottom: 4px;
+  padding: 4px 12px;
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
@@ -870,6 +872,10 @@ select {
 }
 #gui:has(#mapToggle:not([hidden])) #goal {
   max-width: calc(100% - 245px);
+}
+/* The map would lie on the data display. */
+#gui:has(#icpView[aria-pressed='true']) #overview {
+  display: none;
 }
 #icpView[aria-pressed='true'],
 #cityView[aria-pressed='true'] {

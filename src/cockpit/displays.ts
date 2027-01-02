@@ -187,8 +187,8 @@ export function hud(controls: Avionics) {
     }
     if (nav?.steer) {
       const { steer } = nav
-      words(steer.name.slice(0, 11), 345, 735, 26)
-      words(wayTo(steer), 690, 735, 26)
+      words(steer.name.slice(0, 11), 335, 733, 32)
+      words(wayTo(steer), 695, 733, 32)
       // Cue on the compass towards the steerpoint, at its end for a wide turn.
       const turn = Math.atan2(Math.sin(steer.bearing - s.heading), Math.cos(steer.bearing - s.heading))
       const cue = 512 + Math.max(-250, Math.min(250, turn * 1803))

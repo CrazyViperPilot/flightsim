@@ -8,7 +8,7 @@ import { keys, type Key } from './ufc'
 // cover the rim of the displays and of the pedestal, which have no controls there.
 
 const pitch = 0.0605
-const front = -0.653
+export const front = -0.653
 const column = (i: number) => (i - 2.5) * pitch
 const row = (i: number) => -0.338 - (i - 1.5) * pitch
 
@@ -50,7 +50,7 @@ const numbers: [Action, string, string?][] = [
   ['icp0', '0', 'M-SEL'],
 ]
 const hub: [number, number] = [column(0.5), row(2.5)]
-const caps: Cap[] = [
+export const caps: readonly Cap[] = [
   ...top.map(([action, text], i): Cap => ({ action, text, x: column(i), y: row(0), w: 0.047, h: 0.041 })),
   ...numbers.map(
     ([action, text, page], i): Cap => ({

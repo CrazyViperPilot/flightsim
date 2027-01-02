@@ -2,6 +2,10 @@ import sharp from 'sharp'
 import { test, expect, type Page } from '@playwright/test'
 import { createServer } from 'vite'
 import { readFileSync } from 'node:fs'
+import * as T from 'three'
+import { caps, front } from '../src/cockpit/keypad'
+import { closeUpPose } from '../src/cockpit/closeUp'
+import { keys } from '../src/cockpit/ufc'
 import { plotAt, valleyPlan } from '../src/world/valleyPlan'
 
 test.beforeEach(({ page }) => {
@@ -12,6 +16,128 @@ test.beforeEach(({ page }) => {
     throw err
   })
 })
+/** Centres of the keys of the keypad in pixels, as `camera` sees them. */
+function keysOnScreen(camera: T.PerspectiveCamera, width: number, height: number) {
+  camera.updateMatrixWorld()
+  return (action: string): [number, number] => {
+    const { x, y } = caps.find((cap) => cap.action === action)!
+    const p = new T.Vector3(x, y, front).project(camera)
+    return [((p.x + 1) / 2) * width, ((1 - p.y) / 2) * height]
+  }
+}
+/** The usual view of the pilot, see game.ts. */
+function pilotCamera(width: number, height: number) {
+  const camera = new T.PerspectiveCamera(64, width / height)
+  camera.position.set(0, 0.056, 0)
+  camera.rotation.x = -0.16
+  return camera
+}
+async function flyAt(page: Page, width: number, height: number, options = {}) {
+  await page.setViewportSize({ width, height })
+  await page.addInitScript((options) => {
+    localStorage.setItem(
+      'viper.options',
+      JSON.stringify({ quality: 'Performance', assist: true, ...options }),
+    )
+  }, options)
+  await page.goto('./')
+  await page.locator('#start').click()
+  await expect(page.locator('#flight')).toHaveAttribute('data-ded', 'CNI')
+}
+
+for (const [width, height] of [
+  [1280, 720],
+  [1920, 1080],
+])
+  test(`UFC · alle Tasten aus der Pilotensicht mit der Maus bei ${width} × ${height}`, async ({ page }) => {
+    await flyAt(page, width, height)
+    const flight = page.locator('#flight')
+    const key = keysOnScreen(pilotCamera(width, height), width, height)
+    expect(caps).toHaveLength(24)
+    for (const { action } of caps) {
+      // The pointer arrives first and then presses. One query for all three
+      // answers, because SwiftShader takes long for a frame of this size.
+      await page.mouse.click(...key(action))
+      expect(
+        await flight.evaluate((e: HTMLElement) => [e.style.cursor, e.title, e.dataset.control]),
+        action,
+      ).toEqual(['pointer', action === 'com1' ? 'COM 1 · Funken' : keys[action], action])
+    }
+    await page.mouse.move(width / 2, 20)
+    await expect(flight).toHaveCSS('cursor', 'auto')
+  })
+
+test('UFC · Wegpunkt wählen, Mindesthöhe eingeben, Nahansicht und Neustart', async ({ page }) => {
+  const [width, height] = [1280, 720]
+  await flyAt(page, width, height)
+  const flight = page.locator('#flight')
+  const far = keysOnScreen(pilotCamera(width, height), width, height)
+  const press = async (key: typeof far, ...actions: string[]) => {
+    for (const action of actions) await page.mouse.click(...key(action))
+  }
+  await expect(flight).toHaveAttribute('data-steer', '')
+  await press(far, 'icp4', 'icp2', 'icpEntr')
+  await expect(flight).toHaveAttribute('data-ded', 'STPT')
+  await expect(flight).toHaveAttribute('data-steer', 'BRIDGE')
+
+  // A press that slides over the keypad neither turns the view nor counts.
+  const [x, y] = far('icp5')
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x - 260, y - 200, { steps: 4 })
+  await page.mouse.up()
+  await expect(flight).toHaveAttribute('data-control', 'icpEntr')
+  await press(far, 'icpRcl')
+  await expect(flight).toHaveAttribute('data-ded', 'CNI')
+
+  await page.keyboard.press('i')
+  await expect(flight).toHaveAttribute('data-close-up', 'true')
+  await expect(page.locator('#icpView')).toHaveAttribute('aria-pressed', 'true')
+  const pose = closeUpPose(width / height, height)
+  const camera = new T.PerspectiveCamera(pose.fov, width / height)
+  camera.position.copy(pose.position)
+  const near = keysOnScreen(camera, width, height)
+  // Wait until the camera has arrived.
+  await expect
+    .poll(async () => {
+      await page.mouse.move(width / 2, 20)
+      await page.mouse.move(...near('dcsDown'))
+      return flight.getAttribute('title')
+    })
+    .toBe(keys.dcsDown)
+  await press(near, 'icp2', ...'50000'.split('').map((n) => 'icp' + n), 'icpEntr')
+  await expect(flight).toHaveAttribute('data-ded', 'ALOW')
+  await expect(flight).toHaveAttribute('data-alow', 'true')
+  // The aircraft still answers to the keys.
+  const power = Number(await flight.getAttribute('data-power'))
+  await page.keyboard.down('w')
+  await expect.poll(async () => Number(await flight.getAttribute('data-power'))).toBeGreaterThan(power)
+  await page.keyboard.up('w')
+  await page.locator('#icpView').click()
+  await expect(flight).toHaveAttribute('data-close-up', 'false')
+  await expect(page.locator('#icpView')).toHaveAttribute('aria-pressed', 'false')
+
+  await page.keyboard.press('r')
+  await expect(flight).toHaveAttribute('data-steer', '')
+  await expect(flight).toHaveAttribute('data-alow', 'false')
+  await expect(flight).toHaveAttribute('data-ded', 'CNI')
+})
+
+test('UFC · A-A und A-G wählen die vorhandenen Waffen', async ({ page }) => {
+  await flyAt(page, 1280, 720, { weapons: true })
+  const flight = page.locator('#flight')
+  const key = keysOnScreen(pilotCamera(1280, 720), 1280, 720)
+  await expect(flight).toHaveAttribute('data-weapon', 'gun')
+  for (const [action, weapon] of [
+    ['icpAA', 'aim9x'],
+    ['icpAA', 'aim9x'],
+    ['icpAG', 'gun'],
+  ]) {
+    await page.mouse.click(...key(action))
+    await expect(flight).toHaveAttribute('data-weapon', weapon)
+  }
+})
+
 test('Missionen, Audio, Einstellungen und Hilfe', async ({ page }) => {
   await page.goto('./')
   await expect(page.locator('.mission')).toHaveCount(11)
@@ -383,17 +509,26 @@ test('Cockpit im Hangar öffnet Anzeigen und kehrt zum Außenmodell zurück', as
   await page.locator('#panel').click()
   const canvas = page.locator('canvas')
   await expect(canvas).toHaveAttribute('data-range', '5')
-  // Projected centres of the raised ICP and display keys at 16:10.
-  for (const [x, y, mode] of [
-    [495, 209, 'dedList'],
-    [479, 257, 'dedCruise'],
-    [518, 257, 'dedTime'],
-    [479, 278, 'dedFix'],
-    [443, 298, 'dedNav'],
+  const camera = new T.PerspectiveCamera(
+    T.MathUtils.radToDeg(2 * Math.atan(1.17 / 1.6)),
+    1.6,
+  )
+  camera.position.set(0, -0.07, 0.03)
+  camera.lookAt(0, -0.42, -0.665)
+  const key = keysOnScreen(camera, 960, 600)
+  for (const [action, mode] of [
+    ['icpList', 'LIST'],
+    ['icp5', 'CRUS'],
+    ['dcsRtn', 'CNI'],
+    ['icp6', 'TIME'],
+    ['icpRcl', 'CNI'],
+    ['icp8', 'FIX'],
+    ['dcsRtn', 'CNI'],
   ] as const) {
-    await page.mouse.click(x, y)
+    await page.mouse.click(...key(action))
     await expect(canvas).toHaveAttribute('data-ded', mode)
   }
+  // Display keys at 16:10.
   await page.mouse.click(656, 342)
   await expect(canvas).toHaveAttribute('data-mfd', 'attitude')
   await page.mouse.click(350, 342)
@@ -1389,7 +1524,11 @@ test('Quest 3 mit IWER · COM 1 funkt in VR bei 60, 75 und 100 % mit Haptik', as
   await page.locator('#next').click()
   await expect(page.locator('#mission')).toHaveText('Starttraining')
   const flight = page.locator('#flight')
-  const com1 = [-0.1353, -0.2437, -0.653]
+  const pad = (action: string) => {
+    const { x, y } = caps.find((cap) => cap.action === action)!
+    return [x, y, front]
+  }
+  const com1 = pad('com1')
   const seen = (p: number[], k: number, y: number, z: number) => [k * p[0], y + k * p[1], z + k * p[2]]
 
   // Track every data-radio transition so slow SwiftShader frames never miss a short Pilot call.
@@ -1427,6 +1566,15 @@ test('Quest 3 mit IWER · COM 1 funkt in VR bei 60, 75 und 100 % mit Haptik', as
     })
     .toBe(true)
   expect(await radioLog()).toContain('COM 1 · Startfreigabe anfragen')
+  // The ray also enters a steerpoint. Every key answers with a pulse.
+  await page.evaluate(() => ((window as any).hapticPulses.length = 0))
+  for (const action of ['icp4', 'icp2', 'icpEntr']) {
+    await pullTrigger(page, seen(pad(action), 0.75, -0.05, 0.1))
+    await expect(flight).toHaveAttribute('data-control', action)
+  }
+  await expect(flight).toHaveAttribute('data-ded', 'STPT')
+  await expect(flight).toHaveAttribute('data-steer', 'BRIDGE')
+  expect(await page.evaluate(() => (window as any).hapticPulses.length)).toBeGreaterThanOrEqual(3)
   await page.evaluate(() => (window as any).testSession.end())
   await expect(page.locator('#menu')).toBeVisible()
 

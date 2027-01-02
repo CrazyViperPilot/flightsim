@@ -406,7 +406,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     cityButton.setAttribute('aria-pressed', String(on))
   }
   // A closer look at the keypad and the data display. The flight goes on.
-  const near = closeUp()
+  const near = closeUp(camera)
   function keypadView(on = !near.on) {
     if (on && (isXR() || film || demo || !playing)) return
     if (on && ext) view(false)
@@ -930,7 +930,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         camera.position.y += 0.44
       } else {
         camera.rotation.set(-0.16 - lookY, lookX, 0, 'YXZ')
-        near.apply(camera, dt)
+        near.apply(dt, innerHeight)
       }
     }
     const { switches, night } = cockpit.controls
@@ -962,8 +962,11 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       delete canvas.dataset.lock
     }
     if (!ext) {
-      cockpit.update(s, input, false, low ? target : undefined, germany?.chart, weaponHud, groundAt)
+      const gate = low ? target : undefined
+      const { steer, low: below } = cockpit.update(s, input, false, gate, germany?.chart, weaponHud, groundAt)
       canvas.dataset.ded = cockpit.controls.ded
+      canvas.dataset.steer = steer?.name ?? ''
+      canvas.dataset.alow = String(below)
     }
     const next = low && valley[index + 1]
     nextRing.visible = !!next

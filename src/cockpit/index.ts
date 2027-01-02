@@ -386,6 +386,7 @@ export function createCockpit(separateAssemblies = false) {
     const scene: Scene = { s, c, gate, germany, nav }
     front.update(scene)
     refreshDisplays(s.time, { force, busy, taken }, scene)
+    return nav
   }
   return {
     moveSeat,

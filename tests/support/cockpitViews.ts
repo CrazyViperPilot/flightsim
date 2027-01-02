@@ -4,6 +4,8 @@
 // aircraft state, so two revisions can be laid side by side.
 import * as T from 'three'
 import { createCockpit } from '../../src/cockpit'
+import { closeUpPose } from '../../src/cockpit/closeUp'
+import { flightPlan } from '../../src/cockpit/waypoints'
 import { sampleState } from '../../src/cockpit/inspection'
 import { neutral, type ControlInput, type FlightState } from '../../src/contracts'
 import { fitCockpit } from '../../src/xr/fit'
@@ -45,25 +47,41 @@ type Setup = {
   /** Cockpit scale of the headset. Shows both eyes side by side. */
   vr?: number
   actions?: string[]
+  /** Starts this mission afresh, so that `actions` can press keys of the keypad. */
+  mission?: number
+  /** Action of the key that is highlighted. */
+  hover?: string
 }
 let taps: string[] = []
 function show(
   name: string,
-  { night = false, state, input, size = [960, 600], vr, actions = [] }: Setup = {},
+  { night = false, state, input, size = [960, 600], vr, actions = [], mission, hover }: Setup = {},
 ) {
   renderer.setSize(...size)
-  for (const a of taps) cockpit.select(a)
-  for (const a of actions) cockpit.select(a)
-  taps = actions
   cockpit.setNight(night)
+  const flight = { ...sampleState(), time: 3.7, ...state },
+    controls = { ...neutral(), ...input }
+  const update = () => cockpit.update(flight, controls, true, undefined, undefined, undefined, () => 0)
+  if (mission === undefined) for (const a of taps) cockpit.select(a)
+  else {
+    cockpit.reset(flightPlan(mission))
+    cockpit.setNight(night)
+    update()
+  }
+  for (const a of actions) cockpit.select(a)
+  taps = mission === undefined ? actions : []
+  cockpit.hover(cockpit.buttons.find((b) => b.userData.action === hover))
   scene.background = night ? dark : day
   sun.intensity = night ? 0.05 : 2.4
   sky.intensity = night ? 0.12 : 1.5
-  cockpit.update({ ...sampleState(), time: 3.7, ...state }, { ...neutral(), ...input }, true)
+  update()
   fitCockpit(cockpit, new T.Group(), vr ? { cockpitScale: vr } : undefined)
   cockpit.root.updateMatrixWorld(true)
-  const [x, y, z, tx, ty, tz, fov] = views[name]
-  const camera = new T.PerspectiveCamera(fov, size[0] / size[1] / (vr ? 2 : 1), 0.02, 40)
+  const aspect = size[0] / size[1] / (vr ? 2 : 1)
+  const { position: near, fov: nearFov } = closeUpPose(aspect, size[1])
+  const [x, y, z, tx, ty, tz, fov] =
+    name === 'close' ? [near.x, near.y, near.z, near.x, near.y, near.z - 1, nearFov] : views[name]
+  const camera = new T.PerspectiveCamera(fov, aspect, 0.02, 40)
   const eyes = vr ? [-0.032, 0.032] : [0]
   renderer.info.reset()
   renderer.setScissorTest(!!vr)
