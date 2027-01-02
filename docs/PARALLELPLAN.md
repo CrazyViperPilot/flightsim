@@ -287,6 +287,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [S · Cockpitgröße in VR](#paket-s--cockpitgröße-in-vr) | **integriert**, Quest-Eindruck offen (Claude) | `src/xr/fit.ts`, `tests/xrFit.test.ts`, `tests/support/cockpitFit.*` | – |
 | [T · Waffentöne](#paket-t--waffentöne) | **integriert**, Hörtest offen (Gemini) | `src/audio/weapons.ts` (neu), `src/audio/synth.ts`, `src/audio/index.ts`, `src/weapons/index.ts`, `src/weapons/types.ts`, `tests/weaponAudio.test.ts` (neu) | N, P und R integriert |
 | [U · Funkverkehr](#paket-u--funkverkehr) | **integriert** (Codex), Hörtest offen | `src/radio/`, `src/audio/radio.ts`, Funkbausteine und Tests | K, N, P, R · kleiner Anschluss mit T |
+| [V · Funkverfahren](#paket-v--funkverfahren) | aktiv (Gemini) · Basis 3c23b7a | `src/radio/`, `src/audio/radio.ts`, `tools/radio.mjs`, `public/audio/radio.mp3`, `src/xr/index.ts`, `tests/radio.test.ts` | U integriert |
 
 **Reihenfolge** – H, J, K, L, M1, N, P, Q, R, S, T und U sind integriert. Die Hörtests zu N, T und U sowie die persönlichen Abnahmen von Q, R und S stehen noch aus. Der Kunstflug O kann auf Q aufbauen.
 
@@ -810,3 +811,7 @@ Tower, Flügelmann und Schießplatz mit vorab erzeugten Flite-Stimmen, deutschen
 ### Paket O · Kunstflug
 
 Elfte Karte im Trainingstal mit fünf einzeln gewerteten Figuren. Farbiger Rauch für Kunstflug und Freiflug mit Touch-, Tastatur- und VR-Bedienung sowie zeitgenauer Kino-Wiederholung. Die Flugphysik bleibt unverändert. Probeflug durch Daniel.
+
+### Paket V · Funkverfahren
+
+Aufbauend auf Paket U: Freiwillige, kontextabhängige Pilot-Anfragen (Rollen, Start, Landung, tiefer Überflug, Bahn verlassen) und Rücklesen mit einer einzigen Taste (**U**, Touch-Knopf mit Vorschau, VR-Controllertaste) ohne Menü. Deterministische Tower-Antworten nach 1–2 s inklusive gelegentlichem Warten / Anflug fortsetzen (Freigabe nach höchstens 15 s), verspätete automatische Freigaben ohne eigene Anfrage, freundliche Hinweise ohne Sperre oder Punktabzug, neue Freigaben nach Durchstarten und Landung, erweiterte Flite-Bausteine unter 1 MB sowie zeitgenaue Kino-Wiederholung. Physik und Wertung bleiben unverändert. Hörtest durch Daniel.
