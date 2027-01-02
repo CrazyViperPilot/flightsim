@@ -278,7 +278,8 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [J · Gewitter](#paket-j--gewitter) | **integriert** (Claude) | `src/world/lightning.ts`, `weatherFront.ts`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `sky.ts`, `sky.glsl`, `src/audio/index.ts`, `src/cockpit/canopy.glsl` | H integriert |
 | [K · Formationsflug](#paket-k--formationsflug) | **integriert** (Codex) | `src/aircraft/wingman.ts` (neu), `src/aircraft/index.ts`, `src/missions/formation.ts` (neu), `src/missions/index.ts` | – |
 | [L · Tiefflugeffekte](#paket-l--tiefflugeffekte) | **integriert** (Codex) | `src/world/lowPass.ts`, `tests/lowPass.test.ts` | – |
-| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 offen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, M2 braucht die Quest 3, M3 nach M2 |
+| [M · Quest-Leistung](#paket-m--quest-leistung) | **M1 integriert, M2 erste Messungen** (Gemini) | `src/recording.ts`, `docs/quest-check.md` | M1 fertig, erste Quest-3-Messwerte vorhanden, Dauerlauf weiter offen |
+| [M3 · Flüssiges VR über Deutschland](#m3--flüssiges-vr-über-deutschland) | **aktiv** (Gemini) · Basis `77e7752` | Geländeshader-WebXR-Variante (`src/world/countryside.glsl`, `germanyTerrain.ts`, `src/xr/index.ts`, `src/recording.ts`, Tests) | G2-Dateien unberührt, übersichtlich für X |
 | [N · Sound](#paket-n--sound) | **integriert**, Hörtest offen (Claude) | `src/audio/`, `public/audio/` (neu), `public/licenses/`, `tests/audio.test.ts` (neu) | – |
 | [O · Kunstflug](#paket-o--kunstflug) | **integriert** (Codex), Probeflug offen | `src/missions/aerobatics.ts`, `src/render/displaySmoke.ts`, `tests/aerobatics.test.ts` | K, P, Q, R und U integriert |
 | [P · Kino-Wiederholung](#paket-p--kino-wiederholung) | **integriert** (Codex) | `src/replay*.ts`, `tests/replay.test.ts` | Desktop und Touch |
@@ -548,6 +549,17 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
   - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep-invert 'Deutschland'`: bestanden (19 / 19 in 5,2 min).
   - `VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e -- --grep 'Deutschland.*blick'`: bestanden (10 / 10 in 3,9 min).
 - Node-Auswertungsskript aus `docs/quest-check.md` gegen Beispiel-JSON in `version: 3`, `version: 2` und Altformat v1 ausgeführt: bestanden (v3-Werte inklusive `hzGeaendert` und `cpuP95MsOhneGpu` korrekt; fehlende Felder in v2 und v1 bleiben `null`).
+
+#### M3 · Flüssiges VR über Deutschland
+
+**Messwerte auf einer echten Quest 3 bei 72 Hz (M2-Zwischenstand)**
+
+- Deutschland bei Berlin, Ausgewogen, 110 s: 61,2 % pünktliche Bilder, 95. Perzentil 30 ms, JavaScript 9 ms. Geradeaus im Schnitt 61 FPS, bei über 45° Schräglage 40 FPS und 33 verspätete Bilder pro Sekunde, bei gleicher Dreieckszahl (rund 700.000).
+- Im steilen Steigflug rund 70 FPS.
+- Tiefflug im Übungstal: Ultra 95,6 %, Ausgewogen 96,3 %, Performance 98,3 % pünktlich.
+- Folgerung (noch nicht bewiesen): Die Kosten je Bodenpixel im Geländeshader bremsen.
+
+**Ziel** – Mindestens 95 % pünktliche Bilder auf der Quest 3 über Deutschland, auch in Kurven, bei möglichst gleichem Aussehen (bei pixelgleichem Desktop in allen Profilen).
 
 ### Paket N · Sound
 
