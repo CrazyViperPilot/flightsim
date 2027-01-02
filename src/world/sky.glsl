@@ -49,10 +49,11 @@ void main(){
   color=mix(color,vec3(.57,.276,.317),away*belt*.72);
   color=mix(color,upper,away*smoothstep(.095,.48,elevation)*.72);
   float facing=clamp(alignment,0.,1.);
-  float halo=pow(facing,14.);
+  // Paler and narrower in the blue of the day, or its rim would turn mauve.
+  float halo=pow(facing,mix(24.,14.,dusk));
   float aureole=pow(facing,142.);
   float skyMask=smoothstep(.0,.115,elevation);
-  vec3 warmth=mix(vec3(1.,.89,.71),vec3(1.,.386,.105),dusk);
+  vec3 warmth=mix(vec3(1.,.95,.86),vec3(1.,.386,.105),dusk);
   color=mix(color,warmth,halo*clear*skyMask*(.64-.24*high));
   color+=vec3(.92,.73,.47)*aureole*clear*skyMask*(.58+.46*pow(facing,1150.));
   color+=vec3(.23,.27,.39)*aureole*night*(1.-grey);

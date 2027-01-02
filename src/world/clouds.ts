@@ -47,9 +47,9 @@ export const cardsPerBank = 4
 // across and along the bank, width, each as a share of the width of the bank.
 const puffs = [
   [0, 0, 0.555],
-  [-0.29, 0.08, 0.435],
-  [0.28, -0.1, 0.45],
-  [0.06, 0.27, 0.385],
+  [-0.2, 0.06, 0.435],
+  [0.21, -0.07, 0.45],
+  [0.04, 0.19, 0.385],
 ]
 function card(i: number) {
   const bank = Math.floor(i / cardsPerBank)
