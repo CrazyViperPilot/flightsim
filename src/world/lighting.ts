@@ -39,8 +39,8 @@ export function outdoorLighting(
   sun.position.copy(lightDirection(mode)).multiplyScalar(15)
   sun.color.setHex(night ? 0x9abaff : dusk ? 0xffab5b : 0xfff0d7)
   // A dry day stays brighter than rain even below a cloud, see `shadeGround`.
-  sun.intensity = night ? 0.56 : grey ? 0.7 : dusk ? 2.45 : 2.7
-  ambient.intensity = night ? 0.42 : dusk ? 1.12 : grey ? 1.5 : 1.72
+  sun.intensity = night ? 0.56 : grey ? 0.7 : dusk ? 2.45 : 2.8
+  ambient.intensity = night ? 0.42 : dusk ? 1.12 : grey ? 1.5 : 1.8
   ambient.color.setHex(night ? 0x8eacf2 : dusk ? 0xe1e4ff : 0xe4f3ff)
   ambient.groundColor.setHex(night ? 0x575d86 : dusk ? 0xb58a75 : 0xaab3ad)
   if (!gloom || grey) return

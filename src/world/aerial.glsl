@@ -41,7 +41,7 @@
   // Beyond the tiles. Keep this block alike in sky.glsl and aerial.glsl.
   // Seen from high up, hazy land continues to a narrow bright horizon.
   float reach=tall*exp(-eye/max(.0005,slope)/110000.);
-  vec3 beyond=mix(fogColor,vec3(.35,.47,.43),reach);
+  vec3 beyond=mix(fogColor,vec3(.37,.5,.49),reach);
   // End beyond.
   gl_FragColor.rgb=mix(gl_FragColor.rgb,beyond,farFog);
 }

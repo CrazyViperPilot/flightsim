@@ -6,6 +6,7 @@ import { lens } from '../src/render/finish'
 import { shadeGround } from '../src/world/clouds'
 import { channelWidth } from '../src/world/lightning'
 import { lightDirection, outdoorLighting, skyColors } from '../src/world/lighting'
+import cloudShader from '../src/world/cloudVolume.glsl?raw'
 import skyShader from '../src/world/sky.glsl?raw'
 
 const sun = new T.DirectionalLight(),
@@ -99,6 +100,16 @@ describe('thunderstorm by day', () => {
       rain = skyColors('overcast')
     expect(brightness(storm.upper.toArray())).toBeLessThan(0.6 * brightness(rain.upper.toArray()))
     expect(brightness(storm.lower.toArray())).toBeLessThan(0.75 * brightness(rain.lower.toArray()))
+  })
+  it('hangs darker rain clouds over the land by day, as before at dusk and night', () => {
+    const level = expression(cloudShader, 'float level', ['dusk', 'night', 'layer', 'mix', 'max']) as (
+      ...v: unknown[]
+    ) => number
+    const at = (dusk: number, night: number, w: number) => level(dusk, night, { w }, T.MathUtils.lerp, Math.max)
+    expect(at(0, 0, 0)).toBe(1)
+    expect(at(0, 0, 1)).toBeLessThan(0.5)
+    expect(at(1, 0, 1)).toBeCloseTo(0.58)
+    expect(at(0, 1, 1)).toBeCloseTo(0.045 * 0.58)
   })
   it('shows a wide channel with a soft glow at any distance', () => {
     // Half width in pixels at 1080 lines and a 64° field of view.
