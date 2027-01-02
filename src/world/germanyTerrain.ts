@@ -34,6 +34,7 @@ import { skyColors } from './lighting'
 import waterShader from './water.glsl?raw'
 import landscapeShader from './countryside.glsl?raw'
 import { hash, noise } from './height'
+import { groundShaderPrefix, terrainProgramKey, type GroundVariant } from './groundShader'
 
 // Repeating 4 km microtexture. Red = crop distortion, green = roofs, blue = fine grain, alpha = rock.
 function details() {
@@ -103,73 +104,88 @@ export async function germanyTerrain() {
   const hillHeights = reflectionHeights(innerRadius / detailSpacing)
   const reliefMap = { value: flatHeights.map }
   const frontLight = { value: new T.Vector2() }
-  const mat = new T.MeshLambertMaterial({ map })
-  mat.onBeforeCompile = (shader) => {
-    aerial(shader, air)
-    Object.assign(shader.uniforms, {
-      reliefMap,
-      ...water,
-      ...cities.uniforms,
-      skylineStrength: surface.skylineStrength,
-      detailMap: { value: detail },
-      rockMap: { value: rockMap },
-      rockDetail: detailedWater,
-      cloudShadow: { value: cloudShadow },
-      frontLight,
-      natureMap: { value: nature },
-      cropMap: { value: crops },
-      plotMap: { value: plots.map },
-      coastMap: land.coastMap,
-      rasterOrigin: { value: land.origin },
-      rasterWidth: { value: extent / 1000 },
-      shadowTile: { value: vegetation.shadows },
-      gardenMap: { value: vegetation.gardens.map },
-      gardenActive: vegetation.gardens.active,
-      gardenSpan: { value: gardenSpan },
-      treeCentre: { value: vegetation.centre },
-    })
-    const varying = 'varying vec4 terrainProfile; varying vec2 terrainExposure;\n'
-    shader.vertexShader =
-      'uniform mat4 skylineProjection; varying vec4 skylineUV; attribute vec2 terrainLight;\n' +
-      varying +
-      shader.vertexShader
-        .replace(
-          '#include <begin_vertex>',
-          '#include <begin_vertex>\n terrainProfile = vec4(position.y, normal); terrainExposure=terrainLight; skylineUV=skylineProjection*vec4(position.x,0.,position.z,1.);',
-        )
-        .replace(
-          '#include <project_vertex>',
-          `#include <project_vertex>
+  function createTerrainMaterial(variant: GroundVariant) {
+    const m = new T.MeshLambertMaterial({ map })
+    m.customProgramCacheKey = () => terrainProgramKey(variant)
+    m.onBeforeCompile = (shader) => {
+      aerial(shader, air)
+      Object.assign(shader.uniforms, {
+        reliefMap,
+        ...water,
+        ...cities.uniforms,
+        skylineStrength: surface.skylineStrength,
+        detailMap: { value: detail },
+        rockMap: { value: rockMap },
+        rockDetail: detailedWater,
+        cloudShadow: { value: cloudShadow },
+        frontLight,
+        natureMap: { value: nature },
+        cropMap: { value: crops },
+        plotMap: { value: plots.map },
+        coastMap: land.coastMap,
+        rasterOrigin: { value: land.origin },
+        rasterWidth: { value: extent / 1000 },
+        shadowTile: { value: vegetation.shadows },
+        gardenMap: { value: vegetation.gardens.map },
+        gardenActive: vegetation.gardens.active,
+        gardenSpan: { value: gardenSpan },
+        treeCentre: { value: vegetation.centre },
+      })
+      const varying = 'varying vec4 terrainProfile; varying vec2 terrainExposure;\n'
+      shader.vertexShader =
+        'uniform mat4 skylineProjection; varying vec4 skylineUV; attribute vec2 terrainLight;\n' +
+        varying +
+        shader.vertexShader
+          .replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\n terrainProfile = vec4(position.y, normal); terrainExposure=terrainLight; skylineUV=skylineProjection*vec4(position.x,0.,position.z,1.);',
+          )
+          .replace(
+            '#include <project_vertex>',
+            `#include <project_vertex>
         // Keeps the coarse ground just behind pavement and roads on long
         // approaches, by 0.3 % of the distance. Leaves early depth tests on.
         #ifdef USE_REVERSED_DEPTH_BUFFER
           gl_Position.z*=.9971;
         #endif`,
-        )
-    shader.fragmentShader =
-      varying +
-      waterDeclarations +
-      frontShader +
-      `uniform vec2 frontLight;
+          )
+      const groundShade =
+        variant === 'lite'
+          ? `if (nightLevel < .95 && overcast < .99 && altitude < 2650.) {\n${shadeGround}\n}`
+          : shadeGround
+      shader.fragmentShader =
+        groundShaderPrefix(variant) +
+        varying +
+        waterDeclarations +
+        frontShader +
+        `uniform vec2 frontLight;
        uniform float gardenSpan,gardenActive,rockDetail;
        uniform sampler2D gardenMap, reliefMap, rockMap, cloudShadow, detailMap;
        uniform sampler2D natureMap, cropMap, plotMap, rasterMap, coastMap, shadowTile;
       ` +
-      'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth;\n' +
-      shader.fragmentShader.replace(
-        '#include <map_fragment>',
-        landscapeShader +
-          coastShader +
-          waterShader +
-          `
+        'uniform vec2 rasterOrigin, treeCentre; uniform float rasterWidth;\n' +
+        shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          landscapeShader +
+            coastShader +
+            waterShader +
+            `
         diffuseColor.rgb *= 1. - canopyShade*(.36+.5*direct)*(1.-.52*shadeSlope);
         vec2 groundXZ=(vMapUv-.5)*vec2(800000.,-1024000.);
         float groundHeight=altitude;
-        ${shadeGround}
+        ${groundShade}
         ${shadeFront}
       `,
-      )
+        )
+    }
+    return m
   }
+  const materials: Record<GroundVariant, T.MeshLambertMaterial> = {
+    full: createTerrainMaterial('full'),
+    lite: createTerrainMaterial('lite'),
+  }
+  let activeGround: GroundVariant = 'full'
+  const mat = materials.full
   // Re-centre a small grid in whole km increments. UVs stay fixed to the country.
   const grids = tileGrids(heights)
   const mesh = new T.Mesh(grids.initial, mat)
@@ -233,9 +249,34 @@ export async function germanyTerrain() {
   const fresh: T.Mesh[] = []
   mesh.addEventListener('childadded', ({ child }) =>
     child.traverse((part) => {
-      if ('material' in part) fresh.push(part as T.Mesh)
+      if ('material' in part) {
+        const m = part as T.Mesh
+        if (m.material === materials.full || m.material === materials.lite) m.material = materials[activeGround]
+        fresh.push(m)
+      }
     }),
   )
+  function setGroundVariant(variant: GroundVariant) {
+    if (activeGround === variant) return
+    const prev = materials[activeGround]
+    const next = materials[variant]
+    activeGround = variant
+    mesh.material = next
+    mesh.traverse((part) => {
+      if (part !== mesh && 'material' in part && (part as T.Mesh).material === prev)
+        (part as T.Mesh).material = next
+    })
+  }
+  let precompiled = false
+  function precompile(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.Camera) {
+    if (precompiled) return
+    precompiled = true
+    for (const variant of ['full', 'lite'] as const) {
+      const probe = new T.Mesh(mesh.geometry, materials[variant])
+      probe.frustumCulled = false
+      renderer.compile(probe, camera, scene)
+    }
+  }
   function send(renderer: T.WebGLRenderer, scene: T.Scene, camera: T.Camera) {
     sendStrips(renderer)
     const part = fresh.shift()
@@ -376,6 +417,10 @@ export async function germanyTerrain() {
     update,
     /** Uploads what `update` has prepared. Call once per frame before drawing. */
     send,
+    /** Switches between the compile-time full and WebXR lite terrain shaders. */
+    setGroundVariant,
+    /** Compiles both terrain shader variants before flight so VR entry never hitches. */
+    precompile,
     reflect: cities.reflect,
     /** Rain on the ground and the share of direct light lost to a front, 0 to 1. */
     setWeather(mode: Day, rain: number, gloom = 0, front = false) {

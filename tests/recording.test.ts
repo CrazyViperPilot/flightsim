@@ -491,13 +491,31 @@ describe('ground shader variant in telemetry export', () => {
     liteFlight.record(frameAt(0))
     liteFlight.record(frameAt(0.1))
     liteFlight.sample(14, 0.014, 0.014, 90, 680000, 7.2, 72)
-    await liteFlight.save('Deutschland', 'JSBSim', 'Balanced', true, 'reversed', store, undefined, 'lite')
+    await liteFlight.save(
+      'Deutschland',
+      'JSBSim',
+      'Balanced',
+      true,
+      'reversed',
+      store,
+      undefined,
+      'lite',
+    )
 
     const fullFlight = new Recorder()
     fullFlight.record(frameAt(0))
     fullFlight.record(frameAt(0.1))
     fullFlight.sample(28, 0.028, 0.028, 90, 680000, 8.9, 72)
-    await fullFlight.save('Deutschland', 'JSBSim', 'Balanced', true, 'reversed', store, undefined, 'full')
+    await fullFlight.save(
+      'Deutschland',
+      'JSBSim',
+      'Balanced',
+      true,
+      'reversed',
+      store,
+      undefined,
+      'full',
+    )
 
     const trainingFlight = new Recorder()
     trainingFlight.record(frameAt(0))
@@ -522,4 +540,3 @@ describe('ground shader variant in telemetry export', () => {
     expect(parsed[1].ground).toBeNull()
   })
 })
-

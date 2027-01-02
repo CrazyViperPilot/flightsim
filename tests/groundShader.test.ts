@@ -8,11 +8,9 @@ import {
   terrainProgramKey,
 } from '../src/world/groundShader'
 
-const readShader = (name: string) =>
-  readFileSync(resolve(process.cwd(), 'src/world', name), 'utf8')
+const readShader = (name: string) => readFileSync(resolve(process.cwd(), 'src/world', name), 'utf8')
 
-const countTextureCalls = (glsl: string) =>
-  (glsl.match(/\btexture(?:2D|Lod|Grad)\s*\(/g) ?? []).length
+const countTextureCalls = (glsl: string) => (glsl.match(/\btexture(?:2D|Lod|Grad)\s*\(/g) ?? []).length
 
 /** Extracts the body of an `if (<condition>) { ... }` block (shallowest match). */
 function extractIfBlock(glsl: string, headerPattern: RegExp): string {

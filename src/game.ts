@@ -15,6 +15,7 @@ import { gloomAt, weatherAt } from './world/weatherFront'
 import { flashHaze, flashLight, lightning, thunderclaps } from './world/lightning'
 import { canvasTarget, depthMode, isReversed, reverseCamera } from './render/depth'
 import { germanyTerrain } from './world/germanyTerrain'
+import { groundVariant, type GroundVariant } from './world/groundShader'
 import {
   approachCity,
   mapPercent,
@@ -212,6 +213,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     ready: (() => void) | undefined
   let recorder = new Recorder(),
     wasXR = false,
+    groundMode: GroundVariant | null = null,
     records = recorder.frames,
     film: ReturnType<typeof replayPlayer> | undefined,
     prior: { ext: boolean; tracking: boolean; lookX: number; lookY: number; orbitDistance: number } | undefined
@@ -285,7 +287,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
   )
   function saveFlight() {
     if (demo) return
-    recorder.save(missions[mission.id].name, status, prefs.quality, wasXR, depth)
+    recorder.save(missions[mission.id].name, status, prefs.quality, wasXR, depth, undefined, undefined, groundMode)
   }
   function resize() {
     if (isXR()) return
@@ -546,6 +548,14 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       }
     }
     if (country) country.mesh.visible = germany
+    if (germany && country) {
+      groundMode = groundVariant(isXR())
+      country.setGroundVariant(groundMode)
+      canvas.dataset.ground = groundMode
+    } else {
+      groundMode = null
+      delete canvas.dataset.ground
+    }
     world.showValley(!germany)
     cityButton.hidden = true
     el('mapToggle').hidden = !germany
@@ -591,6 +601,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     })
     power.value = String(input.throttle)
     configure()
+    if (germany && country) country.precompile(renderer, scene, camera)
     resize()
     el('goal').textContent = missions[id].goal
     const initialized = new Promise<void>((resolve, reject) => {
@@ -1133,7 +1144,8 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
         ' Dreiecke · ' +
         mark.overBudget +
         ' verspätet · Tiefe ' +
-        (picture ? 'umgekehrt' : 'logarithmisch')
+        (picture ? 'umgekehrt' : 'logarithmisch') +
+        (germany && groundMode ? ' · Boden ' + groundMode : '')
       lateSeconds = mark.fps < 67 ? lateSeconds + 1 : 0
       if (isXR() && lateSeconds === 3) world.thin()
     }
