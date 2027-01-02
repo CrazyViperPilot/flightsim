@@ -292,9 +292,9 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **aktiv** (Codex) · Basis `8eb28e6` | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | unabhängig von W |
 | [G1 · Licht, Himmel und Wolken](#paket-g1--licht-himmel-und-wolken) | **aktiv** (Claude) · Basis `3076b0e` | `lighting.ts`, `sky.ts`, `sky.glsl`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `lightning.ts` und `aerial.glsl` in `src/world/`, `src/render/finish.ts` | H und J integriert, unabhängig von X und Z |
 | [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **aktiv** (Gemini) · Basis `4606cf6` | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, neue Tests | unabhängig von X und G1 |
-| [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **aktiv** (Claude) · Basis `1707e92` | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl` und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
+| [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **integriert** (Claude), Nachmessung am PC offen | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl`, `refresh.ts` (neu) und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
 
-**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V und W sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S und W stehen noch aus.
+**Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V, W und Y sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S und W stehen noch aus.
 
 ### Regeln für Runde 3
 
@@ -906,3 +906,41 @@ Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, b
 ### Paket Y · Ruckelfreie Cockpit-Anzeigen
 
 Gleichmäßige Bildzeiten im Cockpit bei gleichem Aussehen. Ausgangswert (Nutzermessung, RTX 4070 Ti Super, Tiefflug in Ultra): Cockpit 103 FPS mit 9 verspäteten Bildern pro Sekunde, Außenansicht 144 FPS mit 0. Zuerst Zeichnen, Hochladen und Mipmaps je Anzeige messen. Danach feste Teile von veränderlichen Anzeigen trennen, nur bei sichtbarer Änderung neu zeichnen und pro Bild höchstens eine Anzeige zusätzlich zum HUD aktualisieren. Schalter, Warnungen und Neustart wirken sofort. Höchstens drei zusätzliche Renderaufrufe, keine neuen Abhängigkeiten.
+
+#### Abnahme Y · Ruckelfreie Cockpit-Anzeigen
+
+**Stand** – Status **integriert, Nachmessung auf der RTX 4070 Ti Super offen** (Claude). Basis `1707e92`, Reservierung `918d165`, Umsetzung auf `feature/y-cockpit-anzeigen`.
+
+- **Ergebnis der Messung** – Der Verdacht stimmt. Gemessen mit `tests/support/cockpitBench.html` (neu) in Chromium mit SwiftShader, 144 Bilder je simulierter Sekunde, Tiefflugkurve mit Deutschlandkarte. Nach jedem Schritt wartet die Messung auf die Grafikausgabe. Die Werte zeigen Verhältnisse, keine Zeiten einer Grafikkarte.
+
+  | Fläche vorher | je Sekunde | Zeichnen | Hochladen | Mipmaps |
+  | --- | --- | --- | --- | --- |
+  | Instrumentenbrett 2048 × 768 | 9,5 | 2,4 ms | 9,7 ms | 9,7 ms |
+  | HUD 1024 × 768 | 29 | 2,1 ms | 4,9 ms | 5,1 ms |
+  | DED 1024 × 320 | 9,5 | 0,5 ms | 2,4 ms | 2,3 ms |
+  | Künstlicher Horizont 384 × 384 | 29 | 1,8 ms | 1,1 ms | 1,3 ms |
+
+  Teuer sind Hochladen und Mipmaps, nicht das Zeichnen. Zusätzlich fielen alle vier Flächen in dasselbe Bild. 9,5 solche Bilder je Sekunde passen zu den 9 verspäteten Bildern der Nutzermessung. Das HUD allein (29-mal je Sekunde) löst dort demnach keine Verspätung aus.
+- **Umsetzung**
+  - `src/cockpit/refresh.ts` (neu) vergibt je Bild einen Platz an die Anzeige, die im Verhältnis zu ihrem Takt am längsten wartet, und nur bei sichtbarer Änderung (Viertelpixel oder letzte Ziffer). Bilder mit neuem HUD bleiben frei, solange es dazwischen ruhige Bilder gibt. Schalter, Nachtlicht, Neustart und Zeitsprünge zeichnen die betroffenen Anzeigen sofort, Warnungen ebenfalls.
+  - Die Fläche 2048 × 768 enthält nur noch Tasten, Rahmen und Beschriftung und wird nur bei Nachtlicht und Schaltern der Beleuchtung hochgeladen. Linkes und rechtes MFD haben je 512 × 512, die drei Zahlenfenster zusammen 640 × 64.
+  - Der Shader des Instrumentenbretts setzt die Flächen zusammen, daher **kein zusätzlicher Renderaufruf**. Die Spiegelung in der Haube liest dieselben Flächen. Alle liegen auf dem 32er-Raster der alten Fläche, dadurch stimmen auch die Mipmaps überein.
+  - `src/game.ts` ruft `cockpit.update` nun in jedem Bild auf, den Takt bestimmt das Cockpit. Nadeln, Hebel und Regentropfen laufen dadurch mit voller Bildrate.
+- **Messwerte** (gleiche Strecke, Tag / Nacht)
+
+  | | Vorher | Nachher |
+  | --- | --- | --- |
+  | Cockpit-Anzeigen je Bild, 99 % der Bilder unter | 48,9 / 50,7 ms | 13,1 / 14,2 ms |
+  | Längstes Bild | 55,4 / 51,9 ms | 14,1 / 17,5 ms |
+  | Hochgeladene Flächen in einem Bild, höchstens | 4 | 1 |
+  | Pixel in einem Bild, höchstens | 2.834.432 | 786.432 (HUD) |
+  | Pixel je Sekunde | 45,1 Mio. | 33,8 Mio. |
+  | Renderaufrufe Cockpit | 36 | 36 |
+
+- **Aussehen** – [Vorher und nachher bei Tag und Nacht](images/cockpit-refresh.webp) (960 × 600 je Bild, Pilotenblick und Panel, Seite ENG, gleiche Flugzeit). 18 Vergleichsbilder mit allen Seiten, ausgeschalteten Anzeigen, Filter, Trainingskarte, Schrägblick und Haube im Regen. Cockpit und Panel weichen höchstens um 1 von 255 Stufen ab, die Haubenspiegelung an einzelnen Pixeln um bis zu 12.
+- **Verworfen** – Ein gemeinsamer Schatten für das ganze HUD statt einer je Strich war in der Messung langsamer (9,8 statt 1,9 ms) und veränderte das Bild. Das HUD blieb unverändert.
+- **Prüfungen** (Node.js 22, Chromium mit SwiftShader)
+  - Tests zuerst: `npx vitest run tests/cockpitRefresh.test.ts` vor der Umsetzung 13/13 rot, danach 13/13 grün. Geprüft werden Aktualisierung nur bei Änderung, höchstens eine Anzeige je Bild bei 30, 72 und 144 Hz, keine ausgehungerte Anzeige, sofortige Schalter, Warnungen, Nachtlicht, Neustart und Zeitsprünge. `tests/cockpitReadability.test.ts` ruft die Anzeigen nun einzeln auf, die Erwartungen blieben gleich.
+  - `npm test` (62 Dateien, 442 Tests), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `node tools/export-cockpit.mjs` und `git diff --check origin/main` bestanden.
+  - Browsertests mit `VITE_BASE_PATH=/flightsim/`: 55/55 bestanden, in zwei gleichzeitigen Teilen (`28 + 27`) mit eigener Portnummer je Teil statt über `npm run e2e`.
+- **Offen** – Nachmessung auf der RTX 4070 Ti Super (Tiefflug, Ultra, Ziel 144 FPS ohne verspätete Bilder) und Eindruck auf der Quest 3. Ohne Grafikkarte ließ sich das hier nicht prüfen. Falls danach noch Bilder zu spät kommen, ist das HUD der nächste Kandidat. Der erste Blick auf das linke MFD über Deutschland dekodiert weiterhin einmalig `land.webp` (3200 × 4096, hier rund 320 ms), wie vorher.

@@ -188,6 +188,8 @@ Unter den Rundinstrumenten sitzen der Fahrwerkshebel und drei Kippschalter für 
 
 [Linke Konsole mit Reichweitenregler](docs/images/block50-left.jpg) · [Rechte Konsole bei Nacht](docs/images/block50-right-night.jpg) · [Instrumentenbrett bei Nacht](docs/images/block50-panel-night.jpg)
 
+Die Anzeigen zeichnen sich nur neu, wenn sich ihr Bild sichtbar ändert, und verteilen sich auf mehrere Bilder. Schalter und Warnungen wirken sofort. Das Aussehen ist [vorher und nachher](docs/images/cockpit-refresh.webp) gleich. Zum Nachmessen `npm run dev` starten, `tests/support/cockpitBench.html` öffnen und in der Browserkonsole `await cockpitBench.run()` aufrufen. Der Bericht trennt Zeichnen, Hochladen und Mipmaps je Anzeige.
+
 Das fünfzeilige **Data Entry Display (DED)** rechts neben dem HUD zeigt beim Start Kurs, Geschwindigkeit, Höhe, Tankinhalt, Fahrwerk und Flugzeit. Wähle im Hangar **Cockpit → Panel** oder nutze im Flug die mittlere Tastatur (ICP).
 
 | Taste | Anzeige |

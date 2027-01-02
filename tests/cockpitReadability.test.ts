@@ -37,7 +37,8 @@ afterEach(() => {
 })
 
 it('skips content on each unpowered screen while keeping the standby readouts live', () => {
-  const { controls, display } = cluster()
+  const { controls, displays } = cluster()
+  const scene = { s: sampleState(), c: neutral() }
   controls.setNight(true)
   controls.select('systems')
   controls.select('filter')
@@ -50,7 +51,7 @@ it('skips content on each unpowered screen while keeping the standby readouts li
     controls.select(command)
     legends.length = 0
     vi.mocked(paintChart).mockClear()
-    display(sampleState(), neutral())
+    for (const display of displays) display.paint(scene)
     expect(paintChart).toHaveBeenCalledTimes(Number(left))
     expect(legends.includes('HSD')).toBe(left)
     expect(legends.includes('SYSTEMS') || legends.includes('ENGINE  /  FUEL')).toBe(right)

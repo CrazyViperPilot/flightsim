@@ -472,7 +472,6 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     }
     if (cockpit.select(action)) {
       canvas.dataset.control = action
-      lastHud = -1
       audio.click()
       return
     }
@@ -614,7 +613,6 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     if (!playing || status.startsWith('Fehler'))
       throw Error(status.startsWith('Fehler') ? status : 'Sitzung beendet')
     last = performance.now()
-    lastHud = -1
     frames = lateSeconds = 0
     pause(false)
     renderer.setAnimationLoop(render)
@@ -817,7 +815,6 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
     renderer.autoClear = true
   }
   let last = 0,
-    lastHud = -1,
     frames = 0,
     lateSeconds = 0
   function render(time: number, frame?: XRFrame) {
@@ -921,10 +918,7 @@ export async function createGame(prefs: Options, audio: FlightAudio, ui: UI) {
       delete canvas.dataset.targets
       delete canvas.dataset.lock
     }
-    if (!ext && (Math.abs(s.time - lastHud) >= 0.033 || lastHud < 0)) {
-      cockpit.update(s, input, false, low ? target : undefined, germany?.chart, weaponHud)
-      lastHud = s.time
-    }
+    if (!ext) cockpit.update(s, input, false, low ? target : undefined, germany?.chart, weaponHud)
     const next = low && valley[index + 1]
     nextRing.visible = !!next
     if (next) {
