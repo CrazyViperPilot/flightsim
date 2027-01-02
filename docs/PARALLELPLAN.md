@@ -292,6 +292,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [X · Städte aus der Luft](#paket-x--städte-aus-der-luft) | **aktiv** (Codex) · Basis `8eb28e6` | Stadtbild, Siedlungen und Geländeshader in `src/world/`, Stadttests | unabhängig von W |
 | [G1 · Licht, Himmel und Wolken](#paket-g1--licht-himmel-und-wolken) | **aktiv** (Claude) · Basis `3076b0e` | `lighting.ts`, `sky.ts`, `sky.glsl`, `clouds.ts`, `cloudVolume.ts`, `cloudVolume.glsl`, `lightning.ts` und `aerial.glsl` in `src/world/`, `src/render/finish.ts` | H und J integriert, unabhängig von X und Z |
 | [Z · Messerflug und Lichterketten](#paket-z--messerflug-und-lichterketten) | **aktiv** (Gemini) · Basis `4606cf6` | `src/missions/aerobatics.ts`, `tests/aerobatics.test.ts`, `src/world/runwayLayer.ts`, `src/world/powerLines.ts`, neue Tests | unabhängig von X und G1 |
+| [Y · Ruckelfreie Cockpit-Anzeigen](#paket-y--ruckelfreie-cockpit-anzeigen) | **aktiv** (Claude) · Basis `1707e92` | `displays.ts`, `movingMap.ts`, `standby.ts`, `dataEntry.ts`, `annunciators.ts`, `finish.ts`, `canopy.glsl` und `index.ts` in `src/cockpit/`, `tests/cockpitRefresh.test.ts` (neu) | unabhängig von X, G1 und Z |
 
 **Reihenfolge** – H, J, K, L, M1, N, O, P, Q, R, S, T, U, V und W sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen von O, Q, R, S und W stehen noch aus.
 
@@ -901,3 +902,7 @@ Aus den Punkten 1, 3, 7 und 9 im [Grafik-Review](GRAFIK_REVIEW.md). Der trockene
 ### Paket Z · Messerflug und Lichterketten
 
 Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, bis 45° Kursänderung für 1,5 s mit 0,3-s-Ausreißertoleranz, höhere Punktzahl bei sauberer 90°-Lage), Live-Hinweis für Desktop und VR mit Schräglage, Korrekturhinweis oder Restzeit sowie JSBSim-Tastaturtests bei 30, 72 und 120 FPS ohne Verschlechterung des bestehenden Testflugs oder Änderungen an Physik und anderen Figuren. Teil 2 (Flughäfen und Leitungen in Deutschland, Punkte 5 und 10 aus `GRAFIK_REVIEW.md`): Pistenlampen mit Entfernungsabschwächung statt verschmelzender Balken bei gut erkennbarem Nachtanflug und weiches Ausblenden der Leitungsseile zwischen 1,5 und 3 km bei stehenden Masten — ohne zusätzliche Renderaufrufe, mit gleicher Wirkung in Performance und WebXR.
+
+### Paket Y · Ruckelfreie Cockpit-Anzeigen
+
+Gleichmäßige Bildzeiten im Cockpit bei gleichem Aussehen. Ausgangswert (Nutzermessung, RTX 4070 Ti Super, Tiefflug in Ultra): Cockpit 103 FPS mit 9 verspäteten Bildern pro Sekunde, Außenansicht 144 FPS mit 0. Zuerst Zeichnen, Hochladen und Mipmaps je Anzeige messen. Danach feste Teile von veränderlichen Anzeigen trennen, nur bei sichtbarer Änderung neu zeichnen und pro Bild höchstens eine Anzeige zusätzlich zum HUD aktualisieren. Schalter, Warnungen und Neustart wirken sofort. Höchstens drei zusätzliche Renderaufrufe, keine neuen Abhängigkeiten.
