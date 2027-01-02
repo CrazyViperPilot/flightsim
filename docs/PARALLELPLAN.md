@@ -284,10 +284,10 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [Q · Flugphysik-Feinschliff](#paket-q--flugphysik-feinschliff) | **integriert**, Probeflug offen (Codex) | `src/simulation/`, `public/jsbsim/`, `src/render/gVision.ts` (neu), `tests/envelope.test.ts` (neu), `tests/turbulence.test.ts` (neu) | – |
 | [R · Waffen-Grundlage](#paket-r--waffen-grundlage) | **integriert**, Probeflug offen (Gemini) | `src/weapons/` (neu), `src/missions/range.ts` (neu), `src/missions/index.ts`, `src/cockpit/displays.ts`, `src/xr/index.ts`, `tests/weapons.test.ts` (neu) | – |
 | [S · Cockpitgröße in VR](#paket-s--cockpitgröße-in-vr) | **integriert**, Quest-Eindruck offen (Claude) | `src/xr/fit.ts`, `tests/xrFit.test.ts`, `tests/support/cockpitFit.*` | – |
-| [T · Waffentöne](#paket-t--waffentöne) | aktiv (Gemini) · Basis fca0658 | `src/audio/weapons.ts` (neu), `src/audio/synth.ts`, `src/audio/index.ts`, `src/weapons/index.ts`, `src/weapons/types.ts`, `tests/weaponAudio.test.ts` (neu) | N, P und R integriert |
+| [T · Waffentöne](#paket-t--waffentöne) | **integriert**, Hörtest offen (Gemini) | `src/audio/weapons.ts` (neu), `src/audio/synth.ts`, `src/audio/index.ts`, `src/weapons/index.ts`, `src/weapons/types.ts`, `tests/weaponAudio.test.ts` (neu) | N, P und R integriert |
 | [U · Funkverkehr](#paket-u--funkverkehr) | **integriert** (Codex), Hörtest offen | `src/radio/`, `src/audio/radio.ts`, Funkbausteine und Tests | K, N, P, R · kleiner Anschluss mit T |
 
-**Reihenfolge** – H, J, K, L, M1, N, Q, R und S sind integriert. Der Hörtest zu N und die persönlichen Abnahmen von Q, R und S stehen noch aus. P ist integriert. Der Kunstflug O kann auf Q aufbauen.
+**Reihenfolge** – H, J, K, L, M1, N, P, Q, R, S, T und U sind integriert. Die Hörtests zu N, T und U sowie die persönlichen Abnahmen von Q, R und S stehen noch aus. Der Kunstflug O kann auf Q aufbauen.
 
 ### Regeln für Runde 3
 
@@ -763,6 +763,30 @@ Deterministische Kameras und Schnitte, eigene Zeitachse mit Pause, Tempo und Spu
 ### Paket T · Waffentöne
 
 Erzeugte Waffentöne für Bordkanone, AIM-9X-Start, Suchton im Cockpit, Waffenwechsel, Einschläge und Explosionen, live und in der Kino-Wiederholung (inklusive Spulen und 0,25× bis 2×). Reine Auswahlfunktion in `src/audio/weapons.ts` aus Ereignisprotokoll, Simulationszeit `s.time` und Position des Jets mit 340 m/s Schallverzögerung für entfernte Ereignisse. Trefferlogik, Waffendaten und Optik bleiben unverändert; `src/game.ts` enthält nur die Verdrahtung.
+
+#### Abnahme T · Waffentöne
+
+**Stand** – Status **integriert, Hörtest offen** (Gemini). Basis `fca0658`, Reservierung `a569308`, Umsetzung `ab1f73c` auf `feature/t-waffentoene`, zusammengeführt mit aktuellem `main` (`8aaa3d4` inklusive Paket U). Kein Bildvergleich erforderlich (reines Audiopaket ohne visuelle Änderungen).
+
+- **Auswahlfunktion (`src/audio/weapons.ts`, neu)** – `selectWeaponAudio(events, prevTime, time, listener, out)` wählt zustandslos und ohne Objektallokation pro Bild (vorgehaltener Pool in `createWeaponAudioFrame()`) aus dem unveränderten `WeaponEvent`-Protokoll zur angezeigten Simulationszeit `s.time`.
+  - **Kanone**: Dauerton mit geregelter Lautstärke ab dem ersten `fire`-Ereignis (`gun`), volle Stärke während des Feuerstoßes (`GUN_HOLD = 0,045 s`) und weicher Auslauf bis `GUN_TAIL = 0,18 s`. Außen lauter und heller (`0,95`, `7.500 Hz`), im Cockpit gedämpft (`0,62`, `1.400 Hz`).
+  - **AIM-9X-Start**: Ein Einmalton sofort pro Start (`station 0` links, `station 1` rechts gepannt), außen lauter und heller (`0,88`, `9.500 Hz`), im Cockpit gedämpft (`0,52`, `1.800 Hz`) mit Tiefpass-Abfall über `2,2 s` passend zur Entfernung.
+  - **Explosionen und Einschläge**: `destroy` und AIM-9X-Boden-/Wasser-`impact` erzeugen genau eine Explosion; Kanonen-Einschläge (`impact` sowie nicht-tödliche `hit`) werden bildratenunabhängig über den Ereigniszeitstempel auf mindestens `0,14 s` Abstand (und maximal 2 pro Bild) begrenzt. Alle entfernten Ereignisse nutzen eine Wellenfront-Prüfung mit `340 m/s` Schallgeschwindigkeit über aktuelle und vorherige Jet-Position (`prevX/Y/Z`), entfernungsabhängige Lautstärke, Tiefpassdämpfung und Stereo-Verteilung nach Blickrichtung.
+  - **Suchton der AIM-9X**: Nur im Cockpit (`!external && !crashed`); leises Knurren bei erfasstem Ziel (`tracking`), klarer höherer Dauerton bei fester Erfassung (`locked`, `1.240 Hz`, deutlich getrennt vom gepulsten `930 Hz`-Abrisswarnton).
+  - **Waffenwechsel**: Kurzes zweistufiges Klicken sofort bei jedem `select`-Ereignis (live und in der Wiederholung ohne Doppelklick).
+  - **Wiederholung und Sprünge**: Rückwärtssprünge, große Vorwärtssprünge (`> 0,5 s`) und `audio.seek()` spielen keine übersprungenen Einzeltöne nach und setzen Dauertöne sauber auf die Zielzeit. 0,25× bis 2× sowie 30, 72 und 120 FPS liefern identische Ereigniszahlen.
+- **Synthese und Mischung (`src/audio/synth.ts`, `src/audio/levels.ts`, `src/audio/index.ts`)** – Alle neuen Klänge (`gun`, `seekerGrowl`, `seekerLock` als nahtlose Schleifen sowie `missile`, `explosion`, `impact`, `weaponClick` als Einzeltöne) entstehen deterministisch aus festen Seeds ohne Audiodateien oder neue Abhängigkeiten. In `FlightAudio` laufen nun 15 Dauerschleifen (12 bisher + 3 Waffen) bei weiterhin `maxSources = 24` inklusive 4 Tauschplätzen für Triebwerksaufnahmen und 1 reserviertem Funkplatz aus Paket U (verbleiben 4 gleichzeitige Einzeltöne; Verdrängung schützt `alerts`, sodass „Pull up“ nie abgebrochen wird und alle Waffentöne hinter Warnungen zurücktreten). Ohne aktive Waffen bleibt die Ausgabe identisch zum Stand davor, ohne Knoten- oder Objektallokation pro Bild.
+- **Schnittstellen und Verdrahtung** – `WeaponSystem.drainAudioEvents()`, `audioQueue` und `WeaponAudioEvent` wurden aus `src/weapons/index.ts` und `src/weapons/types.ts` entfernt (keine Aufrufer mehr). `Surroundings` erhielt ein optionales Feld `weapons`, `Before` speichert zusätzlich `y`. `src/game.ts` übergibt bei aktiven Waffen einen wiederverwendeten Verweis auf `weapons.events` und den Sucherzustand, leitet `weapon`-Klicks über das Ereignisprotokoll und ruft bei `start()` und `stop()` `audio.seek()` auf. `src/replayPlayer.ts` ruft beim Neustart ab Filmende („Noch einmal“) `audio.seek()` auf. Trefferlogik, Waffendaten und Optik blieben unverändert.
+- **Messwerte (`OfflineAudioContext` in Chromium 158, 48 kHz, volle Lautstärke `1.0`)**:
+  - Lautester Fall außen (Vollschub + Nachbrenner + Kanone + 2 AIM-9X-Starts + 2 nahe Explosionen + Kanoneneinschläge + Donner 500 m + „Pull up“): Spitze `0,9608` (`−0,35 dBFS`), Mittel `−13,55 dBFS` — keine Übersteuerung.
+  - Lautester Fall im Cockpit (wie oben zusätzlich AIM-9X-Lock-Ton): Spitze `0,9575` (`−0,38 dBFS`), Mittel `−13,64 dBFS`.
+  - Kanone im Reiseflug: Cockpit Spitze `−2,31 dBFS` (Mittel `−13,72 dBFS`), außen Spitze `−1,80 dBFS` (Mittel `−12,62 dBFS`), Reiseflug ohne Waffen Spitze `−6,58 dBFS` (Mittel `−20,04 dBFS`).
+  - Kosten: Keine neuen Renderaufrufe, Dreiecke, Texturen oder Downloads (`0 kB`). Synthese aller Schleifen in Chromium im Median `242,6 ms`, aller Einzeltöne `83,2 ms`; `selectWeaponAudio()` über 600 Gefechtsereignisse `4,22 µs` pro Bild.
+- **Prüfungen** (Node.js 22.23.5, Google Chrome 158.0.8127.36 mit SwiftShader):
+  - TDD-Vorlauf: `npx vitest run tests/weaponAudio.test.ts` vor Umsetzung wie erwartet fehlgeschlagen.
+  - Vor Paket U (`e12a321`): `npm test` (59 Dateien, 399 Tests), `npm run verify`, `npm run validate`, `VITE_BASE_PATH=/flightsim/ npm run build`, `npm run hangar`, `git diff --check origin/main` und alle 51 Playwright-Browserfälle bestanden (aufgeteilt wegen der 10-Minuten-Befehlsgrenze in `27 + 12 + 12` Tests).
+  - Nach Zusammenführung mit Paket U (`8aaa3d4`): `npm test` (60 Dateien, 407 Tests, davon 15 in `tests/weaponAudio.test.ts`, 33 in `tests/audio.test.ts`, 14 in `tests/weapons.test.ts`, 8 in `tests/radio.test.ts`), `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build` (bekannte Vite-Warnung `aircraft` 862,96 kB > 850 kB), `npm run hangar`, `git diff --check origin/main` und alle 6 betroffenen Browsertests (`Funk|Waffentöne|Ton ·|Schießplatz|Kino ·`) bestanden. Der neue Fall `Waffentöne · Schießplatz feuern und Wiederholung ohne Fehler` feuert Kanone und AIM-9X, prüft Pegel `< 1`, Pause, Wiederholung mit 2×/0,25× und Rücksprung ohne Konsolenfehler.
+- **Offen** – Persönlicher Hörtest von Kanone, Raketenstart, Suchton, Einschlägen, Explosionen und Mischung mit Warnungen und Funk am Desktop und auf der Quest 3 bleibt bei Daniel. P14 in [PROJECT_STATUS.md](../PROJECT_STATUS.md) bleibt daher „In Umsetzung“.
 
 ### Paket U · Funkverkehr
 
