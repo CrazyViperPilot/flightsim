@@ -63,6 +63,9 @@ void main(){
   float curl=texture2D(ice,uv*.42).r;
   float filaments=texture2D(ice,uv+vec2(.004,.016)*curl).r;
   float coverage=filaments*smoothstep(.046,.22,elevation)*smoothstep(0.,2300.,gap);
+  // By day only some fields of the sky carry a veil. The evening keeps it all.
+  float patches=smoothstep(.24,.5,curl);
+  coverage*=mix(1.25*patches,1.,dusk);
   vec3 veil=mix(vec3(.94,.963,.999),vec3(1.,.53,.28),dusk);
   color=mix(color,veil,coverage*clear*(.39-.26*halo));
   // Fades into the haze of the ground, as a pale strip below the clouds.

@@ -135,6 +135,19 @@ export function thunderclaps() {
   }
 }
 
+// Half widths of the bright core and of the soft glow around it. Metres close
+// by, a share of the distance from afar, so that both keep a few pixels.
+const coreSize = { metres: 5, share: 0.0031 },
+  glowSize = { metres: 30, share: 0.016 }
+/** Half widths of the channel in metres, seen from a distance in metres. */
+export function channelWidth(metres: number) {
+  return {
+    core: Math.max(coreSize.metres, metres * coreSize.share),
+    glow: Math.max(glowSize.metres, metres * glowSize.share),
+  }
+}
+
+const float = (n: number) => (Number.isInteger(n) ? n + '.' : String(n))
 const maxSegments = 150
 /**
  * Segments of a branched channel in metres around its foot. Eight numbers
@@ -201,7 +214,8 @@ export function boltPath(
  */
 export function lightning(scene: T.Scene, light: T.Vector4) {
   const geo = new T.InstancedBufferGeometry()
-  // Corners of a ribbon, `x` along the segment and `y` across.
+  // Corners of a ribbon, `x` along the segment and `y` across. It reaches
+  // beyond both ends, where the glow of the neighbours takes over.
   geo.setAttribute('position', new T.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 0, 1, 0, 1, 1, 0], 3))
   geo.setIndex([0, 1, 2, 2, 1, 3])
   const data = new T.InstancedInterleavedBuffer(new Float32Array(maxSegments * 8), 8)
@@ -219,16 +233,25 @@ export function lightning(scene: T.Scene, light: T.Vector4) {
       #include <common>
       #include <logdepthbuf_pars_vertex>
       attribute vec4 head,tail;
-      varying float side,bright;
+      // Metres along and across the segment, its length, core and glow.
+      varying vec2 place;
+      flat varying vec3 extent;
+      varying float bright;
       void main(){
         vec3 a=(modelMatrix*vec4(head.xyz,1.)).xyz-cameraPosition;
         vec3 b=(modelMatrix*vec4(tail.xyz,1.)).xyz-cameraPosition;
-        vec3 at=mix(a,b,position.x);
-        float metres=length(at);
-        // Keep the ribbon a few pixels wide from afar.
-        vec3 normal=cross(b-a,at);
-        at+=normal/max(1.,length(normal))*position.y*max(head.w,metres*.0021*(.45+.55*tail.w));
-        side=position.y;
+        float metres=length(mix(a,b,.5));
+        // Side branches are finer than the trunk.
+        float size=.45+.55*tail.w;
+        float core=size*max(${float(coreSize.metres)},metres*${float(coreSize.share)});
+        float glow=size*max(${float(glowSize.metres)},metres*${float(glowSize.share)});
+        float span=max(1.,length(b-a));
+        vec3 along=(b-a)/span;
+        vec3 normal=cross(along,mix(a,b,.5));
+        normal/=max(1.,length(normal));
+        place=vec2(mix(-2.*glow,span+2.*glow,position.x),2.*glow*position.y);
+        extent=vec3(span,core,glow);
+        vec3 at=a+along*place.x+normal*place.y;
         float height=mix(head.y,tail.y,position.x);
         bright=tail.w*exp(-pow(metres*.00007,2.))*(1.-smoothstep(1350.,1900.,height));
         gl_Position=projectionMatrix*viewMatrix*vec4(cameraPosition+at,1.);
@@ -237,12 +260,21 @@ export function lightning(scene: T.Scene, light: T.Vector4) {
     fragmentShader: `
       #include <logdepthbuf_pars_fragment>
       uniform float glow;
-      varying float side,bright;
+      varying vec2 place;
+      flat varying vec3 extent;
+      varying float bright;
+      // Light of a segment blurred over a width. The shares of consecutive
+      // segments add up to an even line without beads at the joints.
+      float blurred(float width){
+        vec2 p=place/width;
+        float ends=.5*(tanh(1.2*p.x)-tanh(1.2*(p.x-extent.x/width)));
+        return ends*exp(-p.y*p.y);
+      }
       void main(){
         #include <logdepthbuf_fragment>
-        float core=1.-smoothstep(.1,.42,abs(side));
-        float halo=pow(1.-abs(side),2.);
-        gl_FragColor=vec4((vec3(.86,.9,1.)*core+vec3(.25,.33,.62)*halo)*bright*glow,1.);
+        float core=min(1.,1.6*blurred(extent.y));
+        float halo=blurred(extent.z)*(1.-smoothstep(.7,1.,abs(place.y)/(2.*extent.z)));
+        gl_FragColor=vec4((vec3(.86,.9,1.)*core+vec3(.2,.27,.5)*halo)*bright*glow,1.);
         #include <colorspace_fragment>
       }`,
   })

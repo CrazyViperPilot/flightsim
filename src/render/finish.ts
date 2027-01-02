@@ -11,6 +11,19 @@ const vertexShader = `
   varying vec2 at;
   void main(){at=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}`
 
+/** Strength of bloom, tone curve and darker corners for a time of day. */
+export function lens(mode: Day) {
+  const night = mode === 'night',
+    dusk = mode === 'sunset'
+  return {
+    knee: night ? 0.5 : dusk ? 0.82 : 0.88,
+    bloom: night ? 0.62 : dusk ? 0.34 : 0.26,
+    grade: night ? 0.45 : 1,
+    // Share of the light lost in the corners.
+    vignette: night ? 0.09 : dusk ? 0.2 : 0.08,
+  }
+}
+
 export function finishing(renderer: T.WebGLRenderer) {
   const camera = new T.OrthographicCamera()
   const quad = new T.Mesh(
@@ -59,6 +72,7 @@ export function finishing(renderer: T.WebGLRenderer) {
     aspect: { value: 1 },
     bloom: { value: 0.2 },
     grade: { value: 1 },
+    vignette: { value: 0.08 },
     sharpen: { value: 0.12 },
     clock: { value: 0 },
     // Start and end of the hot jet on screen, radii and strength.
@@ -68,7 +82,7 @@ export function finishing(renderer: T.WebGLRenderer) {
   const compose = pass(
     `varying vec2 at;
     uniform sampler2D picture,near,wide;uniform vec2 texel;uniform vec4 jet;uniform vec3 heat;
-    uniform float aspect,bloom,grade,sharpen,clock;
+    uniform float aspect,bloom,grade,vignette,sharpen,clock;
     float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
     float field(vec2 x){vec2 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
       return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);}
@@ -109,7 +123,7 @@ export function finishing(renderer: T.WebGLRenderer) {
       film*=mix(vec3(1.),vec3(1.012,1.,.982),smoothstep(.45,1.,y));
       c=mix(c,film,grade);
       vec2 r=(at-.5)*vec2(min(aspect,1.6)*.75,1.);
-      c*=1.-grade*.2*smoothstep(.18,.95,dot(r,r)*1.9);
+      c*=1.-vignette*smoothstep(.18,.95,dot(r,r)*1.9);
       // Half a display step of noise removes bands from clear evening skies.
       c+=(hash(gl_FragCoord.xy+fract(clock)*61.)-.5)/255.;
       gl_FragColor=vec4(c,1.);
@@ -131,10 +145,11 @@ export function finishing(renderer: T.WebGLRenderer) {
     axis = new T.Vector3()
   return {
     configure(mode: Day, quality: Quality) {
-      const night = mode === 'night'
-      bright.uniforms.knee.value = night ? 0.5 : mode === 'sunset' ? 0.82 : 0.88
-      uniforms.bloom.value = night ? 0.62 : mode === 'sunset' ? 0.34 : 0.26
-      uniforms.grade.value = night ? 0.45 : 1
+      const { knee, bloom, grade, vignette } = lens(mode)
+      bright.uniforms.knee.value = knee
+      uniforms.bloom.value = bloom
+      uniforms.grade.value = grade
+      uniforms.vignette.value = vignette
       uniforms.sharpen.value = quality === 'Ultra' ? 0.09 : 0.14
     },
     /** Hot jet in world metres. Strength 0 to 1. */

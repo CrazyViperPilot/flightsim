@@ -247,12 +247,17 @@ export const shadeFront = `
 // World positions in metres, +X east, +Z south. Move the projected shade
 // towards the bank on rising ground and attenuate it above the cloud deck.
 export const shadeGround = `
-#if NUM_DIR_LIGHTS > 0
+#if NUM_DIR_LIGHTS > 0 && NUM_HEMI_LIGHTS > 0
   vec3 sunDirection=directionalLights[0].direction*mat3(viewMatrix);
   float thickness=clamp(2650.-groundHeight,0.,3000.);
   vec2 projected=groundXZ-flowTime*vec2(6.4,1.1)+sunDirection.xz*thickness/max(.24,sunDirection.y);
   float shade=texture2D(cloudShadow,projected/32000.+.5).r;
   float sunPower=smoothstep(.72,2.1,directionalLights[0].color.r);
-  diffuseColor.rgb*=mix(vec3(1.),vec3(.46,.58,.77),shade*sunPower*smoothstep(0.,900.,thickness));
+  // By day a cloud takes away the sunlight. The blue light of the sky remains.
+  vec3 sunlight=directionalLights[0].color*max(0.,sunDirection.y);
+  vec3 skylight=hemisphereLights[0].skyColor;
+  vec3 byDay=(skylight+.35*sunlight)/(skylight+sunlight);
+  vec3 left=mix(vec3(.46,.58,.77),byDay,smoothstep(.2,.5,sunDirection.y));
+  diffuseColor.rgb*=mix(vec3(1.),left,shade*sunPower*smoothstep(0.,900.,thickness));
 #endif
 `
