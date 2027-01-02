@@ -554,7 +554,7 @@ In der Front kommen die Regentropfen als ein Aufruf hinzu. Am Desktop entfällt 
 
 #### M3 · Flüssiges VR über Deutschland
 
-**Stand** – Status **integriert, Nachmessung auf Quest 3 offen** (Gemini). Basis `77e7752`, Reservierung `4dea3d2`, TDD-Tests `f863a69`, Umsetzung und Vergleichsbilder `81e8488` auf `feature/m3-vr-germany`, zusammengeführt mit aktuellem `main` (`772a466` inklusive Paketen G2 und CP1).
+**Stand** – Status **integriert, Nachmessung auf Quest 3 offen** (Gemini). Basis `77e7752`, Reservierung `4dea3d2`, TDD-Tests `f863a69`, Umsetzung und Vergleichsbilder `81e8488` auf `feature/m3-vr-germany`, zusammengeführt mit aktuellem `main` (`c1db375` inklusive Paketen G2, CP1 und CP2).
 
 **Messwerte auf einer echten Quest 3 bei 72 Hz (M2-Zwischenstand)**
 
@@ -607,12 +607,12 @@ Keine zusätzlichen Renderaufrufe, Dreiecke, Texturen oder Renderdurchgänge (2 
 **Prüfungen** (Node.js 22.23.5, Google Chrome `/usr/bin/google-chrome` mit SwiftShader)
 
 - TDD-Vorlauf: `npx vitest run tests/groundShader.test.ts tests/recording.test.ts` vor Umsetzung rot (`groundShader` fehlt + `recording` 1 Fail); nach Umsetzung 24/24 grün.
-- Gemeinsame Prüfungen auf dem zusammengeführten Stand (`772a466` inkl. G2 und CP1):
-  - `npm test -- --maxWorkers=2 --testTimeout=30000`: bestanden (69 Dateien, 525 Tests, davon 7 in `tests/groundShader.test.ts` und 17 in `tests/recording.test.ts`; G2s `tests/trainingValley.test.ts` benötigte auf dieser VM > 5 s).
+- Gemeinsame Prüfungen auf dem zusammengeführten Stand (`c1db375` inkl. G2, CP1 und CP2):
+  - `npm test -- --maxWorkers=2 --testTimeout=30000`: bestanden (70 Dateien, 537 Tests, davon 7 in `tests/groundShader.test.ts` und 17 in `tests/recording.test.ts`; G2s `tests/trainingValley.test.ts` benötigte auf dieser VM > 5 s).
   - `npm run verify`, `npm run validate` (`0 errors, 0 warnings`), `VITE_BASE_PATH=/flightsim/ npm run build` (0 Warnungen), `npm run hangar`, `git diff --check`: alle bestanden.
   - Bytegleichheitsprüfung der Desktop-`#else`-Pfade in `countryside.glsl`, `coast.glsl`, `water.glsl` gegen `4dea3d2`: bestanden (0 Bytes Abweichung).
   - Node-Auswertungsskript aus `docs/quest-check.md` gegen Beispiel-JSON (`lite`, `full`, `null`): bestanden.
-  - Playwright-Browsersuite (`VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e`): 56/57 lokal in disjunkten Blöcken bestanden (inklusive neuem IWER-Test `Quest 3 mit IWER · Deutschland nutzt lite-Geländeshader, ?ground=full erzwingt full und Export nennt Variante`, erneut bestanden auf `772a466`); `Funkverfahren` im Übungstal verpasste lokal in SwiftShader das kurze 2-s-Untertitelfenster (vollständige Suite zusätzlich in GitHub Actions auf `main` geprüft).
+  - Playwright-Browsersuite (`VITE_BASE_PATH=/flightsim/ CHROMIUM_PATH=/usr/bin/google-chrome npm run e2e`): 56/57 lokal in disjunkten Blöcken bestanden (inklusive neuem IWER-Test `Quest 3 mit IWER · Deutschland nutzt lite-Geländeshader, ?ground=full erzwingt full und Export nennt Variante`, erneut bestanden auf `c1db375`); `Funkverfahren` im Übungstal verpasste lokal in SwiftShader das kurze 2-s-Untertitelfenster (vollständige Suite zusätzlich in GitHub Actions auf `main` geprüft).
 
 **Offene Punkte** – Die tatsächliche Bildrate und der Anteil pünktlicher Bilder (Ziel ≥ 95 %, auch bei >45° Schräglage über Berlin) sowie der visuelle Eindruck im Headset müssen auf einer echten Quest 3 im Vergleich `lite` vs. `?ground=full` von Daniel gemessen werden; die Wirkung auf der Quest wird ausdrücklich nicht behauptet. P22 in [PROJECT_STATUS.md](../PROJECT_STATUS.md) bleibt daher „In Umsetzung“.
 
