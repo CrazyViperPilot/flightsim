@@ -298,6 +298,7 @@ Offener Punkt aus [P18](../PROJECT_STATUS.md), reserviert mit `ecc8b10`, geprüf
 | [CP1 · Cockpitfront nach Vorbild](#paket-cp1--cockpitfront-nach-vorbild) | **integriert** (Claude), Quest-Eindruck offen | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*`, `tools/export-cockpit.mjs` | S und Y integriert, unabhängig von G2, M3 und X |
 | [CP2 · Seitenpulte nach Vorbild](#paket-cp2--seitenpulte-nach-vorbild) | **integriert** (Claude), Quest-Eindruck offen | `src/cockpit/`, `tests/cockpit*.test.ts`, `tests/support/cockpit*` | CP1 integriert, unabhängig von M3 und X |
 | [CP3 · UFC mit ICP und DED](#paket-cp3--ufc-mit-icp-und-ded) | **integriert** (Claude), Quest-Eindruck offen | `ufc.ts`, `waypoints.ts`, `keypad.ts`, `closeUp.ts` (neu), `dataEntry.ts`, `avionics.ts`, `displays.ts`, `signals.ts`, `index.ts` in `src/cockpit/`, `tests/ufc.test.ts`, `waypoints.test.ts`, `keypad.test.ts` (neu), kleine Verdrahtung in `src/game.ts` und `src/xr/index.ts` | CP1, CP2 und Y integriert, unabhängig von X |
+| [CP4 · Bildschirme mit Seiten](#paket-cp4--bildschirme-mit-seiten) | aktiv (Claude) · Basis `23aaddb` | `src/cockpit/`, neue Seitenlogik ohne Three.js, `tests/mfd*.test.ts` (neu), kleine Verdrahtung in `src/game.ts` und `src/xr/` | CP1 bis CP3 und Y integriert, unabhängig von G4 |
 | [G4 · Wald, Hänge, Felder und Stadtrand](#paket-g4--wald-hänge-felder-und-stadtrand) | aktiv (Codex) · Basis `63d7bf9` | Deutschlandboden in `src/world/`, zugehörige Tests | nach X und M3, unabhängig von CP3 |
 
 **Reihenfolge** – H, J, K, L, M1, M3, N, O, P, Q, R, S, T, U, V, W, Y, G1, G2, Z, CP1 und CP2 sind integriert. Die Hörtests zu N, T, U und V sowie die persönlichen Abnahmen bzw. Gerätemessungen von M2/M3, O, Q, R, S, W, Y, G1, G2, Z, CP1 und CP2 stehen noch aus.
@@ -1140,6 +1141,10 @@ Teil 1 (Messerflug): Tolerantere Wertung (60–120° Schräglage, Nase ±35°, b
 ### Paket G4 · Wald, Hänge, Felder und Stadtrand
 
 Zuerst den Berliner Stadtrand begrünen, dann Waldkronen, Hangbewuchs, Feldraine und einzelne Hoflichter in beiden Bodenvarianten prüfen. Vergleich an fünf Orten bei Tag und Nacht in Ausgewogen, Performance und WebXR.
+
+### Paket CP4 · Bildschirme mit Seiten
+
+Setzt CP1 bis CP3 fort. Beide Bildschirme lassen sich über ihre Randtasten bedienen wie in einer F-16C. Unten liegen je drei belegbare Seiten und SWAP, die aktive Seite öffnet das Menü. Seiten: HSD mit anklickbaren Zielen, SMS, FCR, ENG, ADI, SYS und CHKL. Beschriftet sind nur Tasten mit Wirkung. Start mit HSD links und ENG rechts, ohne Eingabe bleiben Missionen, Wertung und Hinweise gleich. Höchstens eine Anzeige pro Bild, gleiche oder kleinere Texturen, keine höhere Zeichenrate, höchstens 1 zusätzlicher Renderaufruf je Auge. Dateien von G4 in `src/world/` bleiben unberührt.
 
 ### Paket CP3 · UFC mit ICP und DED
 
